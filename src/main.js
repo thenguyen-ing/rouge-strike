@@ -45,6 +45,7 @@ const g = {
   route() {
     this.go(PHASE_SCREEN[this.run.phase] || 'map');
   },
+  pause() { openPause(); },
   bumpCoins() { /* coins count towards run.coins smoothly in the loop */ },
   toast(text, color = D.gold) { this.toasts.push({ text, color, t: 2.2 }); },
   toggleMute() {
@@ -81,6 +82,7 @@ function openPause() {
 input.onPadLost = () => { if (IN_RUN.has(g.screenName) && !g.overlay) openPause(); };
 
 function barButtons() {
+  if (g.screenName === 'match') return null; // played with gestures: the picture has the whole screen
   const top = g.overlay ?? g.screen, list = [];
   if (!g.overlay && IN_RUN.has(g.screenName)) list.push(['pause', 'Pause']);
   if ((g.overlay === pause || g.screenName === 'title') && canFull()) list.push(['full', 'Full screen']);

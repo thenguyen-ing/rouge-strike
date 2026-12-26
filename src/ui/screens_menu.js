@@ -137,9 +137,9 @@ export const help = {
     header(r, 'How to play', 'Beat the boss of all five stages. Lose one match and the run is over.');
     const blocks = [
       ['On the map', 'Pick a path. Elites are harder and pay a relic. Training gives +2 to a stat or lifts a curse. A wager is a bet on how you win. The Black Market is half price, but cursed.'],
-      ['On the pitch', 'Run with the ball. Touching a defender can start a face-off: dribble, pass, one-two, shoot or a skill. {menu} opens the menu at any time.'],
+      ['On the pitch', 'Run with the ball. Touching a defender can start a face-off: dribble, pass, one-two, shoot or a skill. The menu opens with {menu} at any time.'],
       ['Without the ball', 'Tackle beats a dribble, intercept beats a pass, block beats a shot. For a ball in your box the keeper comes out or waits.'],
-      ['In the box', 'A pass or one-two arrives high (header, volley) or low (first time, dummy). Some skills and players are made for one of them.'],
+      ['In the box', 'A pass or one-two arrives high (header, volley) or low (first time, dummy), and can be passed on at once. Some skills and players are made for one of them.'],
       ['Stats and Guts', 'Speed multiplies Dribble and Tackle, Power Shot and Block, Technique Pass and Intercept. Actions cost Guts, skills a lot. Tired players are weak.'],
       ['Your squad', 'Pick a formation and a tendency for each player. Out of position means weaker stats. Two or four of a tag give a team bonus. The shop sells bigger formations and bench seats.'],
       ['Skills', 'Four slots per player. Epic and legendary players have a signature skill of their own. Holo and Poly players bring 1 or 2 skills they never forget. A Skill Coach makes a skill stronger.'],

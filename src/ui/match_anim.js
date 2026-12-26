@@ -29,7 +29,7 @@ const CONTROL = ['trap', 'dummy'];
 const PASS_TRAIL = { through: 'ribbon', laser: 'beam', needle: 'needle', cross: 'ribbon', skim: 'beam', scoop: 'rings' };
 const WALL_AT = 0.42; // choreography time at which the ball of a 1-2 goes past the defender
 const WALL_SLOW = 0.8;
-const TAG = { dribble: 'DRIBBLE', wall: '1-2', pass: 'PASS', long: 'LONG PASS', trap: 'TRAP', dummy: 'DUMMY', header: 'HEADER' };
+const TAG = { dribble: 'DRIBBLE', wall: '1-2', pass: 'PASS', long: 'LONG PASS', lay: 'FIRST-TIME PASS', trap: 'TRAP', dummy: 'DUMMY', header: 'HEADER' };
 const DEF_TAG = { tackle: 'TACKLE', intercept: 'INTERCEPT', block: 'BLOCK', press: 'CLOSE DOWN', air: 'AIR DUEL' };
 
 export function makeAnim(m, res) {
@@ -53,7 +53,7 @@ export function makeAnim(m, res) {
     body = hit + 0.6; // the whistle and the card are cutscenes
   } else if (res.cmd === 'dribble') { hit = CHARGE_END; body = hit + (an.look === 'whirl' ? 1.2 : 1); }
   else if (res.cmd === 'wall') { hit = WALL_AT + WALL_SLOW - 0.16; body = hit + 1.3; }
-  else if (res.cmd === 'pass' || res.cmd === 'long') {
+  else if (res.path) { // a pass, a long pass or a ball laid off in the box
     an.pl = passTimeline(res, an.look);
     body = an.pl.dur;
     hit = an.pl.wind + an.pl.end;
@@ -103,7 +103,7 @@ function play(an, m, dt, te) {
   else if (res.outcome === 'gk_clear') cleared();
   else if (res.cmd === 'dribble') dribble();
   else if (res.cmd === 'wall') wall();
-  else if (res.cmd === 'pass' || res.cmd === 'long') pass();
+  else if (res.path) pass();
   else control();
   moveCamera(an, O, focus, te, dt);
   return O;
@@ -427,15 +427,17 @@ function play(an, m, dt, te) {
     const b = ballAt(pl, Math.max(0, ts));
     const p = pl.at(b.u);
     const heightAt = (u) => (lob ? lobHeight(u * pl.span, pl.full) * LOB_PX : sk ? 1.5 : Math.sin(u * Math.PI) * 2.5);
-    const h = heightAt(b.u);
+    const down = res.height === 'high' ? 16 : 0; // headed on from up there
+    const h = heightAt(b.u) + down * (1 - b.u);
     const color = sk?.color ?? '#ffffff';
     O.shot = { stop: null, clash: 0 };
     if (ts < 0) {
-      set(a, res.carrierIdx, { pose: ts > -0.15 ? 'kick' : 'stand', dir });
-      O.ball = ballOn(car0);
+      set(a, res.carrierIdx, { pose: ts > -0.15 ? (down ? 'jump' : 'kick') : 'stand', dir, h: down && ts > -0.15 ? 5 : 0 });
+      O.ball = ballOn(car0, down);
       if (sk) O.auras.push({ x: car0.x, y: car0.y, color, r: 4 + (te / pl.wind) * 12, a: 0.6 });
     } else {
-      set(a, res.carrierIdx, { pose: ts < 0.3 ? 'kick' : 'stand', dir });
+      set(a, res.carrierIdx, { pose: ts < 0.3 ? (down ? 'jump' : 'kick') : 'stand', dir, h: down ? 5 * Math.max(0, 1 - ts / 0.3) : 0 });
+      if (res.rush) set(d, 0, { x: lerp(P0(d, 0).x, car0.x + dir, clamp01(ts / 0.3)), y: lerp(P0(d, 0).y, car0.y + (car0.y > 16 ? -3 : 3), clamp01(ts / 0.3)), pose: ts < 0.3 ? 'dive' : 'down', dir: -dir }); // too late
       O.ball = { x: p.x, y: p.y, h, trail: [color], style: PASS_TRAIL[an.look] ?? 'plain', spin: lob };
       once(an, 'snd', () => { audio.play('pass'); if (sk) fx.burst(px(car0.x), py(car0.y), { n: 14, colors: [color, '#fff'], speed: 90, life: 0.3, gravity: 0 }); });
       if (an.look === 'through' && b.mode === 'fly') fx.dust(px(p.x), py(p.y) + 3, dir);

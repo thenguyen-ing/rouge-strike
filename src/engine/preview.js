@@ -20,7 +20,7 @@ export function statsUsed(cmd, role, { skill = null, p = null } = {}) {
   const with_ = (list) => [...list, ...[...new Set(list.map(([k]) => COEF_OF[k]))].map((k) => [k, 'coef']), ...(keeper ? [['tec', 'coef']] : [])];
   if (role === 'atk') {
     if (keeper) return [['tec', 1]]; // he can only pass
-    const main = { dribble: 'dri', dummy: 'dri', trap: 'dri', pass: 'pas', long: 'pas', wall: 'pas' }[cmd] ?? 'sho';
+    const main = { dribble: 'dri', dummy: 'dri', trap: 'dri', pass: 'pas', long: 'pas', wall: 'pas', lay: 'pas' }[cmd] ?? 'sho';
     const t = with_(cmd === 'header' ? [['sho', 0.75], ['blk', 0.35]] : [[main, 1]]);
     return skill ? [...t, ['skill', skill.mult]] : t;
   }
@@ -166,6 +166,7 @@ export function estimateDefense(m, counter, { n = 200, gk = 'stay' } = {}) {
   const fwd = targets.sort((a, b) => b.i - a.i)[0]?.i;
   for (const o of opts) {
     const atk = { cmd: o };
+    if (o === 'lay') atk.target = m.pending?.atk?.target;
     if (!m.recv && (o === 'pass' || o === 'long') && fwd != null) {
       atk.target = m.pending?.atk?.target ?? fwd;
       atk.aim = m.pending?.atk?.aim;

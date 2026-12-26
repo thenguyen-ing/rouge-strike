@@ -38,12 +38,12 @@ const STEPS = [
   },
   {
     text: 'You can also act without a face-off. Press {menu} to open the menu ({menu} again closes it), choose SHORT PASS with {ok}, move the cursor ({prev} / {next} jumps to a teammate, hovering a player shows his stats) and press {ok} again.',
-    touch: 'You can also act without a face-off. Press Menu (Back closes it) and tap SHORT PASS twice: the first tap shows the odds, the second one decides, everywhere in the game. Then tap where the ball should go, and tap there again to kick.',
-    goal: 'Press {menu} and make a SHORT PASS', setup: kick('home'), side: 'home', done: (res) => res.cmd === 'pass',
+    touch: 'You can also act without a face-off. Tap with two fingers to open the menu (and again to close it), then tap SHORT PASS twice: the first tap shows the odds, the second one decides, everywhere in the game. Then tap where the ball should go, and tap there again to kick.',
+    goal: 'Open the menu ({menu}) and make a SHORT PASS', setup: kick('home'), side: 'home', done: (res) => res.cmd === 'pass',
   },
   {
     text: 'Your striker is in the box. Every action costs GUTS, and tired players are weaker. SKILLS cost a lot of Guts but hit much harder.',
-    goal: 'Press {menu}, open SKILL and use Drive Shot', setup: nearGoal, side: 'home', done: (res) => res.skillId === 'drive_shot',
+    goal: 'Open the menu ({menu}), then SKILL and use Drive Shot', setup: nearGoal, side: 'home', done: (res) => res.skillId === 'drive_shot',
   },
   {
     text: 'Now defend. Run your player into the ball carrier. The gold line is his TELL: what he seems to be planning. It is only right some of the time. Pick the counter you believe in.',

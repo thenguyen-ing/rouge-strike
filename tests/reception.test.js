@@ -68,9 +68,9 @@ test('the reception finishes the turn of its pass', () => {
 });
 
 test('commands depend on the height of the ball and on being marked', () => {
-  assert.deepEqual(receptionCmds(received('long', true).m), ['header', 'volley', 'trap']);
-  assert.deepEqual(receptionCmds(received('pass', true).m), ['first', 'dummy', 'trap']);
-  assert.deepEqual(receptionCmds(received('pass', false).m), ['first', 'trap']);
+  assert.deepEqual(receptionCmds(received('long', true).m), ['header', 'volley', 'lay', 'trap']);
+  assert.deepEqual(receptionCmds(received('pass', true).m), ['first', 'dummy', 'lay', 'trap']);
+  assert.deepEqual(receptionCmds(received('pass', false).m), ['first', 'lay', 'trap']);
 });
 
 test('an unmarked trap keeps the ball; a marker can block or win it', () => {
@@ -126,8 +126,34 @@ test('the player picks a counter when the opponent receives in the box', () => {
   const res = step(m, { cmd: 'air' }, rng);
   assert.equal(res.side, 'away');
   assert.equal(res.defCmd, 'air');
-  assert.ok(['header', 'volley', 'trap'].includes(res.cmd));
+  assert.ok(['header', 'volley', 'lay', 'trap'].includes(res.cmd));
   assert.equal(m.turn, 1);
+});
+
+test('a ball in the box can be laid off once, high or low, and the preview tells the real odds', () => {
+  for (const cmd of ['long', 'pass']) {
+    const scene = () => { const s = received(cmd, true); put(s.m, 'home', 3, 86, 9); return s.m; };
+    const choice = { cmd: 'lay', aim: { x: 88, y: 9 } }, N = 500;
+    const e = estimateAttack(scene(), choice, { n: 600 });
+    assert.equal(e.shot, false);
+    let ok = 0;
+    for (let s = 1; s <= N; s++) {
+      const m = scene(), res = step(m, choice, makeRng(s * 613));
+      assert.ok(['pass_ok', 'pass_fail', 'gk_clear'].includes(res.outcome), res.outcome);
+      if (res.outcome !== 'pass_ok') { assert.equal(m.recv, null); continue; }
+      ok++;
+      assert.equal(m.carrier, res.recvIdx);
+      if (!m.recv) { assert.equal(m.turn, 1); continue; }
+      assert.equal(m.turn, 0, 'still the same turn');
+      assert.equal(res.reception, 'low');
+      assert.ok(!receptionCmds(m).includes('lay'));
+      step(m, { cmd: 'first' }, makeRng(s));
+      assert.equal(m.recv, null);
+      if (!m.set) assert.equal(m.turn, 1); // a corner belongs to the turn too
+    }
+    assert.ok(Math.abs(ok / N - e.p) < 0.08, `${ok / N} vs ${e.p}`);
+    assert.ok(ok > N * 0.2 && ok < N * 0.95, `${ok / N}`);
+  }
 });
 
 test('crosses are aimed inside the box, and only for a runner close enough', () => {
