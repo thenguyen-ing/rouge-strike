@@ -1,0 +1,433 @@
+// Title, help, starter pick, the Club (meta shop) and the end-of-run screen.
+import { List } from './widgets.js';
+import { W, H } from './renderer.js';
+import { editionFrame, editionSheen, header, wrapped, drawCard, sprite, football, hints, editionColor } from './common.js';
+import { startersOf } from '../engine/formations.js';
+import { C, D, INK, PAPER, WHITE, SLAB, LINE, FAINT, accent, onAccent, accentOf, onColor, inkOf, sent, title as named, slab } from './theme.js';
+import { lookOf, shadowOf } from './look.js';
+import { fx } from './fx.js';
+import { audio } from '../audio.js';
+import { writeSave, loadRun, writeRun } from '../save.js';
+import { restoreRun } from '../engine/snapshot.js';
+import { COLLECTION, newCount } from '../engine/collection.js';
+import { COACHES } from '../data/coaches.js';
+import { RELICS } from '../data/relics.js';
+import { UNLOCKS, UPGRADES } from '../data/meta.js';
+import { STAGES } from '../data/stages.js';
+import { LEVELS, levelOf } from '../data/levels.js';
+import { homeKit, keeperKit, levelBadge } from './kits.js';
+import { newRun, chooseStarter } from '../engine/run.js';
+import { newDailyRun, recordScore, dateKey } from '../engine/daily.js';
+import { iconTile, ownedTiles } from './icons.js';
+import { CURSES } from '../data/curses.js';
+import { TAG_LIST } from '../data/tags.js';
+import { metaFor, buyUnlock, buyUpgrade, upgradeLevel, settleRun, calcFame } from '../engine/meta.js';
+
+// ---- title -----------------------------------------------------------------------------------
+
+export const title = {
+  enter(g) {
+    g.run = null; // a run in progress is on disk (g.autosave)
+    g.m = null;
+    this.seedText = '';
+    this.t = 0;
+    this.list = null;
+    this.ask = null; // what to start once the saved run is dealt with
+    this.saved = restoreRun(loadRun());
+    this.build(g);
+  },
+  build(g) {
+    const today = dateKey(new Date());
+    const day = g.save.scores.daily[today], old = this.saved?.run;
+    const fresh = COLLECTION.reduce((n, c) => n + newCount(g.save, c.items), 0);
+    const items = this.ask ? [
+      { id: 'resume', text: 'Keep it and play on' },
+      { id: 'drop', text: 'End it now', right: `+${calcFame(old).total} Fame` },
+      { id: 'cancel', text: 'Back' },
+    ] : [
+      ...(old ? [{ id: 'resume', text: 'Continue', right: this.saved.m ? `Match ${this.saved.m.score.home} - ${this.saved.m.score.away}` : `${old.daily ? 'Daily, stage' : 'Stage'} ${old.stageIdx + 1}`, rightColor: D.green }] : []),
+      { id: 'run', text: 'New run' },
+      { id: 'daily', text: 'Daily run', right: day ? `Best ${day.top[0].score}` : 'New', rightColor: day ? undefined : D.green },
+      { id: 'collection', text: 'Collection', right: fresh ? `${fresh} new` : '', rightColor: D.green },
+      { id: 'club', text: 'The club', right: `${g.save.fame} Fame` },
+      { id: 'scores', text: 'Leaderboard' },
+      { id: 'tutorial', text: 'Tutorial', right: g.save.tutorialDone ? '' : 'Start here', rightColor: D.green },
+      { id: 'help', text: 'How to play' },
+      { id: 'settings', text: 'Settings' },
+    ];
+    this.list = new List(this.ask ? { x: 12, y: 150, w: 176, rows: 3, rowH: 19, size: 11, items } : { x: 12, y: 108, w: 176, rows: 9, rowH: 14, size: 10, items });
+  },
+  start(g, id) {
+    if (id === 'daily') { g.run = newDailyRun(dateKey(new Date())); g.go('starter'); return; }
+    g.go('level', { seed: this.seedText ? Number(this.seedText) : Math.floor(Math.random() * 1e9) });
+  },
+  resume(g) {
+    const { run, m } = this.saved;
+    g.run = run;
+    g.m = m;
+    g.coinsShown = run.coins;
+    if (m) g.go('match', { restored: true }); else g.route();
+  },
+  event(g, ev) {
+    if (ev.type === 'char') {
+      if (/^\d$/.test(ev.key) && this.seedText.length < 9) this.seedText += ev.key;
+      else if (ev.key === 'Backspace') this.seedText = this.seedText.slice(0, -1);
+      return;
+    }
+    const res = this.list.handle(ev);
+    if (res?.cancel && this.ask) { this.ask = null; this.build(g); return; }
+    if (res?.ok === undefined) return;
+    audio.play('ok');
+    const { id } = this.list.items[res.ok];
+    if (id === 'resume') this.resume(g);
+    else if (id === 'run' || id === 'daily') {
+      if (this.saved) { this.ask = id; this.build(g); } else this.start(g, id);
+    } else if (id === 'drop') { // ends like any other run: score, Fame, newspaper
+      g.run = this.saved.run;
+      g.run.phase = 'over';
+      g.go('end');
+    } else if (id === 'cancel') { this.ask = null; this.build(g); }
+    else if (id === 'tutorial') g.go('match', { tutorial: true });
+    else g.go(id);
+  },
+  update(g, dt) { this.t += dt; },
+  draw(g, r) {
+    const t = this.t, a = accent(), on = onAccent(), { ctx } = r;
+    r.rect(0, 0, W, H, PAPER);
+    // the poster half: your colour, a second tone, and the striker about to hit it
+    slab(r, 268, 0, 260, H, a, { l: 62 });
+    ctx.save();
+    ctx.globalAlpha = 0.14;
+    slab(r, 372, 0, 200, H, INK, { l: 62 });
+    ctx.restore();
+    const swing = (t % 2.6) / 2.6, run = swing < 0.62, back = swing < 0.72; // runs up, swings back, strikes
+    const sx = 346 + (run ? Math.sin(swing * 5) * 6 : 0), kitS = 14.5;
+    ctx.save();
+    ctx.translate(sx, 178);
+    ctx.scale(kitS, kitS);
+    sprite(r, 0, 0, homeKit(), { pose: run ? 'run' : back ? 'wind' : 'kick', age: (swing - (back ? 0.62 : 0.72)) * 2.6, frame: Math.floor(t * 12), dir: 1, noShadow: true });
+    ctx.restore();
+    const fly = back ? 0 : (swing - 0.72) / 0.28;
+    const bx = 418 + fly * 130, by = 246 - fly * 150, bs = 20 + fly * 14;
+    football(r, bx, by, bs / 2, t * (back ? 5 : 14));
+    r.text('Rogue', 11, 6, { size: 50, bold: true });
+    r.text('Strikers', 11, 50, { size: 50, bold: true });
+    if (this.ask) {
+      const o = this.saved.run;
+      r.text('You have a run in progress', 12, 113, { size: 11, bold: true });
+      r.text(`Level ${o.level}, stage ${o.stageIdx + 1}, ${o.matchesWon} won. Only one run can be saved.`, 12, 129, { c: C.dim, size: 7.5, max: 190 });
+    }
+    this.list.draw(r);
+    const l = levelOf(g.save.level || 1), s = g.save;
+    r.text(`Level ${l.id}`, W - 10, 8, { c: on, size: 16, bold: true, align: 'right' });
+    r.text(sent(l.name), W - 10, 27, { c: on, size: 9, align: 'right' });
+    r.text(`Seed ${this.seedText || 'random'}`, 12, 238, { size: 8.5, bold: true });
+    r.text('type digits to choose one', 86, 238.5, { c: C.dim, size: 7.5 });
+    r.text(s.runs ? `Best run ${s.best} wins, ${s.clears} cups from ${s.runs} runs` : 'Turn-based football roguelike', 12, 252, { c: C.dim, size: 8 });
+  },
+};
+
+export const help = {
+  event(g, ev) {
+    if (ev.type === 'click' || (ev.type === 'key' && (ev.action === 'ok' || ev.action === 'cancel'))) g.go('title');
+  },
+  draw(g, r) {
+    header(r, 'How to play', 'Beat the boss of all five stages. Lose one match and the run is over.');
+    const blocks = [
+      ['On the map', 'Pick a path. Elites are harder and pay a relic. Training gives +2 to a stat or lifts a curse. A wager is a bet on how you win. The Black Market is half price, but cursed.'],
+      ['On the pitch', 'Run with the ball. Touching a defender can start a face-off: dribble, pass, one-two, shoot or a skill. {menu} opens the menu at any time.'],
+      ['Without the ball', 'Tackle beats a dribble, intercept beats a pass, block beats a shot. For a ball in your box the keeper comes out or waits.'],
+      ['In the box', 'A pass or one-two arrives high (header, volley) or low (first time, dummy). Some skills and players are made for one of them.'],
+      ['Stats and Guts', 'Speed multiplies Dribble and Tackle, Power Shot and Block, Technique Pass and Intercept. Actions cost Guts, skills a lot. Tired players are weak.'],
+      ['Your squad', 'Pick a formation and a tendency for each player. Out of position means weaker stats. Two or four of a tag give a team bonus. The shop sells bigger formations and bench seats.'],
+      ['Skills', 'Four slots per player. Epic and legendary players have a signature skill of their own. Holo and Poly players bring 1 or 2 skills they never forget. A Skill Coach makes a skill stronger.'],
+      ['Shop', 'Always open, on the map and before a match. The goods stay until you reroll or beat the boss. Choosing a path resets the reroll price.'],
+      ['Between runs', 'The run is saved after every step: close the game and Continue later. Runs earn Fame to spend in the Club. Clearing a level opens the next one and its kit.'],
+      ['Daily run', 'One seed a day for everyone, with one relic and one curse. Every try is ranked.'],
+    ];
+    const at = [41, 41];
+    blocks.forEach(([h, txt], i) => {
+      const x = 12 + (i % 2) * 232, y = at[i % 2], lines = r.wrap(txt, 66);
+      at[i % 2] += 16 + lines.length * 8.4;
+      r.text(h, x, y, { size: 10.5, bold: true });
+      lines.forEach((l, k) => r.text(l, x, y + 12.5 + k * 8.4, { c: C.dim, size: 7.8, max: 226 }));
+    });
+    TAG_LIST.forEach((t, i) => { iconTile(r, t.id, 12 + i * 82, 236, 13, t.color); r.text(t.name, 29 + i * 82, 238, { size: 8, bold: true }); });
+    r.text('{ok}: back', W - 12, 258, { c: C.dim, size: 7, align: 'right' });
+  },
+};
+
+// ---- difficulty level ------------------------------------------------------------------------
+// One card per level with its kit. Locked levels show a dark silhouette and how to open them.
+
+const LOCKED_KIT = { main: '#b9c2b7', alt: '#b9c2b7', pattern: 'plain', shorts: '#aab4a8', socks: '#b9c2b7' };
+const LOCKED_LOOK = shadowOf('#aab4a8');
+
+function bigKit(r, x, y, kit, t, { locked = false, run = false } = {}) {
+  r.ctx.save();
+  r.ctx.translate(x, y);
+  r.ctx.scale(4, 4);
+  sprite(r, 0, 0, locked ? LOCKED_KIT : kit, { pose: run ? 'run' : 'stand', frame: Math.floor(t * 8), noShadow: true, ...(locked ? { look: LOCKED_LOOK } : {}) });
+  r.ctx.restore();
+}
+
+export const level = {
+  enter(g, data) {
+    this.seed = data.seed;
+    this.t = 0;
+    this.open = g.save.maxLevel || 1;
+    this.sel = Math.min(g.save.level || 1, this.open) - 1;
+  },
+  box: (i) => { const step = 465 / LEVELS.length; return { x: 12 + i * (457 / LEVELS.length), y: 36, w: step - 5, h: 88 }; },
+  update(g, dt) { this.t += dt; },
+  start(g) {
+    const n = this.sel + 1;
+    if (n > this.open) { audio.play('error'); return; }
+    audio.play('ok');
+    g.save.level = n;
+    writeSave(g.save);
+    g.run = newRun(this.seed, metaFor(g.save), n);
+    g.go('starter');
+  },
+  event(g, ev) {
+    const N = LEVELS.length;
+    if (ev.type === 'key') {
+      if (ev.action === 'left' || ev.action === 'right') { this.sel = (this.sel + (ev.action === 'left' ? N - 1 : 1)) % N; audio.play('move'); }
+      else if (ev.action === 'ok') this.start(g);
+      else if (ev.action === 'cancel') { audio.play('cancel'); g.go('title'); }
+    } else if (ev.type === 'click') {
+      const i = LEVELS.findIndex((_, k) => { const b = this.box(k); return ev.x >= b.x && ev.x < b.x + b.w && ev.y >= b.y && ev.y < b.y + b.h; });
+      if (i < 0) return;
+      if (i === this.sel) this.start(g);
+      else { this.sel = i; audio.play('move'); }
+    }
+  },
+  draw(g, r) {
+    header(r, 'Choose your level');
+    r.text(`Seed ${this.seed}`, W - 12, 14, { c: C.dim, align: 'right' });
+    LEVELS.forEach((l, i) => {
+      const b = this.box(i), on = i === this.sel, locked = l.id > this.open, cx = b.x + b.w / 2, y = b.y - (on ? 4 : 0), h = b.h + (on ? 4 : 0);
+      const col = accentOf(l.kit), bg = on && !locked ? col : locked ? SLAB : WHITE;
+      r.rect(b.x, y, b.w, h, on && locked ? LINE : bg);
+      r.text(l.id, b.x + 5, y + 2, { c: locked ? FAINT : on ? onColor(col) : INK, size: 20, bold: true });
+      bigKit(r, cx + 5, b.y + 56, on ? { ...l.kit } : l.kit, this.t, { locked, run: on && !locked });
+      if (!on && !locked) r.rect(b.x, b.y + b.h - 3, b.w, 3, col);
+      if (locked) r.text('Locked', cx, b.y + 77, { c: C.dim, size: 7, align: 'center' });
+    });
+    const cur = LEVELS[this.sel], locked = cur.id > this.open;
+    r.text(sent(cur.name), 12, 131, { size: 17, bold: true, c: locked ? FAINT : INK });
+    r.text(cur.id > 1 ? `Fame and score +${(cur.id - 1) * 15}%` : 'The place to start', W - 12, 137, { c: C.green, bold: true, size: 9, align: 'right' });
+    LEVELS.slice(0, cur.id).forEach((l, i) => {
+      const y = 152 + i * 11.8, last = l === cur;
+      if (last) r.rect(12, y - 0.5, 456, 11, WHITE);
+      r.rect(12, y - 0.5, 3, 11, accentOf(l.kit));
+      r.text(l.id, 25, y + 0.5, { bold: true, align: 'center' });
+      r.text(l.desc, 34, y + 0.5, { c: last ? INK : C.dim, bold: last, max: 430 });
+    });
+    r.text(locked ? `Clear level ${cur.id - 1} to open this one` : '{ok}: play this level', 12, 254, { c: locked ? C.red : INK, bold: true, size: 9 });
+    r.text('Left / Right: choose    {back}: back', W - 12, 256, { c: C.dim, size: 7.5, align: 'right' });
+  },
+};
+
+// ---- starter pick ----------------------------------------------------------------------------
+
+export const starter = {
+  enter(g) {
+    this.list = new List({
+      x: 12, y: 58, w: 146, rows: 3, rowH: 18, size: 11,
+      items: g.run.starters.map((p) => ({ text: p.name })),
+    });
+  },
+  event(g, ev) {
+    const res = this.list.handle(ev);
+    if (res?.cancel) { if (g.run.daily) g.go('title'); else g.go('level', { seed: g.run.seed }); }
+    else if (res?.ok !== undefined) {
+      audio.play('ok');
+      chooseStarter(g.run, res.ok);
+      g.route();
+    }
+  },
+  draw(g, r) {
+    header(r, 'Pick a squad', g.run.daily ? `Daily run ${g.run.daily}` : `Seed ${g.run.seed}`);
+    levelBadge(r, g.run.level, 134, 11);
+    this.list.draw(r);
+    const pack = g.run.starters[this.list.idx];
+    const co = COACHES[pack.coach];
+    iconTile(r, co.id, 12, 124, 26, '#7aff8a', { tip: false });
+    r.text('Coach', 44, 122, { c: C.dim, size: 7 });
+    r.text(co.name, 44, 131, { bold: true, size: 11, max: 112 });
+    wrapped(r, co.desc, 12, 155, 36, C.dim);
+    const cu = CURSES[g.run.curses[0]], rl = RELICS[g.run.relics[0]];
+    let y = 190;
+    const twist = (o, kind, col) => {
+      iconTile(r, o.id, 12, y, 22, col, { tip: false });
+      r.text(`${kind}: ${o.name}`, 40, y, { bold: true, size: 8.5, c: kind === 'Curse' ? C.red : INK, max: 118 });
+      r.wrap(o.desc, 30).slice(0, 2).forEach((l, i) => r.text(l, 40, y + 10 + i * 8, { c: C.dim, size: 7.5, max: 118 }));
+      y += 29;
+    };
+    if (g.run.daily && rl) twist(rl, 'Relic', '#ff9a3a');
+    if (cu) twist(cu, 'Curse', '#ff5a5a');
+    hints(r, '{ok}: take this squad    {back}: back');
+    pack.players.forEach((p, i) => {
+      const x = 170 + (i % 3) * 102, y0 = 8 + Math.floor(i / 3) * 129;
+      r.rect(x, y0, 98, 125, WHITE);
+      r.rect(x, y0, 98, 2.5, p.edition !== 'base' ? editionColor(p.edition) : LINE);
+      editionSheen(r, x, y0, 98, 125, p.edition, { paper: true });
+      drawCard(r, p, x + 7, y0 + 9, 85, { note: true });
+      editionFrame(r, x, y0, 98, 125, p.edition);
+    });
+    const x = 374, y0 = 137;
+    r.rect(x, y0, 98, 125, accent());
+    r.ctx.save(); r.ctx.beginPath(); r.ctx.rect(x, y0, 98, 125); r.ctx.clip();
+    slab(r, x, y0 + 62, 98, 63, 'rgba(16,22,19,0.22)');
+    pack.players.slice(1).forEach((p, i) => { r.ctx.save(); r.ctx.translate(x + 16 + i * 22, y0 + 98 + (i % 2) * 8); r.ctx.scale(4, 4); sprite(r, 0, 0, homeKit(), { look: lookOf(p), edition: 'base', noShadow: true }); r.ctx.restore(); });
+    r.ctx.restore();
+    const guts = Math.round(pack.players.reduce((n, p) => n + p.guts, 0) / 5);
+    r.text(guts, x + 8, y0 + 5, { c: onAccent(), size: 22, bold: true });
+    r.text('average Guts', x + 8, y0 + 30, { c: onAccent(), size: 7.5 });
+  },
+};
+
+// ---- the club (meta progression) --------------------------------------------------------------
+
+export const club = {
+  enter(g) {
+    this.msg = '';
+    this.list = null;
+    this.build(g);
+  },
+  build(g) {
+    const save = g.save;
+    const items = [{ text: 'Unlock content', disabled: true, header: true }];
+    for (const u of UNLOCKS) {
+      const owned = save.unlocks.includes(u.id);
+      items.push({
+        text: named(u.name), right: owned ? 'Owned' : `${u.cost}`, rightColor: owned ? D.green : save.fame < u.cost ? D.red : undefined,
+        color: owned ? C.dim : undefined, unlock: u,
+      });
+    }
+    items.push({ text: 'Upgrades', disabled: true, header: true });
+    for (const up of UPGRADES) {
+      const lvl = upgradeLevel(save, up.id);
+      const maxed = lvl >= up.max;
+      items.push({
+        text: `${named(up.name)} ${lvl}/${up.max}`, right: maxed ? 'Max' : `${up.costs[lvl]}`,
+        rightColor: maxed ? D.green : save.fame < up.costs[lvl] ? D.red : undefined, color: maxed ? C.dim : undefined, up,
+      });
+    }
+    if (!this.list) {
+      this.list = new List({ x: 12, y: 38, w: 226, rows: 17, rowH: 12.5, size: 8.5, items });
+      this.list.idx = 1;
+    } else this.list.setItems(items);
+  },
+  event(g, ev) {
+    const res = this.list.handle(ev);
+    if (res?.cancel) { g.go('title'); return; }
+    // skip header rows when navigating
+    if (this.list.cur?.header) this.list.move(1);
+    if (res?.ok === undefined) return;
+    const it = this.list.items[res.ok];
+    if (it.header) return;
+    const r2 = it.unlock ? buyUnlock(g.save, it.unlock.id) : buyUpgrade(g.save, it.up.id);
+    this.msg = r2.msg;
+    if (r2.ok) { audio.play('coin'); writeSave(g.save); fx.flash('#ffffff', 0.2); } else audio.play('error');
+    this.build(g);
+  },
+  draw(g, r) {
+    header(r, 'The club');
+    slab(r, W - 84, 0, 84, 24, INK, { l: 7 });
+    r.text('Fame', W - 80, 9, { c: D.dim, size: 7 });
+    r.text(g.save.fame, W - 8, 4, { c: WHITE, align: 'right', size: 16, bold: true });
+    this.list.draw(r);
+    const it = this.list.cur, o = it?.unlock ?? it?.up;
+    r.rect(256, 38, 212, 128, WHITE);
+    r.rect(256, 38, 212, 3, accent());
+    if (o) {
+      const lvl = it.up ? upgradeLevel(g.save, o.id) : 0, cost = it.up ? o.costs[lvl] : o.cost;
+      const done = it.up ? lvl >= o.max : g.save.unlocks.includes(o.id);
+      r.text(named(o.name), 266, 48, { size: 16, bold: true, max: 192 });
+      wrapped(r, o.desc, 266, 72, 46, C.text);
+      if (it.up) for (let i = 0; i < o.max; i++) r.rect(266 + i * 18, 116, 15, 5, i < lvl ? accent() : LINE);
+      r.text(done ? (it.up ? 'Fully upgraded' : 'Already yours') : `${cost}`, 266, 130, { size: done ? 12 : 24, bold: true, c: done ? C.green : cost > g.save.fame ? C.red : INK });
+      if (!done) r.text(cost > g.save.fame ? `${cost - g.save.fame} Fame short` : 'Fame. X to buy', 304, 142, { c: C.dim });
+    }
+    if (this.msg) r.text(sent(this.msg), 256, 176, { bold: true, size: 9, max: 212 });
+    r.text('Every run pays Fame', 256, 194, { bold: true });
+    wrapped(r, '5 a win, 15 a boss, 1 for every 2 goals, 60 for winning the cup. Each level above the first adds 15%.', 256, 205, 48, C.dim);
+    hints(r, '{ok}: buy    {back}: back');
+  },
+};
+
+// ---- end of run ------------------------------------------------------------------------------
+
+export const end = {
+  enter(g) {
+    this.won = g.run.phase === 'won';
+    this.fame = settleRun(g.save, g.run);
+    this.score = recordScore(g.save, g.run, dateKey(new Date()));
+    writeSave(g.save);
+    writeRun(null); // paid out: nothing left to continue
+    this.t = 0;
+    audio.play(this.won ? 'win' : 'lose');
+    if (this.won) { fx.confetti(W / 2, 40); fx.confetti(100, 60); fx.confetti(380, 60); }
+  },
+  update(g, dt) {
+    this.t += dt;
+    if (this.won && Math.random() < dt * 1.5) fx.confetti(40 + Math.random() * 400, 30);
+  },
+  event(g, ev) {
+    if (ev.type === 'click' || (ev.type === 'key' && ev.action === 'ok')) g.go('title');
+  },
+  draw(g, r) {
+    // tomorrow's front page
+    const run = g.run, won = this.won, stage = STAGES[Math.min(run.stageIdx, STAGES.length - 1)], a = accent();
+    r.rect(0, 0, W, H, PAPER);
+    r.text('The Matchday Post', 12, 6, { size: 10, bold: true });
+    r.text(`${run.daily ? `Daily ${run.daily}, try ${this.score.attempt}` : `Seed ${run.seed}`}`, W - 40, 7, { c: C.dim, align: 'right' });
+    levelBadge(r, run.level, W - 36, 6);
+    r.rect(12, 20, 456, 1.5, INK);
+    r.text(won ? 'Champions!' : `Out in ${named(stage.name)}`, 11, 22, { size: 40, bold: true, max: 456 });
+    r.text(won ? 'Every boss beaten. The Crown Cup is yours.' : `The run ends in stage ${run.stageIdx + 1} of 5.`, 12, 67, { c: C.dim, size: 10 });
+    // the photo
+    const { ctx } = r;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(12, 84, 212, 128); ctx.clip();
+    r.rect(12, 84, 212, 128, won ? a : INK);
+    slab(r, 150, 84, 120, 128, won ? INK : '#26302b', { l: 60 });
+    const team = startersOf(run), gap = 168 / (team.length - 1);
+    team.forEach((p, i) => {
+      ctx.save();
+      ctx.translate(34 + i * gap, 174 + (i % 2) * 5 - (won ? Math.abs(Math.sin(this.t * 5 + i)) * 10 : 0));
+      ctx.scale(5, 5);
+      sprite(r, 0, 0, p.pos === 'GK' ? keeperKit() : homeKit(), { pose: won ? 'cheer' : 'stand', look: lookOf(p), noShadow: true });
+      ctx.restore();
+    });
+    ctx.restore();
+    [[run.matchesWon, 'wins'], [`${run.bossesWon}/5`, 'bosses'], [run.goals, 'goals']].forEach(([v, k], i) => {
+      const x = 12 + i * 72, w = r.text(v, x, 215, { size: 22, bold: true, measure: true });
+      r.text(k, x + w + 4, 226, { c: C.dim });
+    });
+    // the numbers
+    r.text(this.score.score, 240, 82, { size: 36, bold: true });
+    r.text(this.score.rank ? `points, number ${this.score.rank} on ${run.daily ? "today's" : 'your'} board` : 'points, outside the top 10', 240, 121, { c: C.dim });
+    const f = this.fame;
+    const rows = [['Wins', f.matches], ['Bosses', f.bosses], ['Goals', f.goals], ['Cup won', f.clear], [`Level ${run.level}`, f.level]].filter(([, v]) => v);
+    r.rect(240, 138, 106, 1, INK);
+    rows.forEach(([k, v], i) => { r.text(k, 240, 142 + i * 10.5, { c: C.dim }); r.text(`+${v}`, 346, 142 + i * 10.5, { align: 'right' }); });
+    r.rect(240, 197, 106, 1, INK);
+    r.text('Fame', 240, 203, { bold: true, size: 9 });
+    r.text(`+${f.total}`, 346, 197, { size: 18, bold: true, align: 'right' });
+    r.text(`${g.save.fame} to spend in the club`, 240, 219, { c: C.green, size: 8 });
+    if (this.fame.newLevel) {
+      const l = levelOf(this.fame.newLevel), col = accentOf(l.kit);
+      r.rect(362, 84, 106, 146, col);
+      r.text(`Level ${l.id}`, 370, 90, { c: onColor(col), size: 18, bold: true });
+      r.text(`${sent(l.name)} is open`, 370, 112, { c: onColor(col), max: 92 });
+      bigKit(r, 415, 194, l.kit, this.t, { run: true });
+    } else {
+      r.text('What you carried', 362, 86, { c: C.dim, size: 7.5 });
+      ownedTiles(r, run, 362, 98, { size: 18, perRow: 5, max: 25 });
+    }
+    r.text('{ok}: back to the title', 12, 252, { bold: true, size: 9 });
+  },
+};

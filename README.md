@@ -1,0 +1,78 @@
+# Rogue Strikers
+
+A turn-based football roguelike that runs in the browser, inspired by the feel of Captain Tsubasa 2 (NES). Run with the ball in real time, resolve every face-off with a command, spend **Guts** on special shots, and build a team on a branching map. Lose one match and the run is over.
+
+Plain HTML, JavaScript and Canvas: no build step, no dependencies. All names and art are original.
+
+## Play
+
+```bash
+./serve.sh
+```
+
+Then open <http://localhost:8000>. Another port: `./serve.sh 9000`. ES modules do not load from `file://`, so the folder has to be served; the script needs Python 3.
+
+New here? Pick **Tutorial** on the title screen. If you still see an old version after an update, reload with Ctrl+Shift+R.
+
+## Controls
+
+Every letter below can be changed in **Settings**. Arrows, `Enter`, `Space` and `Esc` always work.
+
+| Key | Menus | Match |
+|---|---|---|
+| Arrows | move | run, or move the pass cursor |
+| `W` `A` `S` `D` | move | run, or move the pass cursor |
+| `V` | - | open the action menu while you have the ball; again to close it and play on |
+| `X` | confirm | confirm, skip an animation; switch defender while defending |
+| `Enter` / `Space` | confirm | confirm, skip an animation |
+| `Z` / `Esc` / right-click | back (squad on the map) | back |
+| `Q` / `E` | change formation (Squad screen) | inspect players, or snap the pass cursor to a teammate |
+| `F` (hold) | - | show every stat of the two players in the panel |
+| `C` | - | use the coach while running |
+| `P` | pause: settings, save and quit | the same |
+| `M` | mute | mute |
+| Mouse | hover and click; in Squad, drag cards to swap and click one for info / tendency | click the pitch to run there; hover a player for his stats, also while aiming a pass |
+| Digits, on the title screen | type a seed (`Backspace` deletes) | - |
+
+## Features
+
+- **5 stages**, each a branching map of matches, elites, Skill Coaches, training, events, wagers and black markets, ending in a boss with its own gimmick; opponents grow from 5 to 8 players
+- **Matches** with real positions, aimed passes and honest odds: the percentages shown come from the same code that decides the result
+- **Opponents that learn**: repeat yourself and they read you; at half time both teams choose a plan
+- **Tactics board**: 18 formations for 5 to 8 players, bought in the shop and with editions of their own, up to 4 bench seats, drag and drop lineup, 5 tendencies per player, also at half time
+- **Nine stats** per outfield player and five per goalkeeper, where Speed, Power and Technique multiply the others
+- **Battles in the box**: high and low balls, skills and specialists for each, and a keeper who comes out or waits
+- **Builds**: 64 players of 4 rarities and 17 nations in 4 editions, 52 skills (21 of them signatures of one player), 4 skill slots per player, a shop that is always open, 26 relics, 5 synergy tags, 19 perks, 4 coaches, 6 curses
+- **8 difficulty levels** that add up, each with its own kit
+- **Saved after every step**: close the game, even in the middle of a match, and choose Continue later
+- **Collection** of the 158 players, relics, perks, skills, coaches and curses you have found
+- **Settings**: match speed, volume of music and effects, key bindings
+- **Matchday look**: the whole interface takes the colour of the kit you play in
+- **Daily run** and a local leaderboard
+- **The Club**: earn Fame in every run and spend it on unlocks and upgrades
+
+## Documentation
+
+| Document | For |
+|---|---|
+| [docs/GAMEPLAY.md](docs/GAMEPLAY.md) | Players: every rule of the run and the match |
+| [docs/CONTENT.md](docs/CONTENT.md) | Tables of players, skills, relics, tactics and more (generated from the data) |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Developers: architecture, adding content, testing, balance |
+| [AGENTS.md](AGENTS.md) | Compact context for AI assistants |
+
+## Development
+
+```bash
+node --test tests/
+```
+
+Needs Node 18 or newer. More tools are described in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#tools).
+
+## Known limits
+
+- Saves and scores live in the browser's localStorage, so they do not move between browsers.
+- No touch or gamepad controls.
+
+## Font
+
+Barlow Condensed (SIL Open Font License, see `assets/fonts/OFL.txt`), stored in the project, so the game works offline.

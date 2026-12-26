@@ -1,0 +1,251 @@
+# Development guide
+
+## Principles
+
+- **The engine knows nothing about the screen.** `src/engine` and `src/data` have no DOM, audio or `localStorage`. The UI calls the engine, never the other way round.
+- **Runs are reproducible.** Engine randomness goes through `src/rng.js` (`makeRng(seed)`, `hashSeed(...parts)`). Never use `Math.random` or the current date there; callers pass dates in. UI effects may use `Math.random`.
+- **Odds are honest.** Previews run the same `evaluate()` as the real exchange. Put a new rule inside `evaluate` (or the helpers it calls) and the percentages stay right.
+- **No build step, no dependencies.** Plain ES modules, tests on Node's built-in runner.
+
+## Layout
+
+```
+index.html, style.css, serve.sh
+assets/fonts/            Barlow Condensed (WOFF2) and its licence
+docs/                    GAMEPLAY, CONTENT (generated), DEVELOPMENT
+src/
+  main.js                game loop, `g` object, music per screen
+  rng.js  save.js  audio.js
+  data/                  plain content tables
+  engine/
+    field.js             positions, real-time movement, pressing, contact
+    match.js             exchange rules, half time, penalties
+    preview.js           win-chance estimates
+    tactics.js           lineup rules, formation, ratings
+    talks.js             half-time plans of both teams
+    formations.js        owned formations, bench seats, squad size, what the shop offers
+    run.js               run state machine, opponents, rewards
+    map.js shop.js lab.js market.js wager.js events.js daily.js meta.js
+    snapshot.js          run + match <-> plain data (saving)
+    collection.js        what the player has found
+    synergy.js effects.js   bonuses -> one lookup object
+    ai.js                auto-pilot for tests and simulations
+  ui/
+    theme.js             colours, accent, slanted shapes
+    keys.js              key bindings, `{ok}` tokens in texts
+    renderer.js input.js widgets.js fx.js     basics
+    common.js icons.js icon_art.js look.js synergy_ui.js  shared drawing
+    pitch.js match_anim.js shot_anim.js shot_timeline.js                    match visuals
+    anime.js rig.js parts.js body.js          the players: drawing kit; skeleton + clips (key poses); parts (builds, hair, eyes...); a body hung on the skeleton
+    figure.js                                 full-body players on the pitch: which frames of which clip make a pose
+    cutscene.js cutscene_timeline.js manga.js manga_people.js               faces and avatars; cutscenes: referee, cards, corners, end of a half
+                                                                            (heads and shirts come from body.js)
+    hype_timeline.js hype_fx.js               drama of shots, skills and big saves: when the world stops, and what is seen then
+    celebration.js celebration_timeline.js                                  cutscene after your goals
+    restart.js                                                              dead ball: which stops wait for the player (kick-off, goal kick), timing of the keeper's kick
+    tips.js                                                                 hover help: text of every icon, where it is on the screen
+    screens.js           screen registry, phase -> screen, music
+    screens_menu.js      title, help, starter, club, end
+    screens_run.js       map, intro, shop, training, event, reward
+    screens_squad.js     tactics board
+    screens_extra.js     wager, black market, leaderboard
+    screens_system.js    settings, pause overlay, collection
+    screens_match.js tutorial.js
+tests/  tools/
+```
+
+## How it fits together
+
+### Run
+
+`run` is a plain object with a `phase`. Engine functions change the phase, then the UI calls `g.route()`, which opens the matching screen from `PHASE_SCREEN`.
+
+```
+starter -> map -> intro | wager -> intro | lab | market | rest | event
+intro -> (match) -> map | reward (elite) | perk (boss) | over | won
+perk -> shop (of the next stage) -> its map
+```
+
+The shop is not a node. `run.shop` is stocked by `startStage` and stays until `reroll`; `run.stock` counts the shelves of a stage (part of the seed) and `run.rerolls` the price, which `pickNode` resets once per floor (`run.pricedFloor`). The UI opens it with `g.go('shop', { back: 'map' | 'intro' })` without changing the phase; only after a boss is `shop` a phase, so that it opens by itself. Call `refreshShelf(run)` before showing it: it takes off what the player got elsewhere and updates the prices.
+
+### Match
+
+1. `startMatch(run)` builds both teams with `makeTeam` and calls `createMatch`.
+2. The UI sets `m.live = true` and calls `stepField(m, dt, input, rng)` every frame. It moves everyone and returns events: `contact`, `slip`, `think` (the AI wants to act) and `clock` (idle time costs a turn).
+3. A face-off starts with `beginBattle`. The player's choice goes to `step(m, choice, rng)`.
+4. `step` calls `evaluate(ctx, rng)`, which is pure, then applies the outcome and returns `res`. `match_anim.js` animates `res` (shots: `shot_timeline.js` works out the timing, `shot_anim.js` draws it).
+5. `finishMatch(run, m)` pays rewards and sets the next phase.
+
+Tests and simulations leave `m.live` false. Players then jump to their formation spots after each exchange.
+
+Coordinates: x 0-100 (home attacks towards 100), y 0-32. `attackP(side, x)` converts x to attack progress. A zone is 25 units.
+
+### Stats
+
+`src/data/stats.js` owns the keys: outfield `dri sho pas tac blk int spd pow tec`, keepers `cat pun spd pow tec` (`statKeys(p)`). Duels never read a number directly but through `eff(p, key)` = stat x coefficient (`COEF`: 10 is neutral, 2.5% per point). `boxF(p, height)` adds the `box` trait of a player. The mod keys did not grow: `def` covers Tackle, Block and Intercept, `gk` covers Catch and Punch.
+
+### Balls in the box
+
+After a pass or 1-2 into the box `m.recv = { height, marker, serve }` waits for one more `step` in the same turn (`serve` = bonus of the pass skill). `wallHeight` decides how a 1-2 comes back, a skill's `height` overrides everything. `recvSkills` lists the `high` / `low` skills that fit. The defence answers with a counter for the marker and `gk: 'rush' | 'stay'` for the keeper; `evalRush` resolves a keeper who comes out **before** anything else (`res.rush`, outcome `gk_clear`), with the numbers in `RUSH`. `far` is what makes it a choice: around 10 units coming out stops being better than waiting against a volley, much closer against a header. `rushOdds` is how the AI decides, and the previews use the same function.
+
+### Tactics and movement
+
+`run.formation` and `p.tendency` go into `makeTeam`. In a match, `pos` is the natural position, `role` the slot, `base` the natural stats and `stats` the stats after the fit penalty.
+
+| Function in `field.js` | Decides |
+|---|---|
+| `formationSpot` | slot + shift with the ball (role) + tendency |
+| `roleSpot` | live refinement: space for FW, support and lanes for MF, marking for DF |
+| `pressCost` | who leaves their spot to chase: distance × role × tendency |
+
+The numbers are in `ROLES` and `TENDENCIES` in `src/data/tactics.js`. `aiAttack` in `match.js` weights opponent commands by role and tendency.
+
+### Team size
+
+The formation decides it: `sizeOf(id)` is 5 to 8, so never assume five players; use `T.field.length` in a match and `starterCount(run)` / `startersOf(run)` outside. `run.formations` is `{ id: edition }`, `run.seats` the bench seats bought. `oppSize` in `data/tactics.js` is the size of opponents by stage and round.
+
+`MEN` in `match.js` keeps sizes comparable: each extra man (sendings-off included) gives his team +4% power, and with more than 8 outfield players in total each defender covers a little less (`crowd`), or goals would dry up.
+
+### Habits and team talks
+
+`T.habit = { near, far }` holds the counters to the player's last commands. `guessOdds(m)` turns it into the split of the opponent's guesses, used by `aiDefense` and the previews alike, and `expects(m)` names the counter they lean towards. A talk sits in `T.talk` (`undefined` = not chosen yet, `null` = none) and joins the mods through `withTalk` (`engine/talks.js`). It only lasts for the match, so `runMods` does not know it: use `withTalk` whenever you rebuild the mods of a match team.
+
+### Modifiers
+
+Relics, perks, curses and synergy tiers have `mods: { key: { mul | add | flag } }`. `runMods(run)` merges them with `buildMods`, and the engine reads `mods.mul('shoot')`, `mods.add('gutsRegen')` or `mods.flag('longRange')`. The keys are listed at the top of `src/data/relics.js`.
+
+### Screens
+
+A screen is `{ enter(g, data), event(g, ev), update(g, dt), draw(g, r, dt) }`, registered in `src/ui/screens.js`. Useful parts of `g`: `run`, `m` (match), `save`, `input`, `go(name, data)`, `route()`, `toast(text)`.
+
+Events: `key` (with `action`: `up down left right ok cancel`), `char` (`v q e c m p`: the action of a bound key, never the real key), `move`, `down`, `up`, `click`.
+
+Never write a key name in a text: use `{ok} {back} {menu} {prev} {next} {stats} {coach} {pause} {mute}`, which the renderer replaces with the player's key. `g.overlay` (the pause menu) gets all events and stops `update`.
+
+Drawing uses 480×270 logical units, while the canvas matches the real screen pixels. Some rules follow:
+
+- `r.text` keeps about 0.6 × `size` of width per character and squeezes longer strings. Do not line up columns with spaces; use `align: 'right'`.
+- Players are vector drawings, not pixel art: `sprite` (whole body), `face` and `portrait` (avatar). They are painted once per size and kept (`stamp`), so an animation is a list of frames in `POSES` (`figure.js`: clip, moment, seconds), never a shape that changes every frame. All players share one skeleton (`rig.js`); a player is only a build and a list of part names (`look.js`), so a new clip works for everybody and a new hair style is one entry in `STYLES` (`parts.js`).
+- Icons are vector drawings too: one function per id in `ART` (`icon_art.js`), in a 48×48 box. Keep the shape simple, it is also shown at 10 units. `tests/icons.test.js` fails when new content has no icon.
+- Draw small flat blocks with `r.rect`, which snaps to whole pixels. A direct `ctx.fillRect` can leave seams.
+
+### Look: "Matchday"
+
+Sports broadcast graphics: paper, ink, grass and one accent, the colour of the current level's kit (`accent()` in `theme.js`; `accent` in a kit overrides its main colour).
+
+- No frames. Separate things with flat blocks (`r.rect`, `r.panel`) and diagonal cuts (`slab`).
+- `C` holds text colours for paper, `D` for ink and the pitch. Content colours (rarity, tags, skills) are bright: use `inkOf(color)` for text on paper, or put them on an ink tile (`iconTile`). Text on an unknown colour: `onColor(color)`.
+- The number is the hero: large and bold, with a small quiet label. `statGrid` draws stats this way.
+- Sentence case. Engine messages are upper case; `sent()` and `title()` convert them.
+- A player in the kit colour disappears on an accent block, so darken the area behind him first.
+- Vertical choices use `List`, side by side choices use `Cards` (same `handle`). `button`, `header`, `hints` and `coinsBar` are in `common.js`.
+- Opponents are always `OPP` blue. Changing screens plays the diagonal wipe in `fx.js`.
+
+### Saves
+
+The run in progress has its own key, `rogue-strikers-run-v1`. `g.autosave()` runs after every input and after every exchange, on the screens in `IN_RUN`; `snapshotRun(run, m)` and `restoreRun(data)` do the conversion. Keep `run` and `m` plain data: a function, Set or shared reference needs handling in `snapshot.js`. When an old saved run can no longer be played, raise `SNAPSHOT_VERSION`; it is then ignored, unless `snapshot.js` converts it (`upgradeV2` does that for runs saved when shops were still on the map). A choice that pays out before the screen closes must be stored in the run (see `eventDone`), or a reload would offer it again.
+
+The profile is in `rogue-strikers-v1`. `loadSave` merges old saves over defaults, so a new field only needs a default in `empty()`.
+
+## Adding content
+
+Most content is one entry in `src/data`. Afterwards run the tests and `node tools/gen_content_doc.js`.
+
+| To add | Do this |
+|---|---|
+| Relic, perk, curse | Add an entry with `mods`. A new key must also be read in the engine. Add an icon with the same id in `src/ui/icon_art.js`. |
+| Nationality / rarity perk | In `perks.js`: `matches(p, five)` + `boost` (flat stats per player), or `count(five)` + `unit` + `teamMods(n)`. `scout: region` reserves a shop slot. Logic in `engine/squad_perks.js`. Ids must be unique across skills, relics, perks, curses, coaches and tags: they share the icon table. |
+| Player | Add to `players.js` (nine stats in three groups, keepers five in two; optional `box: { high, low }`) with 1 tag (common) or 2 (others), and a roughness in `discipline.js`. Common and rare: give a `style` only, `engine/roster.js` rolls name and nation per run. Epic and legendary: add a fixed name and nation. Each of them also needs its own `signature: true` skill, first in his list. A look in `look.js` is optional: `MADE` for a hand-made one, `FRAME` to choose only the build; without either it is mixed from the name. |
+| Nation | Add to `nations.js` with a flag and name pools. A new flag `mark` needs code in `ui/flags.js`. |
+| Skill | Add to `skills.js` with a `type` (a `high` / `low` skill also needs `cmds`), `cost`, `mult` and `anim`, plus an icon. Attacking skills each need their own `anim`: a shot needs `bend` / `SPEED` in `shot_timeline.js` and a `TRAIL` in `shot_anim.js`; a dribble or pass needs a branch in `match_anim.js`. Trails and shapes are in `skill_fx.js`. |
+| Skill rules | `SKILL_SLOTS` (4) and `PLUS` in `skills.js`. A player's skill is `skillOf(p, id)`, never `SKILLS[id]`, wherever its power or name counts: `p.plus` lists what the Skill Coach raised. `skillLocked` = signature or from the edition. Automatic skills go through `autoSkill` (strongest affordable). `hold: true` = a save without a rebound. |
+| Team talk (half-time plan) | Add to `src/data/talks.js`: `mods`, one `good` and one `bad` line, a short `tag`. `when: 'behind'` limits it to losing teams. |
+| Formation | Add to `FORMATIONS`: 5 to 8 slots from back to front, id `DF-MF-FW`. For opponents, also add it to `STYLES` (by size) and `POWER`; measure `POWER` with `tools/formation_check.js`. |
+| Tendency | Add to `TENDENCIES` and a 7×7 `GLYPH` in `screens_squad.js`. The board has room for 5. |
+| Event | Add to `events.js`. |
+| Stage | Add to `stages.js`. A new boss gimmick needs a rule in `match.js` and tactics in `BOSS_TACTICS`. |
+| Map node | Weights and label in `map.js`, phase in `pickNode`, a screen, `PHASE_SCREEN`, `KIND_COLOR`, `KIND_DESC`, a `node_<kind>` icon, and handling in `ai.js`. |
+
+To lock content behind The Club, list its id in the `grants` of an entry in `UNLOCKS` (`src/data/meta.js`).
+
+### Difficulty levels
+
+`src/data/levels.js`: add an entry to `LEVELS` with one new rule and a kit whose main colour differs from the others, from the blue opponents and from the grass. `levelRules` merges the rules, so a new rule key only needs a reader in the engine. The cards of the level screen share the width, but the rule list below them is full at 8 lines; more levels need a new layout there. A kit close to the goalkeeper's yellow needs its own `keeper` colour (`keeperKit()` in `kits.js`).
+
+Run `node tools/sim.js 8000 <level>` for the new level and the one below. The auto-pilot should clear it less often: more elites alone made the game *easier*, because they pay relics.
+
+## Tests
+
+```bash
+node --test tests/
+```
+
+| File | Covers |
+|---|---|
+| `match.test.js` | exchange rules |
+| `field.test.js` | movement, contact, passes and who can cut them, AI that never stands waiting, preview accuracy |
+| `celebration.test.js` | timing of the goal celebration |
+| `restart.test.js` | which stops wait for the player, and what starts play again |
+| `cutscene.test.js` | which cutscenes follow an exchange, and their timing |
+| `duel_anim.test.js` | timing of pass and dribble animations, one look per attacking skill, early difficulty |
+| `stats.test.js` | nine / five stats, coefficients, high / low skills and players, crosses, the free 1-2, the keeper's choice |
+| `reception.test.js` | high and low balls in the box, marking, the shared turn |
+| `discipline.test.js` | fouls, cards, sending-off, stun, set pieces |
+| `tactics.test.js` | formations, fit, lineup rules, roles and tendencies |
+| `depth.test.js` | habits, team talks, matches stopped early |
+| `formations.test.js` | 5 to 8 players, formation editions, bench seats, growing opponents |
+| `run.test.js` | run flow, buying and selling, lineup |
+| `shop.test.js` | the shop that is always open, reroll price, Skill Coach, skill slots, raised skills in a match, runs saved before it |
+| `squad_perks.test.js` | nationality and rarity perks, unique ids |
+| `roster.test.js` | rarity odds, nations and names, signature skills |
+| `features.test.js` | editions, map, Club, events, old saves |
+| `levels.test.js` | difficulty rules, elite rules, unlocking, rewards |
+| `save.test.js` | saved runs and matches play on identically, collection, key bindings |
+| `roguelike.test.js` | synergies, rule relics, wagers, market, curses, daily, scores |
+
+There are no automated UI tests (the timing files aside); check screens in the browser. `window.__game` is the `g` object, so `__game.go('squad')` or `__game.run.coins = 500` works in the console. Clear a test profile with `localStorage.removeItem('rogue-strikers-v1')`.
+
+## Tools
+
+| Command | Shows |
+|---|---|
+| `node tools/sim.js 500 3` | full runs by the auto-pilot (runs, difficulty level): clears, where runs end, win rate per match type |
+| `node tools/live_sim.js 200 1-2-1 counter 0` | matches through the real-time field (matches, formation, tendency, stage from 0): results, average depth and regains per slot |
+| `node tools/content_check.js 600 [wagers\|relics\|curses\|perks]` | wager hit rates, win-rate effect of each relic, curse and perk |
+| `node tools/formation_check.js 2-3-1 [matches] [home formation] [power]` | equal teams against an opponent formation, headless and in real time |
+| `node tools/gen_content_doc.js` | rewrites `docs/CONTENT.md` |
+
+## Balance
+
+The auto-pilot is a simple player that repeats itself and does not lead runners, so use its numbers to compare versions, not to predict people. Reference, 1500 runs per level on 2026-12-26: 2.2 / 0.7 / 0.1 / 0.4 / 0.1 / 0 / 0 / 0% full clears at levels 1-8, 3.8 / 3.5 / 3.1 / 2.9 / 2.8 / 2.5 / 2.2 / 2.1 matches per run, 61% of runs end in stage 1 at level 1. Clears are too rare to compare from level 2 up, so use the matches per run. Before the nine stats, a player who picked the best odds each time (always `estimateAttack`, not in the repo) cleared level 1 in about 18% of 180 runs; that has not been measured again.
+
+| To change | Where |
+|---|---|
+| Overall difficulty | `OPP_BASE`, `OPP_STEP` (per stage), `OPP_KEEPER` (keepers from stage 2) in `run.js` |
+| How fast opponents learn habits | `HABIT` in `match.js` |
+| When a match is stopped | `MERCY` in `match.js` |
+| Difficulty of the first two stages | `EARLY` in `run.js` (very sensitive: +0.25 costs the auto-pilot about 10 points of win rate in stage 1) |
+| Pace of the running game, without touching the balance | `PACE` in `screens_match.js` |
+| Length of the slow motion | `buildSegs` in `shot_timeline.js`, `passTimeline` / `CHARGE` in `duel_timeline.js` |
+| Fouls and cards | `src/data/discipline.js` |
+| What a point of Speed / Power / Technique is worth | `COEF` in `src/data/stats.js` |
+| Keeper coming out | `RUSH`, `rushOdds` in `match.js` |
+| Corners | `CORNER` in `match.js` |
+| Passes: who can cut them out, height of a lob | `FLIGHT` in `match.js` (used by `passCutters` for the match, the previews, the AI and the autopilot) |
+| How eagerly the AI passes and shoots | weights in `aiAttack` (`match.js`); how soon: `aiT` / `SHOOT_P` in `field.js` |
+| How fast opponents grow | `OPP_SIZE` in `tactics.js` (data), and the step per stage in `opponentLevel` |
+| Value of an extra man | `MEN` in `match.js` |
+| Prices of formations and bench seats | `FORMATION_PRICE` in `tactics.js` (data), `formations.js` |
+| Strength of an opponent formation | `POWER` in `tactics.js` (data) |
+| Opponent movement and pressing | `ROLES`, `TENDENCIES`, `pressCost` |
+| How often face-offs happen | `contactChance` in `field.js` |
+| Guts costs | `BASE_COST` in `match.js`, `cost` in `skills.js`; the level 6 multiplier is `actionCost` in `levels.js` |
+
+Wager odds are set near break-even for the auto-pilot.
+
+## Known gaps
+
+- Boots per nation / rarity are planned, not built.
+- The music and sound effects have only been checked for errors, never judged by ear.
+- Movement and AI are tuned by simulation, with little human playtesting.
+- Ideas: difficulty levels, shot aiming, shorter matches, touch and gamepad controls.

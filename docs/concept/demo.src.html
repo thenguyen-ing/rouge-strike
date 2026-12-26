@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rogue Strikers: 10 cầu thủ, một bộ xương</title>
+<style>
+body{margin:0;background:#f4f1e8;color:#1b1526;font:16px/1.4 system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:12px 20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:10px 0}
+button{font:inherit;padding:7px 13px;border:0;border-radius:4px;background:#e2dcca;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#1b1526;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #3563b8;outline-offset:2px}
+canvas{width:100%;display:block}[hidden]{display:none!important}label{display:flex;gap:7px;align-items:center}#speed{width:120px}#time{flex:1;min-width:160px}
+</style></head><body><main>
+<div class="bar" id="views"></div>
+<div class="bar" id="clips"></div>
+<canvas id="c"></canvas>
+<div class="bar"><button id="play">Dừng</button><input id="time" type="range" min="0" max="1000" value="0" aria-label="Thời điểm trong động tác">
+<label>Tốc độ <input id="speed" type="range" min="10" max="150" value="100"><span id="sp">100%</span></label></div>
+<div class="bar" id="who"></div>
+<div class="bar"><span id="kits" class="bar" style="margin:0"></span><span id="moods" class="bar" style="margin:0"></span><label><input id="bones" type="checkbox"> Hiện xương</label>
+<label><input id="fx" type="checkbox" checked> Hiệu ứng và camera</label><label><input id="flash" type="checkbox" checked> Chớp hình lúc chạm</label></div>
+</main><script type="module">
+/*CODE*/
+const $=(i)=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),W=1240,Q=new URLSearchParams(location.search);
+let id=Q.get('clip')??'idle',who=CAST.find(b=>b.id===Q.get('who'))??CAST[0],view=Q.get('view')??'team',wear=Q.get('kit')??'red',mood=Q.get('mood')??'',s=+(Q.get('s')??0),playing=!Q.has('s'),run=s,last=performance.now(),spots=[];
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)$('flash').checked=false;
+$('bones').checked=Q.has('bones');
+const again=()=>{s=0;run=0;if(!playing)$('play').click()};
+const row=(box,list,get,set)=>{for(const [k,t] of list){const b=document.createElement('button');b.textContent=t;b.sel=()=>get()===k;b.onclick=()=>{set(k);mark()};$(box).append(b)}};
+const mark=()=>{document.querySelectorAll('button').forEach(b=>b.sel&&b.setAttribute('aria-pressed',b.sel()));$('clips').hidden=view==='faces';$('moods').hidden=view!=='faces'};
+row('views',[['team','Cả đội'],['one','Từng người'],['faces','Chân dung']],()=>view,v=>{view=v;again()});
+for(const [k,c] of Object.entries(CLIPS)){if(!PLAY[k])continue;if(k==='gk_ready')$('clips').append(Object.assign(document.createElement('b'),{textContent:'Thủ môn'}));row('clips',[[k,c.name]],()=>id,v=>{id=v;again()})}
+row('who',CAST.map(b=>[b,b.name]),()=>view==='one'?who:0,v=>{who=v;view='one';again()});
+$('kits').append('Áo');row('kits',Object.entries(KITS).map(([k,v])=>[k,v.name]),()=>wear,v=>wear=v);
+$('moods').append('Nét mặt');row('moods',[['','Thường'],['shout','Hét'],['joy','Vui'],['pain','Đau']],()=>mood,v=>mood=v);
+mark();
+cv.onclick=e=>{const r=cv.getBoundingClientRect(),X=(e.clientX-r.left)/r.width*W,Y=(e.clientY-r.top)/r.height*high();if(view==='one')return;const p=spots.find(q=>Math.abs(q.x-X)<q.w/2&&Y<q.y+36&&Y>q.y-q.h+36);if(p){who=p.B;view='one';again();mark()}};
+const high=()=>view==='one'?680:view==='team'?860:740;
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Dừng':'Chạy tiếp'};
+$('time').oninput=()=>{if(playing)$('play').click();s=run=$('time').value/1000*lengthOf(id)};
+$('speed').oninput=()=>$('sp').textContent=$('speed').value+'%';
+function draw(){const H=high(),d=Math.min(2,(devicePixelRatio||1)*Math.max(1,cv.clientWidth/W));if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+  cv.style.cursor=view==='one'?'default':'pointer';x.setTransform(d,0,0,d,0,0);const loop=CLIPS[id].loop,t=loop?run:Math.min(s,lengthOf(id)),bones=$('bones').checked;
+  if(view==='team')spots=lineup(x,W,H,id,CAST,t,{kit:wear,bones});else if(view==='faces')spots=faces(x,W,H,CAST,run,{kit:wear,mood:mood||undefined});
+  else stage(x,W,H,id,who,t,{fx:$('fx').checked,calm:!$('flash').checked,bones,scroll:run,kit:wear})}
+function tick(now){const dt=Math.min(.05,(now-last)/1000)*$('speed').value/100;last=now;
+  if(playing){s+=dt;run+=dt;const l=lengthOf(id);if(CLIPS[id].loop)s%=l;else if(s>l+.45)s=0;$('time').value=Math.min(1,s/l)*1000}
+  draw();requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+</script></body></html>

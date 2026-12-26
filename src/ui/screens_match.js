@@ -1,0 +1,1409 @@
+// The match screen. Captain-Tsubasa style: you run the ball carrier around the pitch in real time; touching a
+// defender (probability shown) starts a battle where you pick a command and see the odds before you commit.
+import { homeKit, keeperKit, levelBadge } from './kits.js';
+import { shortName } from '../data/nations.js';
+import { Cards } from './widgets.js';
+import { keyText } from './keys.js';
+import { W, H } from './renderer.js';
+import { statCard, statGrid, boxTag, fmt, STAT_TINY } from './common.js';
+import { statKeys, passing } from '../data/stats.js';
+import { C, D, INK, PAPER, WHITE, LINE, FAINT, OPP, accent, onAccent, inkOf, sent, slab, ease as easeOut } from './theme.js';
+import { lookOf, flatOf } from './look.js';
+import { fx } from './fx.js';
+import { audio } from '../audio.js';
+import { SKILLS, skillOf } from '../data/skills.js';
+import { COACHES } from '../data/coaches.js';
+import { TALKS } from '../data/talks.js';
+import { offerTalks, giveTalk } from '../engine/talks.js';
+import { makeRng, hashSeed } from '../rng.js';
+import { WAGERS } from '../engine/wager.js';
+import { startMatch, finishMatch } from '../engine/run.js';
+import {
+  lobHeight, step, startSecondHalf, useCoach, canShoot, usableSkills, getTell, passTime, beginBattle, aiInitiate,
+  wallPartner, passTargets, passRange, gutsF, actionCost, BASE_COST, skillCost, INTENT_TEXT, idealFor, receptionCmds, inBox, setCmds, expects, MERCY,
+  cmdOfSkill, isLob, recvSkills, wallEnd, wallHeight,
+} from '../engine/match.js';
+import { isAble, offCount, aggOf } from '../engine/rules.js';
+import { stepField, nearestDefender, contactChance, dist, clampPitch, attackP, CONTACT_R, FW, FH } from '../engine/field.js';
+import { estimateAttack, estimateDefense, estimatePass, aiCounterWeights, countersOf, statsUsed, STAT_NAME } from '../engine/preview.js';
+import { PXL, PYT, PWP, PHP, SX, SY, px, py, ux, uy, inPitch, drawGrass, drawPlayer, drawBall } from './pitch.js';
+import { TENDENCIES } from '../data/tactics.js';
+import { createTutorial } from './tutorial.js';
+import { makeAnim, frame as animFrame, drawCutIn, LOB_PX } from './match_anim.js';
+import { withCamera, drawGoal, drawDim, drawSpeedLines, drawCloseUp } from './shot_anim.js';
+import { drawHypeBack, drawHypeFront } from './hype_fx.js';
+import { startScene, updateScene, drawScene, canSkip, refOf, REF_KIT } from './cutscene.js';
+import { sceneList } from './cutscene_timeline.js';
+import { restartOf, atKickoff, refSpot, isTrigger, kickOut, kickAt, KICK_WIND, READY_AFTER, BLOW } from './restart.js';
+import { iconTile } from './icons.js';
+import { tip, skillTip } from './tips.js';
+import { lowerThird } from './manga.js';
+import { pushTrail, drawTrail, drawSkillFx } from './skill_fx.js';
+
+// Speed of the running game: field seconds per real second. Everything on the pitch (runs, AI decisions,
+// stun, the idle clock) slows down together, so it changes the pace but not the balance.
+export const PACE = 0.6;
+
+// the coach card says what it does: short effect on the card, the full line underneath
+const coachItem = (m) => ({ id: 'coach', text: 'COACH', right: COACHES[m.home.coach]?.short, disabled: !m.home.coach || m.home.coachUsed, why: 'NO COACH ABILITY LEFT' });
+const coachText = (id) => `${COACHES[id].name}: ${COACHES[id].desc.replace('Active: ', '')}`;
+
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp01 = (k) => Math.max(0, Math.min(1, k));
+const ease = (k) => k * k * (3 - 2 * k);
+const pct = (v) => `${Math.round(v * 100)}%`;
+// ring around an opponent who can get to the ball: thicker and stronger the likelier it is
+const threat = (r, pl, p) => {
+  const rad = 9 + p * 4;
+  for (let k = 0; k <= Math.min(4, p * 8); k++) r.circle(px(pl.x), py(pl.y) - 2, rad + k * 0.7, `rgba(255,80,60,${0.45 + p * 0.5})`, false);
+};
+const pctColor = (v) => (v >= 0.6 ? D.green : v >= 0.35 ? D.gold : D.red);
+const CMD_NAME = { dribble: 'DRIBBLE', pass: 'SHORT PASS', long: 'LONG PASS', wall: 'ONE-TWO', shoot: 'SHOOT', tackle: 'TACKLE', intercept: 'INTERCEPT', block: 'BLOCK',
+  header: 'HEADER', volley: 'VOLLEY', first: 'FIRST-TIME SHOT', dummy: 'DUMMY', trap: 'TRAP', air: 'AIR DUEL', press: 'CLOSE DOWN',
+  rush: 'COME OUT', stay: 'STAY ON HIS LINE',
+  pk_top: 'TOP CORNER', pk_mid: 'DOWN THE MIDDLE', pk_bot: 'BOTTOM CORNER', dive_top: 'DIVE TOP', dive_mid: 'STAY CENTRAL', dive_bot: 'DIVE BOTTOM' };
+// the defence's calls at a set piece
+const SET_NAME = {
+  freekick: { block: 'SET THE WALL', intercept: 'MARK RUNNERS' },
+  corner: { air: 'PACK THE BOX', intercept: 'WATCH SHORT' },
+};
+const nameOf = (m, cmd) => SET_NAME[m.set?.type]?.[cmd] ?? CMD_NAME[cmd];
+const SET_TITLE = { freekick: 'FREE KICK', corner: 'CORNER', penalty: 'PENALTY' };
+const SET_HELP = {
+  shoot: 'Strike it at goal from the dead ball.',
+  pass: 'Play it short along the ground.',
+  long: 'Swing it in. A ball into the box arrives HIGH: header or volley.',
+};
+const SHORT = { dribble: 'dribble', pass: 'pass', long: 'long pass', wall: '1-2', shoot: 'shot', header: 'header', volley: 'volley', first: 'first time', dummy: 'dummy', trap: 'trap', pk_top: 'top', pk_mid: 'middle', pk_bot: 'bottom' };
+const RECV_HELP = {
+  header: 'Attack it with the head. Quick and hard to block: Shot and some Block, both with Power.',
+  volley: 'Hit it out of the air. Very powerful, but easy to put wide.',
+  first: 'Shoot before he settles. The keeper has little time.',
+  dummy: 'Let it run through your legs and leave the marker behind.',
+  trap: 'Bring it down and keep the ball. Slow: a keeper who comes out gets there first.',
+  rush: 'Your keeper clears it first. Good for a close ball; if he is late, the goal is empty.',
+  stay: 'Your keeper waits for the shot. Your marker has to win the ball.',
+  air: 'Jump with him. Beats a HEADER.',
+  block: 'Get in the way. Beats a VOLLEY and a FIRST-TIME SHOT.',
+  press: 'Stick to him. Beats a TRAP and a DUMMY.',
+};
+
+const hlOf = (list) => Object.fromEntries(list.filter(([k]) => k !== 'skill'));
+
+// The lower third of the screen: name plate, one line of facts, then the cards.
+const PLATE_Y = 186, PLATE_H = 23, INFO_Y = 211, CARD_Y = 226;
+const DUEL_Y = PLATE_Y - 15; // top of the name plates in a face-off: one more line, for the stats of both players
+
+export const match = {
+  enter(g, data) {
+    if (data?.resume) { this.openHalf(g); return; } // back from the half-time tactics board
+    this.tut = data?.tutorial ? createTutorial(g) : null;
+    if (!data?.restored) g.m = this.tut ? this.tut.m : startMatch(g.run); // restored: a saved match goes on
+    g.m.live = true;
+    this.mode = 'field';
+    this.msg = '';
+    this.scoreT = 0;
+    this.t = 0;
+    this.poses = {};
+    this.lag = 0; // seconds the players stood still in a hold: their poses run on this.t - this.lag
+    this.an = null;
+    this.scene = null;
+    this.scenes = [];
+    this.res = null;
+    this.wait = null;
+    this.kick = null;
+    fx.cam = null;
+    this.over = null;
+    this.cutin = null;
+    this.contact = null;
+    this.free = false;
+    this.inspect = null;
+    this.mouse = { x: -1, y: -1 };
+    this.aim = null;
+    this.est = null;
+    this._g = g;
+    this.mk([]);
+    if (this.tut) { audio.play('whistle'); this.tut.setup(this); }
+    else if (data?.restored) this.carryOn(g, g.m.kick ? 'goalkick' : atKickoff(g.m) ? 'kickoff' : 'resume');
+    else this.openReady(g, 'kickoff');
+  },
+
+  mk(items) {
+    this.list = new Cards({ x: 6, y: CARD_Y, w: 468, h: H - CARD_Y, maxW: 116, items });
+    const first = items.findIndex((i) => !i.disabled);
+    this.list.idx = first < 0 ? 0 : first;
+    this.est = null;
+  },
+
+  // ---- battle menus -----------------------------------------------------------------------------
+
+  startBattle(g, { def = null, chance = null, fromAi = false } = {}) {
+    const m = g.m;
+    if (!fromAi) beginBattle(m, g.run.rng, def);
+    this.contact = { chance };
+    this.free = false;
+    audio.play('dribble');
+    if (m.poss === 'home') this.openAtk(g); else this.openDef(g);
+    this.tut?.onBattle(this);
+  },
+
+  openFree(g) {
+    const m = g.m;
+    if (m.poss !== 'home') return;
+    this.idle0 = m.f.idle;
+    beginBattle(m, g.run.rng, null);
+    this.contact = null;
+    this.free = true;
+    this.openAtk(g);
+  },
+
+  // a menu the player opened himself (V), not a face-off, a reception or a set piece
+  get closable() { return this.free && !this._g.m.set && ['atk', 'skill', 'aim', 'wallpick'].includes(this.mode); },
+
+  closeFree(g) {
+    g.m.eng = null;
+    g.m.f.idle = this.idle0; // looking at the menu does not buy extra time
+    this.mode = 'field';
+    this.free = false;
+    this.msg = '';
+  },
+
+  openAtk(g) {
+    const m = g.m;
+    this.mode = 'atk';
+    const c = m.home.field[m.carrier];
+    const gk = c.pos === 'GK';
+    const sk = usableSkills(m, 'home');
+    const partner = wallPartner(m, 'home');
+    const corner = m.set?.type === 'corner';
+    const odds = (cmd) => estimateAttack(m, { cmd }).p;
+    const items = [
+      { id: 'dribble', text: 'DRIBBLE', disabled: gk || this.free, why: gk ? 'KEEPERS CANNOT' : 'NEEDS A DEFENDER' },
+      { id: 'pass', text: 'SHORT PASS', right: 'Aim' },
+      { id: 'long', text: 'LONG PASS', right: 'Aim' },
+      { id: 'wall', text: 'ONE-TWO', disabled: gk || !!m.set || partner === null, why: gk ? 'KEEPERS CANNOT' : m.set ? 'NOT FROM A SET PIECE' : 'NO TEAMMATE CLOSE' },
+      { id: 'shoot', text: 'SHOOT', disabled: gk || !canShoot(m) || corner, why: corner ? 'NOT FROM A CORNER' : 'TOO FAR FROM GOAL' },
+      { id: 'skill', text: 'SKILL', disabled: gk || !sk.some((u) => u.ok), why: 'NO USABLE SKILL' },
+      coachItem(m),
+    ];
+    for (const it of items) {
+      if (BASE_COST[it.id]) it.cost = actionCost(m.home, it.id);
+      if (['dribble', 'wall', 'shoot'].includes(it.id) && !it.disabled) {
+        const p = odds(it.id);
+        it.right = pct(p);
+        it.rightColor = pctColor(p);
+      }
+    }
+    this.mk(items);
+  },
+
+  // A foul or a ball behind: the menu opens straight away, nobody runs in between.
+  announceSet(g) {
+    const m = g.m;
+    this.contact = null;
+    this.free = m.set.type !== 'penalty'; // no defender to take on
+    if (m.poss === 'home') this.openSet(g);
+    else { m.f.ctrl = m.set.marker; this.openDef(g); }
+  },
+
+  openSet(g) {
+    const m = g.m;
+    this.mode = 'atk';
+    m.f.ctrl = m.carrier;
+    if (m.set.type !== 'penalty') { this.openAtk(g); return; }
+    this.mk(setCmds(m).map((cmd) => {
+      const p = estimateAttack(m, { cmd }).p;
+      return { id: cmd, cmd, text: CMD_NAME[cmd], cost: actionCost(m.home, cmd), right: pct(p), rightColor: pctColor(p) };
+    }));
+  },
+
+  // A pass has reached the box: the receiver plays the ball before the turn is over.
+  openRecv(g) {
+    const m = g.m;
+    const high = m.recv.height === 'high';
+    this.contact = null;
+    this.free = false;
+    this.gkPick = null;
+    if (m.poss === 'away') { // the keeper decides first, then the marker, if there is one
+      this.openDef(g);
+      return;
+    }
+    this.mode = 'atk';
+    m.f.ctrl = m.carrier;
+    const skills = recvSkills(m, 'home');
+    const items = [];
+    for (const cmd of receptionCmds(m)) {
+      const text = cmd === 'trap' && high ? 'CHEST TRAP' : CMD_NAME[cmd];
+      items.push({ id: cmd, cmd, text, cost: actionCost(m.home, cmd) });
+      for (const u of skills) {
+        if (u.cmd === cmd) items.push({ id: `${cmd}:${u.skill.id}`, cmd, skillId: u.skill.id, skill: u.skill, text: u.skill.name, cost: actionCost(m.home, cmd) + u.cost, disabled: !u.ok, why: u.why });
+      }
+    }
+    for (const it of items) {
+      if (it.disabled) continue;
+      const p = estimateAttack(m, { cmd: it.cmd, skillId: it.skillId }).p;
+      it.right = pct(p);
+      it.rightColor = pctColor(p);
+    }
+    items.push(coachItem(m));
+    this.mk(items);
+  },
+
+  // the ball is on its way down to somebody (the scoreboard says HIGH / LOW BALL)
+  announceRecv(g) {
+    audio.play('dribble');
+    this.openRecv(g);
+  },
+
+  openDef(g) {
+    const m = g.m;
+    this.mode = 'def';
+    if (!m.recv) this.gkPick = null;
+    else if (!this.gkPick) { this.openKeeper(g); return; }
+    else m.f.ctrl = m.recv.marker;
+    const items = countersOf(m).map((id) => {
+      const text = nameOf(m, id);
+      const e = estimateDefense(m, id, { gk: this.gkPick ?? 'stay' });
+      return { id, text, cost: e.cost, right: pct(e.stop), rightColor: pctColor(e.stop) };
+    });
+    items.push(coachItem(m));
+    this.mk(items);
+  },
+
+  // A ball in our box: does the keeper come out for it? The odds count on the marker's best answer.
+  openKeeper(g) {
+    const m = g.m, marked = m.recv.marker != null, gk = m.home.field[0];
+    m.f.ctrl = 0;
+    const punch = gk.skills.map((id) => SKILLS[id]).find((s) => s.type === 'rush' && gk.guts >= skillCost(m.home, s));
+    this.mk([...['rush', 'stay'].map((id) => {
+      const all = (marked ? countersOf(m) : ['press']).map((c) => estimateDefense(m, c, { gk: id }));
+      const e = all.reduce((a, b) => (b.stop > a.stop ? b : a));
+      return { id, gk: true, e, text: id === 'rush' && punch ? punch.name : CMD_NAME[id], cost: id === 'rush' ? actionCost(m.home, 'rush') + (punch ? skillCost(m.home, punch) : 0) : 0, right: pct(e.stop), rightColor: pctColor(e.stop) };
+    }), coachItem(m)]);
+    if (this.list.items[1].e.stop > this.list.items[0].e.stop) this.list.idx = 1;
+  },
+
+  openSkill(g) {
+    const m = g.m;
+    this.mode = 'skill';
+    this.mk(usableSkills(m, 'home').map((u) => {
+      const cmd = cmdOfSkill(u.skill), aimed = cmd === 'pass' || cmd === 'long';
+      const no = this.free && cmd === 'dribble' ? 'NEEDS A DEFENDER' : m.set && cmd === 'wall' ? 'NOT FROM A SET PIECE' : m.set?.type === 'corner' && cmd === 'shoot' ? 'NOT FROM A CORNER' : '';
+      let right = 'Aim', rc;
+      if (u.ok && !no && !aimed) {
+        const e = estimateAttack(m, { cmd, skillId: u.skill.id });
+        right = pct(e.p);
+        rc = pctColor(e.p);
+      } else if (!aimed) right = '';
+      return { id: u.skill.id, text: u.skill.name, cost: actionCost(m.home, cmd) + u.cost, right, rightColor: rc, disabled: !u.ok || !!no, why: u.why || no, skill: u.skill, cmd };
+    }));
+  },
+
+  openAim(g, cmd, skillId = null) {
+    const m = g.m;
+    const c = m.f.p.home[m.carrier];
+    // start the cursor on the most advanced teammate that is in range
+    const t = passTargets(m, 'home').map((o) => o.pos).sort((a, b) => b.x - a.x)[0];
+    const r0 = passRange(cmd, skillId ? SKILLS[skillId] : null);
+    const start = t && dist(t, c) <= r0 ? { x: t.x + 3, y: t.y } : { x: Math.min(98, c.x + 20), y: c.y };
+    this.aim = { cmd, skillId, x: start.x, y: start.y, snap: -1 };
+    this.mode = 'aim';
+    this.aimMouse = { ...this.mouse };
+    this.est = null;
+    this.estKey = null;
+    this.estAt = 0;
+  },
+
+  openWallPick(g, skillId = null) {
+    const m = g.m;
+    const c = m.f.p.home[m.carrier];
+    const cands = m.home.field.map((_, i) => i).filter((i) => i && i !== m.carrier && isAble(m, 'home', i) && dist(m.f.p.home[i], c) <= 38)
+      .sort((a, b) => dist(m.f.p.home[a], c) - dist(m.f.p.home[b], c));
+    if (!cands.length) { this.msg = 'NO TEAMMATE CLOSE'; return; }
+    this.wp = { skillId, cands, i: 0 };
+    this.mode = 'wallpick';
+    this.est = null;
+  },
+
+  eventWallPick(g, ev) {
+    const W_ = this.wp;
+    const turn = (d) => { W_.i = (W_.i + d + W_.cands.length) % W_.cands.length; this.est = null; audio.play('move'); };
+    if (ev.type === 'key') {
+      if (ev.action === 'left' || ev.action === 'up') turn(-1);
+      else if (ev.action === 'right' || ev.action === 'down') turn(1);
+      else if (ev.action === 'ok') { audio.play('ok'); this.submit(g, { cmd: 'wall', skillId: W_.skillId ?? undefined, target: W_.cands[W_.i] }); }
+      else if (ev.action === 'cancel') { audio.play('cancel'); this.openAtk(g); }
+    } else if (ev.type === 'char') {
+      const k = ev.key.toLowerCase();
+      if (k === 'q') turn(-1); else if (k === 'e') turn(1);
+    } else if ((ev.type === 'click' || ev.type === 'move') && inPitch(ev.x, ev.y)) {
+      const on = this.playerAt(g, ev.x, ev.y);
+      const hit = on?.side === 'home' ? W_.cands.indexOf(on.idx) : -1;
+      if (hit >= 0 && ev.type === 'move') { if (hit !== W_.i) turn(hit - W_.i); } // hovering shows his card
+      else if (hit >= 0) { W_.i = hit; audio.play('ok'); this.submit(g, { cmd: 'wall', skillId: W_.skillId ?? undefined, target: W_.cands[hit] }); }
+    }
+  },
+
+  coachToast(g) {
+    const c = COACHES[g.m.home.coach];
+    g.toast(c.done, D.green);
+  },
+
+  useCoachNow(g) {
+    if (useCoach(g.m, 'home')) {
+      audio.play('coach');
+      this.coachToast(g);
+      if (this.mode === 'atk') { if (g.m.recv) this.openRecv(g); else if (g.m.set) this.openSet(g); else this.openAtk(g); } else if (this.mode === 'def') this.openDef(g);
+    }
+  },
+
+  // ---- resolving --------------------------------------------------------------------------------
+
+  submit(g, choice) {
+    const m = g.m;
+    const scoreBefore = { ...m.score };
+    const res = step(m, choice, g.run.rng);
+    if (!res) return;
+    g.autosave(); // decided, whatever the player does during the animation
+    this.contact = null;
+    this.mode = 'result';
+    this.an = makeAnim(m, res);
+    this.an.score = scoreBefore;
+    this.over = null;
+    audio.play(res.shot ? 'shoot' : res.cmd === 'long' || res.cmd === 'wall' ? 'pass' : res.height ? 'dribble' : res.cmd);
+    if (res.skillId || res.dSkillId) audio.play('coach');
+    this.mk([]);
+    m.f.goto = null;
+  },
+
+  tick(dt) {
+    const an = this.an;
+    if (!an) return;
+    this.over = animFrame(an, this._g.m, dt);
+    if (this.over.held) this.lag += dt;
+    fx.cam = this.over.cam ?? null;
+    if (an.t >= an.dur) this.endAnim(this._g);
+  },
+
+  endAnim(g) {
+    const res = this.an?.res;
+    const hadGoal = res?.goal, before = this.an?.score;
+    if (hadGoal) this.scoreT = 3; // the score lights up
+    this.an = null;
+    this.over = null;
+    fx.cam = null;
+    if (hadGoal) fx.fade(0.35);
+    this.playScenes(g, res, before);
+    if (res) this.tut?.onResult(res, this);
+  },
+
+  // the cutscenes that follow from what happened, one after the other, then the match goes on
+  playScenes(g, res = null, before = null) {
+    this.res = res;
+    this.scenes = this.tut ? [] : sceneList(g.m, res).map((s) => () => startScene(g.m, res, before, s));
+    this.scene = null;
+    this.nextScene(g);
+  },
+
+  nextScene(g) {
+    const was = this.scene;
+    this.scene = this.scenes.shift()?.() ?? null;
+    if (was) { fx.parts = []; fx.shakeT = 0; }
+    if (was?.kind === 'goal') this.scoreT = 3;
+    if (this.scene) { this.mode = 'scene'; this.mk([]); if (this.scene.kind !== 'card') fx.fade(0.25); return; } // a card follows its whistle with a hard cut
+    if (was) fx.fade(0.35);
+    this.carryOn(g);
+  },
+
+  // what comes next in the state the engine is in; `restart` = why play stands still, if it does
+  carryOn(g, restart = restartOf(g.m, this.res)) {
+    const m = g.m;
+    if (m.phase === 'half') this.openHalf(g);
+    else if (m.phase === 'ended') this.openEnd(g);
+    else if (m.recv) this.announceRecv(g);
+    else if (m.set) this.announceSet(g);
+    else if (restart && !this.tut) this.openReady(g, restart);
+    else { m.kick = null; this.mode = 'field'; }
+    m.f.goto = null;
+  },
+
+  // The ball is dead: both teams wait for the referee, and he waits for the player to press something.
+  openReady(g, kind) {
+    const m = g.m;
+    m.f.ctrl = m.poss === 'home' ? (m.kick ? 0 : m.carrier) : nearestDefender(m, 'home', m.f.p.away[m.carrier]);
+    m.f.goto = null;
+    this.mode = 'ready';
+    this.mk([]);
+    this.wait = { kind, t: 0, blow: null, spot: refSpot(m) };
+  },
+
+  eventReady(ev) {
+    const w = this.wait;
+    if (w.blow !== null || w.t < READY_AFTER || !isTrigger(ev)) return;
+    w.blow = 0;
+    audio.play('whistle');
+  },
+
+  // the clock of the referee: he blows, play starts, he fades from the pitch
+  updateReady(dt) {
+    const w = this.wait;
+    if (!w) return;
+    w.t += dt;
+    if (w.blow === null) return;
+    w.blow += dt;
+    if (this.mode === 'ready' && w.blow >= BLOW) this.startPlay();
+    if (w.blow >= BLOW + 0.4) this.wait = null;
+  },
+
+  // The whistle has gone. After a save or a wide shot the keeper first kicks the ball out to a teammate.
+  startPlay() {
+    const m = this._g.m;
+    if (!m.kick) { this.mode = 'field'; return; }
+    const P = m.f.p[m.kick.side], at = (p) => ({ x: p.x, y: p.y });
+    this.kick = { ...kickOut(at(P[0]), at(P[m.kick.to])), t: 0 };
+    this.mode = 'kick';
+  },
+
+  updateKick(g, dt) {
+    const k = this.kick, m = g.m;
+    if (k.t < KICK_WIND && k.t + dt >= KICK_WIND) { audio.play('pass'); fx.dust(px(k.from.x), py(k.from.y) + 5, m.kick.side === 'home' ? 1 : -1); }
+    k.t += dt;
+    if (k.t < k.dur) return;
+    this.kick = null;
+    if (m.kick.side === 'home') m.f.ctrl = m.carrier;
+    m.kick = null;
+    this.mode = 'field';
+    g.autosave();
+  },
+
+  drawKick(g, r) {
+    const m = g.m, { side, to } = m.kick, home = side === 'home', F = m[side].field;
+    lowerThird(r, 1, { tag: 'Goal kick', note: `${shortName(F[0])} kicks it out`, color: home ? accent() : OPP, onTag: home ? onAccent() : WHITE, right: `${m.score.home} - ${m.score.away}`, skip: true, name: kickAt(this.kick, this.kick.t).u >= 1 ? F[to].name : 'Up it goes' });
+  },
+
+  drawReady(g, r) {
+    const m = g.m, { kind, blow, t } = this.wait, home = m.poss === 'home', who = home ? 'You' : m.away.name;
+    const [tag, note] = {
+      kickoff: [m.half === 2 && m.turn === 0 ? '2nd half' : 'Kick-off', `${who} kick off`],
+      goalkick: ['Goal kick', `${who} kick it out from the back`],
+      saved: ['Saved', `${who} kick it out from the back`],
+      resume: ['Ready?', home ? 'You have the ball' : `${who} have the ball`],
+    }[kind];
+    lowerThird(r, 1, { tag, note, color: home ? accent() : OPP, onTag: home ? onAccent() : WHITE, right: `${m.score.home} - ${m.score.away}`, skip: false, name: blow === null ? 'Press any button' : 'Play!' });
+    if (blow === null) r.rect(146, H - 10, 60 + Math.sin(t * 4) * 20, 2, home ? accent() : OPP); // he is waiting for you
+  },
+
+  openHalf(g) {
+    const m = g.m;
+    if (m.home.talk === undefined) { // the team talk comes first; same seed, same plans
+      this.mode = 'talk';
+      this.mk(offerTalks(m, makeRng(hashSeed('talk', g.run.seed, g.run.node.id))).map((id) => ({ talk: TALKS[id] })));
+      this.list.cw = 154;
+      return;
+    }
+    this.mode = 'half';
+    this.mk([{ text: 'START 2ND HALF' }, { text: 'TACTICS AND SUBS' }]);
+  },
+
+  openEnd() {
+    this.mode = 'end';
+    this.mk([{ text: 'CONTINUE' }]);
+  },
+
+  finish(g) {
+    const out = finishMatch(g.run, g.m);
+    if (out.wager) g.toast(out.wager.hit ? `BET WON: +${out.wager.pays} COINS` : `BET LOST: ${out.wager.name}`, out.wager.hit ? D.green : D.red);
+    audio.play(g.m.winner === 'home' ? 'win' : 'lose');
+    g.m = null; // over and counted: the saved run must not hold it any more
+    g.route();
+  },
+
+  // ---- input ------------------------------------------------------------------------------------
+
+  event(g, ev) {
+    this._g = g;
+    if (ev.type === 'move') this.mouse = { x: ev.x, y: ev.y };
+    if (this.tut?.event(ev, this)) return null;
+    if (ev.type === 'char' && ev.key.toLowerCase() === 'v' && this.closable) { audio.play('cancel'); this.closeFree(g); return null; }
+    switch (this.mode) {
+      case 'field': return this.eventField(g, ev);
+      case 'ready': return this.eventReady(ev);
+      case 'kick':
+        if (ev.type === 'click' || (ev.type === 'key' && ev.action === 'ok' && !ev.repeat)) this.kick.t = Math.max(this.kick.t, this.kick.dur - 0.004);
+        return null;
+      case 'aim': return this.eventAim(g, ev);
+      case 'wallpick': return this.eventWallPick(g, ev);
+      case 'result':
+        if (ev.type === 'click' || (ev.type === 'key' && ev.action === 'ok')) {
+          if (this.an) { this.an.skipped = true; this.an.t = Math.max(this.an.t, this.an.dur - 0.004); this.tick(0.004); }
+        }
+        return null;
+      case 'scene':
+        if (canSkip(this.scene) && (ev.type === 'click' || (ev.type === 'key' && ev.action === 'ok'))) this.nextScene(g);
+        return null;
+      default: return this.eventMenu(g, ev);
+    }
+  },
+
+  eventField(g, ev) {
+    const m = g.m;
+    if (ev.type === 'key' && ev.action === 'ok' && ev.main) { // with the ball it does nothing here: the menu key opens the menu
+      if (m.poss === 'away') this.switchDefender(g);
+    } else if (ev.type === 'click' && inPitch(ev.x, ev.y)) {
+      m.f.goto = clampPitch({ x: ux(ev.x), y: uy(ev.y) });
+    } else if (ev.type === 'char') {
+      const k = ev.key.toLowerCase();
+      if (k === 'v') { if (m.poss === 'home') { audio.play('ok'); this.openFree(g); } }
+      else if (k === 'q' || k === 'e') this.cycleInspect(g, k === 'e' ? 1 : -1);
+      else if (k === 'c' && useCoach(m, 'home')) { audio.play('coach'); this.coachToast(g); }
+    }
+  },
+
+  switchDefender(g) {
+    const m = g.m, F = m.f;
+    const car = F.p.away[m.carrier];
+    const order = F.p.home.map((pl, i) => ({ i, d: dist(pl, car) })).filter((o) => o.i !== 0 && isAble(m, 'home', o.i)).sort((a, b) => a.d - b.d);
+    if (!order.length) return;
+    const cur = order.findIndex((o) => o.i === F.ctrl);
+    F.ctrl = order[(cur + 1) % order.length].i;
+    audio.play('move');
+  },
+
+  cycleInspect(g, d) {
+    const all = [];
+    for (const s of ['home', 'away']) for (let i = 0; i < g.m[s].field.length; i++) if (!g.m[s].field[i].off) all.push({ side: s, idx: i });
+    const cur = this.inspect ? all.findIndex((o) => o.side === this.inspect.side && o.idx === this.inspect.idx) : -1;
+    this.inspect = all[(cur + d + all.length) % all.length];
+    audio.play('move');
+  },
+
+  eventMenu(g, ev) {
+    const m = g.m;
+    const res = this.list.handle(ev);
+    if (!res) return;
+    if (res.cancel) {
+      if (this.mode === 'talk') { giveTalk(m.home, null); this.openHalf(g); }
+      else if (this.mode === 'skill') this.openAtk(g);
+      else if (this.mode === 'def' && this.gkPick) { this.gkPick = null; this.openDef(g); }
+      else if (this.closable) this.closeFree(g);
+      return;
+    }
+    if (this.mode === 'talk' && performance.now() - this.list.t0 < 400) return; // the press that skipped the cutscene
+    const it = this.list.items[res.ok];
+    if (it.disabled) { audio.play('error'); this.msg = it.why || 'NOT AVAILABLE'; return; }
+    this.msg = '';
+    audio.play('ok');
+    switch (this.mode) {
+      case 'atk':
+        if (m.recv) {
+          if (it.id === 'coach') this.useCoachNow(g);
+          else this.submit(g, { cmd: it.cmd, skillId: it.skillId });
+        } else if (m.set?.type === 'penalty') this.submit(g, { cmd: it.cmd });
+        else if (it.id === 'dribble') this.submit(g, { cmd: 'dribble' });
+        else if (it.id === 'pass' || it.id === 'long') this.openAim(g, it.id);
+        else if (it.id === 'wall') this.openWallPick(g);
+        else if (it.id === 'shoot') this.submit(g, { cmd: 'shoot' });
+        else if (it.id === 'skill') this.openSkill(g);
+        else this.useCoachNow(g);
+        break;
+      case 'skill': {
+        const sk = it.skill;
+        if (it.cmd === 'pass' || it.cmd === 'long') this.openAim(g, it.cmd, sk.id);
+        else if (it.cmd === 'wall') this.openWallPick(g, sk.id);
+        else this.submit(g, { cmd: it.cmd, skillId: sk.id });
+        break;
+      }
+      case 'def':
+        if (it.id === 'coach') this.useCoachNow(g);
+        else if (it.gk && m.recv.marker != null) { this.gkPick = it.id; this.openDef(g); }
+        else if (it.gk) this.submit(g, { cmd: 'press', gk: it.id }); // nobody near the receiver
+        else this.submit(g, { cmd: it.id, gk: this.gkPick ?? undefined });
+        break;
+      case 'talk': giveTalk(m.home, it.talk.id); this.openHalf(g); break;
+      case 'half':
+        if (res.ok === 0) { startSecondHalf(m, g.run.rng); this.openReady(g, 'kickoff'); }
+        else g.go('squad', { match: true });
+        break;
+      case 'end': this.finish(g); break;
+      default: break;
+    }
+  },
+
+  eventAim(g, ev) {
+    const m = g.m;
+    const A = this.aim;
+    if (ev.type === 'move') {
+      const lm = this.aimMouse || { x: -99, y: -99 };
+      if (Math.hypot(ev.x - lm.x, ev.y - lm.y) > 2 && inPitch(ev.x, ev.y)) { A.x = ux(ev.x); A.y = uy(ev.y); A.snap = -1; this.aimMouse = { x: ev.x, y: ev.y }; }
+    }
+    else if (ev.type === 'click') {
+      if (inPitch(ev.x, ev.y)) { A.x = ux(ev.x); A.y = uy(ev.y); this.confirmAim(g); }
+    } else if (ev.type === 'key') {
+      if (ev.action === 'ok') this.confirmAim(g);
+      else if (ev.action === 'cancel') { audio.play('cancel'); this.openAtk(g); }
+    } else if (ev.type === 'char') {
+      const k = ev.key.toLowerCase();
+      if (k === 'q' || k === 'e') {
+        const ts = passTargets(m, 'home').map((o) => o.i);
+        const cur = ts.indexOf(A.snap);
+        A.snap = ts[(cur + (k === 'e' ? 1 : -1) + ts.length) % ts.length];
+        const p = m.f.p.home[A.snap];
+        A.x = Math.min(99, p.x + 3);
+        A.y = p.y;
+        audio.play('move');
+      }
+    }
+  },
+
+  confirmAim(g) {
+    const A = this.aim;
+    audio.play('ok');
+    this.submit(g, { cmd: A.cmd, skillId: A.skillId ?? undefined, aim: { x: A.x, y: A.y } });
+  },
+
+  // ---- update -----------------------------------------------------------------------------------
+
+  update(g, dt) {
+    this._g = g;
+    const m = g.m;
+    this.t += dt;
+    if (this.scoreT > 0) this.scoreT -= dt;
+    if (this.tut?.reading) return;
+    if (this.mode === 'kick') this.updateKick(g, dt);
+    this.updateReady(dt);
+    if (this.mode === 'field' && m.phase === 'play') this.updateField(g, dt);
+    else if (this.mode === 'aim') this.updateAim(g, dt);
+    else if (this.mode === 'scene') { if (updateScene(this.scene, dt)) this.nextScene(g); }
+    this.tick(dt);
+  },
+
+  updateField(g, dt) {
+    const m = g.m;
+    const inp = g.input.dir();
+    this.tut?.onMove(dt, !!(inp.dx || inp.dy || m.f.goto), this);
+    if (this.tut?.reading) return;
+    const evs = stepField(m, dt * PACE, inp, g.run.rng);
+    for (const e of evs) {
+      if (this.mode !== 'field') break;
+      if (e.type === 'contact') this.startBattle(g, { def: e.def, chance: e.chance });
+      else if (e.type === 'slip') {
+        const d = m.f.p[m.poss === 'home' ? 'away' : 'home'][e.def]; // he stumbles: dust and stars, no words
+        fx.dust(px(d.x), py(d.y) + 5, d.face);
+      } else if (e.type === 'think') {
+        if (aiInitiate(m, g.run.rng, e.must)) this.startBattle(g, { fromAi: true });
+      } else if (e.type === 'clock') {
+        passTime(m, g.run.rng);
+        g.autosave();
+        if (m.phase !== 'play') this.playScenes(g);
+      }
+    }
+  },
+
+  updateAim(g, dt) {
+    const A = this.aim;
+    const { dx, dy } = g.input.dir();
+    if (dx || dy) {
+      const l = Math.hypot(dx, dy);
+      A.x = Math.max(0.5, Math.min(FW - 0.5, A.x + (dx / l) * 38 * dt));
+      A.y = Math.max(0.5, Math.min(FH - 0.5, A.y + (dy / l) * 38 * dt));
+      A.snap = -1;
+    }
+    const key = `${A.cmd}${A.skillId}${A.x.toFixed(1)}${A.y.toFixed(1)}`;
+    if (key !== this.estKey && this.t - this.estAt > 0.06) {
+      this.est = estimatePass(g.m, A.cmd, A.skillId, { x: A.x, y: A.y });
+      this.estKey = key;
+      this.estAt = this.t;
+    }
+  },
+
+  // ---- drawing ----------------------------------------------------------------------------------
+
+  draw(g, r, dt) {
+    const m = g.m;
+    if (this.mode === 'scene') { drawScene(r, this.scene); return; }
+    withCamera(r, this.over?.cam, () => {
+      drawGrass(r, this.suspense ? { poss: this.an.res.side } : m); // the bands must not give away who won it
+      if (this.an?.tl) drawGoal(r, this.an, this.over);
+      drawDim(r, this.over);
+      drawHypeBack(r, this.over, this.t);
+      this.drawActors(g, r, dt);
+      drawHypeFront(r, this.over, this.t, this.an?.res.side === 'away' ? -1 : 1, (id, color) => { const p = this.cast[id]; if (p) drawPlayer(r, p.X, p.Y, { ...p.o, look: flatOf(p.o.look, color), edition: 'base' }); });
+      drawSpeedLines(r, this.over, this.t);
+    });
+    if (this.mode === 'atk' || this.mode === 'skill') this.drawLane(g, r);
+    if (this.mode === 'aim') this.drawAim(g, r);
+    if (this.mode === 'wallpick') this.drawWallOverlay(g, r);
+    this.drawScoreboard(g, r);
+    drawCutIn(r, this.an);
+    this.drawBottom(g, r);
+    this.drawFullStats(g, r);
+    this.tut?.draw(r);
+  },
+
+  // an open duel must not give its result away
+  get suspense() { return !!this.an && this.an.t < this.an.reveal; },
+
+  // choosing a shot: the line it will take and who can throw himself in the way (thicker ring = more likely)
+  drawLane(g, r) {
+    const e = this.est?.e;
+    if (!e?.shot || !e.lane) return;
+    const { from, to } = e.lane, { ctx } = r;
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = pctColor(e.goal);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(px(from.x), py(from.y));
+    ctx.lineTo(px(to.x), py(to.y));
+    ctx.stroke();
+    ctx.restore();
+    for (const b of e.blockBy) {
+      if (b.p < 0.01) continue;
+      const pl = g.m.f.p.away[b.idx];
+      threat(r, pl, b.p);
+    }
+  },
+
+  // team-wide states that change the odds (relics, bet), as small tags in the top right corner
+  drawTeamState(g, r) {
+    const m0 = g.m, T = m0.home, bits = [];
+    if (g.run.wager) bits.push([`Bet: ${sent(WAGERS[g.run.wager.id].name)}`, D.purple, WAGERS[g.run.wager.id].desc]);
+    const lean = m0.poss === 'home' && !this.suspense ? expects(m0) : null;
+    if (lean) bits.push([`They expect ${{ tackle: 'a dribble', intercept: 'a pass', block: 'a shot' }[lean]}`, D.red, `They have learned your habits here${lean === 'block' ? ', and the keeper is ready too' : ''}. Do something else and they lose the thread; the odds on the cards include it.`]);
+    for (const [T1, who] of [[T, 'Plan'], [m0.away, 'Theirs']]) if (T1.talk && m0.half === 2) bits.push([`${who}: ${TALKS[T1.talk].tag}`, who === 'Plan' ? D.green : OPP, `${TALKS[T1.talk].name}. ${TALKS[T1.talk].good}. ${TALKS[T1.talk].bad}.`]);
+    // coach effects still running, with the exchanges they have left
+    if (T.buff.turns > 0) bits.push([`Coach +25%: ${T.buff.turns}`, D.gold]);
+    if (T.mind > 0) bits.push([`Coach reads them: ${T.mind}`, D.gold]);
+    if (T.decoy > 0) bits.push([`Coach tricks them: ${T.decoy}`, D.gold]);
+    if (T.hot > 0) bits.push([`Hot ${T.hot}`, '#ff9a3a']);
+    if (T.edge > 1) bits.push(['12th man', D.green]);
+    if (T.chain > 0 && T.mods.add('passChain')) bits.push([`Chain ${Math.min(5, T.chain)}`, D.blue]);
+    const wait = this.suspense || this.an?.res.foul; // a red card is shown in its cutscene
+    if (offCount(T) && !wait) bits.push([`You: ${T.field.length - offCount(T)} men`, D.red]);
+    if (offCount(g.m.away) && !wait) bits.push([`Them: ${g.m.away.field.length - offCount(g.m.away)} men`, D.green]);
+    const more = Math.round(((T.men ?? 1) - (g.m.away.men ?? 1)) * 100);
+    if (more && !wait) bits.push([more > 0 ? `More men +${more}%` : `Outnumbered: they get +${-more}%`, more > 0 ? D.green : D.red, 'The team with more players on the pitch gets +4% power for each extra man (up to 12%).']);
+    let x = W - 8, y = 4;
+    for (const [t, c, desc] of bits) {
+      const w = t.length * 4.1 + 10;
+      if (x - w < 280) { x = W - 8; y += 14; } // next row: the scoreboard starts there
+      x -= w;
+      if (desc) tip(r, { name: t, desc }, x, y, w, 12);
+      r.rect(x, y, w, 12, INK);
+      r.rect(x, y, 2, 12, c);
+      r.text(t, x + 6, y + 2, { c: WHITE, size: 7.5, max: w - 8 });
+      x -= 3;
+    }
+  },
+
+  // broadcast score bug, floating over the grass
+  drawScoreboard(g, r) {
+    const m = g.m, score = this.suspense ? this.an.score : m.score, y = 3, h = 14;
+    const away = m.away.name, aw = Math.min(96, away.length * 4.9 + 14);
+    const hot = this.scoreT > 0;
+    r.rect(8, y, 32, h, accent());
+    r.text('You', 24, y + 2.5, { c: onAccent(), size: 9, bold: true, align: 'center' });
+    r.rect(40, y, 36, h, hot ? D.gold : WHITE);
+    r.text(`${score.home} - ${score.away}`, 58, y + 1, { size: 11, bold: true, align: 'center' });
+    r.rect(76, y, aw, h, OPP);
+    r.text(away, 76 + aw / 2, y + 2.5, { c: WHITE, size: 9, bold: true, align: 'center', max: aw - 8 });
+    let x = 76 + aw;
+    if (this.tut) return;
+    const clock = `${m.half === 1 ? '1st' : '2nd'}  ${Math.min(m.turn + 1, m.tph)}/${m.tph}`;
+    r.rect(x, y, 44, h, INK);
+    r.text(clock, x + 22, y + 3, { c: WHITE, size: 8, align: 'center' });
+    r.rect(x, y + h - 1.5, 44 * (m.turn / m.tph), 1.5, accent());
+    x += 47;
+    if (m.phase === 'play') {
+      const home = (this.suspense ? this.an.res.side : m.poss) === 'home';
+      const what = this.an ? null : m.set ? SET_TITLE[m.set.type] : m.recv ? (m.recv.height === 'high' ? 'HIGH BALL' : 'LOW BALL') : null;
+      const t = what ? sent(what) : home ? 'Your ball' : 'Their ball', w = t.length * 4.3 + 10;
+      r.rect(x, y, w, h, home ? accent() : OPP);
+      r.text(t, x + w / 2, y + 3, { c: home ? onAccent() : WHITE, size: 8, bold: true, align: 'center' });
+      x += w + 3;
+    }
+    if (g.run.node?.kind === 'boss') { r.rect(x, y, 28, h, INK); r.text('Boss', x + 14, y + 3, { c: D.red, size: 8, bold: true, align: 'center' }); x += 31; }
+    levelBadge(r, g.run.level, x, y + 1);
+    this.drawTeamState(g, r);
+  },
+
+  // players + ball, with the animation overrides applied
+  drawActors(g, r) {
+    const m = g.m, F = m.f;
+    const O = this.over, an = this.an;
+    const settle = an ? ease(clamp01((an.t - (an.dur - 0.35)) / 0.35)) : 1;
+    const clock = this.t - this.lag, frameN = Math.floor(clock * (an ? 10 : 10 * PACE));
+    const drawn = {};
+    this.cast = {}; // how everybody was drawn, for the impact frames
+    const spots = [];
+    for (const side of ['home', 'away']) {
+      const T = side === 'home' ? m.home : m.away;
+      T.field.forEach((p, i) => {
+        const cur = F.p[side][i];
+        const key = `${side}${i}`;
+        if (p.off && !(an?.res.foul?.by === i && an.res.side !== side)) return; // gone, unless this is his red card
+        let x = cur.x, y = cur.y;
+        if (an) {
+          const pre = an.res.pos0[side][i];
+          x = lerp(pre.x, cur.x, settle);
+          y = lerp(pre.y, cur.y, settle);
+        }
+        const ov = O?.players[key];
+        if (ov?.x !== undefined) x = ov.x;
+        if (ov?.y !== undefined) y = ov.y;
+        const moving = !an && (Math.abs(cur.vx) + Math.abs(cur.vy) > 1);
+        const pose = ov?.pose || (moving ? 'run' : 'stand');
+        const dir = ov?.dir ?? (moving ? cur.face : (side === 'home' ? 1 : -1));
+        const col = side === 'home' ? (p.pos === 'GK' ? keeperKit() : homeKit()) : (p.pos === 'GK' ? '#9cf07a' : OPP);
+        const stunned = cur.stun > 0 && !an;
+        drawn[key] = { x, y, pose, dir, col, p, side, i, h: ov?.h || 0, rot: ov?.rot || 0, alpha: ov?.alpha ?? 1, stunned };
+        spots.push(drawn[key]);
+      });
+    }
+    if (m.kick && !an) { // the keeper has the ball in his hands, then kicks it
+      const s = drawn[`${m.kick.side}0`], t = this.kick?.t ?? 0;
+      s.dir = m.kick.side === 'home' ? 1 : -1;
+      s.pose = !this.kick || t > KICK_WIND + 0.35 ? 'ready' : t < KICK_WIND ? 'wind' : 'kick';
+    }
+    if (this.wait && !an) spots.push({ ...this.wait.spot, ref: true });
+    spots.sort((a, b) => a.y - b.y);
+    for (const s of spots) {
+      const X = px(s.x), Y = py(s.y);
+      if (s.ref) { this.drawRef(g, r, X, Y); continue; }
+      const pose = s.stunned ? 'down' : s.pose, id = `${s.side}${s.i}`, was = this.poses[id];
+      const since = was?.pose === pose ? was.since : clock; // when he took up this pose: the picture depends on it
+      this.poses[id] = { pose, since };
+      const o = { col: s.col, pose, age: clock - since, frame: frameN + s.i, dir: s.dir, h: s.h, look: lookOf(s.p), edition: s.p.edition, rot: s.rot, alpha: s.alpha };
+      this.cast[id] = { X, Y, o };
+      drawPlayer(r, X, Y, o);
+      if (this.over?.dim) continue; // only bodies and the ball in slow motion
+      const frac = s.p.guts / s.p.maxGuts;
+      r.rect(X - 5, Y - 21 - s.h, 10, 1.5, '#0c2e1c');
+      r.rect(X - 5, Y - 21 - s.h, 10 * frac, 1.5, frac < 0.3 ? '#ff4a4a' : D.green);
+      if (s.p.yellow && !(an?.res.foul?.by === s.i && an.res.side !== s.side)) r.rect(X + 6, Y - 23 - s.h, 3, 4, '#ffd800');
+      if (s.stunned) { // stars circle his head: he lies on his back
+        for (let k = 0; k < 3; k++) {
+          const a = this.t * 5 + (k * Math.PI * 2) / 3;
+          r.rect(X - s.dir * 11 + Math.cos(a) * 7 - 1, Y + Math.sin(a) * 2.5, 2, 2, D.gold);
+        }
+      }
+    }
+    for (const gh of O?.ghosts || []) {
+      const s = drawn[`${gh.side}${gh.idx}`];
+      drawPlayer(r, px(gh.x), py(gh.y), { col: s.col, pose: gh.pose, dir: gh.dir, alpha: Math.max(0.1, gh.alpha), frame: frameN, look: lookOf(s.p), edition: s.p.edition, rot: gh.rot || 0 });
+    }
+    drawSkillFx(r, O?.fxs, this.t);
+    for (const a of O?.auras || []) {
+      r.ctx.globalAlpha = a.a;
+      r.circle(px(a.x), py(a.y) - 6, a.r, a.color, false);
+      r.circle(px(a.x), py(a.y) - 6, a.r * 0.6, a.color, false);
+      r.ctx.globalAlpha = 1;
+    }
+    for (const rg of O?.rings || []) {
+      r.ctx.globalAlpha = Math.max(0, 1 - rg.t);
+      r.circle(px(rg.x), py(rg.y), 6 + rg.t * 40, '#fff', false);
+      r.ctx.globalAlpha = 1;
+    }
+    // ball
+    let ball;
+    const holder = drawn[`${m.poss}${m.carrier}`];
+    if (O?.ball) ball = O.ball;
+    else if (an) ball = { x: an.res.pos0[an.res.side][an.res.carrierIdx].x + 1, y: an.res.pos0[an.res.side][an.res.carrierIdx].y + 0.6, h: 0 };
+    else if (m.kick && this.kick && this.kick.t >= KICK_WIND) {
+      const k = kickAt(this.kick, this.kick.t);
+      ball = { x: k.x, y: k.y + 0.6, h: lobHeight(k.u, this.kick.len) * LOB_PX, spin: k.u < 1 };
+    } else if (m.kick) {
+      const s = drawn[`${m.kick.side}0`];
+      ball = { x: s.x + 1.1 * s.dir, y: s.y + 0.6, h: this.kick ? 3 * (1 - this.kick.t / KICK_WIND) : 5 };
+    } else if (holder) ball = { x: holder.x + 1.1 * (holder.dir || 1), y: holder.y + 0.6, h: m.recv?.height === 'high' ? 16 + Math.sin(this.t * 6) * 2 : holder.h * 0.5 };
+    if (ball) {
+      if (an && ball.trail) {
+        const style = ball.style ?? 'plain';
+        pushTrail(an.trail, px(ball.x), py(ball.y) - (ball.h || 0), style);
+        drawTrail(r, an.trail, style, ball.trail[0], this.t);
+      } else if (an) an.trail.length = 0;
+      drawBall(r, px(ball.x), py(ball.y), { h: ball.h || 0, spin: ball.spin, t: this.t, glow: an?.sk && ball.trail ? an.sk.color : null });
+    }
+    // who you control
+    if (this.mode === 'field' || this.mode === 'ready' || this.mode === 'atk' || this.mode === 'def') this.drawMarkers(g, r, drawn);
+  },
+
+  drawRef(g, r, X, Y) {
+    const { blow } = this.wait, on = blow !== null, dir = px(g.m.f.ball.x) < X ? -1 : 1;
+    const alpha = on ? clamp01(1 - (blow - BLOW) / 0.4) : 1;
+    drawPlayer(r, X, Y, { col: REF_KIT, pose: on ? 'whistle' : 'stand', dir, look: refOf(g.m), alpha });
+    if (!on || blow > BLOW) return;
+    for (let k = 0; k < 3; k++) { // the blast, spreading from his mouth
+      const q = (blow / BLOW + k / 3) % 1;
+      r.ctx.globalAlpha = 1 - q;
+      r.circle(X + dir * 5, Y - 11, 4 + q * 16, WHITE, false);
+    }
+    r.ctx.globalAlpha = 1;
+  },
+
+  drawMarkers(g, r, drawn) {
+    const m = g.m, F = m.f;
+    const ctrl = drawn[`home${F.ctrl}`];
+    if (ctrl) {
+      const X = px(ctrl.x), Y = py(ctrl.y) - 26;
+      const bob = Math.sin(this.t * 8) * 1.2;
+      r.rect(X - 3, Y + bob, 7, 2, D.gold);
+      r.rect(X - 2, Y + 2 + bob, 5, 2, D.gold);
+      r.rect(X - 1, Y + 4 + bob, 3, 2, D.gold);
+    }
+    // goto marker
+    if (F.goto && this.mode === 'field') {
+      r.circle(px(F.goto.x), py(F.goto.y), 3 + Math.sin(this.t * 10), D.gold, false);
+    }
+  },
+
+  drawAim(g, r) {
+    const m = g.m, A = this.aim, e = this.est;
+    const c = m.f.p.home[m.carrier];
+    const sk = A.skillId ? SKILLS[A.skillId] : null;
+    const range = passRange(A.cmd, sk);
+    const cx = px(c.x), cy = py(c.y);
+    r.ctx.save();
+    r.ctx.beginPath();
+    r.ctx.rect(PXL, PYT, PWP, PHP);
+    r.ctx.clip();
+    r.ctx.setLineDash([3, 4]);
+    r.ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    r.ctx.lineWidth = 1;
+    r.ctx.beginPath();
+    r.ctx.ellipse(cx, cy, range * SX, range * SY, 0, 0, Math.PI * 2);
+    r.ctx.stroke();
+    r.ctx.setLineDash([]);
+    // line (clamped to range)
+    const d = Math.hypot(A.x - c.x, A.y - c.y);
+    const k = d > range ? range / d : 1;
+    const ex = c.x + (A.x - c.x) * k, ey = c.y + (A.y - c.y) * k;
+    const p = e ? e.p : 0.5;
+    const col = pctColor(p);
+    r.ctx.strokeStyle = col;
+    r.ctx.lineWidth = 2;
+    r.ctx.beginPath();
+    r.ctx.moveTo(cx, cy);
+    if (isLob(A.cmd, sk)) { // solid where a jump can reach the ball, faint where it is too high for anybody
+      const len = Math.hypot(ex - c.x, ey - c.y), N = 40;
+      const pt = (t) => [cx + (px(ex) - cx) * t, cy + (py(ey) - cy) * t - lobHeight(t, len) * 24];
+      for (let i = 0; i < N; i++) {
+        r.ctx.globalAlpha = lobHeight((i + 0.5) / N, len) < 1 ? 1 : 0.3;
+        r.ctx.beginPath();
+        r.ctx.moveTo(...pt(i / N));
+        r.ctx.lineTo(...pt((i + 1) / N));
+        r.ctx.stroke();
+      }
+      r.ctx.globalAlpha = 1;
+    } else { r.ctx.lineTo(px(ex), py(ey)); r.ctx.stroke(); }
+    r.ctx.restore();
+    // reticle
+    const rx = px(ex), ry = py(ey);
+    const pulse = 5 + Math.sin(this.t * 10);
+    r.circle(rx, ry, pulse, col, false);
+    r.rect(rx - 8, ry, 5, 1, col); r.rect(rx + 4, ry, 5, 1, col); r.rect(rx, ry - 8, 1, 5, col); r.rect(rx, ry + 4, 1, 5, col);
+    // green rings: who gets to the ball; red rings: who can cut it out. The numbers are in the panel.
+    for (const o of e?.recv ?? []) {
+      const pl = m.f.p.home[o.idx];
+      r.ctx.globalAlpha = 0.35 + o.p * 0.65;
+      r.circle(px(pl.x), py(pl.y) - 2, 10, D.green, false);
+      r.ctx.globalAlpha = 1;
+    }
+    for (const cu of e?.cutBy || []) if (cu.p >= 0.03) threat(r, m.f.p.away[cu.idx], cu.p);
+    const on = this.aimedPlayer(g);
+    if (on) { // the player whose card is open: corner brackets
+      const pl = m.f.p[on.side][on.idx], X = px(pl.x), Y = py(pl.y) - 3, q = 13 + Math.sin(this.t * 6);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        r.rect(X + sx * q - (sx > 0 ? 4 : 0), Y + sy * q, 4, 1, '#ffffff');
+        r.rect(X + sx * q, Y + sy * q - (sy > 0 ? 4 : 0), 1, 4, '#ffffff');
+      }
+    }
+  },
+
+  // The player under the pass cursor (mouse or keys), or the teammate Q / E jumped to.
+  aimedPlayer(g) {
+    const A = this.aim;
+    if (A.snap >= 0) return { side: 'home', idx: A.snap };
+    return this.playerAt(g, px(A.x), py(A.y), 14);
+  },
+
+  playerAt(g, X, Y, reach = 12) {
+    let best = null;
+    for (const side of ['home', 'away']) g.m.f.p[side].forEach((pl, i) => {
+      if (g.m[side].field[i].off) return;
+      const d = Math.hypot(px(pl.x) - X, py(pl.y) - 4 - Y);
+      if (d < reach && (!best || d < best.d)) best = { side, idx: i, d };
+    });
+    return best;
+  },
+
+  // ---- lower third -------------------------------------------------------------------------------
+
+  // Two name plates meeting on a diagonal: you on the left in your colour, them on the right in ink. Each
+  // carries the number that decides the exchange. `L` / `R` = { p, tag, stat: [label, value], hl }.
+  // `duel`: a taller strip with Guts and every stat instead, the ones in use (`hl`) underlined.
+  plates(r, L, R, duel = false) {
+    const y = duel ? DUEL_Y : PLATE_Y, h = PLATE_Y + PLATE_H - y;
+    r.rect(0, y, W, H - y, PAPER);
+    slab(r, 0, y, 250, h, accent(), { rt: 10 });
+    slab(r, 253, y, W - 253, h, INK, { l: 10 });
+    const half = (o, left) => {
+      if (!o) return;
+      const { p } = o, c = left ? onAccent() : WHITE, q = left ? onAccent() : D.dim, at = left ? 10 : W - 10, dir = left ? 1 : -1;
+      const w = r.text(p.name, at, y + 4, { c, size: 12, bold: true, align: left ? 'left' : 'right', measure: true, max: 104 });
+      r.text(o.tag, at + dir * (w + 5), y + 7.5, { c: q, size: 8, align: left ? 'left' : 'right', max: 60 });
+      if (duel) {
+        r.text(`${p.guts}/${p.maxGuts} guts`, left ? 234 : 262, y + 5.5, { c: p.guts < p.maxGuts * 0.3 && !left ? D.red : c, size: 9, bold: true, align: left ? 'right' : 'left' });
+        this.statRow(r, p, left ? 10 : 262, y + 20, 212, { c, hl: o.hl, atk: o.atk });
+      } else if (!o.stat) return;
+      else this.mainStat(r, o.stat, left, y, c, q);
+      const f = gutsF(p);
+      r.rect(left ? 0 : W - 100, y + h - 2, 100, 2, left ? '#00000033' : '#ffffff33'); // Guts
+      const g = 100 * Math.max(0, p.guts / p.maxGuts);
+      r.rect(left ? 0 : W - g, y + h - 2, g, 2, p.guts < p.maxGuts * 0.3 || f < 0.7 ? (left ? INK : D.red) : c);
+    };
+    half(L, true);
+    half(R, false);
+  },
+
+  mainStat(r, [label, value], left, y, c, q) {
+    const nx = left ? 232 : 256, dir = left ? 1 : -1;
+    const nw = r.text(value, nx, y + 0.5, { c, size: 19, bold: true, align: left ? 'right' : 'left', measure: true });
+    r.text(label, nx - dir * (nw + 4), y + 7.5, { c: q, size: 8, align: left ? 'right' : 'left' });
+  },
+
+  // the stats that can matter for this side on one line; with a command chosen the ones it does not use step back
+  statRow(r, p, x, y, w, { c, hl = {}, atk = true }) {
+    const off = atk ? ['tac', 'blk', 'int'] : ['dri', 'sho', 'pas'];
+    const keys = statKeys(p).filter((k) => !off.includes(k) || hl[k] !== undefined), cw = w / keys.length, any = Object.keys(hl).length > 0;
+    keys.forEach((k, i) => {
+      const X = x + i * cw, on = hl[k] !== undefined;
+      r.ctx.save();
+      if (any && !on) r.ctx.globalAlpha *= 0.72;
+      const nw = r.text(fmt(p.stats[k]), X, y, { c, size: 11, bold: true, measure: true });
+      const lw = r.text(STAT_TINY[k], X + nw + 2, y + 3.5, { c, size: 6.5, max: cw - nw - 5, measure: true });
+      if (on) r.rect(X, y + 12.5, nw + 2 + Math.min(lw, cw - nw - 5), 1.5, c);
+      r.ctx.restore();
+    });
+  },
+
+  info(r, text, right = '', rightColor = C.dim) {
+    r.text(text, 10, INFO_Y, { c: C.dim, size: 8, max: right ? 330 : 460 });
+    if (right) r.text(right, W - 10, INFO_Y, { c: rightColor, size: 8, bold: true, align: 'right', max: 126 });
+  },
+
+  drawTalks(r) {
+    this.back(r, '{back}: no plan');
+    this.list.draw(r, ({ talk }, b, sel) => {
+      r.text(talk.name, b.x + 6, b.y + 4, { c: sel ? WHITE : INK, size: 10, bold: true, max: b.w - 12 });
+      const good = r.wrap(talk.good, 38).slice(0, 2);
+      good.forEach((l, i) => r.text(l, b.x + 6, b.y + 17 + i * 8, { c: sel ? D.green : C.green, size: 7, bold: true, max: b.w - 12 }));
+      r.text(talk.bad, b.x + 6, b.y + 18 + good.length * 8, { c: sel ? D.red : C.red, size: 7, bold: true, max: b.w - 12 });
+    });
+  },
+
+  drawCards(r) {
+    const lean = this._g?.m && (this.mode === 'atk' || this.mode === 'skill') ? expects(this._g.m) : null;
+    const n = this.list.items.length, big = this.list.cw > 72;
+    this.list.draw(r, (it, b, sel, k) => {
+      const c = it.disabled ? FAINT : sel ? WHITE : INK, x = b.x + 6, w = b.w - 9;
+      if (!it.right && !it.cost && !it.disabled) { r.text(sent(it.text), x, b.y + 13, { c, size: 12, bold: true, max: w }); return; }
+      r.text(sent(it.text), x, b.y + 5, { c, size: big ? 9 : 8.2, bold: true, max: w });
+      if (it.disabled) { r.wrap(sent(it.why || 'Not available'), Math.max(11, Math.floor(w / 4))).slice(0, 2).forEach((l, i) => r.text(l, x, b.y + 18 + i * 8.5, { c: FAINT, size: 7, max: w })); return; }
+      const m = /^(\d+)%$/.exec(it.right ?? '');
+      const v = m ? `${Math.round(m[1] * k)}%` : it.right; // odds count up as the cards arrive
+      if (v) r.text(v, x, b.y + 14, { c: it.rightColor ? (sel ? it.rightColor : inkOf(it.rightColor)) : c, size: m ? 18 : 14, bold: true, max: w });
+      if (it.cost) r.text(`${it.cost} guts`, x, b.y + 34, { c: sel ? D.dim : C.dim, size: 7 });
+      if (lean && idealFor(this._g.m, it.cmd ?? it.id) === lean) r.text('expected', b.x + b.w - 4, b.y + 34, { c: sel ? D.red : C.red, size: 7, bold: true, align: 'right' });
+    });
+    return n;
+  },
+
+  // F held: both players in full
+  drawFullStats(g, r) {
+    if (!g.input.stats || !this.pair) return;
+    const { L, R, e } = this.pair;
+    slab(r, 90, 38, 300, 142, INK, {});
+    [[L, 92, accent()], [R, 242, OPP]].forEach(([o, x, c]) => {
+      if (!o) return;
+      r.rect(x, 40, 146, 138, WHITE);
+      r.rect(x, 40, 146, 3, c);
+      statCard(r, o.p, x + 10, 46, 126, { head: `${o.p.name}, ${o.p.role ?? o.p.pos}`, hl: o.hl ?? {}, form: gutsF(o.p), cost: o.cost ?? 0 });
+    });
+    void e;
+  },
+
+  // the players of an exchange, with the main stat each side uses
+  setPair(r, L, R, duel = false) {
+    const home = this._g.m.poss === 'home';
+    const dress = (o, atk) => {
+      if (!o) return null;
+      const main = o.stats?.find(([k]) => k !== 'skill')?.[0];
+      return { ...o, atk, hl: hlOf(o.stats ?? []), stat: main ? [STAT_NAME[main], fmt(o.p.stats[main])] : null };
+    };
+    this.pair = { L: dress(L, home), R: dress(R, !home) };
+    this.plates(r, this.pair.L, this.pair.R, duel);
+  },
+
+  drawBottom(g, r) {
+    const m = g.m, { mode } = this;
+    this.pair = null;
+    if (mode === 'field') return this.drawFieldPanels(g, r);
+    if (mode === 'ready') return this.drawReady(g, r);
+    if (mode === 'kick') return this.drawKick(g, r);
+    if (mode === 'atk' || mode === 'skill') return this.drawAtkPanels(g, r);
+    if (mode === 'def') return this.drawDefPanels(g, r);
+    if (mode === 'aim') return this.drawAimPanels(g, r);
+    if (mode === 'wallpick') return this.drawWallPanels(g, r);
+    if (mode === 'result') {
+      if (this.suspense) { drawCloseUp(r, this.an, this.over, this.t); return null; }
+      r.rect(0, PLATE_Y, W, H - PLATE_Y, INK);
+      const { label } = this.an ?? {};
+      if (label) {
+        slab(r, 0, PLATE_Y, 14, H - PLATE_Y, label.color, { rt: 10 });
+        r.text(sent(label.text), 24, PLATE_Y + 9, { c: label.color, size: 26, bold: true });
+      }
+      if (!this.an?.res.foul) m.last?.lines.forEach((l, i) => r.text(l, 24, PLATE_Y + 42 + i * 11, { c: i ? D.dim : WHITE, max: 440, size: 9 }));
+      r.text('{ok}: skip', W - 10, 258, { c: D.dim, align: 'right', size: 7 });
+      return null;
+    }
+    // half time and full time: the score takes over
+    const talk = mode === 'talk', theirs = TALKS[m.away.talk];
+    const win = m.winner === 'home', end = mode === 'end';
+    r.rect(0, PLATE_Y, W, H - PLATE_Y, PAPER);
+    slab(r, 0, 74, W, 92, INK, {});
+    slab(r, 0, 74, 190, 92, accent(), { rt: 40 });
+    slab(r, 290, 74, 190, 92, OPP, { l: 40 });
+    r.text('You', 14, 108, { c: onAccent(), size: 20, bold: true });
+    r.text(m.away.name, W - 12, 108, { c: WHITE, size: 20, bold: true, align: 'right', max: 126 });
+    r.text(`${m.score.home} - ${m.score.away}`, 222, 92, { c: WHITE, size: 42, bold: true, align: 'center' });
+    r.text(end ? (m.forfeit ? 'Abandoned' : m.mercy !== undefined ? 'Match stopped' : m.pens ? `Penalties ${m.pens.home} - ${m.pens.away}` : 'Full time') : 'Half time', 232, 80, { c: D.dim, size: 9, align: 'center' });
+    r.text(end ? (win ? 'You win' : 'Out of the cup') : talk ? 'Choose a plan' : 'Second half to come', 12, 192, { size: 18, bold: true, c: end ? (win ? C.green : C.red) : INK });
+    const note = end ? (m.forfeit ? `${m.forfeit === 'home' ? 'You have' : 'They have'} too few players left: more than half were sent off.` : m.mercy ? `${MERCY} goals ahead: the referee has seen enough. +${m.mercy} coins for the turns left.` : win ? 'On to the next round.' : 'The run ends here.')
+      : talk ? (theirs ? `They play: ${theirs.name}. ${theirs.good}. ${theirs.bad}.` : 'For the second half only.')
+      : 'Everyone recovers Guts. Your coach is ready again. They kick off.';
+    r.text(note, W - 12, 199, { c: C.dim, align: 'right', max: talk ? 320 : 270 });
+    if (talk) this.drawTalks(r); else this.drawCards(r);
+    return null;
+  },
+
+  inspected(g) {
+    const m = g.m, F = m.f;
+    if (this.inspect) return { ...this.inspect, locked: true };
+    const mx = this.mouse.x, my = this.mouse.y;
+    if (inPitch(mx, my)) {
+      const best = this.playerAt(g, mx, my);
+      if (best) return best;
+    }
+    if (m.poss === 'home') {
+      const car = F.p.home[m.carrier];
+      let b = null;
+      F.p.away.forEach((pl, i) => { const d = dist(pl, car); if (!b || d < b.d) b = { side: 'away', idx: i, d }; });
+      return b;
+    }
+    return { side: 'away', idx: m.carrier };
+  },
+
+  drawFieldPanels(g, r) {
+    const m = g.m, home = m.poss === 'home', ctrl = m.home.field[m.f.ctrl];
+    const ins = this.inspected(g), p = m[ins.side].field[ins.idx], mate = ins.side === 'home';
+    const chance = home ? contactChance(m, 'home', m.carrier, 'away', ins.idx) : contactChance(m, 'away', m.carrier, 'home', m.f.ctrl);
+    const L = { p: ctrl, tag: ctrl.role }, R = { p, tag: `${p.role}${mate ? ', yours' : ''}` };
+    this.pair = { L, R };
+    this.plates(r, L, R);
+    if (!mate) { // the one thing worth knowing while you run: how likely he is to stop you
+      r.text(pct(chance), 256, PLATE_Y + 0.5, { c: WHITE, size: 19, bold: true });
+      r.text('face-off', 296, PLATE_Y + 7.5, { c: D.dim, size: 8 });
+    }
+    const side = (q, x) => {
+      statGrid(r, q, x, 213, 148, { compact: true });
+      const t = TENDENCIES[q.tendency] || TENDENCIES.balanced;
+      r.text(`${q.guts}/${q.maxGuts} guts`, x, 241, { size: 8, bold: true, c: q.guts < q.maxGuts * 0.3 ? C.red : C.text });
+      r.text(q.pos === 'GK' ? 'Keeper' : t.name, x + 60, 241, { c: C.dim, size: 8 });
+      const agg = aggOf(q);
+      if (q.pos !== 'GK' && (agg >= 1.2 || agg <= 0.7)) r.text(agg >= 1.2 ? 'Rough' : 'Clean', x + 104, 241, { c: agg >= 1.2 ? C.red : C.green, size: 8 });
+      if (q.pos !== 'GK') tip(r, `ten_${t.id}`, x + 60, 240, 40, 11);
+      if (!q.skills.length) r.text('No skills', x, 253, { c: FAINT, size: 8 });
+      let sx = x; // icon and name; only the icons when he knows many
+      for (const id of q.skills) {
+        const s = skillOf(q, id);
+        iconTile(r, id, sx, 252, 12, s.color, { tip: false });
+        const w = q.skills.length > 2 || q.box ? 0 : r.text(s.name, sx + 15, 253.5, { size: 8, measure: true, max: 56 });
+        tip(r, skillTip(q, id), sx, 252, w ? w + 15 : 12, 12);
+        sx += w ? w + 21 : 15;
+      }
+      if (q.box) boxTag(r, q, q.skills.length ? sx + 2 : x + 40, 253, { max: x + 146 - sx });
+    };
+    side(ctrl, 10);
+    side(p, 328);
+    r.rect(166, 215, 1, 48, LINE);
+    r.rect(318, 215, 1, 48, LINE);
+    const tips = home ? [['{menu}', 'Pass, shoot, skill'], ['Arrows', 'Run with the ball'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']]
+      : [['{ok}', 'Switch defender'], ['Arrows', 'Close him down'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']];
+    tips.forEach(([key, t], i) => {
+      const k = keyText(key), y = 212 + i * 11, w = k.length * 4.3 + 7;
+      r.rect(174, y, w, 10, i ? '#dfe4db' : INK);
+      r.text(k, 174 + w / 2, y + 0.8, { c: i ? INK : WHITE, size: 7.5, bold: true, align: 'center' });
+      r.text(t, 212, y + 0.8, { size: 8, bold: !i, max: 102 });
+    });
+  },
+
+  drawAtkPanels(g, r) {
+    const m = g.m, it = this.list.cur, c = m.home.field[m.carrier];
+    let e = null;
+    if (it && !it.disabled) {
+      const key = `${this.mode}${it.id}`;
+      if (!this.est || this.est.key !== key) {
+        let choice = null;
+        if ((m.recv || m.set) && this.mode === 'atk' && it.cmd) choice = { cmd: it.cmd, skillId: it.skillId };
+        else if (this.mode === 'atk' && ['dribble', 'pass', 'long', 'wall', 'shoot'].includes(it.id)) choice = { cmd: it.id };
+        else if (this.mode === 'skill') choice = { cmd: it.cmd, skillId: it.id };
+        this.est = { key, e: choice ? estimateAttack(m, choice) : null };
+      }
+      e = this.est.e;
+    }
+    // a shot is against the keeper as much as against the man in front
+    const keeper = e?.shot || (m.recv && m.recv.marker == null) || m.set?.type === 'penalty';
+    const them = m.away.field[keeper ? 0 : e?.eng ?? m.recv?.marker ?? m.eng ?? 1];
+    this.setPair(r, { p: c, tag: c.role, stats: e?.atkStats, cost: e?.guts.cost }, this.free && !keeper && !e?.eng ? null : { p: them, tag: them.role, stats: keeper && e?.gk ? e.gk.stats : e?.defStats }, true);
+    if (this.msg) this.info(r, sent(this.msg));
+    else if (e?.shot) {
+      const segs = [['Goal', e.goal, '#0f7340'], ['Blocked', e.blocked, '#2f6bff'], ['Saved', e.saved + e.rebound, '#7133b5'], ...(e.cleared ? [['Keeper first', e.cleared, '#c2447c']] : []), ['Wide', e.miss, '#929c95']];
+      let x = 10;
+      for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 150 * v, 5, col); x += 150 * v; }
+      x = 170;
+      for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 5, 5, col); x += 8 + r.text(`${n} ${pct(v)}`, x + 8, INFO_Y, { size: 8, bold: n === 'Goal', measure: true }) + 10; }
+    } else if (e) this.info(r, it.skill && this.mode === 'skill' ? it.skill.desc : this.helpText(it, m), e.rush ? `Keeper comes out: ${pct(e.rush)}` : e.engName ? '' : 'Nobody marks him', e.rush ? C.gold : C.green);
+    else this.info(r, it?.disabled ? sent(it.why || 'NOT AVAILABLE') : this.helpText(it, m));
+    this.drawCards(r);
+    if (this.mode === 'skill' || this.closable) this.back(r, this.mode === 'skill' ? '{back}: back' : '{menu}: close', DUEL_Y);
+  },
+
+  // reminder of the way out, on the free space right of the cards or over the grass
+  back(r, text, top = PLATE_Y) {
+    r.rect(W - 46, top - 13, 46, 13, INK);
+    r.text(text, W - 23, top - 11, { c: WHITE, size: 7.5, align: 'center' });
+  },
+
+  helpText(it, m) {
+    if (!it) return '';
+    if (m.recv && RECV_HELP[it.id]) return RECV_HELP[it.id];
+    if (m.set && SET_HELP[it.id]) return SET_HELP[it.id];
+    const o = {
+      dribble: 'Run at the defender. Beats TACKLE least often; he may guess your move.',
+      pass: 'Pass along the ground. Only opponents in its path can cut it out.',
+      long: 'Lob over defenders. Longer range, less accurate, can be cut while the ball is low.',
+      wall: this.free ? '1-2: play it off a teammate and run on. In the box the return is a high or a low ball.' : '1-2: give-and-go past the defender. Great against a tackle, weak against an intercept.',
+      shoot: m.zone >= 3 || m.home.mods.flag('longRange') ? 'Full power shot!' : 'Long range: only 70% power.',
+      skill: 'Special moves cost extra Guts but add big power.',
+      coach: m.home.coach ? `${coachText(m.home.coach)} Once per half, takes no turn.` : '',
+    };
+    return o[it.id] || it.skill?.desc || '';
+  },
+
+  drawDefPanels(g, r) {
+    const m = g.m, it = this.list.cur, tell = getTell(m);
+    const key = `def${it?.id}`;
+    if (it && it.id !== 'coach' && (!this.est || this.est.key !== key)) this.est = { key, e: it.e ?? estimateDefense(m, it.id, { gk: this.gkPick ?? 'stay' }) };
+    const e = it && it.id !== 'coach' ? this.est.e : null;
+    const keeper = m.recv && !this.gkPick;
+    const A = m.away.field[m.carrier], mine = m.home.field[keeper ? 0 : e?.eng ?? m.eng ?? 1];
+    this.setPair(r, { p: mine, tag: mine.role, stats: keeper && it?.gk ? statsUsed(it.id, 'def', { p: mine }) : e?.defStats, cost: keeper ? it?.cost : e?.cost }, { p: A, tag: A.role, stats: tell ? e?.atkStats : null }, true);
+    if (tell) { // what he seems to be up to
+      const t = sent(INTENT_TEXT[tell.cmd]) + (tell.sure ? '' : '?'), w = t.length * 6 + 78;
+      slab(r, W - w, DUEL_Y - 20, w, 20, OPP, { l: 8 });
+      r.text(t, W - w + 8, DUEL_Y - 17.5, { c: WHITE, size: 12, bold: true });
+      r.text(tell.sure ? 'certain' : `true ${pct(tell.acc)} of the time`, W - 6, DUEL_Y - 13, { c: '#d5e2ff', size: 7, align: 'right' });
+    }
+    if (this.msg) this.info(r, sent(this.msg));
+    else if (it?.gk) this.info(r, RECV_HELP[it.id], m.recv.marker == null ? 'Nobody marks him' : 'Your marker is next', m.recv.marker == null ? C.red : C.dim);
+    else if (e) {
+      const bits = Object.entries(e.byCmd).map(([c, v]) => `${SHORT[c]} ${pct(v.stop)}`).join(', ');
+      this.info(r, `Stops ${bits}`, e.foul ? `Foul risk ${pct(e.foul)}` : '', e.foul >= 0.2 ? C.red : C.gold);
+    } else if (it) this.info(r, this.helpText(it, m));
+    this.drawCards(r);
+    if (this.gkPick) this.back(r, '{back}: back', DUEL_Y - 20);
+    if (tell && !m.set) { // the counter that beats the tell gets a mark
+      const i = this.list.items.findIndex((k) => k.id === idealFor(m, tell.cmd)), b = i >= 0 && this.list.box(i);
+      if (b) r.text('Beats this', b.x + b.w - 5, b.y + (i === this.list.idx ? 29 : 34), { c: i === this.list.idx ? D.gold : C.gold, size: 7, bold: true, align: 'right' });
+    }
+  },
+
+  drawWallOverlay(g, r) {
+    const m = g.m, W_ = this.wp;
+    const c = m.f.p.home[m.carrier];
+    W_.cands.forEach((i, k) => {
+      const pl = m.f.p.home[i];
+      const sel = k === W_.i;
+      const col = sel ? D.gold : '#ffffff';
+      r.circle(px(pl.x), py(pl.y) - 2, sel ? 9 + Math.sin(this.t * 10) : 7, col, false);
+      if (sel) {
+        r.ctx.save();
+        r.ctx.setLineDash([3, 3]);
+        r.ctx.strokeStyle = D.gold;
+        r.ctx.beginPath();
+        r.ctx.moveTo(px(c.x), py(c.y));
+        r.ctx.lineTo(px(pl.x), py(pl.y));
+        r.ctx.stroke();
+        r.ctx.restore();
+      }
+    });
+    const e = this.est, i = W_.cands[W_.i];
+    if (e) { // where he gets it back
+      const pl = m.f.p.home[i], to = wallEnd(m, 'home', e.eng), { ctx } = r;
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = D.gold;
+      ctx.beginPath(); ctx.moveTo(px(pl.x), py(pl.y)); ctx.lineTo(px(to.x), py(to.y)); ctx.stroke();
+      ctx.restore();
+      r.circle(px(to.x), py(to.y), 4 + Math.sin(this.t * 8), D.green, false);
+      r.circle(px(to.x), py(to.y), 1.5, D.green);
+    }
+    const eng = e?.eng != null ? m.f.p.away[e.eng] : null;
+    if (eng) r.circle(px(eng.x), py(eng.y) - 2, 8, D.red, false);
+  },
+
+  // blocks of big figures for the modes where you point at the pitch instead of picking a card
+  figures(r, list) {
+    let x = 10;
+    for (const [label, value, color = INK, w = 90] of list) {
+      r.text(label, x, 214, { c: C.dim, size: 7.5, max: w - 8 });
+      r.text(value, x, 224, { c: color, size: /^\d+%$/.test(value) ? 24 : 14, bold: true, max: w - 8 });
+      x += w;
+    }
+  },
+
+  keys(r, text) { r.text(text, 10, 257, { c: C.dim, size: 7.5, max: 460 }); },
+
+  drawWallPanels(g, r) {
+    const m = g.m, W_ = this.wp, idx = W_.cands[W_.i];
+    if (!this.est) this.est = estimateAttack(m, { cmd: 'wall', skillId: W_.skillId ?? undefined, target: idx });
+    const e = this.est, c = m.home.field[m.carrier], pm = m.home.field[idx], them = m.away.field[e.eng ?? 1];
+    this.setPair(r, { p: c, tag: c.role, stats: e.atkStats, cost: e.guts.cost }, { p: them, tag: them.role, stats: e.defStats });
+    this.figures(r, [['Success', pct(e.p), inkOf(pctColor(e.p)), 78], ['Partner', pm.name, INK, 118], ['His passing', fmt(passing(pm)), INK, 78], ['Cost', `${e.guts.cost} guts`, INK, 90]]);
+    const box = !m.noRecv && inBox('home', wallEnd(m, 'home', e.eng));
+    const note = box ? `You get it back in the box as a ${wallHeight(m, 'home', idx, e.eng, W_.skillId ? SKILLS[W_.skillId] : null)} ball.` : m.eng == null ? 'You run on and get it back further up.' : 'Beats a tackle, loses to an intercept.';
+    r.wrap(note, 26).forEach((l, i) => r.text(l, 380, 226 + i * 10, { c: C.dim }));
+    this.keys(r, 'Left / Right: partner    {ok}: play it    {back}: back    {stats}: all stats');
+  },
+
+  drawAimPanels(g, r) {
+    const m = g.m, A = this.aim, e = this.est, c = m.home.field[m.carrier];
+    const on = this.aimedPlayer(g);
+    const rc = e?.recv[0], cut = e?.cutBy.find((o) => o.p >= 0.03);
+    // the man under the cursor, else whoever threatens the pass
+    const other = on ? m[on.side].field[on.idx] : cut ? m.away.field[cut.idx] : null;
+    this.setPair(r, { p: c, tag: c.role, stats: e?.atkStats, cost: e?.guts.cost },
+      other && { p: other, tag: on ? (on.side === 'home' ? `${other.role}, yours` : other.role) : `${other.role}, threat`, stats: on?.side === 'home' ? null : statsUsed('intercept', 'def', { p: other }) });
+    if (!e) return;
+    const skill = A.skillId ? SKILLS[A.skillId] : null, sk = skill ? skill.name : A.cmd === 'long' ? 'Long pass' : 'Short pass';
+    this.figures(r, [[sk, pct(e.p), inkOf(pctColor(e.p)), 78],
+      ['Gets it', rc ? `${shortName(rc)} ${pct(rc.p)}` : 'Nobody', rc ? INK : C.red, 128],
+      ['Can cut it out', cut ? `${shortName(cut)} ${pct(cut.p)}` : 'Nobody', cut ? C.red : INK, 128],
+      ['Cost', `${e.guts.cost} guts`, INK, 60]]);
+    const box = !m.noRecv && inBox('home', A);
+    const note = e.outOfRange ? 'Too far: it will fall short.' : box ? ((skill?.height ?? (isLob(A.cmd, skill) ? 'high' : 'low')) === 'high' ? 'In the box: a high ball.' : 'In the box: a low ball.') : on && other.skills.length ? `Skills: ${other.skills.map((id) => SKILLS[id].name).join(', ')}` : 'Lead a runner into space.';
+    r.wrap(note, 16).slice(0, 3).forEach((l, i) => r.text(l, 408, 214 + i * 10, { c: e.outOfRange ? C.red : C.text, max: 66 }));
+    this.keys(r, `Arrows / mouse: aim    {prev} {next}: next teammate    {ok}: kick    ${this.closable ? '{back}: back    {menu}: close' : '{back}: back'}    {stats}: all stats`);
+  },
+};

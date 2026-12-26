@@ -1,0 +1,380 @@
+# How the game works
+
+Full tables of players, skills, relics and so on are in [CONTENT.md](CONTENT.md).
+
+## The run
+
+1. Choose one of 3 starting squads. Each has 5 players and a coach.
+2. Cross 5 stages. In each one you visit 3 nodes of your choice, then the boss.
+3. Lose a match and the run ends. Beat the fifth boss and you clear it.
+4. Win or lose, you earn Fame for The Club.
+
+The same seed always gives the same starters, maps, shops and opponents.
+
+### Difficulty levels
+
+You pick a level before every run. Only level 1 is open at first; clearing the highest open level opens the next. Each level adds one rule and keeps all the rules below it:
+
+| Level | Kit | New rule |
+|---|---|---|
+| 1 Rookie | red | The standard game |
+| 2 Challenger | white, red trim | Opponents are 3% stronger from stage 2 on |
+| 3 Austerity | red and white stripes | Shops and markets cost 15% more, rerolls cost 5 more |
+| 4 Gauntlet | black, red sash | More elites, 5% stronger; from stage 2 on the whole second floor is elites |
+| 5 Specialists | purple hoops | Every elite has a special rule, shown on the map and before the match |
+| 6 Exhaustion | orange, black trim | Ordinary actions cost your team twice the Guts, in attack and defense |
+| 7 Masterminds | pink and black stripes | Opponents guess your move more often (+10%), and their tells are right 35% of the time, not 45% |
+| 8 Legend | gold (purple goalkeeper) | You start with a random curse, shown when you pick your squad; Training can lift it |
+
+Your team wears the kit of the level. Every level above 1 adds 15% Fame and score. The daily run is always level 1 and does not open levels.
+
+### Map nodes
+
+| Node | What happens |
+|---|---|
+| Match | A normal match. |
+| Elite | A stronger opponent. Win and choose 1 of 2 relics. |
+| Wager | A normal match with an optional bet on how you win it. |
+| Skill Coach | One free lesson for one player: a skill gets stronger, or he learns one of three. |
+| Training | One stat of one player gets +2 (maximum 20), or you lift one curse. |
+| Event | A random situation with a choice. |
+| Black Market | Up to 3 strong offers at half price, each with a curse. |
+| Boss | Ends the stage. Win, choose 1 of 3 perks, then the shop opens with new goods. |
+
+The first floor of a stage only has matches and elites. Hover over any node to see what it is, how strong the opponent is compared with you, and where it leads.
+
+### The shop
+
+The shop is always open. Its door is under your coins on the map (or press V), and it is on the menu before a match. It sells players, skills, relics, a coach, formations and bench seats.
+
+- The goods **stay the same** until you reroll or reach the next stage. Something you get elsewhere is taken off the shelf.
+- **Reroll** for 10 coins, +10 for each further reroll. **Choosing your next place on the map** makes the first reroll cheap again, once per round; the goods stay.
+- Beating a boss brings new goods and opens the shop once by itself. After that it waits behind its door as before.
+
+### Skill Coach
+
+Choose a player, then one of these. You can also skip the lesson.
+
+- **Make a skill stronger**: +0.15 power, for example x1.40 to x1.55, shown by a **+** after its name. Every skill can be raised once, signature skills too.
+- **Learn** one of the three skills he offers today.
+
+### Coins
+
+You start with 40. A win pays 50 (elite 75, boss 100) plus 8 per goal, changed by relics, perks and curses.
+
+- **Sell** a player for half of their value, in the Squad screen or in the shop. You must keep enough players for your current formation, including a goalkeeper; change to a smaller formation first if you want to sell more.
+
+### Wagers
+
+The stake is paid when you place the bet. A correct bet pays stake × odds; a wrong one loses the stake. Going back to the map before kick-off refunds it. Penalty shoot-out goals do not count.
+
+### Curses
+
+Curses come from the Black Market (and the daily run) and last for the whole run unless a Training node lifts them. The Cursed Idol relic turns them into a bonus.
+
+Hover any icon, or the name of a skill, to see what it does and whether it helps you (green), hurts you (red) or is a bonus with a price (yellow).
+
+## The team
+
+You start with 5 players and all six 5-a-side formations. Your formation decides how many players start, from 5 to 8.
+
+- **Bench**: 2 seats at the start (3 with a Club upgrade). The shop sells the 3rd seat for 35 coins and the 4th for 60. Four is the limit.
+- **Bigger formations**: the shop offers a formation one player bigger than your biggest, until you own one for 8. It also makes room in the squad: you can have as many players as your biggest formation needs, plus the bench. You need enough outfield players before you can choose it.
+- **More men**: the team with more players on the pitch gets +4% power for each extra man, up to 12%. This also counts after a sending-off.
+
+Opponents grow as well:
+
+| Stage | Round 1 | Round 2 | Round 3 | Boss |
+|---|---|---|---|---|
+| 1 | 5 | 5 | 5 | 5 |
+| 2 | 5 | 6 | 6 | 6 |
+| 3 | 6 | 6 | 7 | 7 |
+| 4 | 7 | 7 | 7 | 7 |
+| 5 | 7 | 8 | 8 | 8 |
+
+The map and the pre-match screen show the number of players on both sides.
+
+### Stats
+
+Outfield players have nine stats. The three in the last row are **coefficients** of the two above them:
+
+| | | |
+|---|---|---|
+| **Dribble**: getting past people, trapping and dummies in the box | **Shot**: every shot, header and volley | **Pass**: strength and accuracy of passes and 1-2s |
+| **Tackle**: winning the ball in a face-off | **Block**: getting in the way of shots, air duels | **Intercept**: cutting out passes and 1-2s |
+| **Speed** multiplies Dribble and Tackle | **Power** multiplies Shot and Block | **Technique** multiplies Pass and Intercept |
+
+A coefficient of 10 is neutral (x1) and every point is worth 2.5%: Shot 12 with Power 14 counts as 12 x 1.10 = 13.2. Speed is also how fast a player runs.
+
+Goalkeepers have five:
+
+| Stat | Used for | Multiplied by |
+|---|---|---|
+| Catch | holding a shot; fewer balls come back into play | Speed and Technique |
+| Punch | coming out for a ball in the box; beating shots away | Power and Technique |
+
+Against a shot the keeper uses whichever of Catch and Punch is better.
+
+Some players are **made for the box**: a tag such as `High balls +20%` raises everything they do for a high (or low) ball in either box, attacking or defending.
+
+### Rarity and nationality
+
+Players are **Common** (grey), **Rare** (blue), **Epic** (purple) or **Legendary** (gold); the name has the colour of the rarity. Better rarities have better stats and Guts, cost more, and are offered more often in later stages. Every epic and legendary has a **signature skill** of his own. Nobody else can learn it, it is never for sale, and he never forgets it.
+
+The flag shows a player's nationality. Commons and rares get a new nationality and a matching name in every run; epics and legendaries are always the same person. Nationality and rarity matter through perks.
+
+### Nationality and rarity perks
+
+- **Region perks** (Samba School, Northern Steel, Latin Touch, Lions' Roar, Rising Tigers) raise the stats of players from one part of the world. They are offered only if you have such a player, and afterwards the first player on every shelf of the shop comes from that region, if one is available.
+- **National Core** rewards starters who share a nationality; **World Tour** rewards a line-up from many countries.
+- **Working Class** and **Rare Breed** raise commons or rares. **Talisman** suits a team with one star, **Galacticos** a team full of them, **Full Spectrum** a mix of three rarities.
+
+The perk screen shows who benefits right now, and the Squad screen shows stats with these bonuses included. Bonuses are set at kick-off from the starting line-up; half-time changes do not alter them.
+
+### Editions
+
+Foil, Holo and Poly players have 8% better stats. Holo adds 1 free skill and Poly adds 2; he never forgets them.
+
+You recognise the edition by the effect on the card: Foil is cold blue metal with flowing silver streaks, Holo a grid of diamonds glinting pink to cyan, Poly moving rainbow waves. The player info names the edition and says what it gives, and skills that came with it have the same frame.
+
+### Skill slots
+
+Every player has **4 slots**, and every skill takes one: his own, those of his edition, and what he learns. When the slots are full you choose which skill he forgets, or cancel and keep your coins. Signature skills and skills of an edition cannot be chosen. In an event, a player with a free slot learns first; if nobody has one, the oldest skill goes.
+
+Tackle, block, intercept and keeper skills are used by themselves: always the strongest one the player has the Guts for.
+
+Formations have editions too. They work for the whole team while you play that formation:
+
+| Edition | Power | Out of position | Extra | Price |
+|---|---|---|---|---|
+| Foil | +3% | normal penalty | | x1.3 |
+| Holo | +3% | no penalty | | x1.8 |
+| Poly | +6% | no penalty | +1 Guts per turn | x2.8 |
+
+The shop can also offer a better edition of a formation you already own.
+
+### Synergies
+
+Players and relics carry tags. The starters and all your relics count; the bench does not. Two of a tag gives a bonus and four gives a better one. The shop shows **New bonus** when an item would reach a tier.
+
+### Squad screen
+
+- **Swap**: drag a card onto another. On the keyboard, choose one with `X` and then the other.
+- **Player info**: click a card to see the player and set his tendency. A click never moves anyone.
+- **Formation**: the button in the top right corner of the pitch opens the list of formations you own, with your synergies; `Q` / `E` change it directly. The rest of the right side is about the selected player. You can choose from the formations you own and have enough players for. Your starters are re-seated to fit as well as possible. At half time you can only change to a formation with the same number of players.
+- **Best team**: puts the best players in the current formation.
+- The **big number** on a card is a summary of the stats that matter in that slot. It does not affect matches directly.
+
+The position on a card shows the fit:
+
+| Colour | Meaning | Stats |
+|---|---|---|
+| Green | natural position | full |
+| Yellow | one line away (for example MF as FW) | -5% |
+| Red | two lines away (DF as FW, FW as DF) | -12% |
+
+Only goalkeepers play in goal, and they never play outfield.
+
+### Tendencies
+
+| Tendency | Behaviour |
+|---|---|
+| Balanced | Plays his position. |
+| Attack | Pushes up and stays high. |
+| Defend | Drops back and stays behind the ball. |
+| Counter | Drops when you lose the ball, sprints forward when you win it. |
+| Press | Hunts the ball carrier all over the pitch. |
+
+Tendencies change where players run. They do not change stats. The player you control always goes where you send him.
+
+At half time, **TACTICS & SUBS** opens the same board. Those changes only last for that match.
+
+### Scouting the opponent
+
+**View opponents** on the pre-match screen opens the same board with their team: formation, players, stats, tendencies, skills and special rule. You can look at every player but change nothing.
+
+## The match
+
+Two halves of 16 turns. A draw goes to penalties.
+
+### On the pitch
+
+You control the ball carrier or, without the ball, the defender near it. The others move on their own:
+
+- **DF** guard their half, mark attackers and press near their goal.
+- **MF** support the carrier, close passing lanes and press in midfield.
+- **FW** push up, look for space and press high.
+
+Touching an opponent can start a **face-off**. The chance is the big number beside his name, in the strip under the pitch. If it fails, the defender is left behind for a moment. You can also press `V` to open the action menu at any time, and `V` again to close it and play on (a face-off cannot be closed). Each action uses a turn, and so does running for about 12 seconds without one.
+
+The pitch only shows the action: names, odds and results are in the panels below it and on the scoreboard. In a face-off (and in the action menu) the strip shows the Guts and all stats of both players, with the ones the chosen command uses underlined; the thin line under a name is his Guts. **Hold `F`** to see the weight of each stat in the command, the Guts it costs and the skills of both players.
+
+### With the ball
+
+| Command | Guts | Notes |
+|---|---|---|
+| Dribble | 3 | Get past the defender. |
+| Short pass | 2 | Range 42. Only opponents in the path of the ball can cut it out. |
+| Long pass | 3 | Range 80. Can be cut out while the ball is low, near the kick and where it comes down. At its highest nobody reaches it. |
+| 1-2 | 3 | Give-and-go with a teammate within 38 units; you choose who. In a face-off it takes you past the defender. You can also start one yourself while running (`V`): you get the ball back about 16 units further on. |
+| Shoot | 5 | From the attacking third (70% power) or the box (full power). |
+| Skill | extra | Adds the skill's Guts cost to the command. |
+| Coach | - | Once per half, takes no turn. Also `C` while running. The card shows what your coach does; a timed effect shows its turns left at the top right. |
+
+You aim passes at a point, not at a player. Aim into space ahead of a runner; whoever reaches the ball first gets it. The pitch is 100 units long.
+
+A pass is only contested by opponents **in its path**: within a body's reach of the line and ahead of the passer. Somebody behind or beside him cannot touch it. Calling Intercept lets the defender of the face-off reach a little further. The closer he is to the line, the better his chance.
+
+A long pass rises and falls. The line you aim with is solid where a jump can reach the ball and faint where it is too high for everybody, so lob over a midfield rather than over the man in front of you. The ball hangs in the air, so opponents around the landing spot have time to contest it. If the ball lands away from everyone, whoever runs there first gets it.
+
+While you aim, green rings mark who can receive the ball and red rings who can cut it out (thicker = likelier). Hover any player, or jump to a teammate with `Q` / `E`, to see his stats, skills and chance to get the ball.
+
+### Shots and the lane to goal
+
+A shot flies in a straight line to the corner of the goal with the fewest bodies in the way, and it has to get through everybody on that line:
+
+- The defender in the face-off blocks only if he chose **Block**. **Any other opponent close to the line** throws himself at the ball, whatever was chosen. The further he has to stretch, the weaker he is.
+- Every man the ball goes through takes up to 10% of the power off it, then the keeper has his turn.
+- Whoever blocks it gets the ball. A man beaten by a wide margin is **blown away** and stunned.
+- While SHOOT (or a shot skill) is selected, the pitch shows the line and a red ring around each opponent who could block it (thicker = likelier). Moving a few steps sideways before you shoot can open the lane.
+- Curve Shot, Meteor Strike and Phantom Curl weaken every blocker, not only the first.
+
+The ball slows down for each clash, longest for skills, close duels and crushing ones (`X` skips). How far a beaten player or keeper flies shows how much power was to spare; a shot skill that crushes the keeper tears the net. The torn net is only for show. The picture also freezes for a moment when the shot is struck, when it reaches the keeper in a close duel, and after a big save. Skills get the same treatment; ordinary dribbles and passes stay short. None of this gives the result away early. If your system asks for reduced motion, the black and white flashes and most of the shaking are left out.
+
+After each goal of yours the scorer celebrates in front of the crowd with his teammates for about 5 seconds. The match stands still meanwhile, and `X` or a click skips it. Goals against you have no such scene.
+
+Short manga-style scenes also mark a foul (the referee blows, then shows the card if there is one), a corner, half time and full time. `X` or a click skips them one at a time.
+
+Play never restarts by itself after the ball is dead. At kick-off (start of the match, after every goal, second half) and when a shot goes wide or the keeper holds it, both teams and the referee stand still until you press any button or click. Then he blows and play goes on. No turn passes while you wait. A match you load waits in the same way.
+
+After a wide shot or a save the keeper then kicks the ball out to a random teammate. Nobody can cut out this kick and it costs no turn. `X` or a click skips it.
+
+Passes and dribbles have the same slow motion: a pass slows down in front of every opponent who can reach it, and in a dribble the two players charge at each other. The result stays hidden until the clash is over. Every skill has its own look: Drive Shot burns in a straight line, Curve Shot bends, Knuckle Shot shivers, Rainbow Flick goes over the defender's head, and so on. Looks never change the odds.
+
+### Receiving in the box
+
+A pass that reaches a teammate inside the penalty box has to be played at once. A **long pass arrives high**, a short or through pass arrives **low**. The return ball of a **1-2** counts too: it comes back low, or high when it has to be lifted over somebody. Some pass skills decide it whatever the pass looks like: Rising Cross, Scoop Pass and Lofted One-Two always arrive high, Skimming Cross always low. Receiving is part of the same turn as the pass, for both teams.
+
+| Ball | Command | Guts | Notes |
+|---|---|---|---|
+| High | Header | 3 | Shot + some Block. Hard to block, and quick: a keeper who comes out is often late. |
+| High | Volley | 6 | Very powerful, but the easiest to put wide, and slow. |
+| Low | First-time shot | 5 | The keeper has a little less time. |
+| Low | Dummy | 3 | Only when marked: leave the marker behind and get a better shot next turn. |
+| Either | Trap (chest trap) | 2 | Keep the ball. Safe when nobody is near. |
+
+Shooting skills can be used on a volley or a first-time shot. Other skills only work here:
+
+| Ball | Skill | Used with |
+|---|---|---|
+| High | Diving Header, Bicycle Kick, Chest and Turn | header, volley, trap |
+| Low | Sliding Finish, Heel Flick, Ghost Dummy | first-time shot, first-time shot, dummy |
+| Defence | Sky Guard (automatic) | air duel |
+| Keeper | Flying Punch (automatic) | coming out |
+
+A defender within 8 units of the receiver **marks** him and contests the ball. Unmarked, you choose freely. When the opponent receives next to your defender, you pick the counter:
+
+| Counter | Guts | Beats |
+|---|---|---|
+| Air duel | 3 | Header |
+| Block | 3 | Volley and first-time shot |
+| Close down | 2 | Trap and dummy |
+
+**The goalkeeper** has a choice as well, before the ball is played:
+
+- **Come out** (3 Guts): he tries to clear it with his Punch. Best for a ball close to him; every unit further away makes him weaker. If he is late, the goal behind him is empty, and a trap or dummy leaves you a better shot next turn.
+- **Stay on his line**: he waits for the shot, and your marker has to win the ball.
+
+You choose for your keeper first, then the counter of your marker. The opponent's keeper decides for himself, more often to come out when the ball is close, nobody marks you or his Punch is good. The odds you see include it ("Keeper first").
+
+A teammate near the box attacks a ball played into it, so aim crosses into space rather than at the defender.
+
+### Without the ball
+
+| Counter | Guts | Beats |
+|---|---|---|
+| Tackle | 3 | Dribble |
+| Intercept | 2 | Pass and 1-2 |
+| Block | 3 | Shot |
+
+The right counter gives ×1.2 power and a wrong one ×0.9. The opponent shows a **tell** of what they plan. It is right 45% of the time (35% from level 7), and some relics, coaches and upgrades improve it. Defensive skills are used automatically with the matching counter.
+
+### They learn your habits
+
+Opponents remember your last 5 commands in open play, once for the shooting zone and once for the rest of the pitch. The more often you repeat a kind of command (dribble, pass or 1-2, shot), the more often they pick its counter. **They expect a shot** at the top right, and *expected* on the card, tell you when they are on to you; an expected shot also finds the keeper 10% stronger. Do something else and they lose the thread, so you can also bait them. The odds on the cards include all of this. The Trickster coach makes them forget for 3 turns.
+
+### Half time: choose a plan
+
+At half time you choose 1 of 3 plans for the second half, or none. Each one gives something and costs something, for example shots +15% but defending -12%. If you are losing, **Nothing to lose** is always one of them. The opponents choose too, and you see their plan first: they attack when they are behind and defend a lead. All plans are in [CONTENT.md](CONTENT.md).
+
+### Stopped early
+
+When you lead by 4 goals, the referee ends the match. You win, and get 1 extra coin for every turn that was left.
+
+An opponent with the ball does not wait for you. He looks for an open teammate, plays it over the top when the ground is closed, and shoots when he gets near goal. When he has nowhere left to run he passes or shoots at once.
+
+### Losing a duel
+
+Whoever loses a face-off (dribble, 1-2, a contested ball in the box) or has a shot blocked is **stunned** for 3 seconds of field time (about 5 real seconds). A stunned player cannot run, tackle, cut out a pass or receive one. Stars around his head show it. Goalkeepers are not stunned, and a stoppage clears it.
+
+### Fouls and cards
+
+Tackle, Close down and Air duel can be fouls; Block, Intercept and goalkeepers never are. The risk is shown as **FOUL RISK** when you defend.
+
+| | Chance |
+|---|---|
+| Foul when the challenge is lost | 35% |
+| Foul when the challenge is won | 12% |
+| Yellow card for a foul | 30% |
+| Straight red card for a foul | 4% |
+
+These are for an average player. Every player has his own roughness, from 0.6 to 1.4, which multiplies both the foul and the card chances: look for **Rough** and **Clean** on the player cards. Slide Tackle adds to both.
+
+- Two yellow cards are a red card.
+- A sent-off player is gone for the rest of the match and cannot be replaced. He is back for the next one.
+- A team that loses **more than half of its players** (3 of 5) loses the match at once, whatever the score.
+
+### Set pieces
+
+The taker is chosen by stats. A set piece belongs to the same turn as the foul or shot that led to it.
+
+| Set piece | When | You choose | The defence chooses |
+|---|---|---|---|
+| Free kick | Foul outside the box | Shoot (+15% power, from the attacking half), short or long pass | Set the wall (beats a shot) or Mark runners (beats a pass) |
+| Penalty | Foul inside the box | Top, middle or bottom | The side the keeper covers |
+| Corner | Some blocked (28%) or saved (18%) shots, and passes cut out in the box (20%) | Long ball into the box or a short pass | Pack the box (beats long) or Watch short |
+
+A penalty can only be saved if the keeper picks the right side. A long ball into the box arrives high, so a corner usually ends in a header or a volley.
+
+### Guts
+
+Guts are stamina. Tired players lose power, down to 45% at zero. Everyone recovers 1 per turn, and 40% of their maximum at half time.
+
+Every command costs Guts, not only skills: the tables above give the price, and the menus show it next to the Guts of your player (`-3`, red when he has less than that). You can still act without enough Guts, but he drops to zero. The menu price includes the skill used; when you defend it is the most the counter can cost, because a defensive skill only comes out against some commands.
+
+From **level 6** the ordinary price is doubled for your team only. Skill costs stay the same, so spread the work over the whole team.
+
+### Bosses
+
+Each boss breaks one rule. The pre-match screen describes it, along with the opponent's formation and style.
+
+## Daily run
+
+Every date has its own seed, one relic and one curse to start with. All content is unlocked and Club upgrades do not apply, so everyone plays the same run. You can try as often as you like; each finished try is ranked.
+
+Score: 100 per win, 250 per boss, 20 per goal scored, -10 per goal conceded, 1500 for a clear.
+
+Boards keep the 10 best results, and the last 30 days of dailies.
+
+## The Club
+
+Fame per run: 5 per win, 15 per boss, 1 per 2 goals, 60 for a clear. **Unlocks** add players, skills, relics, coaches and perks to the pool. **Upgrades** are permanent bonuses, such as more starting coins or a third bench seat.
+
+## Saving, collection, settings
+
+- **Saving is automatic.** The run is stored after every step and after every exchange of a match. **Continue** on the title screen picks it up, also in the middle of a match: an exchange that is decided stays decided.
+- There is **one saved run**. Starting another one (or a daily run) asks first; ending the old one pays its Fame and score like a defeat.
+- `P` opens the pause menu in a run: play on, settings, save and quit.
+- Everything is stored in this browser (localStorage) on this computer. Clearing the site's data deletes it, and a private window forgets it when closed.
+- **Collection** shows everything you have ever had in a run: players, relics, perks, skills, coaches and curses. Seeing something in the shop is not enough. New finds carry a **New** tag until you look at them. The tutorial does not count.
+- **Match speed** (x0.5 to x2) changes running and animations. Odds, turns and Guts stay the same, but faster running leaves you less time to react.

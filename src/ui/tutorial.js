@@ -1,0 +1,144 @@
+// Playable tutorial: a rigged practice match in the real match screen, split into small drills.
+// Each step freezes the field with a short text ('read'), then waits for the player to do it ('do').
+import { W } from './renderer.js';
+import { D, INK, WHITE, accent, onAccent, slab } from './theme.js';
+import { keyText } from './keys.js';
+import { audio } from '../audio.js';
+import { writeSave } from '../save.js';
+import { newRun, chooseStarter, makeOpponent } from '../engine/run.js';
+import { makeTeam, createMatch, prepareTurn } from '../engine/match.js';
+import { buildMods } from '../engine/effects.js';
+import { STAGES } from '../data/stages.js';
+import { placeKickoff, snapFormation, syncZone } from '../engine/field.js';
+
+const kick = (side) => (m) => placeKickoff(m, side);
+const nearGoal = (m) => {
+  placeKickoff(m, 'home');
+  m.carrier = 4;
+  Object.assign(m.f.p.home[4], { x: 80, y: 16 });
+  syncZone(m);
+  snapFormation(m);
+};
+
+const STEPS = [
+  {
+    text: 'Welcome! You wear RED and attack to the RIGHT. The gold arrow marks who you control. Run with the arrow keys, {up} {left} {down} {right}, or by clicking the pitch.',
+    goal: 'Run forward with the ball', setup: kick('home'), side: 'home', move: true,
+  },
+  {
+    text: 'Touching a defender can start a FACE-OFF. The number next to his name below is the chance that it does. If it does not, you slip past.',
+    goal: 'Run into a blue defender', setup: kick('home'), side: 'home', battle: true,
+  },
+  {
+    text: 'Pick a command. The percentages are the real odds. The defender guesses too: TACKLE stops dribbles, INTERCEPT stops passes, BLOCK stops shots.',
+    goal: 'Face a defender and choose DRIBBLE', setup: kick('home'), side: 'home', keepBattle: true, done: (res) => res.cmd === 'dribble',
+  },
+  {
+    text: 'You can also act without a face-off. Press {menu} to open the menu ({menu} again closes it), choose SHORT PASS with {ok}, move the cursor ({prev} / {next} jumps to a teammate, hovering a player shows his stats) and press {ok} again.',
+    goal: 'Press {menu} and make a SHORT PASS', setup: kick('home'), side: 'home', done: (res) => res.cmd === 'pass',
+  },
+  {
+    text: 'Your striker is in the box. Every action costs GUTS, and tired players are weaker. SKILLS cost a lot of Guts but hit much harder.',
+    goal: 'Press {menu}, open SKILL and use Drive Shot', setup: nearGoal, side: 'home', done: (res) => res.skillId === 'drive_shot',
+  },
+  {
+    text: 'Now defend. Run your player into the ball carrier. The gold line is his TELL: what he seems to be planning. It is only right some of the time. Pick the counter you believe in.',
+    goal: 'Meet the carrier and choose a counter', setup: kick('away'), side: 'away', done: () => true,
+  },
+  {
+    text: 'That is a match. In a run you pick a path on the MAP: shops, training, wagers, black markets and a BOSS. Players and relics carry TAGS: 2 or 4 of the same tag give the team a SYNERGY bonus. Lose one match and the run is over.',
+    last: true,
+  },
+];
+
+export function createTutorial(g) {
+  const run = newRun(4242);
+  chooseStarter(run, 0);
+  run.tutorial = true; // never saved
+  run.relics = [];
+  const fw = run.squad[4];
+  if (!fw.skills.includes('drive_shot')) fw.skills = ['drive_shot'];
+  const opp = makeOpponent(run, { node: { id: 'tutorial' }, stageIdx: 0, stage: STAGES[0], kind: 'match', floor: 0 });
+  for (const p of opp.players) for (const k of Object.keys(p.stats)) p.stats[k] = Math.round(p.stats[k] * 6) / 10;
+  const mods = buildMods([]);
+  const m = createMatch({
+    home: makeTeam({ name: 'YOU', players: run.squad.slice(0, 5), mods, coach: run.coach }),
+    away: makeTeam({ name: 'Practice Team', players: opp.players, mods, aiSmart: 0 }),
+    rng: run.rng, turnsPerHalf: 9999,
+  });
+  g.run = run;
+  m.noMercy = m.noRecv = m.noSet = m.noFouls = true; // receptions and set pieces would cut across the drills
+
+  return {
+    m, i: 0, state: 'read', moved: 0, note: '',
+    get step() { return STEPS[this.i]; },
+    get reading() { return this.state === 'read'; },
+
+    setup(screen) {
+      const s = this.step;
+      if (!s.setup || (s.keepBattle && screen.mode === 'atk' && !screen.free)) return;
+      s.setup(m);
+      for (const T of [m.home, m.away]) for (const p of T.field) p.guts = p.maxGuts;
+      m.eng = null;
+      m.f.goto = null;
+      if (m.poss === 'home') m.f.ctrl = m.carrier;
+      prepareTurn(m, run.rng);
+      screen.mode = 'field';
+      screen.free = false;
+    },
+    next(screen) {
+      audio.play('perk');
+      this.i++;
+      this.state = 'read';
+      this.note = '';
+      this.setup(screen);
+    },
+    quit() {
+      g.save.tutorialDone = true;
+      writeSave(g.save);
+      g.go('title');
+    },
+    // returns true when the event was used up
+    event(ev, screen) {
+      const ok = ev.type === 'click' || (ev.type === 'key' && ev.action === 'ok');
+      const cancel = ev.type === 'key' && ev.action === 'cancel';
+      if (cancel && (this.reading || screen.mode === 'field')) { audio.play('cancel'); this.quit(); return true; }
+      if (!this.reading) return false;
+      if (ok) {
+        audio.play('ok');
+        if (this.step.last) this.quit(); else this.state = 'do';
+      }
+      return true;
+    },
+    onMove(dt, moving, screen) {
+      if (this.state !== 'do' || !this.step.move || !moving) return;
+      this.moved += dt;
+      if (this.moved > 0.8) this.next(screen);
+    },
+    onBattle(screen) {
+      if (this.state === 'do' && this.step.battle && m.poss === 'home') this.next(screen);
+    },
+    onResult(res, screen) {
+      const s = this.step;
+      if (this.state !== 'do') return;
+      if (s.done && res.side === s.side && s.done(res)) { this.next(screen); return; }
+      this.note = 'Not quite. Try again: ';
+      this.setup(screen);
+    },
+    draw(r) {
+      const n = `${this.i + 1} of ${STEPS.length}`;
+      if (this.reading) {
+        slab(r, 70, 44, 350, 104, INK, { l: 10, rt: 10 });
+        slab(r, 70, 44, 8, 104, accent(), { l: 10, rt: 10 });
+        r.text(`Lesson ${n}`, 86, 52, { c: WHITE, size: 14, bold: true });
+        r.wrap(this.step.text, 74).forEach((l, i) => r.text(l, 85, 74 + i * 11, { c: WHITE, max: 318 }));
+        r.text(this.step.last ? '{ok}: finish' : '{ok}: try it', 402, 133, { c: D.gold, align: 'right', bold: true });
+        r.text('{back}: quit the tutorial', 82, 133, { c: D.dim, size: 7.5 });
+      } else {
+        const t = keyText(`${this.note}${this.step.goal}`), w = t.length * 4.6 + 20;
+        r.rect(W - 8 - w, 3, w, 14, accent());
+        r.text(t, W - 8 - w / 2, 5.5, { c: onAccent(), size: 9, bold: true, align: 'center', max: w - 8 });
+      }
+    },
+  };
+}

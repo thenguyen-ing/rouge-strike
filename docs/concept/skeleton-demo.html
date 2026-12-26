@@ -1,0 +1,1155 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rogue Strikers: 10 cầu thủ, một bộ xương</title>
+<style>
+body{margin:0;background:#f4f1e8;color:#1b1526;font:16px/1.4 system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:12px 20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:10px 0}
+button{font:inherit;padding:7px 13px;border:0;border-radius:4px;background:#e2dcca;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#1b1526;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #3563b8;outline-offset:2px}
+canvas{width:100%;display:block}[hidden]{display:none!important}label{display:flex;gap:7px;align-items:center}#speed{width:120px}#time{flex:1;min-width:160px}
+</style></head><body><main>
+<div class="bar" id="views"></div>
+<div class="bar" id="clips"></div>
+<canvas id="c"></canvas>
+<div class="bar"><button id="play">Dừng</button><input id="time" type="range" min="0" max="1000" value="0" aria-label="Thời điểm trong động tác">
+<label>Tốc độ <input id="speed" type="range" min="10" max="150" value="100"><span id="sp">100%</span></label></div>
+<div class="bar" id="who"></div>
+<div class="bar"><span id="kits" class="bar" style="margin:0"></span><span id="moods" class="bar" style="margin:0"></span><label><input id="bones" type="checkbox"> Hiện xương</label>
+<label><input id="fx" type="checkbox" checked> Hiệu ứng và camera</label><label><input id="flash" type="checkbox" checked> Chớp hình lúc chạm</label></div>
+</main><script type="module">
+const M_anime = (() => {
+// Drawing kit of the players, anime (cel) style. A limb is ONE continuous shape from hip to ankle / shoulder to wrist; sleeves,
+// shorts and socks are slices of the same profile, so joints cannot come apart. Outer contour heavy, inner thin.
+const INK = '#1b1526';
+// Outside a browser (tests) paths are empty: the data that holds them can still be read.
+const Path = globalThis.Path2D ?? class { moveTo() {} lineTo() {} quadraticCurveTo() {} bezierCurveTo() {} closePath() {} addPath() {} };
+const P = (d) => new Path(d);
+
+// centre line through 3 joints, softened at the middle joint
+function spine(j, n = 40) {
+  const [a, b, c] = j, out = [], r = 0.22;
+  const mix = (p, q, u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+  const s = mix(b, a, r), e = mix(b, c, r);
+  for (let i = 0; i <= n; i++) {
+    const t = i / n; let p;
+    if (t < 0.5 - r / 2) p = mix(a, s, t / (0.5 - r / 2));
+    else if (t > 0.5 + r / 2) p = mix(e, c, (t - 0.5 - r / 2) / (0.5 - r / 2));
+    else { const u = (t - 0.5 + r / 2) / r; p = mix(mix(s, b, u), mix(b, e, u), u); }
+    out.push(p);
+  }
+  return out;
+}
+const lerpProf = (prof, t) => {
+  let i = 0; while (i < prof.length - 2 && t > prof[i + 1][0]) i++;
+  const [t0, l0, r0] = prof[i], [t1, l1, r1] = prof[i + 1]; let u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))); u = u * u * (3 - 2 * u);
+  return [l0 + (l1 - l0) * u, r0 + (r1 - r0) * u];
+};
+// slice [from,to] of a limb; prof = [t, half width left, half width right] ; grow = cloth thickness [start,end]
+function limb(j, prof, from = 0, to = 1, grow = [0, 0], cap = 0) {
+  const s = spine(j), L = [], R = [], N = 36;
+  for (let i = 0; i <= N; i++) {
+    const t = from + ((to - from) * i) / N, f = t * (s.length - 1), k = Math.min(s.length - 2, Math.floor(f)), u = f - k;
+    const x = s[k][0] + (s[k + 1][0] - s[k][0]) * u, y = s[k][1] + (s[k + 1][1] - s[k][1]) * u;
+    const q0 = s[Math.max(0, k - 2)], q1 = s[Math.min(s.length - 1, k + 3)], d = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
+    const nx = (q1[1] - q0[1]) / d, ny = -(q1[0] - q0[0]) / d, g = grow[0] + ((grow[1] - grow[0]) * i) / N, [l, r] = lerpProf(prof, t);
+    L.push([x - nx * (l + g), y - ny * (l + g)]); R.push([x + nx * (r + g), y + ny * (r + g)]);
+  }
+  const p = new Path2D(); p.moveTo(...L[0]); L.forEach((q) => p.lineTo(...q));
+  const a = L.at(-1), b = R.at(-1), e = s[Math.round(to * (s.length - 1))], z = s[Math.max(0, Math.round(to * (s.length - 1)) - 3)], d = Math.hypot(e[0] - z[0], e[1] - z[1]) || 1;
+  p.quadraticCurveTo((a[0] + b[0]) / 2 + ((e[0] - z[0]) / d) * cap, (a[1] + b[1]) / 2 + ((e[1] - z[1]) / d) * cap, ...b);
+  R.reverse().forEach((q) => p.lineTo(...q)); p.closePath();
+  return p;
+}
+// tapered ink stroke through a quadratic
+function ink(ctx, a, c, b, w, color = INK) {
+  const L = [], R = [];
+  for (let i = 0; i <= 16; i++) {
+    const u = i / 16, v = 1 - u, x = v * v * a[0] + 2 * v * u * c[0] + u * u * b[0], y = v * v * a[1] + 2 * v * u * c[1] + u * u * b[1];
+    const dx = v * (c[0] - a[0]) + u * (b[0] - c[0]), dy = v * (c[1] - a[1]) + u * (b[1] - c[1]), d = Math.hypot(dx, dy) || 1, q = (w / 2) * Math.sin(Math.PI * (0.08 + 0.92 * u)) ** 0.8;
+    L.push([x - (dy / d) * q, y + (dx / d) * q]); R.unshift([x + (dy / d) * q, y - (dx / d) * q]);
+  }
+  ctx.beginPath(); [...L, ...R].forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.fillStyle = color; ctx.fill();
+}
+// hair clumps: points alternate valley, tip, valley, tip...; one side of a lock bulges, the other is hollow
+function spikes(pts, out = 0.16, inn = -0.1) {
+  const p = new Path2D(); p.moveTo(...pts[0]);
+  pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], k = i % 2 ? inn : out; p.quadraticCurveTo((a[0] + b[0]) / 2 + (b[1] - a[1]) * k, (a[1] + b[1]) / 2 - (b[0] - a[0]) * k, ...b); });
+  p.closePath(); return p;
+}
+const moved = (path, x, y, s = 1, rot = 0, flip = 1) => { const m = new DOMMatrix().translate(x, y).rotate(rot).scale(s * flip, s), p = new Path2D(); p.addPath(path, m); return p; };
+
+class Fig {
+  constructor(outer = 3.4, inner = 2.1) { this.items = []; this.outer = outer; this.inner = inner; }
+  // one material: all `paths` melt into one outline
+  part(paths, fill, shades = [], shadeColor = null, o = {}) { this.items.push({ paths: [].concat(paths), fill, shades, shadeColor, ...o }); return this; }
+  draw(fn) { this.items.push({ fn }); return this; }
+  render(ctx) {
+    ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = INK;
+    for (const it of this.items) if (it.paths && !it.noOuter) { ctx.lineWidth = this.outer * 2; for (const p of it.paths) ctx.stroke(p); }
+    for (const it of this.items) {
+      if (it.fn) { ctx.save(); it.fn(ctx); ctx.restore(); continue; }
+      ctx.lineWidth = this.inner * 2; if (!it.noInk) for (const p of it.paths) ctx.stroke(p);
+      ctx.fillStyle = it.fill; for (const p of it.paths) ctx.fill(p);
+      if (it.shades.length) {
+        for (const p of it.paths) { // one by one: melted paths may wind in opposite directions
+          ctx.save(); ctx.clip(p);
+          for (const s of it.shades) { if (typeof s === 'function') { ctx.save(); s(ctx); ctx.restore(); } else { ctx.fillStyle = it.shadeColor; ctx.fill(s); } }
+          ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  }
+}
+
+// ---- shared pieces ----
+const HAND = P('M -9,-6 C -11,2 -16,8 -15,18 C -15,25 -13,31 -8,33 C -2,36 7,36 12,32 C 16,28 17,20 15,12 C 13,5 10,1 9,-6 Z');
+const THUMB = P('M 8,2 C 14,6 18,12 16,19 C 14,24 7,26 1,24 C -2,22 -1,18 3,17 C 6,16 7,14 6,10 Z');
+const SHOE = P('M -13,-10 C -15,6 -19,20 -16,31 C -12,39 26,41 40,36 C 47,31 41,18 28,9 C 19,3 14,-2 13,-10 Z');
+function fist(f, x, y, s, rot, flip, skin, shade) { // finger lines + thumb, over an arm part that contains HAND
+  f.draw((c) => {
+    c.translate(x, y); c.rotate((rot * Math.PI) / 180); c.scale(s * flip, s);
+    c.save(); c.clip(HAND); c.fillStyle = shade; c.fill(P('M -20,22 C -8,27 4,27 20,22 L 20,44 L -20,44 Z')); c.scale(flip, 1); c.fill(P('M -20,-8 L -4,-8 C -6,6 -9,16 -9,36 L -20,40 Z')); c.restore();
+    for (const [a, b] of [[-8, -7], [-1.5, -1], [5, 5]]) ink(c, [a, 23], [a + 0.6, 28], [b, 34.4], 2 / s ** 0.5);
+    c.lineWidth = 3.2 / s ** 0.5; c.strokeStyle = INK; c.stroke(THUMB); c.fillStyle = skin; c.fill(THUMB);
+  });
+}
+const disc = (x, y, r) => { const p = new Path2D(); p.arc(x, y, r, 0, 7); return p; };
+const handPath = (x, y, s, rot, flip) => moved(HAND, x, y, s, rot, flip);
+// An eye; +x is the outer corner. h = openness
+function eye(c, x, y, s, flip, { iris, irisDark, h = 1, lid = 1, look = 0, tilt = 0, r = 1 }) {
+  c.save(); c.translate(x, y); c.scale(s * flip, s); c.rotate(tilt);
+  const w = P(`M -13,3 C -11,${-8 * h} 0,${-13 * h} 10,${-10 * h} C 14,${-7 * h} 15,-3 14,1 C 13,${8 * h} 8,${12 * h} 0,${12 * h} C -7,${12 * h} -12,${9 * h} -13,3 Z`);
+  c.fillStyle = '#fff'; c.fill(w); c.save(); c.clip(w);
+  c.fillStyle = '#c9c6da'; c.fillRect(-20, -20, 40, 20 - 5.5 * h);
+  const ix = look * flip, E = (rx, ry, dx = 0, dy = 0) => { c.beginPath(); c.ellipse(ix + dx, 1 + dy, rx * r, ry * r, 0, 0, 7); };
+  E(8.2, 11.4); c.fillStyle = INK; c.fill(); E(6.7, 9.8); c.fillStyle = iris; c.fill();
+  c.save(); c.clip(); c.fillStyle = irisDark; c.fillRect(-20, -20, 40, 20.5); c.restore();
+  E(3.3, 5); c.fillStyle = INK; c.fill();
+  c.beginPath(); c.ellipse(ix - 3 * flip, -4.2 * h, 2.7, 3.3, 0, 0, 7); c.fillStyle = '#fff'; c.fill();
+  c.beginPath(); c.ellipse(ix + 3 * flip, 5.4 * h, 1.4, 1.7, 0, 0, 7); c.fill();
+  c.restore();
+  c.fillStyle = INK; const k = lid;
+  c.fill(P(`M -15.5,5 C -13,${-9 * h - k} 0,${-15 * h - 2 * k} 12,${-12 * h - k} L 20,${-13 * h} C 17.5,${-7 * h} 17,-3 15.5,3 C 14,${-4 * h} 9,${-8.4 * h} 2,${-8.8 * h} C -5,${-9 * h} -11,${-4 * h} -15.5,5 Z`));
+  ink(c, [-6, 12.4 * h], [4, 14.6 * h], [13, 7.4 * h], 2);
+  c.restore();
+}
+
+
+return { INK, Path, limb, ink, spikes, moved, Fig, HAND, fist, disc, handPath, eye, P };
+})();
+const M_rig = (() => {
+// One skeleton, one set of clips, any body. Pure: no drawing here.
+// Angles in degrees, everybody faces right: 0 = hangs down, + = forward. Knees fold back, elbows fold forward.
+// Arms turn with the chest, legs are measured against the ground. The body is always set on its lowest point,
+// so a clip fits long and short legs alike; `air` lifts it.
+const RAD = Math.PI / 180;
+// k(time, lean, bend, twist, head, near arm, far arm, near leg, far leg, air, x)   leg = [thigh, knee, foot]; foot + = toes down
+const G = null; // foot flat on the ground, as far as the ankle allows
+const sole = ([a, b, c]) => [a, b, c ?? Math.max(-38, a - b)];
+const k = (t, lean, bend, twist, head, aN, aF, lN, lF, air = 0, x = 0) => ({ t, v: [lean, bend, twist, head, ...aN, ...aF, ...sole(lN), ...sole(lF), air, x] });
+
+// Every clip is drawn for the extremes: the pose before and after the hit go further than a body can.
+// The game picks moments out of them (figure.js); in the demo hype.js decides when each of them is on screen (long wind-up, instant strike, freeze, follow-through).
+const RUN_LEG = [[46, 10, -8], [32, 44, G], [2, 38, G], [-36, 12, 34], [-50, 60, 44], [-20, 120, 36], [32, 126, 16], [70, 88, 6]];
+const RUN = RUN_LEG.map((l, i) => {
+  const s = Math.cos((i / 8) * Math.PI * 2);
+  return k(i / 8, 27 + (i % 4 === 1 ? 5 : 0), 7, -22 * s, -12, [0 - 70 * s, 92 - 22 * s], [4 + 66 * s, 92 + 22 * s], l, RUN_LEG[(i + 4) % 8], [18, 0, 0, 30][i % 4]);
+});
+const STAND = [[-6, 22], [10, 24], [-7, 8, G], [11, 8, G]], END = (t, x) => k(t, 5, 0, 0, 0, ...STAND, 0, x);
+const DASH = (t, x = 0) => k(t, 30, 7, -22, -14, [-70, 70], [70, 114], [46, 10, -8], [-50, 60, 44], 18, x);
+const LOAD = (t, x) => k(t, 46, 18, -6, -30, [-104, 26], [-88, 30], [66, 124, G], [54, 118, G], 0, x); // coiled on his heels, arms thrown back
+const LAND = (t, x) => k(t, 44, 22, 0, -24, [-30, 50], [40, 50], [74, 122, G], [44, 116, G], 0, x);
+const GK = (t, x = 0) => k(t, 32, 12, 0, -20, [40, 66], [66, 56], [58, 88, G], [14, 70, G], 0, x);
+const CLIPS = {
+  idle: { name: 'Đứng', dur: 2.4, loop: true, still: true, keys: [0, 0.5, 1].map((t) => { const u = t === 0.5 ? 1 : 0; return k(t, 3 + u, 2 * u, 0, -1 - u, [-8 - 2 * u, 20 + 4 * u], [12 + 2 * u, 22 + 4 * u], [-7, 7, G], [11, 7, G]); }) },
+  bust: { name: 'Chân dung', dur: 1, keys: [0, 1].map((t) => k(t, 2, 0, -26, 0, [-10, 22], [14, 24], [-7, 7, G], [11, 7, G])) },
+  whistle: { name: 'Thổi còi', dur: 1, keys: [0, 1].map((t) => k(t, -5, -4, -10, 2, [176, 4], [62, 126], [-9, 5, G], [13, 6, G])) },
+  run: { name: 'Chạy', dur: 0.6, loop: true, travel: 1150, keys: [...RUN, { ...RUN[0], t: 1 }] },
+  jump: { name: 'Nhảy', dur: 1, keys: [DASH(0), LOAD(0.2, 90),
+    k(0.32, -4, -10, 10, -14, [168, 10], [150, 16], [-30, 4, 48], [-16, 10, 48], 60, 130), // one straight line from toe to fist
+    k(0.5, -10, -22, 16, -16, [196, 14], [118, 30], [-54, 96, 44], [86, 116, 24], 300, 190),
+    k(0.66, 10, 4, 6, -6, [120, 50], [100, 50], [-20, 60, 24], [56, 80, 10], 200, 230),
+    LAND(0.78, 260), k(0.88, 38, 18, 0, -20, [-20, 50], [36, 50], [68, 112, G], [40, 106, G], 0, 262), END(1, 264)] },
+  fall: { name: 'Bị húc văng', dur: 1, mood: 'pain', keys: [DASH(0),
+    k(0.1, 40, 40, 0, 24, [96, 20], [110, 10], [70, 20, 0], [84, 14, 0], 60, 30), // folded around the hit
+    k(0.2, -46, -20, 10, -30, [150, 20], [128, 30], [96, 40, 0], [70, 70, 20], 210, -190), // flung
+    k(0.28, -96, -12, 4, -26, [150, 30], [140, 24], [128, 30, 20], [104, 60, 20], 130, -330),
+    k(0.33, -88, 14, 0, -4, [70, 40], [96, 30], [120, 30, 0], [132, 20, 0], 0, -400),
+    k(0.38, -76, 12, 0, 0, [90, 50], [120, 30], [116, 40, 0], [128, 40, 0], 56, -470), // bounces once
+    k(0.43, -84, 4, 0, -16, [30, 60], [60, 40], [92, 6, 0], [97, 5, 0], 0, -530),
+    k(0.56, -82, 2, 0, -16, [24, 100], [32, 98], [90, 4, 0], [94, 3, 0], 0, -570),
+    k(0.66, -72, 12, 2, -4, [40, 110], [112, 74], [90, 8, 0], [128, 92, G], 0, -570),
+    k(0.76, -30, 22, -6, 14, [-34, 30], [70, 80], [74, 20, 0], [112, 104, G], 0, -566),
+    k(0.88, 50, 26, 0, 6, [10, 20], [50, 70], [66, 140, 24], [96, 104, G], 0, -546), END(1, -540)] },
+  kick: { name: 'Sút', dur: 1, hit: 0.5, limb: 'toe', mood: 'shout', ball: { at: 'toe', ground: true, in: [0, 0], out: [5200, -1100] }, keys: [DASH(0),
+    k(0.16, 20, 0, 14, -8, [20, 60], [-20, 60], [-44, 30, 44], [70, 90, 10], 40, 120),
+    k(0.32, -12, -26, -22, 22, [-122, 20], [122, 16], [-76, 112, 48], [52, 34, 0], 150, 260), // hangs in the air, bent like a bow
+    k(0.4, -24, -22, -22, 16, [-126, 16], [116, 20], [-72, 118, 48], [36, 14, 0], 0, 350), // the other foot stamps down
+    k(0.5, -14, 22, -8, 18, [-96, 20], [70, 40], [38, 2, 46], [2, 30, G], 0, 372),
+    k(0.6, -40, 20, -34, 26, [-128, 6], [104, 20], [138, 2, 44], [-14, 4, 36], 60, 430), // the leg goes on over his head
+    k(0.76, -24, 14, -20, 14, [-96, 16], [84, 36], [104, 40, 24], [-8, 14, G], 0, 460),
+    k(0.88, 36, 16, 0, -14, [-40, 40], [40, 50], [56, 90, G], [2, 78, 10], 0, 486), END(1, 490)] },
+  tackle: { name: 'Xoạc bóng', dur: 1, hit: 0.4, limb: 'toe', mood: 'shout', ball: { at: 'toe', ground: true, in: [0, 0], out: [2600, -500] }, keys: [DASH(0),
+    k(0.12, 48, 14, 0, -28, [-90, 30], [-70, 40], [60, 112, G], [-20, 90, 30], 0, 160),
+    k(0.24, -40, 8, 10, 14, [-110, 14], [96, 20], [84, 20, -10], [70, 120, 40], 40, 420),
+    k(0.4, -62, 20, 10, 32, [-112, 26], [124, 14], [89, 0, -18], [78, 160, 52], 0, 760),
+    k(0.6, -56, 24, 10, 30, [-104, 34], [112, 24], [87, 3, -14], [77, 160, 52], 0, 1080),
+    k(0.74, -46, 24, 6, 24, [-92, 36], [96, 40], [85, 10, -8], [76, 156, 50], 0, 1150),
+    k(0.88, 40, 18, 0, -16, [-20, 44], [40, 60], [78, 108, G], [26, 120, 30], 0, 1190), END(1, 1200)] },
+  block: { name: 'Chắn sút', dur: 1, hit: 0.46, limb: 'toe', mood: 'shout', ball: { at: 'toe', in: [-5200, 200], out: [900, -1500] }, keys: [GK(0), LOAD(0.2, -20),
+    k(0.36, -22, -20, -20, 12, [-128, 10], [118, 14], [88, 4, -20], [-50, 40, 44], 110, 130), // a wall of arms and legs
+    k(0.46, -26, -20, -20, 16, [-134, 6], [124, 8], [92, 2, -20], [-56, 34, 46], 100, 180),
+    k(0.6, -50, 6, -6, 24, [-96, 20], [120, 20], [104, 16, -10], [-20, 60, 30], 70, 60), // the shot carries him back
+    k(0.72, 34, 20, 0, -20, [-70, 24], [60, 40], [70, 96, G], [-24, 80, 24], 0, -40),
+    k(0.86, 38, 20, 0, -22, [-60, 30], [54, 46], [70, 100, G], [-20, 84, 22], 0, -80), END(1, -80)] },
+  intercept: { name: 'Cắt bóng', dur: 1, hit: 0.42, limb: 'toe', ball: { at: 'toe', ground: true, in: [-3000, 0], out: [300, 0] }, keys: [GK(0),
+    k(0.2, 54, 14, 14, -36, [60, 60], [-110, 20], [78, 128, G], [-30, 60, 24], 0, -30),
+    k(0.32, 46, 6, -24, -26, [-120, 10], [112, 10], [80, 40, 0], [-62, 6, 48], 26, 330),
+    k(0.42, 34, 10, -26, -14, [-124, 14], [104, 16], [84, 4, 6], [-72, 8, 50], 0, 520), // split to the grass
+    k(0.62, 30, 12, -24, -10, [-114, 20], [96, 24], [80, 10, 0], [-68, 12, 50], 0, 590),
+    k(0.82, 26, 10, 0, -8, [-20, 50], [30, 60], [48, 66, G], [-20, 60, 14], 0, 610), END(1, 612)] },
+  header: { name: 'Đánh đầu', dur: 1, hit: 0.5, limb: 'head', mood: 'shout', ball: { at: 'head', in: [-1500, -300], out: [4600, 1500] }, keys: [DASH(0), LOAD(0.18, 100),
+    k(0.28, -2, -10, 6, -12, [190, 10], [140, 14], [-30, 4, 48], [-14, 20, 44], 90, 140),
+    k(0.42, -34, -40, 14, -22, [214, 30], [126, 24], [-70, 104, 46], [-40, 112, 46], 320, 210), // bent double, backwards
+    k(0.5, 26, 30, -10, 8, [-70, 40], [-50, 50], [26, 40, 36], [44, 34, 30], 330, 250),
+    k(0.6, 52, 38, -14, 6, [-124, 20], [-104, 24], [60, 26, 30], [76, 20, 26], 280, 290),
+    k(0.7, 26, 10, 0, -6, [-40, 50], [10, 60], [20, 40, 10], [40, 46, 10], 130, 320),
+    LAND(0.78, 340), k(0.88, 38, 18, 0, -18, [-20, 50], [36, 50], [68, 112, G], [40, 106, G], 0, 344), END(1, 346)] },
+  volley: { name: 'Volley', dur: 1, hit: 0.5, limb: 'toe', mood: 'shout', ball: { at: 'toe', in: [-560, -640], out: [5600, 300] }, keys: [DASH(0), LOAD(0.16, 80),
+    k(0.34, -34, -24, -20, 10, [-118, 16], [130, 16], [-50, 124, 46], [30, 60, 20], 190, 170), // lies back on the air
+    k(0.42, -44, -20, -20, 10, [-122, 16], [126, 18], [-30, 132, 46], [24, 70, 24], 210, 190),
+    k(0.5, -62, 16, -14, 24, [-104, 14], [96, 20], [98, 2, 46], [-6, 74, 34], 200, 210),
+    k(0.6, -74, 28, -34, 34, [-134, 8], [130, 14], [146, 4, 44], [10, 84, 30], 170, 230),
+    k(0.7, -20, 16, -10, 0, [-60, 30], [70, 40], [76, 60, 10], [20, 70, 10], 80, 246),
+    LAND(0.78, 256), k(0.88, 38, 18, 0, -18, [-20, 50], [36, 50], [68, 112, G], [40, 106, G], 0, 258), END(1, 260)] },
+  cheer: { name: 'Ăn mừng: đấm tay', dur: 1, mood: 'joy', from: 0.2, keys: [DASH(0), LOAD(0.12, 120),
+    k(0.2, 0, -10, 16, -14, [186, 6], [-60, 100], [-30, 4, 48], [80, 100, 26], 60, 170),
+    k(0.32, -16, -24, 24, -20, [194, 0], [-70, 110], [-52, 100, 46], [92, 122, 30], 340, 250),
+    k(0.42, 14, 8, 10, -6, [214, 20], [-50, 90], [-20, 60, 30], [70, 90, 14], 190, 290),
+    k(0.5, 58, 26, 4, -24, [36, 6], [-130, 20], [54, 140, 40], [92, 104, G], 0, 320), // fist into the ground
+    k(0.62, 54, 26, 4, -20, [38, 8], [-126, 22], [54, 138, 40], [90, 102, G], 0, 322),
+    k(0.72, -24, -30, 0, -26, [226, 18], [140, 18], [30, 30, G], [-22, 26, G], 0, 326), // and up into a roar
+    k(0.82, -28, -34, 0, -28, [232, 14], [134, 14], [34, 32, G], [-26, 28, G], 0, 326),
+    k(0.92, -22, -28, 0, -24, [226, 18], [138, 18], [30, 30, G], [-22, 26, G], 0, 326), END(1, 328)] },
+  knees: { name: 'Ăn mừng: trượt gối', dur: 1, mood: 'joy', from: 0.22, keys: [DASH(0),
+    k(0.1, 10, -8, 0, -10, [-110, 14], [120, 14], [-10, 90, 46], [30, 110, 40], 150, 200),
+    k(0.2, -10, 10, -6, 4, [-90, 24], [96, 20], [38, 124, 54], [26, 114, 54], 0, 420),
+    k(0.34, -36, -18, -6, -14, [-140, 4], [146, 4], [36, 126, 54], [24, 116, 54], 0, 900),
+    k(0.5, -40, -30, -6, -24, [-160, 4], [160, 4], [36, 126, 54], [24, 116, 54], 0, 1160),
+    k(0.74, -38, -32, -4, -26, [-164, 6], [156, 6], [36, 126, 54], [24, 116, 54], 0, 1200),
+    k(0.84, 20, 14, 0, -10, [10, 60], [50, 70], [80, 86, G], [2, 94, 34], 0, 1206),
+    k(0.93, 26, 10, 0, -10, [10, 50], [30, 60], [62, 78, G], [14, 60, 20], 0, 1222), END(1, 1230)] },
+  gk_ready: { name: 'Thế chờ', dur: 0.8, loop: true, gk: true, still: true, keys: [GK(0),
+    k(0.5, 24, 8, 0, -14, [56, 70], [82, 56], [44, 64, G], [6, 50, G], 14), GK(1)] },
+  gk_catch: { name: 'Bắt bóng bổng', dur: 1, hit: 0.46, limb: 'hands', gk: true, mood: 'shout', ball: { at: 'hands', in: [-3200, -300], hold: true }, keys: [GK(0), LOAD(0.18, 10),
+    k(0.3, -4, -8, 10, -10, [150, 10], [140, 14], [-30, 4, 48], [70, 104, 30], 90, 40),
+    k(0.46, -12, -20, 12, -18, [172, 4], [158, 8], [-52, 80, 44], [92, 122, 30], 320, 70),
+    k(0.58, 26, 26, 4, 10, [70, 96], [60, 98], [40, 100, 20], [70, 110, 10], 190, 84), // curls around it
+    k(0.7, 48, 30, 0, 0, [36, 104], [34, 104], [78, 126, G], [50, 118, G], 0, 90),
+    k(0.84, 44, 28, 0, -4, [34, 102], [32, 102], [74, 120, G], [46, 112, G], 0, 92),
+    k(1, 6, 0, 0, -6, [30, 98], [28, 100], [14, 14, G], [-12, 12, G], 0, 94)] },
+  gk_dive: { name: 'Bay người', dur: 1, hit: 0.44, limb: 'hands', gk: true, mood: 'shout', ball: { at: 'hands', in: [-4200, -200], hold: true }, keys: [GK(0),
+    k(0.14, 58, 18, 6, -40, [-70, 30], [-50, 40], [80, 132, G], [20, 100, 10], 0, 10),
+    k(0.24, 50, -14, 6, -30, [118, 20], [130, 16], [-34, 2, 50], [66, 96, 20], 50, 170),
+    k(0.34, 70, -24, 8, -38, [146, 6], [168, 4], [-62, 8, 50], [10, 80, 40], 220, 420),
+    k(0.44, 80, -26, 8, -40, [150, 2], [178, 0], [-84, 2, 50], [-40, 60, 48], 250, 640), // every inch of him
+    k(0.54, 100, 0, 4, -42, [136, 14], [160, 8], [-70, 30, 44], [-62, 60, 44], 90, 860),
+    k(0.6, 92, -10, 2, -34, [124, 36], [154, 20], [-96, 10, 44], [-86, 30, 44], 0, 960),
+    k(0.74, 90, -6, 2, -30, [112, 60], [136, 56], [-88, 4, 44], [-76, 26, 44], 0, 1180),
+    k(0.86, 54, 18, 0, -20, [60, 74], [58, 76], [70, 116, G], [16, 110, 30], 0, 1200),
+    k(1, 6, 0, 0, -6, [30, 98], [28, 100], [14, 14, G], [-12, 12, G], 0, 1220)] },
+  gk_punch: { name: 'Đấm bóng', dur: 1, hit: 0.48, limb: 'fist', gk: true, fist: true, mood: 'shout', ball: { at: 'fist', in: [-2000, -400], out: [4600, -1500] }, keys: [GK(0), LOAD(0.18, 20),
+    k(0.36, -20, -24, -34, 0, [-60, 128], [112, 14], [-46, 80, 46], [80, 116, 30], 260, 90), // the fist is loaded behind him
+    k(0.42, -22, -26, -36, 0, [-70, 132], [116, 12], [-50, 86, 46], [84, 118, 30], 280, 104),
+    k(0.48, 22, 16, 36, -4, [128, 0], [-60, 90], [-40, 30, 46], [60, 100, 24], 280, 150),
+    k(0.58, 38, 26, 44, -8, [142, 0], [-90, 96], [-60, 20, 48], [66, 90, 20], 230, 200),
+    LAND(0.74, 240), k(0.86, 38, 18, 0, -18, [-20, 50], [36, 50], [68, 112, G], [40, 106, G], 0, 244), GK(1, 246)] },
+};
+
+// A smooth curve through the keys that never swings past them.
+function sample(clip, t) {
+  const K = clip.keys, n = K.length; t = clip.loop ? ((t % 1) + 1) % 1 : Math.min(1, Math.max(0, t));
+  let i = 0; while (i < n - 2 && t > K[i + 1].t) i++;
+  const at = (j) => { if (j >= 0 && j < n) return K[j]; if (!clip.loop) return K[Math.max(0, Math.min(n - 1, j))]; return j < 0 ? { v: K[n - 2].v, t: K[n - 2].t - 1 } : { v: K[1].v, t: K[1].t + 1 }; };
+  const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], h = c.t - b.t, u = (t - b.t) / h;
+  return b.v.map((p, j) => {
+    const q = c.v[j], s = (q - p) / h, sa = b.t > a.t ? (p - a.v[j]) / (b.t - a.t) : 0, sd = d.t > c.t ? (d.v[j] - q) / (d.t - c.t) : 0;
+    const tan = (x, y) => (x * y <= 0 ? 0 : (2 * x * y) / (x + y)), m0 = tan(sa, s) * h, m1 = tan(s, sd) * h, w = u * u, z = w * u;
+    return (2 * z - 3 * w + 1) * p + (z - 2 * w + u) * m0 + (3 * w - 2 * z) * q + (z - w) * m1;
+  });
+}
+const go = ([x, y], deg, len) => [x + Math.sin(deg * RAD) * len, y + Math.cos(deg * RAD) * len];
+
+// Bones -> joints. `B` = body: bone lengths, widths and temperament.
+function pose(clip, t, B) {
+  const v = sample(clip, t), m = B.move ?? {}, amp = clip.loop ? m.amp ?? 1 : 1;
+  const [lean0, bend, twist, head, a0, a1, b0, b1, c0, c1, c2, d0, d1, d2, air, x] = v, lean = lean0 + (clip.loop ? m.lean ?? 0 : 0);
+  const yaw = (tw) => Math.cos((50 + tw) * RAD);
+  // spine: angle runs from lean - bend at the hips to lean + bend at the neck
+  const spine = [[0, 0]], N = 10; let p = [0, 0];
+  const dir = (h) => lean + bend * (2 * h - 1);
+  for (let i = 0; i < N; i++) { p = go(p, 180 - dir((i + 0.5) / N), B.torso / N); spine.push(p); }
+  const on = (px, h) => { // px forward of the spine, h = 0 hips .. 1 shoulders
+    const f = Math.min(N - 1, Math.max(0, Math.floor(h * N))), u = h * N - f, a = spine[f], b = spine[f + 1], d = dir(Math.min(1, Math.max(0, h))) * RAD;
+    return [a[0] + (b[0] - a[0]) * u + Math.cos(d) * px, a[1] + (b[1] - a[1]) * u + Math.sin(d) * px];
+  };
+  const chest = lean + bend, sx = B.shoulder * yaw(twist), hx = B.hip * yaw(-twist * 0.5);
+  const arm = (s, sh, el) => { const S = on(s, 0.95), out = m.armOut ?? 0, u = sh * amp + (s < 0 ? -out : out * 0.4) * (Math.abs(sh) < 60 ? 1 : 0) - chest, E = go(S, u, B.upper), w = u + el, W = go(E, w, B.fore); return { S, E, W, a: w }; };
+  const leg = (h, th, kn, ft) => {
+    const H = [h * Math.cos(lean * RAD), h * Math.sin(lean * RAD) * 0.5], K = go(H, th * amp, B.thigh), sh = th * amp - kn, A = go(K, sh, B.shin), f = sh - ft; // f: 0 = sole flat
+    const c = Math.cos(f * RAD), s = Math.sin(f * RAD), q = (X, Y) => [A[0] + X * c + Y * s, A[1] - X * s + Y * c];
+    return { H, K, A, sh, f, heel: q(-B.foot * 0.3, B.sole), toe: q(B.foot * 0.8, B.sole) };
+  };
+  const J = { lean, chest, twist, spine, aN: arm(-sx, a0, a1), aF: arm(sx, b0, b1), lN: leg(-hx, c0, c1, c2), lF: leg(hx, d0, d1, d2), neck: on(4, 1.02), sx, hx, head: lean * 0.5 + chest * 0.12 + head };
+  const low = Math.max(...[J.lN, J.lF].flatMap((l) => [l.heel[1], l.toe[1], l.K[1] + B.r.knee]), B.r.hip, on(-B.r.back, 0.8)[1] + 6, on(B.chest * 0.85, 0.7)[1] + 6, ...[J.aN, J.aF].flatMap((a) => [a.E[1] + B.r.elbow, a.W[1] + B.r.elbow * 2.2]));
+  const oy = -low - air * (B.torso / 180), ox = x * (B.torso / 180);
+  const mv = (q) => { q[0] += ox; q[1] += oy; };
+  [J.neck, ...J.spine, ...[J.aN, J.aF].flatMap((a) => [a.S, a.E, a.W]), ...[J.lN, J.lF].flatMap((l) => [l.H, l.K, l.A, l.heel, l.toe])].forEach(mv);
+  J.on = (px, h) => { const q = on(px, h); return q; }; // the spine points have moved, so this is in place
+  const past = (a, d) => go(a.W, a.a, d), hd = J.head * RAD, hs = B.headS, up = [J.neck[0] + Math.sin(hd) * 74 * hs, J.neck[1] - Math.cos(hd) * 74 * hs];
+  // where the ball meets him
+  J.ball = {
+    toe: [J.lN.toe[0] + 24, J.lN.toe[1] - 14], fist: past(J.aN, 50 + 21 * B.hand),
+    head: [up[0] + (Math.cos(hd) * 62 + Math.sin(hd) * 34) * hs + 22, up[1] + (Math.sin(hd) * 62 - Math.cos(hd) * 34) * hs],
+    hands: [0, 1].map((i) => (past(J.aN, 38 + 20 * B.hand)[i] + past(J.aF, 38 + 20 * B.hand)[i]) / 2 + (i ? 0 : 8)),
+  };
+  const E = [8 * hs, -68 * hs];
+  J.eye = [J.neck[0] + Math.cos(hd) * E[0] - Math.sin(hd) * E[1], J.neck[1] + Math.sin(hd) * E[0] + Math.cos(hd) * E[1]];
+  J.x = ox; J.rise = air;
+  return J;
+}
+
+return { CLIPS, pose };
+})();
+const M_parts = (() => {
+// The box of parts a player is put together from: builds, skins, hair colours, hair styles, faces, kits.
+// Pure data (paths and numbers) in head units: three quarters to the right, eyes near y 7, chin near y 65,
+// ear near x -35. body.js draws them, look.js says who wears what. A new look = a new line in look.js.
+const { P, Path } = M_anime;
+
+// ---- builds: everything lies between a slim and a giant frame, then a few numbers are changed ----
+const SLIM = {
+  thigh: 146, shin: 158, torso: 176, upper: 94, fore: 84, shoulder: 60, hip: 20, foot: 44, sole: 31, r: { knee: 18, hip: 40, back: 40, elbow: 13 },
+  chest: 45, back: 40, waist: 36, hem: 44, neckW: 17, headS: 1, hand: 1.08, shoeS: 0.98, mass: 0.8, line: [3.4, 2.1],
+  legW: [[0, 30, 28], [0.2, 27, 29], [0.46, 16, 18], [0.54, 17, 16], [0.7, 23, 15], [0.95, 11, 11], [1, 11, 11]],
+  armW: [[0, 17, 17], [0.25, 16.5, 16.5], [0.48, 12, 12.5], [0.64, 14.5, 14], [0.95, 9.5, 9.5], [1, 9.5, 9.5]],
+};
+const GIANT = {
+  thigh: 146, shin: 152, torso: 202, upper: 112, fore: 102, shoulder: 104, hip: 34, foot: 54, sole: 39, r: { knee: 28, hip: 50, back: 82, elbow: 24 },
+  chest: 74, back: 66, waist: 62, hem: 68, neckW: 34, headS: 1.14, hand: 1.9, shoeS: 1.24, mass: 1.5, line: [3.8, 2.3],
+  legW: [[0, 50, 46], [0.2, 44, 46], [0.46, 28, 30], [0.54, 29, 27], [0.7, 38, 27], [0.95, 19, 19], [1, 19, 19]],
+  armW: [[0, 37, 37], [0.22, 37, 37], [0.46, 26, 27], [0.62, 33, 33], [0.95, 20, 20], [1, 20, 20]],
+};
+const between = (a, b, u) => (u === 0 ? a : u === 1 ? b : typeof a === 'number' ? a + (b - a) * u : Array.isArray(a) ? a.map((v, i) => between(v, b[i], u)) : Object.fromEntries(Object.keys(a).map((k) => [k, between(a[k], b[k], u)])));
+const build = (u, times = {}) => { const b = { ...between(SLIM, GIANT, u) }; for (const [k, v] of Object.entries(times)) b[k] *= v; return b; };
+const BUILDS = {
+  slim: build(0),
+  petite: build(0, { thigh: 0.92, shin: 0.9, torso: 0.9, upper: 0.9, fore: 0.9, shoulder: 0.86, chest: 0.96, waist: 0.88, hem: 1.02, neckW: 0.86, hand: 0.92, shoeS: 0.94 }),
+  normal: build(0.26),
+  athletic: build(0.42, { waist: 0.9, thigh: 1.03, shin: 1.03 }),
+  tall: build(0.3, { thigh: 1.13, shin: 1.13, torso: 1.1, upper: 1.13, fore: 1.13, waist: 0.92 }),
+  broad: build(0.72, { waist: 0.9, shoulder: 1.04 }),
+  giant: build(1),
+  barrel: build(1, { thigh: 0.93, shin: 0.92, chest: 1.05, waist: 1.24, hem: 1.14, back: 1.04 }),
+};
+
+// [light, shade, shade of the far hand]
+const SKIN = { pale: ['#f8d5b4', '#dc9f88', '#b97768'], fair: ['#f0c096', '#c98a68', '#a2664e'], tan: ['#cf9264', '#98603f', '#71422f'], brown: ['#8a5638', '#633a2c', '#4a2a22'], dark: ['#6a4431', '#472a24', '#2f1a18'] };
+
+// [main, shade, shine]
+const HAIR = {
+  blue: ['#3563b8', '#21407f', '#6f9be6'], red: ['#cf4327', '#8c2527', '#f58a55'], pink: ['#e0688f', '#a03a68', '#ffb0c4'], silver: ['#d9deee', '#8f98bd', '#ffffff'],
+  black: ['#2b2b47', '#17162b', '#5f6aa8'], gold: ['#f7c531', '#c67a1c', '#fff0a0'], brown: ['#7a4a2b', '#4a2a22', '#b27a49'], white: ['#f1ead9', '#b3a48f', '#ffffff'], coal: ['#3a2a2c', '#20161c', '#6d5350'],
+  orange: ['#e87a2e', '#a4451f', '#ffc07a'], straw: ['#dfb964', '#9a6f35', '#fae7ae'], wine: ['#8c2f55', '#551b3c', '#d06a92'], teal: ['#2f9a94', '#1b5f68', '#7fdccb'], violet: ['#8568c8', '#523a8c', '#c3aef2'], chestnut: ['#9c5230', '#622d24', '#d38a5a'], flame: ['#f0562a', '#a82a28', '#ffd24a'],
+};
+
+// ---- hair ----
+// shape: a path, or `pts` for spikes() (valley, tip, valley...; tips up to `sway` move with him)
+// shade: hand-made shadow paths; without them the side away from the light goes dark by itself
+// shine, lines: details on top. back: a mane or pony tail that trails behind the body (body.js `chain`)
+// skull: the hair leaves the head visible, so a skull is drawn under it
+const cloud = (cx, cy, rx, ry, n, r, from = 0, to = 6.2832) => { // tight curls: a ring of bumps
+  const p = new Path(), at = (i, k = 1) => { const a = from + ((to - from) * i) / n; return [cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]; };
+  p.moveTo(...at(0)); for (let i = 0; i < n; i++) { const a = at(i + 0.1, r), b = at(i + 0.9, r); p.bezierCurveTo(...a, ...b, ...at(i + 1)); } return p;
+};
+const afro = () => { const p = cloud(-8, -54, 70, 62, 13, 1.2, 2.36, 6.75); p.quadraticCurveTo(48, -30, 44, -38); p.quadraticCurveTo(12, -32, -18, -28); p.quadraticCurveTo(-24, -10, -28, 4); p.quadraticCurveTo(-40, 14, -57.7, -10.4); p.closePath(); return p; };
+const STYLES = {
+  tied: { // Nahuel
+    shape: P('M 20,-90 C 2,-108 -18,-111 -38,-103 C -29,-100 -24,-96 -20,-91 C -48,-86 -65,-64 -67,-38 C -77,-34 -88,-34 -99,-40 C -95,-23 -85,-9 -71,-3 C -75,9 -83,17 -93,21 C -79,27 -63,23 -53,15 C -51,29 -55,41 -63,50 C -46,47 -32,35 -28,17 C -27,4 -25,-8 -20,-18 C -19,-6 -15,2 -9,7 C -8,-12 4,-30 26,-42 C 26,-30 32,-19 42,-13 C 40,-22 41,-32 44,-40 C 51,-30 55,-18 55,-3 C 63,-18 64,-42 57,-56 C 51,-76 38,-88 20,-90 Z'),
+    shade: [P('M -110,70 L -110,-50 C -86,-24 -66,-30 -56,-56 C -60,-24 -54,-4 -48,14 C -46,-10 -40,-28 -28,-46 C -30,-28 -26,-14 -22,-8 L -26,40 L -60,70 Z'), P('M -14,10 C -10,-20 6,-36 26,-44 L 30,-34 L 46,-44 L 66,-60 L 66,10 L 42,-6 L 24,-28 L -4,10 Z')],
+    shine: P('M -50,-54 C -38,-70 -20,-78 4,-78 L -2,-67 L -9,-73 L -15,-59 L -23,-68 L -32,-50 L -37,-60 Z M 24,-76 C 38,-72 46,-64 51,-52 L 43,-57 L 40,-48 L 34,-62 L 28,-56 Z'),
+    lines: [[[18, -90], [12, -66], [26, -42], 3], [[2, -92], [-20, -60], [-22, -18], 2.8], [[-18, -92], [-52, -62], [-52, 14], 2.8], [[28, -84], [46, -64], [45, -40], 2.6], [[-46, -74], [-64, -44], [-90, -36], 2.2]],
+    faceShade: P('M -60,-70 L 60,-70 L 60,-8 L 44,-6 C 38,-14 32,-22 28,-34 C 8,-22 -6,-8 -10,14 C -18,28 -12,46 6,66 L -60,70 Z'),
+    back: { root: [-50, 4], L: 27, k: 1, dir: [-0.75, 0.66], pull: [-0.12, 0.2], tie: '#ffd24a' },
+  },
+  lion: { // Konrad
+    pts: [[-30, 22], [-60, 36], [-52, 12], [-90, 12], [-66, -10], [-106, -24], [-74, -38], [-102, -72], [-62, -72], [-68, -108], [-32, -94], [-18, -126], [4, -98], [32, -122], [36, -90], [70, -92], [54, -62], [78, -48], [50, -36], [47, -12], [37, -36], [27, -12], [14, -39], [0, -11], [-9, -36], [-18, -8], [-22, -22], [-23, 26]], sway: 19, bulge: [0.15, -0.14], freeLines: true,
+    shade: [P('M -120,50 L -120,-80 C -90,-50 -78,-54 -68,-78 C -70,-46 -60,-42 -46,-64 C -50,-36 -42,-30 -30,-50 L -24,-24 L -24,40 L -60,60 Z'), P('M -24,-26 C -20,-40 -12,-42 -8,-38 L 0,-24 L 12,-42 C 22,-44 30,-42 37,-38 L 46,-30 L 58,-50 L 90,-60 L 60,0 L 47,-8 L 37,-30 L 27,-6 L 14,-32 L 0,-6 L -9,-30 L -18,0 Z')],
+    shine: P('M -52,-62 C -34,-82 0,-90 34,-82 L 50,-68 L 40,-71 L 35,-60 L 26,-74 L 17,-60 L 8,-76 L -2,-60 L -10,-75 L -20,-56 L -28,-70 L -39,-52 Z'),
+    lines: [[[-10, -58], [-16, -84], [-20, -116]], [[16, -60], [20, -88], [30, -112]], [[38, -56], [48, -76], [64, -87]], [[-34, -52], [-46, -76], [-64, -99]], [[-48, -34], [-70, -54], [-94, -66]], [[-52, -8], [-74, -18], [-96, -22]], [[-9, -37], [-10, -44], [-8, -52]], [[14, -40], [13, -47], [15, -54]], [[37, -37], [37, -43], [40, -50]]].map((l) => [...l, 2.8]),
+    faceShade: P('M -60,-70 L 60,-70 L 60,-10 L 47,-4 L 37,-24 L 27,-3 L 14,-28 L 0,0 L -10,-22 C -16,0 -20,20 -8,44 L -60,60 Z'),
+  },
+  long: { // swept fringe, a lock before the ear, hair down the back
+    shape: P('M 16,-93 C -14,-108 -52,-96 -64,-62 C -73,-34 -66,0 -72,42 C -59,38 -49,29 -43,18 C -41,34 -37,47 -28,60 C -19,42 -19,14 -20,-18 C -15,-8 -9,-2 -1,1 C -4,-16 3,-34 17,-46 C 18,-33 26,-20 37,-13 C 34,-25 36,-36 41,-43 C 47,-28 50,-6 48,24 C 59,8 65,-18 62,-42 C 58,-72 42,-90 16,-93 Z'),
+    shine: P('M -52,-52 C -42,-70 -18,-80 8,-76 L 0,-66 L -8,-72 L -15,-57 L -24,-67 L -34,-48 L -40,-58 Z M 26,-74 C 40,-70 48,-60 53,-48 L 45,-54 L 41,-46 L 35,-60 Z'),
+    lines: [[[16, -92], [8, -68], [17, -46], 3], [[-2, -96], [-26, -62], [-21, -16], 2.8], [[-26, -96], [-58, -52], [-44, 16], 2.8], [[30, -86], [48, -66], [42, -42], 2.6]],
+    back: { root: [-22, -34], L: 34, k: 1.5, dir: [-0.42, 0.9], pull: [-0.06, 0.26] },
+  },
+  curtain: { // centre parting, straight and icy
+    shape: P('M 24,-88 C 2,-104 -46,-100 -62,-64 C -72,-36 -66,4 -72,52 C -62,46 -55,38 -50,28 C -49,46 -44,60 -34,74 C -25,46 -25,12 -21,-14 C -12,-34 4,-52 25,-62 C 38,-48 45,-28 46,-2 C 47,18 51,36 59,50 C 66,18 68,-20 61,-46 C 56,-68 43,-82 24,-88 Z'),
+    shine: P('M -54,-46 C -46,-68 -24,-80 4,-78 L -6,-69 L -14,-73 L -24,-56 L -31,-65 L -42,-42 L -46,-52 Z'),
+    lines: [[[25, -86], [18, -74], [25, -60], 3], [[8, -90], [-34, -70], [-32, 36], 2.8], [[-14, -94], [-58, -60], [-51, 26], 2.8], [[38, -76], [56, -50], [54, 20], 2.6]],
+    back: { root: [-24, -30], L: 31, k: 1.35, dir: [-0.3, 0.95], pull: [-0.03, 0.32] },
+  },
+  veil: { // one eye behind a long fringe
+    shape: P('M 14,-94 C -16,-104 -52,-90 -62,-58 C -70,-34 -72,-10 -88,8 C -76,12 -66,10 -57,4 C -58,18 -62,28 -70,38 C -52,38 -38,28 -30,12 C -28,0 -26,-12 -21,-22 C -19,-12 -16,-6 -11,-1 C -10,-14 -6,-26 0,-34 C 2,-26 6,-19 12,-14 C 11,-26 14,-36 19,-42 C 20,-14 28,16 47,42 C 56,22 62,-8 60,-36 C 57,-68 42,-88 14,-94 Z'),
+    shine: P('M -48,-58 C -36,-76 -14,-84 10,-80 L 2,-70 L -6,-76 L -14,-60 L -22,-70 L -32,-52 L -38,-62 Z M 28,-70 C 40,-60 47,-44 48,-26 L 41,-38 L 37,-28 L 32,-48 Z'),
+    lines: [[[10, -92], [10, -64], [19, -42], 3], [[-6, -94], [-18, -64], [0, -34], 2.6], [[-24, -92], [-46, -56], [-32, 8], 2.8], [[24, -86], [36, -40], [46, 34], 2.8], [[-44, -78], [-60, -40], [-58, 2], 2.4]],
+  },
+  bolt: { // few, huge spikes
+    pts: [[-29, 22], [-54, 36], [-49, 2], [-98, -6], [-62, -36], [-108, -86], [-48, -80], [-46, -142], [2, -98], [54, -148], [46, -92], [98, -104], [58, -56], [82, -28], [51, -34], [45, 0], [35, -42], [12, -8], [3, -46], [-19, -12], [-22, -28], [-23, 26]], sway: 13, bulge: [0.13, -0.15],
+    shine: P('M -52,-58 C -34,-84 6,-92 42,-78 L 34,-73 L 28,-60 L 18,-78 L 6,-58 L -4,-78 L -16,-56 L -24,-72 L -38,-46 Z'),
+    lines: [[[-2, -60], [-20, -90], [-42, -128], 3], [[22, -64], [32, -96], [50, -132], 3], [[-36, -50], [-60, -66], [-94, -80], 2.8], [[42, -60], [60, -80], [84, -96], 2.6], [[3, -48], [2, -56], [6, -64], 2.6]],
+  },
+  crop: { // the boy next door: short, with a tuft over the forehead
+    shape: P('M 34,-82 C 44,-90 54,-92 64,-90 C 58,-84 55,-78 55,-70 C 60,-56 57,-38 50,-22 C 48,-32 44,-40 39,-45 C 36,-38 32,-34 26,-32 C 27,-40 25,-45 22,-48 C 14,-38 2,-32 -12,-32 C -10,-37 -10,-41 -11,-45 C -16,-34 -20,-22 -22,-2 C -28,-8 -34,-8 -38,2 C -42,8 -46,14 -48,20 C -60,-6 -66,-40 -54,-64 C -42,-90 -10,-100 14,-94 C 22,-92 29,-88 34,-82 Z'),
+    shine: P('M -46,-58 C -36,-74 -14,-84 12,-80 L 4,-70 L -5,-75 L -12,-62 L -20,-70 L -30,-52 L -36,-61 Z'),
+    lines: [[[34, -82], [30, -66], [22, -48], 3], [[8, -90], [-2, -68], [-11, -45], 2.6], [[-26, -86], [-46, -56], [-40, -4], 2.6]],
+  },
+  afro: { shape: afro(), shine: P('M -62,-74 C -50,-98 -22,-108 6,-104 C -2,-100 -4,-94 -12,-96 C -18,-92 -22,-90 -28,-92 C -32,-84 -38,-84 -42,-84 C -46,-76 -54,-74 -62,-74 Z'),
+    lines: [[[-30, -60], [-24, -70], [-14, -64], 3], [[6, -76], [14, -84], [22, -76], 3], [[-52, -40], [-46, -50], [-37, -44], 2.8], [[28, -52], [36, -60], [44, -52], 2.8], [[-10, -44], [-4, -52], [5, -46], 2.6]] },
+  mohawk: { skull: true, shaved: P('M -60,-60 C -40,-58 -6,-66 40,-50 L 46,-30 C 20,-42 0,-40 -14,-34 C -18,-20 -20,-10 -23,2 L -34,14 L -60,24 Z'),
+    pts: [[-49, 2], [-92, 20], [-60, -14], [-112, -30], [-64, -42], [-106, -90], [-48, -76], [-62, -138], [-14, -90], [2, -150], [22, -84], [62, -122], [46, -62], [45, -30], [26, -58], [-8, -62], [-32, -50], [-43, -30]], sway: 13, bulge: [0.14, -0.13],
+    shine: P('M -62,-44 C -52,-74 -20,-92 28,-82 L 18,-74 L 6,-80 L -6,-70 L -18,-76 L -28,-62 L -40,-66 L -50,-44 Z'),
+    lines: [[[-4, -68], [-4, -96], [2, -130], 3], [[-28, -58], [-44, -90], [-58, -122], 3], [[-46, -38], [-70, -58], [-94, -78], 2.8], [[24, -62], [38, -86], [54, -108], 2.8]] },
+  bald: { skull: true },
+};
+
+const curls = () => { const p = cloud(-6, -52, 60, 48, 11, 1.22, 2.5, 6.6), q = (...a) => p.quadraticCurveTo(...a); q(50, -10, 36, -27); q(28, -8, 18, -29); q(8, -10, -2, -31); q(-14, -8, -22, -20); q(-24, 2, -32, 8); q(-44, 14, -54, -23.3); p.closePath(); return p; };
+const SLICK = 'M 42,-45 C 47,-70 34,-92 4,-98 C -30,-102 -58,-84 -66,-56 C -72,-38 -82,-28 -96,-22 C -84,-14 -74,-13 -64,-16 C -67,-2 -74,8 -84,14 C -68,17 -55,11 -46,1 C -42,11 -38,15 -33,17 C -32,2 -28,-12 -20,-27 C -4,-45 20,-52 42,-45 Z';
+const slick = { shape: P(SLICK), shine: P('M -52,-54 C -42,-76 -16,-88 14,-84 L 2,-76 L -6,-80 L -18,-64 L -26,-72 L -38,-52 L -42,-60 Z'), lines: [[[38, -48], [20, -76], [-20, -80], 2.8], [[16, -49], [-10, -62], [-58, -50], 2.8], [[-8, -38], [-26, -40], [-58, -18], 2.6]] };
+Object.assign(STYLES, {
+  slick, viking: { ...slick, back: { root: [-52, -14], L: 26, k: 0.8, dir: [-0.7, 0.7], pull: [-0.1, 0.22], tie: '#8a5a34' } },
+  quiff: { shape: P('M 40,-43 C 60,-56 76,-80 64,-102 C 48,-126 8,-122 -20,-106 C -50,-94 -64,-66 -60,-36 C -58,-14 -52,2 -46,17 L -38,3 L -33,13 C -30,-4 -26,-18 -18,-31 C 0,-37 22,-36 40,-43 Z'), shine: P('M -14,-92 C 8,-110 38,-114 54,-96 C 44,-100 36,-98 30,-92 L 20,-100 L 12,-88 L 2,-96 Z'), lines: [[[40, -44], [54, -76], [22, -104], 2.8], [[20, -39], [22, -70], [-14, -94], 2.8], [[-6, -36], [-30, -56], [-52, -40], 2.6]] },
+  bob: { shape: P('M 10,-94 C -30,-100 -64,-80 -70,-42 C -74,-10 -71,20 -79,42 C -60,46 -42,40 -30,29 C -24,12 -24,-8 -22,-24 L -12,-15 L -6,-25 L 4,-13 L 12,-25 L 24,-12 L 32,-24 L 42,-13 C 47,-6 48,8 47,24 C 57,16 63,0 62,-30 C 60,-70 42,-90 10,-94 Z'), shine: P('M -56,-46 C -44,-68 -10,-78 30,-70 L 48,-56 L 38,-60 L 32,-48 L 22,-64 L 12,-50 L 0,-66 L -12,-48 L -22,-62 L -36,-42 L -42,-52 Z'), lines: [[[8, -92], [0, -60], [12, -25], 2.6], [[-14, -92], [-42, -60], [-34, 24], 2.8], [[30, -84], [48, -60], [42, -14], 2.6]] },
+  wild: { pts: [[-30, 18], [-52, 32], [-50, 6], [-82, 10], [-60, -16], [-90, -36], [-60, -48], [-80, -80], [-40, -78], [-38, -110], [-6, -92], [18, -116], [26, -88], [54, -98], [48, -70], [72, -62], [56, -44], [62, -14], [48, -28], [40, -3], [32, -32], [20, -6], [10, -38], [-4, -9], [-12, -38], [-20, -6], [-24, -20], [-24, 20]], sway: 17, bulge: [0.17, -0.13],
+    shine: P('M -48,-56 C -34,-76 0,-84 36,-74 L 28,-68 L 22,-56 L 12,-72 L 2,-56 L -8,-70 L -18,-52 L -28,-64 L -38,-46 Z'), lines: [[[-8, -56], [-20, -78], [-34, -100], 2.8], [[14, -60], [18, -84], [18, -106], 2.8], [[-34, -40], [-54, -56], [-74, -72], 2.6], [[34, -58], [44, -74], [52, -88], 2.6]] },
+  curls: { shape: curls(), shine: P('M -50,-66 C -38,-86 -14,-94 10,-90 C 2,-86 -2,-80 -10,-82 C -16,-76 -22,-78 -28,-76 C -34,-68 -42,-68 -50,-66 Z'), lines: [[[-28, -52], [-22, -62], [-12, -56], 3], [[8, -62], [16, -72], [24, -62], 3], [[-46, -30], [-40, -42], [-30, -36], 2.8], [[-6, -40], [0, -50], [10, -44], 2.6], [[28, -42], [34, -52], [42, -44], 2.6]] },
+  topknot: { skull: true, shaved: P('M -60,-50 L -14,-40 C -18,-22 -20,-10 -24,4 L -36,14 L -60,24 Z'), shape: P('M 43,-42 C 47,-70 26,-88 -4,-88 C -36,-88 -56,-68 -57,-42 C -40,-38 -22,-38 -14,-35 C 4,-46 24,-48 43,-42 Z M -60,-98 C -62,-124 -14,-130 -10,-103 C -8,-82 -52,-74 -60,-98 Z'), shine: P('M -34,-70 C -22,-82 0,-84 18,-78 L 8,-70 L -2,-76 L -12,-64 Z M -48,-106 C -42,-116 -30,-118 -22,-114 L -34,-106 Z'), lines: [[[40, -44], [14, -70], [-26, -84], 2.8], [[8, -44], [-14, -62], [-36, -82], 2.8], [[-40, -40], [-46, -56], [-40, -76], 2.6]] },
+  undercut: { skull: true, shaved: P('M -60,-56 L -10,-44 C -16,-22 -20,-8 -24,4 L -36,14 L -60,24 Z'), shape: P('M 44,-35 C 56,-46 62,-66 51,-82 C 34,-106 -14,-110 -42,-92 C -62,-78 -68,-62 -76,-46 C -56,-52 -40,-50 -26,-42 C -14,-36 -8,-26 -5,-10 C 2,-30 10,-38 20,-42 C 22,-32 26,-22 35,-14 C 34,-26 38,-33 44,-35 Z'), shine: P('M -44,-66 C -30,-86 0,-94 28,-86 L 16,-78 L 8,-86 L -4,-70 L -14,-80 L -28,-60 L -34,-70 Z'), lines: [[[24, -90], [10, -70], [20, -42], 2.8], [[-4, -98], [-24, -74], [-6, -30], 2.8], [[-26, -94], [-52, -72], [-56, -52], 2.6]] },
+  dreads: { pts: [[-26, 10], [-33, 56], [-42, 10], [-56, 52], [-57, 2], [-80, 36], [-67, -16], [-96, 2], [-72, -42], [-86, -68], [-50, -82], [-24, -110], [10, -96], [44, -100], [52, -66], [70, -22], [54, -36], [53, 8], [44, -36], [30, -18], [20, -46], [0, -26], [-12, -44], [-24, -4]], sway: 16, bulge: [0.2, -0.2],
+    shine: P('M -52,-60 C -38,-80 0,-90 34,-80 L 26,-72 L 18,-78 L 8,-62 L -4,-74 L -16,-56 L -28,-68 L -40,-48 Z'), lines: [[[-16, -84], [-44, -50], [-44, 4], 2.8], [[-34, -78], [-62, -46], [-62, 0], 2.8], [[20, -88], [44, -66], [50, -30], 2.8], [[2, -90], [-20, -60], [-22, -14], 2.6]] },
+  flame: { pts: [[-30, 20], [-50, 26], [-49, -6], [-78, -18], [-58, -40], [-84, -86], [-44, -76], [-48, -130], [-14, -94], [2, -150], [22, -98], [48, -132], [46, -86], [72, -90], [56, -56], [56, -26], [44, -41], [26, -33], [8, -43], [-8, -34], [-18, -26], [-24, 16]], sway: 15, bulge: [0.16, -0.12],
+    shine: P('M -46,-56 C -34,-84 2,-98 42,-82 L 34,-74 L 28,-60 L 18,-80 L 6,-58 L -4,-82 L -16,-56 L -26,-74 L -36,-46 Z'), lines: [[[-2, -58], [-4, -94], [2, -132], 3], [[24, -62], [30, -92], [44, -116], 3], [[-26, -52], [-40, -84], [-46, -112], 2.8], [[-42, -38], [-58, -56], [-74, -74], 2.6]] },
+  buzz: { skull: true, shaveA: 0.78, shaved: P('M -70,-90 L 60,-90 L 47,-40 C 22,-48 -2,-46 -15,-37 C -19,-20 -21,-8 -26,5 L -36,16 L -64,26 Z') },
+});
+
+// ---- faces ----
+const JAW = {
+  lean: P('M -32,-30 C -34,0 -32,14 -28,26 C -20,42 0,58 13,65 L 25,64 C 33,55 39,43 41,29 C 41,22 44,15 45,7 C 43,0 43,-6 45,-16 C 47,-50 30,-66 0,-66 C -24,-66 -31,-50 -32,-30 Z'),
+  soft: P('M -32,-30 C -34,0 -33,12 -29,23 C -21,38 3,54 17,61 L 25,60 C 33,52 40,41 42,27 C 42,20 44,15 45,7 C 43,0 43,-6 45,-16 C 47,-50 30,-66 0,-66 C -24,-66 -31,-50 -32,-30 Z'),
+  square: P('M -32,-30 C -34,0 -34,16 -32,34 C -24,52 -6,67 8,71 L 31,70 C 40,60 44,46 43,30 C 43,22 46,15 46,7 C 44,0 43,-6 45,-16 C 47,-50 30,-66 0,-66 C -24,-66 -31,-50 -32,-30 Z'),
+  long: P('M -32,-30 C -34,0 -32,16 -28,30 C -20,48 2,66 14,73 L 24,72 C 32,61 38,47 40,31 C 41,22 44,15 45,7 C 43,0 43,-6 45,-16 C 47,-50 30,-66 0,-66 C -24,-66 -31,-50 -32,-30 Z'),
+};
+const SKULL = P('M 44,-18 C 47,-54 28,-76 -6,-76 C -40,-76 -58,-50 -55,-18 C -53,6 -44,20 -28,28 L 0,20 Z');
+const EAR = P('M -26,-6 C -36,-14 -44,-6 -41,6 C -39,16 -32,21 -26,18 Z');
+// h = how open, lid = weight of the upper lid, s = size, y = height; lash adds eyelashes
+const EYES = {
+  bright: { h: 0.8, lid: 1.4, tilt: -0.05, s: 0.94, y: 7 }, fierce: { h: 0.72, lid: 1.6, tilt: -0.05, s: 0.84, y: 8 },
+  round: { h: 1, lid: 1, tilt: -0.02, s: 0.98, y: 8, lash: true }, cold: { h: 0.6, lid: 1, tilt: -0.1, s: 0.96, y: 7 },
+  calm: { h: 0.76, lid: 1.2, tilt: 0.05, s: 0.9, y: 8 }, open: { h: 0.92, lid: 1, tilt: 0, s: 0.92, y: 7 },
+};
+const BROWS = { // [near, far]
+  sharp: ['M 21,0 C 14,-8 4,-13 -12,-14 L -8,-8 C 2,-7 12,-2 19,6 Z', 'M 28,-2 C 33,-11 39,-15 46,-16 L 44,-10 C 39,-9 34,-4 30,4 Z'],
+  heavy: ['M 20,4 C 12,-8 0,-15 -18,-16 L -13,-10 L -18,-6 C -4,-7 9,-2 18,10 Z', 'M 28,4 C 33,-8 40,-15 50,-17 L 46,-6 C 40,-6 34,0 30,10 Z'],
+  thin: ['M 20,-9 C 12,-15 2,-18 -11,-14 C 0,-14.5 10,-11 19,-5.5 Z', 'M 29,-9 C 34,-15 39,-17 45,-14.5 C 39,-14 34,-10.5 30,-6 Z'],
+  flat: ['M 20,-4 C 10,-9 0,-11 -13,-9 L -11,-4 C 0,-5 10,-3 19,1 Z', 'M 28,-4 C 34,-9 40,-10 46,-9 L 45,-4 C 39,-5 34,-3 30,1 Z'],
+  arched: ['M 19,-8 C 10,-19 0,-20 -13,-12 L -9,-9 C 0,-14 9,-12 18,-3 Z', 'M 28,-8 C 34,-18 40,-19 46,-14 L 44,-10 C 39,-13 34,-11 30,-3 Z'],
+  bushy: ['M 21,1 C 14,-12 0,-17 -19,-12 L -13,-9 L -19,-3 C -4,-5 9,-1 19,8 Z', 'M 27,1 C 33,-11 41,-15 50,-12 L 45,-8 L 48,-3 C 40,-4 34,0 29,8 Z'],
+};
+const NOSES = { neat: [[[29, 18], [34, 25], [28, 28], 2.4]], strong: [[[24, -1], [25.5, 3], [24, 8], 2], [[28, 16], [35, 25], [27, 28], 2.8]], small: [[[30, 21], [33, 25], [29, 27], 2]], long: [[[27, 4], [36, 26], [27, 30], 2.4]], wide: [[[27, 14], [38, 25], [28, 29], 3], [[20, 24], [17, 28], [21, 30], 2.2]] };
+// mouth at rest; a colour name 'shade' = the shade of his skin
+const MOUTHS = {
+  smirk: { y: 43, ink: [[[12, 42], [22, 47], [35, 37], 3], [[17, 51], [21, 52.5], [26, 50.5], 1.8, 'shade']] },
+  grim: { y: 48, ink: [[[10, 49], [24, 42], [38, 47], 3.6], [[19, 55], [24, 57], [30, 54], 2]] },
+  smile: { y: 42, ink: [[[12, 40], [23, 49], [36, 38], 2.8], [[18, 50], [23, 52.5], [28, 49.5], 2.6, '#c4506a']] },
+  calm: { y: 44, ink: [[[14, 44], [24, 45.5], [34, 42.5], 2.8], [[20, 51], [24, 52], [28, 50.5], 1.8, 'shade']] },
+  cold: { y: 48, ink: [[[15, 49], [25, 46.5], [35, 48], 2.6], [[20, 55.5], [25, 57], [29, 55], 1.8, 'shade']] },
+  grin: { y: 42, teeth: P('M 7,36 C 18,41 30,40 39,33 C 38,44 32,51 24,51 C 15,50 9,44 7,36 Z') },
+};
+const BEARDS = { // `tint`: only a shadow on the skin
+  stubble: { tint: 0.3, shape: P('M -33,4 C -29,18 -20,26 -10,34 C 2,38 14,34 27,37 C 34,34 40,34 44,28 L 48,60 L 24,80 L -40,60 Z') },
+  goatee: { shape: P('M 9,55 C 16,58 28,58 34,53 C 36,64 31,77 22,82 C 13,76 8,66 9,55 Z'), shade: [P('M 0,50 L 16,58 L 24,90 L 0,90 Z')] },
+  moustache: { shape: P('M 4,42 C 12,33 21,34 26,37 C 32,33 39,35 44,39 C 40,43 34,42 27,41.5 C 20,43 11,46 4,42 Z'), shade: [] },
+  spiky: { shape: P('M -30,6 L -21,29 L -16,23 L -8,42 L -1,36 L 7,45 C 12,38 20,35 27,38 C 32,36 36,37 38,41 L 41,30 C 42,46 39,56 31,66 L 27,79 L 17,73 L 8,86 L 0,72 L -11,74 L -13,58 C -26,44 -33,26 -30,6 Z'),
+    shade: [P('M -40,0 C -24,34 -8,48 0,90 L -50,90 Z'), P('M -8,62 C 8,70 24,70 42,54 L 34,90 L -8,90 Z')], lip: P('M 11,47 C 18,43 30,42 37,45 C 32,52 18,53 11,47 Z'), ink: [[[-20, 36], [-14, 48], [-4, 58], 2.2], [[14, 66], [15, 72], [11, 79], 2]] },
+  full: { shape: P('M -33,0 C -29,14 -22,24 -12,33 C -4,40 2,38 8,34 C 15,29 22,30 27,33 C 32,29 39,31 44,27 C 51,44 50,66 40,80 C 34,90 22,97 9,97 C -12,96 -30,78 -34,50 C -38,32 -36,14 -33,0 Z'),
+    shade: [P('M -44,0 C -28,40 -10,62 10,100 L -50,100 Z'), P('M -10,70 C 10,84 34,82 52,56 L 40,110 L -10,110 Z')], lip: P('M 10,47 C 18,43 30,42 38,45 C 33,53 18,54 10,47 Z'), ink: [[[-20, 42], [-14, 60], [0, 74], 2.6], [[10, 68], [14, 80], [10, 90], 2.4], [[30, 64], [32, 74], [26, 86], 2.2]] },
+};
+
+// ---- kits ----  pattern: null | stripes | hoops | sash, painted in `alt`
+const mix = (a, b, u) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - u) + parseInt(b.slice(i, i + 2), 16) * u).toString(16).padStart(2, '0')).join('');
+const shadeOf = (c) => mix(c, '#24123c', 0.33);
+const worn = new Map();
+// A shirt of the game (kits.js: an object or one plain colour) with all its shadows.
+function clothes(kit, gloves = false) {
+  const id = `${typeof kit === 'string' ? kit : JSON.stringify(kit)}${gloves}`; let k = worn.get(id);
+  if (!k) {
+    const own = typeof kit === 'object' ? kit : { main: kit, alt: '#ffffff', shorts: '#1c2540', socks: '#e8ecff' }, trim = own.alt === own.main ? '#ffffff' : own.alt;
+    k = { main: own.main, dark: shadeOf(own.main), shorts: own.shorts, shortsD: shadeOf(own.shorts), socks: own.socks, socksD: shadeOf(own.socks), band: own.socks === own.main ? trim : own.main, side: own.shorts === own.main ? trim : own.main, trim, trimD: shadeOf(trim), alt: own.alt, altD: shadeOf(own.alt), pattern: ['stripes', 'hoops', 'sash'].includes(own.pattern) ? own.pattern : null, gloves };
+    worn.set(id, k);
+  }
+  return k;
+}
+const KIT = { main: '#f2503f', dark: '#bb3140', shorts: '#26305c', shortsD: '#171d3e', socks: '#f4f2fa', socksD: '#b9b6d2', trim: '#ffffff', trimD: '#c4c0d8' };
+const KEEPER = { ...KIT, main: '#2f9a70', dark: '#1d6a55', shorts: '#23263a', shortsD: '#141624', gloves: true };
+const KITS = {
+  red: { name: 'Đỏ', field: KIT, keeper: KEEPER },
+  stripes: { name: 'Sọc', field: { ...KIT, main: '#3f7fd6', dark: '#28549e', shorts: '#20243c', shortsD: '#12152a', alt: '#f4f2fa', altD: '#b9b6d2', pattern: 'stripes' }, keeper: { ...KEEPER, main: '#e8a930', dark: '#b06f1f' } },
+  sash: { name: 'Chéo', field: { ...KIT, main: '#f4f2fa', dark: '#b9b6d2', shorts: '#1f7a55', shortsD: '#125039', alt: '#1f9a66', altD: '#14694a', pattern: 'sash', num: '#1b1526' }, keeper: { ...KEEPER, main: '#7d58b8', dark: '#523780' } },
+  hoops: { name: 'Ngang', field: { ...KIT, main: '#f0c63a', dark: '#bf8a24', shorts: '#3a2a4a', shortsD: '#241831', alt: '#3a2a4a', altD: '#241831', pattern: 'hoops' }, keeper: { ...KEEPER, main: '#4a5a78', dark: '#303c56' } },
+};
+
+return { BUILDS, SKIN, HAIR, STYLES, JAW, SKULL, EAR, EYES, BROWS, NOSES, MOUTHS, BEARDS, shadeOf, clothes, KIT, KEEPER, KITS };
+})();
+const M_look = (() => {
+// Who wears which parts (parts.js). The stars and a few others are made by hand; the other archetypes and all
+// opponents are put together from the same parts, always the same way for the same id or name.
+// Pure data, no drawing here (body.js draws, figure.js and manga_people.js use it).
+const { BUILDS, SKIN, HAIR } = M_parts;
+
+const SKINS = Object.values(SKIN).map((s) => s[0]);
+const HAIRS = Object.fromEntries(Object.entries(HAIR).map(([k, v]) => [k, v[0]]));
+
+const BOOT = { white: ['#f4f2fa', '#b9b6d2'], black: ['#34304a', '#211d33'], gold: ['#ffd24a', '#c98a24'], red: ['#e8472f', '#a02a33'], sky: ['#6ad0ff', '#3a86c4'], green: ['#6fdc8a', '#35925a'] };
+const BAND = { green: ['#2fb56a', '#1c7a48'], white: ['#f4f2fa', '#b9b6d2'], gold: ['#ffd24a', '#c98a24'], red: ['#e0402f', '#96242e'], navy: ['#3a5bb8', '#24397c'] };
+const FIRE = ['#ff8a3a', '#ff7a45', '#ffb53d'], WATER = ['#58b4ff', '#4f8dff', '#58b4ff'];
+// eyes [kind, iris, dark half]; fx [aura and swing, after-image, glint in the eye] for the long versions of the moves
+function man(key, o) {
+  const [skin, shade, deep] = SKIN[o.skin], [boot, bootD] = BOOT[o.boots ?? 'white'];
+  return { ...BUILDS[o.build], key, skin, shade, deep, boot, bootD, gloves: key.startsWith('gk') || !!o.gk, gk: key.startsWith('gk') || !!o.gk, captain: !!o.captain, move: o.move ?? {}, fx: o.fx ?? WATER,
+    look: { hair: o.hair[0], tone: HAIR[o.hair[1]], jaw: o.jaw ?? 'lean', eyes: o.eyes[0], iris: o.eyes.slice(1), brows: o.brows, nose: o.nose, mouth: o.mouth, beard: o.beard ?? null, extras: o.extras ?? {} } };
+}
+
+const MADE = {
+  // goalkeepers
+  gk2: { build: 'barrel', skin: 'tan', hair: ['bald', 'coal'], jaw: 'square', beard: 'full', eyes: ['calm', '#7a9a4a', '#3f5a24'], brows: 'bushy', nose: 'wide', mouth: 'grim', fx: ['#ffb24a', '#d88a3a', '#e6ff9a'], move: { amp: 0.86, lean: 0, armOut: 12 } },
+  gk3: { build: 'tall', skin: 'pale', boots: 'black', hair: ['curtain', 'silver'], jaw: 'long', eyes: ['cold', '#8fd4ff', '#3a78b8'], brows: 'flat', nose: 'long', mouth: 'cold', extras: { glasses: '#2f3a5c' }, fx: ['#9fe0ff', '#7fb4e8', '#d8f4ff'], move: { amp: 0.95, lean: -3 } }, // Ilya Voss
+  gk8: { build: 'athletic', skin: 'dark', boots: 'sky', hair: ['topknot', 'coal'], eyes: ['open', '#ffc04a', '#a8641c'], brows: 'arched', nose: 'wide', mouth: 'grin', extras: { earring: '#ffd24a' }, fx: ['#ffd24a', '#e0a03a', '#fff08a'], move: { amp: 1.08 } }, // Lamine Diarro
+  gk9: { build: 'broad', skin: 'tan', boots: 'white', hair: ['wild', 'brown'], beard: 'stubble', eyes: ['calm', '#9a6a3a', '#54361c'], brows: 'heavy', nose: 'strong', mouth: 'smirk', extras: { band: BAND.red }, fx: FIRE }, // Unai Lasarte
+  gk10: { build: 'giant', skin: 'pale', boots: 'black', hair: ['slick', 'silver'], jaw: 'square', beard: 'full', eyes: ['fierce', '#6fb8e8', '#2a5a94'], brows: 'bushy', nose: 'strong', mouth: 'grim', extras: { scar: true }, fx: ['#c8e4ff', '#8fb0e0', '#ffffff'], move: { amp: 0.84, armOut: 12 } }, // Haakon Storli
+  gk11: { build: 'slim', skin: 'fair', boots: 'red', hair: ['wild', 'violet'], jaw: 'soft', eyes: ['bright', '#ffd83a', '#b8861c'], brows: 'thin', nose: 'small', mouth: 'smirk', extras: { plaster: true }, fx: ['#c3a0ff', '#8568c8', '#ffe27a'], move: { amp: 1.1, lean: 5 } }, // Shun Amagawa
+  // defenders
+  df4: { build: 'broad', skin: 'dark', boots: 'gold', hair: ['mohawk', 'white'], jaw: 'square', eyes: ['fierce', '#ff6a4a', '#9c2322'], brows: 'heavy', nose: 'wide', mouth: 'grim', extras: { scar: true, earring: '#e8e6f2' }, fx: ['#ff5a4a', '#d8402f', '#ff8a6a'], move: { amp: 0.95, lean: 5, armOut: 8 } }, // Nox Valen
+  df12: { build: 'tall', skin: 'tan', boots: 'black', hair: ['slick', 'coal'], jaw: 'long', beard: 'goatee', eyes: ['calm', '#5a8a6a', '#2a4f3a'], brows: 'arched', nose: 'long', mouth: 'smirk', move: { amp: 0.94, lean: -3 } }, // Fabio Serrani
+  df13: { build: 'athletic', skin: 'dark', boots: 'green', hair: ['dreads', 'coal'], eyes: ['open', '#d8923a', '#7a441c'], brows: 'sharp', nose: 'wide', mouth: 'smile', extras: { band: BAND.gold }, fx: ['#6fdc8a', '#3fb56a', '#ffe27a'], move: { amp: 1.1, lean: 4 } }, // Emeka Oduwole
+  df14: { build: 'giant', skin: 'brown', boots: 'black', hair: ['lion', 'red'], beard: 'spiky', eyes: ['fierce', '#ffb53d', '#a8541c'], brows: 'heavy', nose: 'strong', mouth: 'grim', fx: FIRE, move: { amp: 0.86, lean: 2, armOut: 10, speed: 0.9 } }, // Konrad Eisler
+  df15: { build: 'normal', skin: 'fair', boots: 'red', hair: ['veil', 'black'], eyes: ['cold', '#b98aff', '#5a35a0'], brows: 'sharp', nose: 'neat', mouth: 'calm', fx: ['#9a6bff', '#5a4aa8', '#c9a6ff'], move: { amp: 1.04, lean: 6 } }, // Tran Quoc Bao
+  // midfielders
+  mf1: { build: 'normal', skin: 'pale', hair: ['crop', 'brown'], jaw: 'soft', eyes: ['open', '#8a6a3a', '#4a321c'], brows: 'flat', nose: 'small', mouth: 'calm' },
+  mf5: { build: 'petite', skin: 'pale', boots: 'gold', captain: true, hair: ['long', 'pink'], jaw: 'soft', eyes: ['round', '#4fc79a', '#1f7a62'], brows: 'thin', nose: 'small', mouth: 'smile', fx: ['#ff8fb4', '#e0688f', '#9dffd8'], move: { amp: 1, lean: -2, speed: 1.05 } }, // Hana Brooks
+  mf13: { build: 'normal', skin: 'pale', boots: 'sky', hair: ['flame', 'orange'], eyes: ['open', '#5ab0e8', '#2a5f9c'], brows: 'flat', nose: 'neat', mouth: 'smile', extras: { plaster: true }, fx: FIRE, move: { amp: 1.08, lean: 4 } }, // Koen Verhaart
+  mf14: { build: 'broad', skin: 'fair', boots: 'black', hair: ['undercut', 'black'], jaw: 'square', beard: 'goatee', eyes: ['fierce', '#6fc46a', '#2f6a34'], brows: 'heavy', nose: 'strong', mouth: 'grim', fx: ['#ffb24a', '#e0802f', '#b8ff9a'] }, // Mateus Corvo
+  mf15: { build: 'slim', skin: 'fair', boots: 'white', hair: ['quiff', 'wine'], jaw: 'long', eyes: ['calm', '#8a78d8', '#46388a'], brows: 'thin', nose: 'long', mouth: 'smirk', extras: { earring: '#ffd24a' }, fx: ['#e08ab0', '#a04a78', '#d8c8ff'], move: { amp: 0.96, lean: -4 } }, // Lucien Moreaux
+  mf16: { build: 'slim', skin: 'tan', boots: 'green', hair: ['afro', 'coal'], eyes: ['open', '#d89a3a', '#8a4a1c'], brows: 'arched', nose: 'wide', mouth: 'grin', extras: { band: BAND.green }, fx: ['#6fdc8a', '#3fb56a', '#ffe27a'], move: { amp: 1.08, lean: -3 } }, // Joao Ventania
+  // forwards
+  fw5: { build: 'athletic', skin: 'fair', boots: 'sky', captain: true, hair: ['bolt', 'gold'], eyes: ['bright', '#ff9a3a', '#b0431c'], brows: 'sharp', nose: 'neat', mouth: 'smirk', extras: { plaster: true }, fx: ['#ffd83a', '#f0a51c', '#fff08a'], move: { amp: 1.06, lean: 3 } }, // Kai Storm
+  fw13: { build: 'slim', skin: 'brown', hair: ['tied', 'blue'], eyes: ['bright', '#58b4ff', '#1f4fa8'], brows: 'sharp', nose: 'neat', mouth: 'smirk', extras: { earring: '#ffd24a' }, move: { amp: 1.04, lean: 0, speed: 1.08 } }, // Nahuel Carranzo
+  fw14: { build: 'barrel', skin: 'pale', boots: 'black', hair: ['buzz', 'orange'], jaw: 'square', beard: 'spiky', eyes: ['fierce', '#6aa8d8', '#2f5a88'], brows: 'bushy', nose: 'wide', mouth: 'grim', extras: { plaster: true }, fx: FIRE, move: { amp: 0.88, armOut: 10 } }, // Alfie Thornbury
+  fw15: { build: 'athletic', skin: 'brown', boots: 'gold', hair: ['flame', 'flame'], eyes: ['fierce', '#ffcf3a', '#c0601c'], brows: 'sharp', nose: 'strong', mouth: 'smirk', fx: ['#ff6a2a', '#f0402a', '#ffe27a'], move: { amp: 1.06, lean: 5 } }, // Thiago Relampo
+  fw16: { build: 'slim', skin: 'tan', boots: 'black', hair: ['veil', 'teal'], jaw: 'long', beard: 'goatee', eyes: ['cold', '#7fe8c8', '#2a8a78'], brows: 'arched', nose: 'long', mouth: 'cold', fx: ['#7fdccb', '#3fa89c', '#d8fff2'], move: { amp: 1.02, lean: -2 } }, // Santiago Ibarrondo
+  fw19: { build: 'tall', skin: 'pale', boots: 'red', hair: ['viking', 'straw'], jaw: 'square', beard: 'stubble', eyes: ['bright', '#7ac0e8', '#34689c'], brows: 'heavy', nose: 'strong', mouth: 'smirk', fx: ['#ffe08a', '#d8a83a', '#c8ecff'], move: { amp: 1 } }, // Magnus Storhaug
+};
+// the other archetypes: only the frame is chosen, it goes with the style of play
+const FRAME = {
+  gk1: 'normal', gk4: 'athletic', gk5: 'broad', gk6: 'slim', gk7: 'tall', gk12: 'athletic',
+  df1: 'tall', df2: 'athletic', df3: 'normal', df5: 'slim', df6: 'normal', df7: 'giant', df8: 'normal', df9: 'athletic', df10: 'broad', df11: 'giant', df16: 'tall',
+  mf2: 'athletic', mf3: 'normal', mf4: 'slim', mf6: 'broad', mf7: 'athletic', mf8: 'petite', mf9: 'slim', mf10: 'athletic', mf11: 'broad', mf12: 'petite', mf17: 'slim',
+  fw1: 'giant', fw2: 'slim', fw3: 'athletic', fw4: 'petite', fw6: 'slim', fw7: 'normal', fw8: 'athletic', fw9: 'broad', fw10: 'slim', fw11: 'normal', fw12: 'normal', fw17: 'tall', fw18: 'petite',
+};
+
+function dice(s) {
+  let h = 2166136261;
+  for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return (arr) => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9 | 0; h ^= h >>> 13; return arr[(h >>> 0) % arr.length]; };
+}
+const PLAIN = ['crop', 'crop', 'wild', 'wild', 'slick', 'quiff', 'undercut', 'curls', 'buzz', 'dreads', 'topknot', 'afro', 'veil', 'flame', 'tied', 'curtain', 'mohawk', 'bald', 'viking', 'bolt', 'lion'];
+const TONES = ['black', 'black', 'black', 'coal', 'coal', 'brown', 'brown', 'chestnut', 'chestnut', 'straw', 'gold', 'orange', 'red', 'silver', 'blue', 'teal', 'violet', 'wine'];
+const IRISES = [['#8a6a3a', '#4a321c'], ['#5ab0e8', '#2a5f9c'], ['#6fc46a', '#2f6a34'], ['#d8923a', '#7a441c'], ['#8a78d8', '#46388a'], ['#9aa4b8', '#4f586c'], ['#c05a4a', '#6a2422']];
+const WEAR = [{}, {}, {}, {}, { band: BAND.white }, { band: BAND.navy }, { band: BAND.red }, { bandana: BAND.navy }, { bandana: BAND.red }, { glasses: '#2f3a5c' }, { glasses: '#8c2f3a' }, { scar: true }, { plaster: true }, { earring: '#ffd24a' }];
+const NO_CLOTH = ['afro', 'curls', 'topknot', 'mohawk', 'bolt', 'flame', 'lion']; // a bandana would swallow these
+
+function mixed(key, build, gk) {
+  const pick = dice(key), soft = pick([0, 0, 0, 0, 1]) === 1 && !['giant', 'barrel', 'broad'].includes(build);
+  const hair = soft ? pick(['long', 'bob', 'tied', 'long', 'bob', 'curls']) : pick(PLAIN), extras = pick(WEAR);
+  return {
+    build: soft && build !== 'slim' ? 'petite' : build, gk, hair: [hair, soft ? pick([...TONES, 'pink']) : pick(TONES)], skin: pick(Object.keys(SKIN)), boots: pick(Object.keys(BOOT)),
+    jaw: soft ? 'soft' : ['giant', 'barrel', 'broad'].includes(build) ? 'square' : pick(['lean', 'lean', 'soft', 'long', 'square']),
+    eyes: [soft ? 'round' : pick(['bright', 'fierce', 'cold', 'calm', 'open', 'open']), ...pick(IRISES)], brows: soft ? 'thin' : pick(['sharp', 'heavy', 'flat', 'arched', 'bushy', 'flat']),
+    nose: soft ? 'small' : pick(['neat', 'strong', 'small', 'long', 'wide']), mouth: pick(['smirk', soft ? 'smile' : 'grim', 'smile', 'calm', soft ? 'calm' : 'cold', 'grin']),
+    beard: soft ? null : hair === 'bald' ? pick(['full', 'goatee', 'stubble']) : pick([null, null, null, null, 'stubble', 'goatee', 'moustache', 'full']),
+    extras: extras.bandana && NO_CLOTH.includes(hair) ? {} : extras,
+    move: { amp: pick([0.94, 1, 1.05]), lean: pick([-3, 0, 3, 5]) },
+  };
+}
+
+// by id: the same archetype always looks the same, and no two share both hair and hair colour
+const LOOKS = Object.fromEntries(Object.entries(MADE).map(([id, o]) => [id, man(id, o)]));
+{
+  const taken = new Set(Object.values(MADE).map((o) => o.hair.join())), count = {};
+  for (const o of Object.values(MADE)) count[o.hair[0]] = (count[o.hair[0]] ?? 0) + 1;
+  for (const [id, build] of Object.entries(FRAME)) {
+    let o, n = 0;
+    do o = mixed(`${id}/${n++}`, build); while (n < 60 && (taken.has(o.hair.join()) || (count[o.hair[0]] ?? 0) >= 5));
+    taken.add(o.hair.join()); count[o.hair[0]] = (count[o.hair[0]] ?? 0) + 1;
+    LOOKS[id] = man(id, o);
+  }
+}
+
+const FRAMES = { GK: ['tall', 'athletic', 'broad', 'normal'], DF: ['broad', 'tall', 'normal', 'giant', 'athletic'], MF: ['normal', 'athletic', 'slim', 'petite', 'normal'], FW: ['slim', 'athletic', 'normal', 'tall', 'broad'] };
+const cache = new Map();
+function lookOf(p) {
+  if (!p) return LOOKS.fw5;
+  if (LOOKS[p.id]) return LOOKS[p.id];
+  const key = `${p.name}|${p.pos}`;
+  let l = cache.get(key);
+  if (!l) cache.set(key, l = man(key, mixed(key, dice(key)(FRAMES[p.pos] ?? FRAMES.MF), p.pos === 'GK')));
+  return l;
+}
+
+// Somebody unknown: the outline of a player in one colour.
+const shadowOf = (color) => ({ ...LOOKS.mf1, key: `flat${color}`, flat: color });
+
+// A known player as the outline of one colour (the frames of a hard impact).
+const flats = new Map();
+function flatOf(look, color) {
+  const key = `${look.key}|${color}`;
+  if (!flats.has(key)) flats.set(key, { ...look, key: `flat${key}`, flat: color });
+  return flats.get(key);
+}
+
+const REFEREES = [ // the opponent decides who has the match
+  man('ref0', { build: 'normal', skin: 'fair', boots: 'black', hair: ['crop', 'black'], beard: 'stubble', eyes: ['calm', '#8a6a3a', '#4a321c'], brows: 'heavy', nose: 'strong', mouth: 'grim' }),
+  man('ref1', { build: 'broad', skin: 'brown', boots: 'black', hair: ['bald', 'coal'], jaw: 'square', beard: 'goatee', eyes: ['calm', '#8a5a34', '#4a2c1c'], brows: 'bushy', nose: 'wide', mouth: 'grim' }),
+  man('ref2', { build: 'tall', skin: 'pale', boots: 'black', hair: ['slick', 'silver'], jaw: 'long', beard: 'moustache', eyes: ['cold', '#7a94a8', '#3f5264'], brows: 'flat', nose: 'long', mouth: 'cold', extras: { glasses: '#2a2f3a' } }),
+];
+
+return { SKINS, HAIRS, LOOKS, lookOf, shadowOf, flatOf, REFEREES };
+})();
+const M_cast = (() => {
+// Ten of the players for the demo page: the looks of the game (src/ui/look.js) with a name to show.
+const { LOOKS } = M_look;
+const CAST = [
+  ['df14', 'Konrad Eisler', 'Hậu vệ', '4'], ['fw13', 'Nahuel Carranzo', 'Tiền đạo', '10'], ['mf5', 'Hana Brooks', 'Tiền vệ', '8'], ['gk3', 'Ilya Voss', 'Thủ môn', '1'],
+  ['df4', 'Nox Valen', 'Hậu vệ', '5'], ['df15', 'Tran Quoc Bao', 'Hậu vệ', '3'], ['mf16', 'Joao Ventania', 'Tiền vệ', '7'], ['fw5', 'Kai Storm', 'Tiền đạo', '9'],
+  ['mf1', 'Passer', 'Tiền vệ (thường)', '6'], ['gk2', 'Big Frame', 'Thủ môn (hiếm)', '12'],
+].map(([id, name, role, num]) => ({ ...LOOKS[id], id, name, role, num }));
+
+return { CAST };
+})();
+const M_body = (() => {
+// Hangs a body on the skeleton (rig.js). Nothing here knows a player by name: the parts are in parts.js and
+// who wears them in look.js.
+const { Fig, limb, ink, spikes, moved, fist, handPath, HAND, eye, disc, P, INK } = M_anime;
+const { pose } = M_rig;
+const { KITS, shadeOf, STYLES, JAW, SKULL, EAR, EYES, BROWS, NOSES, MOUTHS, BEARDS } = M_parts;
+let kit = KITS.red.field, punch = false;
+const RAD = Math.PI / 180;
+
+function loop(pts) { // closed curve through points
+  const p = new Path2D(), n = pts.length, at = (i) => pts[(i + n) % n]; p.moveTo(...pts[0]);
+  for (let i = 0; i < n; i++) { const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; p.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, ...c); }
+  p.closePath(); return p;
+}
+const half = (prof, u) => prof.map(([t, a, b]) => [t, a + 8, -b * u]); // the side away from the light
+
+const SIDE_SHOE = P('M -14,-12 C -17,4 -19,14 -17,31 L 42,31 C 48,29 46,18 36,12 C 24,6 15,0 13,-12 Z');
+const GLOVE = P('M -12,-10 C -14,2 -18,10 -17,22 L -15,40 C -13,46 -8,46 -7,41 C -5,48 0,48 1,42 C 3,47 8,47 8,41 C 10,45 15,43 15,37 L 16,20 C 22,17 27,9 25,2 C 22,-3 17,0 14,7 L 12,-10 Z');
+function foot(f, B, l) {
+  const s = B.shoeS, r = -l.f, [x, y] = l.A;
+  f.part(moved(SIDE_SHOE, x, y, s, r), B.boot, [(c) => {
+    c.translate(x, y); c.rotate(r * RAD); c.scale(s, s);
+    c.fillStyle = B.bootD; c.fill(P('M -22,-14 L -6,-14 C -9,4 -6,16 4,31 L -22,34 Z'));
+    c.fillStyle = kit.main; c.fill(P('M 8,2 L 15,5 L 8,27 L 0,27 Z')); c.fill(P('M 20,7 L 26,10 L 20,27 L 13,27 Z'));
+    c.fillStyle = '#2a2638'; c.fill(P('M -24,25 L 52,25 L 52,36 L -24,36 Z'));
+  }]);
+}
+function leg(f, B, l, far) {
+  const j = [l.H, l.K, l.A], w = B.legW, k = B.shoeS;
+  foot(f, B, l);
+  f.part(limb(j, w), far ? B.shade : B.skin, far ? [] : [limb(j, half(w, 0.35))], B.shade);
+  f.part(limb(j, w, 0.6, 1, [3 * k, 2.4 * k], 3), far ? kit.socksD : kit.socks, [...(far ? [] : [limb(j, half(w, 0.3), 0.58, 1)]), (c) => { c.fillStyle = far ? shadeOf(kit.band ?? kit.main) : kit.band ?? kit.main; c.fill(limb(j, w, 0.625, 0.66, [7, 7], 3)); }], kit.socksD);
+}
+function arm(f, B, a, far) {
+  if (kit.gloves) { // long sleeve and a big glove
+    const j = [a.S, a.E, a.W], w = B.armW, s = B.hand * 0.55 + 0.72, g = [a.W[0] - Math.sin(a.a * RAD) * 2, a.W[1] - Math.cos(a.a * RAD) * 2], c0 = far ? kit.dark : kit.main;
+    f.part([limb(j, w, 0, 1, [2, 2], 3), disc(...a.S, w[0][1] + 2)], c0, far ? [] : [limb(j, half(w, 0.35), 0.04, 1)], kit.dark);
+    if (punch) { const o = far ? '#c9641f' : '#ff9a3a', q = s * 1.05; f.part(moved(HAND, ...g, q, -a.a), o); fist(f, ...g, q, -a.a, 1, o, far ? '#9c4715' : '#d96a1c'); return; }
+    f.part(moved(GLOVE, ...g, s, -a.a), far ? '#c9641f' : '#ff9a3a', [moved(P('M -30,-10 L -4,-10 C -8,8 -9,24 -6,50 L -30,50 Z'), ...g, s, -a.a), moved(P('M -30,-10 L 30,-10 L 30,-1 L -30,-1 Z'), ...g, s, -a.a)], far ? '#9c4715' : '#d96a1c');
+    f.draw((c) => { c.translate(...g); c.rotate(-a.a * RAD); c.scale(s, s); for (const x of [-7, 0.5, 7.5]) ink(c, [x, 20], [x + 0.6, 30], [x, 42], 2); });
+    return;
+  }
+  const j = [a.S, a.E, a.W], w = B.armW, s = B.hand, c0 = far ? B.shade : B.skin, h = [a.W[0] + Math.sin(a.a * RAD) * 4 * s, a.W[1] + Math.cos(a.a * RAD) * 4 * s];
+  f.part([limb(j, w), handPath(...h, s, -a.a, 1)], c0, far ? [] : [limb(j, half(w, 0.3))], B.shade);
+  fist(f, ...h, s, -a.a, 1, c0, far ? B.deep : B.shade);
+}
+function sleeve(f, B, a, far) {
+  if (kit.gloves) return; // drawn with the arm
+  const j = [a.S, a.E, a.W], w = B.armW, g = B.hand * 5, r = w[0][1] + 2;
+  f.part([limb(j, w, 0, 0.38, [2, g], 4), disc(...a.S, r)], far ? kit.dark : kit.main, [...(far ? [] : [limb(j, half(w, 0.45), 0.04, 0.4)]), (c) => { c.fillStyle = far ? kit.trimD : kit.trim; c.fill(limb(j, w, 0.335, 0.385, [g + 3, g + 3], 4)); }], kit.dark);
+  if (B.captain && !far) f.part(limb(j, w, 0.17, 0.27, [g * 0.5 + 3, g * 0.7 + 3], 3), '#ffd24a', [limb(j, half(w, 0.45), 0.15, 0.3)], '#c98a24');
+}
+
+function pattern(B, on) { // the second colour of the shirt, bent with the spine
+  const p = new Path2D(), poly = (q) => { q.forEach((a, i) => (i ? p.lineTo(...a) : p.moveTo(...a))); p.closePath(); }, R = Math.max(B.chest, B.waist, B.hem) * 1.5;
+  const H = [-0.2, 0, 0.2, 0.4, 0.6, 0.8, 1, 1.12];
+  if (kit.pattern === 'stripes') { const w = B.chest * 0.36; for (let x = -4.5 * w; x < R; x += 2 * w) poly([...H.map((h) => on(x, h)), ...H.slice().reverse().map((h) => on(x + w, h))]); }
+  else if (kit.pattern === 'hoops') for (let h = -0.14; h < 1.05; h += 0.28) poly([on(-R, h), on(R, h), on(R, h + 0.14), on(-R, h + 0.14)]);
+  else { const w = B.chest * 0.62, x = (h) => B.chest * (0.95 - 1.9 * h); poly([...H.map((h) => on(x(h) - w / 2, h)), ...H.slice().reverse().map((h) => on(x(h) + w / 2, h))]); }
+  return p;
+}
+function shirt(f, B, J) {
+  const { on } = J, sn = -J.sx, sf = J.sx, n = B.neckW, W = B.waist;
+  const cloth = [
+    loop([on(-B.back * 1.6, 0.8), on(-B.back * 0.55, 0.62), on(-W * 0.45, 0.3), on(-B.hem * 0.5, -0.2), on(-B.hem * 1.8, -0.2)]),
+    loop([on(-n, 1.05), on(n + 12, 1.05), on(n * 0.9, 0.86), on(4, 0.8), on(-n * 0.6, 0.92)]),
+    loop([on(-W * 0.6, 0.08), on(W * 0.2, 0.0), on(W * 0.9, 0.1), on(W * 0.3, -0.07), on(-W * 0.6, -0.08)])];
+  const body = loop([on(-n - 5, 1.05), on(sn, 1.03), on(Math.min(sn, -B.back * 0.72) - 4, 0.9), on(-B.back * 0.94, 0.66), on(-W, 0.3), on(-B.hem, -0.1), on(0, -0.14), on(B.hem, -0.08), on(W * 1.02, 0.3), on(B.chest, 0.68), on(Math.max(sf, B.chest * 0.8) + 2, 0.9), on(sf, 1.02), on(n + 9, 1.04), on(6, 0.98)]);
+  f.part(body, kit.main, [...cloth, ...(kit.pattern ? [(c) => { c.clip(pattern(B, on)); c.fillStyle = kit.alt; c.fill(body); c.fillStyle = kit.altD; for (const q of cloth) c.fill(q); }] : [])], kit.dark);
+  f.draw((c) => {
+    const w = B.headS * 2.4;
+    ink(c, on(-W * 0.95, 0.22), on(-W * 0.6, 0.12), on(-W * 0.1, 0.12), w); ink(c, on(W * 0.98, 0.26), on(W * 0.7, 0.15), on(W * 0.3, 0.13), w);
+    if (B.chest > 60) { ink(c, on(6, 0.66), on(B.chest * 0.5, 0.56), on(B.chest * 0.9, 0.68), w); ink(c, on(-B.chest * 0.55, 0.62), on(-B.chest * 0.2, 0.55), on(2, 0.66), w); }
+    if (!B.num) return;
+    const q = on(B.chest * 0.42, 0.76); c.translate(...q); c.rotate(J.chest * RAD); c.font = `700 ${B.chest > 60 ? 32 : 24}px "Barlow Condensed", sans-serif`; c.textAlign = 'center'; c.fillStyle = kit.num ?? '#fff'; if (kit.pattern && !kit.num) { c.lineWidth = 6; c.strokeStyle = INK; c.strokeText(B.num, 0, 8); } c.fillText(B.num, 0, 8);
+  });
+  return body;
+}
+function collar(f, B, J) {
+  const { on } = J, n = B.neckW, d = B.headS;
+  f.part([loop([on(-n * 0.9, 1.13), on(-n - 9 * d, 1.03), on(-2, 0.86), on(9, 0.95), on(0, 1.02)])], kit.trim, [loop([on(-n * 2, 1.1), on(-n * 0.5, 1.08), on(0, 0.92), on(-8, 0.8), on(-n * 2, 0.9)])], kit.trimD);
+  f.part([loop([on(n * 0.95, 1.12), on(n + 11 * d, 1.03), on(n * 0.9 + 6, 0.87), on(9, 0.95), on(n * 0.6, 1.03)])], kit.trim);
+}
+
+// ---- heads: head units as in parts.js ----
+const farEye = (c, x, y, s, o) => { c.save(); c.translate(x, y); c.scale(0.62, 1); eye(c, 0, 0, s, 1, o); c.restore(); };
+function onHead(f, J, B) { // head-local -> world
+  const r = J.head, s = B.headS, c = Math.cos(r * RAD), n = Math.sin(r * RAD), X = 0, Y = 74 * s;
+  const o = [J.neck[0] - (X * c - Y * n), J.neck[1] - (X * n + Y * c)];
+  return { at: (p) => moved(p, ...o, s, r), loc: (fn) => f.draw((g) => { g.translate(...o); g.rotate(r * RAD); g.scale(s, s); fn(g); }), pt: ([x, y]) => [o[0] + (x * c - y * n) * s, o[1] + (x * n + y * c) * s] };
+}
+// Hair that trails behind the body, a pony tail or a mane: `lag(i)` = where the head was a moment ago.
+function chain(f, H, tone, lag, { root, L, k, dir, pull, tie, w0 = 9 }) {
+  const a = H.pt(root), pts = [a]; let d = dir;
+  for (let i = 1; i <= 6; i++) { const g = lag(i), q = pts.at(-1), v = [d[0] * L + g[0], d[1] * L + g[1]], m = Math.hypot(...v) || 1; const n = [v[0] / m, v[1] / m]; pts.push([q[0] + n[0] * L, Math.min(-8 - i * 2, q[1] + n[1] * L)]); d = [n[0] * 0.75 + pull[0], n[1] * 0.75 + pull[1]]; }
+  const nrm = (i) => { const p = pts[Math.max(0, i - 1)], q = pts[Math.min(6, i + 1)], m = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / m, -(q[0] - p[0]) / m]; };
+  const off = (i, w, e = 0) => { const n = nrm(i); return [pts[i][0] + n[0] * w * k + n[1] * -e, pts[i][1] + n[1] * w * k + n[0] * e]; };
+  const p = new Path2D(), Q = (c, b) => p.quadraticCurveTo(...c, ...b), r = tie ? w0 : 20;
+  p.moveTo(...off(0, r)); Q(off(1, tie ? 16 : 24), off(2, tie ? 22 : 25)); Q(off(3, 27), off(5, 30)); Q(off(4, 18), off(4, 8)); Q(off(5, 10), pts[6]); Q(off(5, -8), off(4, -8)); Q(off(4, -20), off(5, -34)); Q(off(3, -30), off(2, tie ? -22 : -26)); Q(off(1, tie ? -16 : -26), off(0, -r)); p.closePath();
+  const sh = new Path2D(); sh.moveTo(...off(0, 0)); sh.quadraticCurveTo(...off(2, -2), ...off(4, 2)); sh.lineTo(...pts[6]); sh.lineTo(...off(5, -44)); sh.lineTo(...off(2, -44)); sh.lineTo(...off(0, tie ? -20 : -30)); sh.closePath();
+  f.part(p, tone[0], [sh], tone[1]);
+  f.draw((c) => { ink(c, off(0, 3), off(2, 8), off(4, 10), 2.6); ink(c, off(1, -4), off(3, -8), off(4, -12), 2.4); });
+  if (tie) f.part(loop([off(0, 11, -4), off(0, 12, 8), off(0, -12, 8), off(0, -11, -4)]), tie);
+}
+function ribbon(f, H, lag, [color, dark]) { // the two loose ends of a headband
+  for (const [y, len, c] of [[-24, 13, dark], [-28, 17, color]]) {
+    const pts = [H.pt([-52, y])]; let d = [-0.9, 0.45];
+    for (let i = 1; i <= 5; i++) { const g = lag(i), q = pts.at(-1), v = [d[0] * len + g[0], d[1] * len + g[1]], m = Math.hypot(...v) || 1; d = [v[0] / m, v[1] / m]; pts.push([q[0] + d[0] * len, q[1] + d[1] * len]); d = [d[0] * 0.8 - 0.1, d[1] * 0.8 + 0.16]; }
+    f.part(limb([pts[0], pts[2], pts[5]], [[0, 4, 4], [0.6, 7, 7], [1, 9, 9]]), c);
+  }
+}
+// what the mouth does; `set` and `stern` leave it at rest
+function mouth(c, mood, y) {
+  if (mood === 'blow') { ink(c, [6, y - 14], [-4, y], [6, y + 13], 2.8); return; }
+  if (mood === 'sad') { ink(c, [13, y + 6], [24, y - 5], [36, y + 4], 3.4); ink(c, [19, y + 10], [24, y + 8], [29, y + 10], 1.8); return; }
+  if (mood === 'shock') { c.fillStyle = '#5a1522'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.ellipse(26, y + 3, 7, 10, 0, 0, 7); c.fill(); c.stroke(); return; }
+  const m = { shout: P('M 11,-5 C 20,-9 32,-9 38,-7 C 39,4 34,15 26,16 C 17,16 11,6 11,-5 Z'), joy: P('M 7,-6 C 18,-3 31,-4 39,-9 C 39,5 33,14 24,14 C 15,13 8,5 7,-6 Z'), pain: P('M 11,0 C 20,-7 31,-7 38,-3 L 36,8 C 28,4 20,5 13,10 Z') }[mood];
+  c.save(); c.translate(0, y); c.lineWidth = 4.4; c.strokeStyle = INK; c.lineJoin = 'round'; c.stroke(m); c.fillStyle = mood === 'pain' ? '#fff' : '#5a1522'; c.fill(m); c.clip(m);
+  if (mood === 'pain') { ink(c, [10, 5], [24, -2], [40, 3], 2); for (const x of [18, 24, 30]) ink(c, [x, -8], [x, 0], [x, 10], 1.6); } else { c.fillStyle = '#fff'; c.fillRect(0, -12, 50, mood === 'joy' ? 10 : 7.4); c.fillStyle = '#d4606a'; c.beginPath(); c.ellipse(25, 16, 9, 6, 0, 0, 7); c.fill(); }
+  c.restore();
+}
+function shut(c, joy) { // closed eyes: happy arcs, or screwed up in pain
+  if (joy) { ink(c, [-7, 11], [7, -8], [22, 10], 5); ink(c, [28, 10], [36, -7], [44, 9], 4.6); } else { ink(c, [-8, 1], [8, 10], [21, 9], 5); ink(c, [28, 9], [36, 10], [45, 2], 4.6); ink(c, [-6, 15], [4, 13], [12, 15], 2); }
+}
+const brow = (c, kind) => { c.fillStyle = INK; for (const d of BROWS[kind]) c.fill(P(d)); };
+function head(f, B, H, mood, sway) {
+  const L = B.look, S = STYLES[L.hair], [color, dark, light] = L.tone, X = L.extras, E = EYES[L.eyes], M = MOUTHS[L.mouth], G = BEARDS[L.beard];
+  const hair = S.pts ? spikes(S.pts.map(([x, y], i) => { const w = i % 2 && i < S.sway ? 1 : 0; return [x + sway[0] * w, y + sway[1] * w]; }), ...S.bulge) : S.shape;
+  const line = (c, [a, b, d, w, col]) => ink(c, a, b, d, w, col === 'shade' ? B.shade : col);
+  // the fringe throws its own shadow on the face when nobody has drawn one
+  const cast = S.faceShade ? [H.at(S.faceShade)] : [H.at(P(S.skull ? 'M -70,-90 L -30,-90 C -46,-52 -36,-20 -26,-2 C -20,12 -16,26 -12,36 C -4,50 0,60 12,82 L -70,90 Z' : 'M -70,-80 L -20,-80 C -14,-30 -22,6 -14,30 C -6,48 0,58 12,76 L -70,80 Z')), ...(hair && !S.skull ? [H.at(moved(hair, -3, 13))] : [])];
+  f.part([H.at(EAR), H.at(JAW[L.jaw]), ...(S.skull ? [H.at(SKULL)] : [])], B.skin, cast, B.shade);
+  if (S.shaved) H.loc((c) => { c.clip(SKULL); c.globalAlpha = S.shaveA ?? 0.42; c.fillStyle = dark; c.fill(S.shaved); });
+  if (G?.tint) H.loc((c) => { c.clip(JAW[L.jaw]); c.globalAlpha = G.tint; c.fillStyle = dark; c.fill(G.shape); });
+  if (L.hair === 'bald') H.loc((c) => { c.fillStyle = 'rgba(255,244,225,.55)'; c.fill(P('M -14,-62 C 2,-70 20,-64 28,-52 C 16,-58 0,-60 -14,-62 Z')); });
+  if (G && !G.tint) f.part(H.at(G.shape), color, G.shade.map(H.at), dark);
+  H.loc((c) => {
+    const o = { iris: L.iris[0], irisDark: L.iris[1], h: E.h, lid: E.lid, tilt: E.tilt };
+    if (mood === 'shock') { o.h = 1.12; o.r = 0.5; }
+    if (mood === 'sad') { o.h = Math.min(o.h, 0.6); o.tilt = 0.1; }
+    if (mood === 'stern') o.h = Math.min(o.h, 0.7);
+    if (mood === 'pain' || mood === 'joy') shut(c, mood === 'joy'); else {
+      eye(c, 8, E.y, E.s, -1, o); farEye(c, 36, E.y, E.s, o);
+      if (E.lash) { ink(c, [-5, 3], [-11, 0], [-14, -6], 3.4); ink(c, [-3, -1], [-8, -5], [-9, -11], 3); ink(c, [44, 1], [48, -2], [50, -7], 2.6); }
+    }
+    if (X.scar) { ink(c, [-6, -24], [4, 4], [-3, 34], 6.5, B.deep); ink(c, [-5, -20], [4, 4], [-2.4, 30], 2.4, '#d99a86'); }
+    if (mood === 'shock') c.translate(0, -7);
+    if (mood === 'sad') { c.fillStyle = INK; c.fill(P('M 21,-15 C 10,-12 0,-7 -13,0 L -12,-6 C -2,-14 10,-19 20,-21 Z M 28,-15 C 34,-14 40,-10 46,-3 L 47,-9 C 41,-16 35,-20 29,-21 Z')); } else brow(c, mood === 'stern' ? 'heavy' : L.brows);
+    if (mood === 'shock') c.translate(0, 7);
+    if (L.beard === 'spiky' && mood !== 'sad' && mood !== 'shock') { c.fillStyle = dark; c.fill(P('M 16,3 C 9,-6 0,-11 -12,-12.6 L -10,-9 C 0,-8 9,-3 16,5 Z')); }
+    for (const l of NOSES[L.nose]) line(c, l);
+    if (X.plaster) { c.save(); c.translate(3, 32); c.rotate(0.3); c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.roundRect(-13, -4, 23, 8.5, 4); c.fill(); c.stroke(); c.restore(); }
+    if (mood && mood !== 'stern') mouth(c, mood, M.y); else {
+      if (G?.lip) { c.fillStyle = B.skin; c.fill(G.lip); }
+      for (const l of M.ink ?? []) line(c, l);
+      if (M.teeth) { c.fillStyle = '#fff'; c.fill(M.teeth); c.lineWidth = 2.8; c.strokeStyle = INK; c.lineJoin = 'round'; c.stroke(M.teeth); }
+    }
+    for (const l of G?.ink ?? []) line(c, l);
+    if (mood === 'shock') for (let i = 0; i < 5; i++) ink(c, [-22 + i * 5, 22], [-22 + i * 5, 29], [-22 + i * 5, 36 + (i % 3) * 5], 1.8, B.shade);
+    if (L.hair !== 'lion') ink(c, [-36, -1], [-31, 3], [-34, 11], 1.8);
+    if (X.earring) { c.fillStyle = X.earring; c.strokeStyle = INK; c.lineWidth = 2.6; c.beginPath(); c.arc(-34, 22, 4.4, 0, 7); c.stroke(); c.fill(); }
+    if (X.glasses) {
+      const near = new Path2D(), far = new Path2D(); near.roundRect(-10, -5, 34, 25, 8); far.roundRect(29, -5, 18, 25, 7);
+      c.fillStyle = 'rgba(200,232,255,.28)'; c.fill(near); c.fill(far); c.fillStyle = 'rgba(255,255,255,.75)'; c.save(); c.clip(near); c.fill(P('M -8,20 L 4,-8 L 9,-8 L -3,20 Z')); c.restore();
+      c.strokeStyle = X.glasses; c.lineWidth = 3.4; c.stroke(near); c.stroke(far); c.beginPath(); c.moveTo(24, 4); c.quadraticCurveTo(27, 1, 29, 4); c.moveTo(-10, 2); c.lineTo(-34, -2); c.stroke();
+    }
+  });
+  if (hair) {
+    const W = H.at(hair), lit = H.at(moved(hair, 13, -17));
+    f.part(W, color, S.shade ? S.shade.map(H.at) : [(c) => { c.fillStyle = dark; c.fillRect(-9e3, -9e3, 18e3, 18e3); c.fillStyle = color; c.fill(lit); }], dark);
+    H.loc((c) => {
+      c.save(); c.clip(hair); if (S.shine) { c.fillStyle = light; c.fill(S.shine); }
+      if (S.freeLines) c.restore();
+      for (const l of S.lines ?? []) line(c, l);
+      if (!S.freeLines) c.restore();
+    });
+  }
+  if (X.bandana) {
+    f.part(H.at(P('M -61,-14 C -68,-62 -40,-94 -2,-94 C 38,-94 56,-64 52,-27 C 20,-40 -22,-36 -61,-14 Z')), X.bandana[0], [H.at(P('M -90,-100 L -34,-100 C -48,-60 -44,-30 -34,-20 L -90,0 Z'))], X.bandana[1]);
+    H.loc((c) => { ink(c, [-58, -20], [-10, -50], [50, -36], 2.6); ink(c, [-30, -84], [-44, -60], [-50, -34], 2.6); });
+  }
+  if (X.band) f.part(H.at(P('M -55,-33 C -30,-27 18,-32 48,-46 L 50,-29 C 22,-14 -28,-9 -55,-17 Z')), X.band[0], [H.at(P('M -70,-50 L -22,-50 L -26,0 L -70,0 Z'))], X.band[1]);
+}
+
+function drawBody(ctx, B, clip, t, o = {}) { // o.ago(seconds) = where the clip was, o.wind = push on the hair, o.kit, o.mood
+  const set = KITS[o.kit ?? 'red']; kit = typeof o.kit === 'object' ? o.kit : clip.gk || B.gk ? set.keeper : set.field; punch = kit.gloves && !!clip.fist;
+  // he makes the face from just before the decisive moment until he recovers
+  const mood = clip.mood && t > (clip.hit ? clip.hit - 0.09 : clip.from ?? 0.08) && t < (clip.hit ? clip.hit + 0.22 : 0.9) ? clip.mood : null;
+  const f = new Fig(...B.line.map((w) => w * (o.bold ?? 1))), J = pose(clip, t, B), H = onHead(f, J, B);
+  const W = o.wind ?? [0, 0], ago = o.ago ?? ((d) => (clip.loop ? t - d / clip.dur : Math.max(0, t - d / clip.dur)));
+  const back = (i, d = 0.05) => { const q = pose(clip, ago(i * d), B); return [q.neck[0] - J.neck[0] - (clip.loop && !clip.still ? i * 6 : 0) + W[0] * i, q.neck[1] - J.neck[1] + W[1] * i]; };
+  const S = STYLES[B.look.hair], lag = (i) => { const [u, v] = back(1.4 + i * 0.5); const m = Math.min(1, 60 / (Math.hypot(u, v) || 1)); return [u * 0.55 * m, v * 0.55 * m]; };
+  if (S.back) chain(f, H, B.look.tone, lag, S.back);
+  const tied = B.look.extras.band ?? B.look.extras.bandana; if (tied) ribbon(f, H, lag, tied);
+  if (o.arms !== false) { arm(f, B, J.aF, true); sleeve(f, B, J.aF, true); }
+  const w = B.legW, short = (l) => limb([l.H, l.K, l.A], w, 0, 0.3, [3, B.shoeS * 11], 4), stripe = (l, c) => { c.fillStyle = kit.side ?? kit.main; c.fill(limb([l.H, l.K, l.A], w.map(([q, a, b]) => [q, 4, 5]), 0, 0.31)); };
+  leg(f, B, J.lF, true); f.part(short(J.lF), kit.shortsD);
+  leg(f, B, J.lN, false);
+  const { on } = J, hip = loop([on(-B.hem * 0.8, 0.1), on(-B.hem * 0.98, -0.12), on(-B.hem * 0.6, -0.27), on(B.hem * 0.45, -0.27), on(B.hem * 0.92, -0.12), on(B.hem * 0.8, 0.1)]), lj = [J.lN.H, J.lN.K, J.lN.A];
+  f.part([hip, short(J.lN)], kit.shorts, [limb(lj, w.map(([q, a, b]) => [q, a + 14, -b * 0.55]), 0, 0.32), loop([on(-B.hem * 1.2, 0.1), on(B.hem * 1.2, 0.1), on(B.hem * 1.2, -0.13), on(0, -0.19), on(-B.hem * 1.2, -0.16)]), (c) => stripe(J.lN, c)], kit.shortsD);
+  const n = B.neckW, neck = loop([on(-n, 0.9), on(-n, 1.02), on(-n * 0.8, 1.24), on(n, 1.24), on(n * 1.05, 1.02), on(n * 1.2, 0.88)]);
+  f.part(neck, B.skin, [loop([on(-n * 1.4, 0.92), on(-n * 1.4, 1.3), on(n * 1.5, 1.3), on(n * 1.1, 1.08), on(0, 1.02)])], B.shade);
+  const body = shirt(f, B, J); collar(f, B, J);
+  { const [x, y] = back(1), r = -J.head * RAD, m = Math.min(1, 16 / (Math.hypot(x, y) || 1)) * 0.8; head(f, B, H, o.mood ? (o.mood === 'set' ? null : o.mood) : mood, [(x * Math.cos(r) - y * Math.sin(r)) * m, (x * Math.sin(r) + y * Math.cos(r)) * m]); }
+  if (o.arms !== false) { arm(f, B, J.aN, false); sleeve(f, B, J.aN, false); }
+  // the shoulder seam: sleeve and shirt are one cloth, only the armpit keeps its line
+  if (o.arms !== false) f.draw((c) => { c.clip(body); c.fillStyle = kit.main; const r = B.armW[0][1], q = on(-J.sx + r * 0.62, 0.99); c.beginPath(); c.arc(...q, r * 0.62, 0, 7); c.fill(); });
+  f.render(ctx);
+  return J;
+}
+// One arm by itself, for the cutscenes: `j` = shoulder, elbow, hand; `s` = scale of the body. The hand is separate.
+function drawArm(ctx, B, j, s, wear, bold = 1) {
+  const w = B.armW.map(([t, a, b]) => [t, a * s, b * s]), f = new Fig(...B.line.map((v) => v * s * bold)), g = 5 * s * B.hand, c0 = wear.gloves ? wear.main : B.skin, c1 = wear.gloves ? wear.dark : B.shade;
+  f.part(limb(j, w), c0, [limb(j, half(w, 0.3))], c1);
+  if (!wear.gloves) f.part([limb(j, w, 0, 0.36, [2 * s, g], 3), disc(...j[0], w[0][1] + 2 * s)], wear.main, [limb(j, half(w, 0.45), 0.04, 0.4), (c) => { c.fillStyle = wear.trim; c.fill(limb(j, w, 0.31, 0.365, [g + 3, g + 3], 3)); }], wear.dark);
+  else f.part(limb(j, w, 0.88, 1, [3 * s, 5 * s], 2), '#d96a1c');
+  if (B.captain && j[0][0] < 0) f.part(limb(j, w, 0.16, 0.25, [g * 0.6 + 3, g * 0.7 + 3], 3), '#ffd24a');
+  f.render(ctx);
+}
+// The bare skeleton.
+function drawBones(ctx, J, B, { near = '#e0452f', far = '#8d97b5', ghost = false } = {}) {
+  ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
+  const line = (pts, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.stroke(); }, w = ghost ? 5 : 11;
+  const dot = (p, c, r = ghost ? 6 : 10) => { ctx.beginPath(); ctx.arc(...p, r, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = ghost ? 3 : 5; ctx.stroke(); };
+  const A = (a, c) => { line([J.spine.at(-1), a.S, a.E, a.W], c, w); [a.S, a.E, a.W].forEach((p) => dot(p, c)); }, L = (l, c) => { line([J.spine[0], l.H, l.K, l.A, l.toe], c, w); line([l.A, l.heel, l.toe], c, w * 0.7); [l.H, l.K, l.A].forEach((p) => dot(p, c)); };
+  A(J.aF, far); L(J.lF, far); line(J.spine, INK, w); L(J.lN, near); A(J.aN, near);
+  const r = J.head * RAD, s = B.headS, o = [J.neck[0] + Math.sin(r) * 66 * s, J.neck[1] - Math.cos(r) * 66 * s];
+  line([J.spine.at(-1), J.neck], INK, w); ctx.lineWidth = w * 0.7; ctx.strokeStyle = INK; ctx.beginPath(); ctx.ellipse(...o, 40 * s, 50 * s, r, 0, 7); if (!ghost) { ctx.fillStyle = '#fff'; ctx.fill(); } ctx.stroke();
+  line([[o[0] + Math.cos(r) * 26 * s, o[1] + Math.sin(r) * 26 * s], [o[0] + Math.cos(r) * 54 * s, o[1] + Math.sin(r) * 54 * s]], INK, w * 0.7);
+  dot(J.spine[0], INK); dot(J.spine.at(-1), INK); ctx.restore();
+}
+
+return { drawBody, drawArm, drawBones };
+})();
+const M_hype = (() => {
+// The drama: WHEN each pose is shown, and what the world does about it. Everything is a pure function of the
+// time since the clip began, so it can be scrubbed, slowed down and replayed.
+//   beats  [second, position in the clip]: a flat stretch is a hold, a steep one a snap
+//   cam    [second, zoom, tilt, darkness 0..1, x offset]
+//   shiver [from, to, size]            the body trembles: strain, or the freeze at the moment of impact
+//   lines  [from, to, 'speed'|'focus'] ghosts / smear / plume / charge [from, to]
+//   hits   {t, p: 'ball'|'feet', power}: shake, shock wave, debris; `impact` = the inverted manga frame
+const { INK, ink, P } = M_anime;
+const { CLIPS, pose } = M_rig;
+const { drawBody, drawBones } = M_body;
+
+const PLAY = {
+  idle: { len: 2.4 },
+  run: { len: 0.6 },
+  gk_ready: { len: 0.8 },
+  jump: { beats: [[0, 0], [0.16, 0.17], [0.24, 0.2], [0.56, 0.215], [0.63, 0.32], [0.8, 0.46], [1.35, 0.54], [1.5, 0.66], [1.58, 0.78], [1.9, 0.8], [2.2, 0.88], [2.55, 1]],
+    cam: [[0, 1, 0, 0], [0.24, 1.18, -2, 0.3], [0.55, 1.26, -3, 0.5], [0.64, 0.92, 2, 0], [1.3, 1.06, 3, 0.15], [1.56, 1, 0, 0], [1.6, 1.12, 0, 0], [2.4, 1, 0, 0]],
+    shiver: [[0.3, 0.56, 3]], charge: [[0.24, 0.56]], glint: 0.42, lines: [[0.56, 0.78, 'rise'], [1.42, 1.58, 'fall']], ghosts: [[0.56, 0.8]], hits: [{ t: 0.57, p: 'feet', power: 0.8 }, { t: 1.58, p: 'feet', power: 1.3 }] },
+  fall: { beats: [[0, 0], [0.16, 0.06], [0.19, 0.1], [0.4, 0.105], [0.5, 0.19], [0.95, 0.25], [1.06, 0.33], [1.2, 0.38], [1.32, 0.43], [1.7, 0.5], [2.3, 0.56], [2.7, 0.66], [3.1, 0.76], [3.6, 0.87], [3.9, 0.89], [4.2, 1]],
+    cam: [[0, 1, 0, 0], [0.19, 1.3, 6, 0.6], [0.4, 1.34, 7, 0.6], [0.5, 0.95, -4, 0.1], [0.95, 1.05, -5, 0.2], [1.06, 1, 0, 0], [1.7, 1.12, 0, 0], [2.4, 1.2, 0, 0.12], [4, 1, 0, 0]],
+    shiver: [[0.19, 0.4, 7], [3.45, 3.85, 3]], lines: [[0.4, 0.62, 'speed']], ghosts: [[0.4, 0.62]], plume: [[1.3, 1.75]], hits: [{ t: 0.19, p: 'body', power: 1.5, impact: true }, { t: 1.06, p: 'body', power: 1.5 }, { t: 1.32, p: 'body', power: 0.7 }] },
+  kick: { beats: [[0, 0], [0.14, 0.16], [0.26, 0.29], [0.72, 0.335], [0.77, 0.4], [0.84, 0.42], [0.88, 0.5], [1.14, 0.502], [1.21, 0.6], [1.75, 0.635], [1.95, 0.76], [2.15, 0.88], [2.5, 0.9], [2.8, 1]],
+    cam: [[0, 1, 0, 0], [0.26, 1.1, -3, 0.35], [0.72, 1.3, -6, 0.75], [0.78, 1.12, 0, 0.4], [0.88, 1.36, 4, 0.8, 60], [1.14, 1.4, 5, 0.8, 60], [1.22, 0.86, 0, 0, 120], [1.7, 0.92, 0, 0, 90], [2.3, 1, 0, 0]],
+    shiver: [[0.4, 0.7, 2.5], [0.88, 1.14, 5]], charge: [[0.3, 0.74]], glint: 0.5, smear: [[0.8, 0.95], [1.14, 1.28]], lines: [[0.26, 0.74, 'focus'], [1.14, 1.5, 'speed']], ghosts: [[0.02, 0.26], [1.14, 1.26]],
+    hits: [{ t: 0.77, p: 'feet', power: 0.9 }, { t: 0.88, p: 'ball', power: 0.7, impact: true }, { t: 1.14, p: 'ball', power: 2 }] },
+  volley: { beats: [[0, 0], [0.12, 0.14], [0.36, 0.16], [0.46, 0.3], [1.02, 0.4], [1.07, 0.42], [1.11, 0.5], [1.38, 0.502], [1.45, 0.6], [1.85, 0.635], [1.98, 0.7], [2.06, 0.78], [2.4, 0.8], [2.7, 0.88], [3, 1]],
+    cam: [[0, 1, 0, 0], [0.36, 1.15, -2, 0.3], [0.48, 1, 3, 0.4], [1.02, 1.28, 9, 0.8], [1.11, 1.42, 12, 0.85, 60], [1.38, 1.46, 13, 0.85, 60], [1.46, 0.86, 2, 0, 110], [1.9, 0.94, 0, 0, 60], [2.06, 1.1, 0, 0], [2.7, 1, 0, 0]],
+    shiver: [[0.2, 0.36, 2.5], [1.11, 1.38, 5]], charge: [[0.5, 1.04]], glint: 0.78, smear: [[1.04, 1.18], [1.38, 1.54]], lines: [[0.5, 1.06, 'focus'], [1.38, 1.76, 'speed']], ghosts: [[0.36, 0.54], [1.38, 1.5]],
+    hits: [{ t: 0.37, p: 'feet', power: 0.8 }, { t: 1.11, p: 'ball', power: 0.7, impact: true }, { t: 1.38, p: 'ball', power: 2 }, { t: 2.06, p: 'feet', power: 1 }] },
+  header: { beats: [[0, 0], [0.14, 0.15], [0.22, 0.18], [0.42, 0.19], [0.54, 0.32], [1.1, 0.43], [1.14, 0.5], [1.38, 0.502], [1.45, 0.6], [1.7, 0.63], [1.86, 0.72], [1.93, 0.78], [2.3, 0.8], [2.55, 0.88], [2.85, 1]],
+    cam: [[0, 1, 0, 0], [0.4, 1.2, -2, 0.3], [0.54, 1, -4, 0.35], [1.1, 1.26, -10, 0.8], [1.14, 1.42, 6, 0.8, 50], [1.38, 1.46, 7, 0.8, 50], [1.46, 0.88, 0, 0, 90], [1.93, 1.1, 0, 0], [2.6, 1, 0, 0]],
+    shiver: [[0.24, 0.42, 2.5], [1.14, 1.38, 5]], charge: [[0.56, 1.1]], glint: 0.84, smear: [[1.1, 1.2]], lines: [[0.42, 0.56, 'rise'], [0.6, 1.1, 'focus'], [1.38, 1.7, 'speed']], ghosts: [[0.42, 0.58], [1.1, 1.18], [1.38, 1.48]],
+    hits: [{ t: 0.43, p: 'feet', power: 0.9 }, { t: 1.14, p: 'ball', power: 0.7, impact: true }, { t: 1.38, p: 'ball', power: 1.8 }, { t: 1.93, p: 'feet', power: 1.2 }] },
+  tackle: { beats: [[0, 0], [0.12, 0.12], [0.34, 0.14], [0.42, 0.25], [0.58, 0.4], [0.8, 0.402], [1.25, 0.6], [1.6, 0.74], [1.95, 0.75], [2.2, 0.88], [2.5, 1]],
+    cam: [[0, 1, 0, 0], [0.34, 1.2, 3, 0.4], [0.42, 0.95, 3, 0], [0.58, 1.34, 5, 0.75, 70], [0.8, 1.38, 6, 0.75, 70], [0.88, 0.98, 2, 0, 40], [1.6, 1.08, 0, 0], [2.4, 1, 0, 0]],
+    shiver: [[0.16, 0.34, 2], [0.58, 0.8, 5]], glint: 0.2, lines: [[0.34, 0.58, 'speed'], [0.8, 1.15, 'speed']], ghosts: [[0.02, 0.12], [0.34, 0.58]], plume: [[0.42, 0.58], [0.8, 1.6]],
+    hits: [{ t: 0.35, p: 'feet', power: 0.7 }, { t: 0.58, p: 'ball', power: 0.7, impact: true }, { t: 0.8, p: 'ball', power: 1.5 }] },
+  block: { beats: [[0, 0], [0.1, 0.17], [0.42, 0.21], [0.52, 0.36], [0.6, 0.46], [0.94, 0.462], [1.04, 0.6], [1.14, 0.7], [1.5, 0.78], [2, 0.86], [2.4, 1]],
+    cam: [[0, 1, 0, 0], [0.42, 1.18, 0, 0.5], [0.52, 1.05, -3, 0.3], [0.6, 1.4, -6, 0.85, 60], [0.94, 1.46, -8, 0.85, 60], [1.02, 0.92, 2, 0], [1.5, 1.05, 0, 0], [2.3, 1, 0, 0]],
+    shiver: [[0.2, 0.42, 2], [0.6, 0.94, 8]], glint: 0.28, lines: [[0.2, 0.6, 'focus'], [0.94, 1.15, 'back']], ghosts: [[0.42, 0.56], [0.94, 1.08]], plume: [[1.12, 1.6]],
+    hits: [{ t: 0.43, p: 'feet', power: 0.8 }, { t: 0.6, p: 'ball', power: 1, impact: true }, { t: 0.94, p: 'ball', power: 1.8 }, { t: 1.13, p: 'feet', power: 0.7 }] },
+  intercept: { beats: [[0, 0], [0.1, 0.16], [0.5, 0.2], [0.6, 0.38], [0.64, 0.42], [0.88, 0.422], [1.25, 0.6], [1.7, 0.64], [2, 0.82], [2.3, 1]],
+    cam: [[0, 1, 0, 0], [0.5, 1.28, 3, 0.75], [0.64, 1.25, -4, 0.6, 60], [0.88, 1.3, -5, 0.6, 60], [0.98, 1, 0, 0, 30], [1.7, 1.1, 0, 0], [2.3, 1, 0, 0]],
+    shiver: [[0.64, 0.88, 3]], charge: [[0.16, 0.5]], glint: 0.32, lines: [[0.12, 0.5, 'focus'], [0.5, 0.7, 'speed']], ghosts: [[0.5, 0.7]], plume: [[0.52, 0.64], [0.88, 1.2]],
+    hits: [{ t: 0.51, p: 'feet', power: 0.9 }, { t: 0.64, p: 'ball', power: 1.1, impact: true }] },
+  cheer: { beats: [[0, 0], [0.12, 0.12], [0.34, 0.13], [0.44, 0.24], [1.0, 0.33], [1.12, 0.42], [1.18, 0.5], [1.75, 0.6], [1.95, 0.64], [2.02, 0.72], [2.5, 0.8], [3.2, 0.92], [3.5, 1]],
+    cam: [[0, 1, 0, 0], [0.34, 1.12, 0, 0.2], [0.46, 0.95, 3, 0], [1, 1.12, 6, 0.3], [1.18, 1, 0, 0], [1.22, 1.24, 0, 0.5], [1.95, 1.34, -2, 0.6], [2.03, 1.05, 3, 0.3], [3.1, 1.2, 5, 0.3], [3.5, 1, 0, 0]],
+    shiver: [[1.5, 1.95, 3], [2.05, 3.1, 3.5]], charge: [[1.3, 1.95]], lines: [[0.34, 0.5, 'rise'], [1.03, 1.18, 'fall'], [2.02, 3.1, 'focus']], ghosts: [[0.34, 0.5], [1.03, 1.18]],
+    hits: [{ t: 0.35, p: 'feet', power: 0.8 }, { t: 1.18, p: 'feet', power: 2, impact: true }, { t: 2.02, p: 'feet', power: 1.6 }] },
+  knees: { beats: [[0, 0], [0.14, 0.07], [0.32, 0.12], [0.4, 0.2], [0.75, 0.34], [1.25, 0.5], [2.6, 0.74], [2.95, 0.86], [3.3, 1]],
+    cam: [[0, 1, 0, 0], [0.4, 0.95, 0, 0], [0.75, 1, 4, 0], [1.25, 1.22, 6, 0.45], [2.5, 1.36, 8, 0.5], [3.1, 1, 0, 0]],
+    shiver: [[1.3, 2.5, 3]], lines: [[0.36, 0.8, 'speed'], [1.25, 2.5, 'focus']], ghosts: [[0.1, 0.5]], plume: [[0.4, 1.3]], hits: [{ t: 0.4, p: 'feet', power: 1.3 }, { t: 1.28, p: 'body', power: 1.2 }] },
+  gk_catch: { beats: [[0, 0], [0.1, 0.15], [0.42, 0.19], [0.5, 0.3], [0.74, 0.46], [1.04, 0.462], [1.2, 0.58], [1.3, 0.7], [1.8, 0.8], [2.2, 0.86], [2.6, 1]],
+    cam: [[0, 1, 0, 0], [0.42, 1.16, -2, 0.4], [0.5, 0.95, 2, 0.1], [0.74, 1.34, 5, 0.8], [1.04, 1.4, 6, 0.8], [1.3, 1, 0, 0], [1.34, 1.15, 0, 0], [2.4, 1, 0, 0]],
+    shiver: [[0.22, 0.42, 2.5], [0.74, 1.04, 6]], charge: [[0.14, 0.42]], glint: 0.28, lines: [[0.42, 0.6, 'rise'], [0.74, 1.04, 'focus'], [1.18, 1.3, 'fall']], ghosts: [[0.42, 0.6], [1.14, 1.3]],
+    hits: [{ t: 0.43, p: 'feet', power: 0.9 }, { t: 0.74, p: 'ball', power: 1.3, impact: true }, { t: 1.3, p: 'feet', power: 1.4 }] },
+  gk_dive: { beats: [[0, 0], [0.1, 0.12], [0.5, 0.15], [0.58, 0.27], [1.05, 0.41], [1.1, 0.44], [1.4, 0.446], [1.52, 0.6], [2, 0.74], [2.5, 0.77], [2.85, 0.88], [3.2, 1]],
+    cam: [[0, 1, 0, 0], [0.5, 1.25, 4, 0.7], [0.58, 0.95, -4, 0.2], [1.05, 1.15, -8, 0.6], [1.1, 1.3, -9, 0.8, 90], [1.4, 1.36, -10, 0.8, 90], [1.52, 1, 0, 0], [2.4, 1.1, 0, 0], [3.1, 1, 0, 0]],
+    shiver: [[0.2, 0.5, 2.5], [1.1, 1.4, 5]], charge: [[0.14, 0.5]], glint: 0.32, lines: [[0.5, 0.72, 'speed'], [0.72, 1.4, 'focus']], ghosts: [[0.5, 0.9], [1.4, 1.52]], plume: [[1.52, 2]],
+    hits: [{ t: 0.51, p: 'feet', power: 1.1 }, { t: 1.1, p: 'ball', power: 1.3, impact: true }, { t: 1.52, p: 'body', power: 1.5 }] },
+  gk_punch: { beats: [[0, 0], [0.1, 0.15], [0.36, 0.19], [0.46, 0.31], [0.96, 0.415], [1.0, 0.48], [1.26, 0.482], [1.33, 0.58], [1.65, 0.62], [1.8, 0.74], [2.2, 0.77], [2.5, 0.88], [2.8, 1]],
+    cam: [[0, 1, 0, 0], [0.36, 1.15, 0, 0.3], [0.46, 1, -3, 0.35], [0.96, 1.28, -8, 0.8], [1, 1.42, 6, 0.85, 60], [1.26, 1.46, 7, 0.85, 60], [1.34, 0.88, 0, 0, 100], [1.8, 1.1, 0, 0], [2.6, 1, 0, 0]],
+    shiver: [[0.6, 0.96, 3], [1, 1.26, 5]], charge: [[0.48, 0.97]], glint: 0.7, smear: [[0.96, 1.06], [1.26, 1.4]], lines: [[0.36, 0.48, 'rise'], [0.5, 0.97, 'focus'], [1.26, 1.6, 'speed']], ghosts: [[0.36, 0.52], [0.96, 1.04], [1.26, 1.36]],
+    hits: [{ t: 0.37, p: 'feet', power: 0.9 }, { t: 1, p: 'ball', power: 0.7, impact: true }, { t: 1.26, p: 'ball', power: 2 }, { t: 1.8, p: 'feet', power: 1.1 }] },
+};
+
+const track = (K, t, c = 1) => { if (t <= K[0][0]) return K[0][c] ?? 0; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const u = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]), a = K[i - 1][c] ?? 0, b = K[i][c] ?? 0; return a + (b - a) * u; } return K.at(-1)[c] ?? 0; };
+const lengthOf = (id) => PLAY[id].len ?? PLAY[id].beats.at(-1)[0];
+const clipAt = (id, s) => (PLAY[id].beats ? track(PLAY[id].beats, s) : s / PLAY[id].len);
+const during = (list, s) => (list ?? []).find(([a, b]) => s >= a && s < b);
+const rnd = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+const out = (u) => 1 - (1 - u) ** 3;
+// The second at which the ball is struck (the freeze starts) and the one at which it leaves.
+function strike(id) { const b = PLAY[id].beats, h = CLIPS[id].hit; if (!b || !h) return null; const i = b.findIndex((q) => q[1] >= h - 1e-6); return { on: b[i][0], off: CLIPS[id].ball?.hold ? b[i][0] : b[i + 1][1] - b[i][1] < 0.01 ? b[i + 1][0] : b[i][0] }; }
+
+let layer;
+function silhouette(ctx, draw, color, alpha) { // one flat colour, for after-images
+  const c = ctx.canvas; layer ??= document.createElement('canvas'); if (layer.width !== c.width || layer.height !== c.height) { layer.width = c.width; layer.height = c.height; }
+  const g = layer.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height); g.setTransform(ctx.getTransform()); draw(g);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= alpha; ctx.drawImage(layer, 0, 0); ctx.restore();
+}
+function star(c, x, y, r, a, color = '#fff') { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = color; c.beginPath(); for (let i = 0; i < 8; i++) { const q = (i / 8) * Math.PI * 2, R = i % 2 ? r * 0.12 : i % 4 ? r * 0.5 : r; c.lineTo(Math.cos(q) * R, Math.sin(q) * R); } c.closePath(); c.fill(); c.restore(); }
+function puff(c, x, y, r, seed) { if (r < 1) return; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * 1.257 + seed; c.moveTo(x + Math.cos(a) * r * 0.55 + r * 0.6, y + Math.sin(a) * r * 0.4); c.arc(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.4, r * 0.6, 0, 7); } c.lineWidth = 7; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#efe6cf'; c.fill(); c.beginPath(); c.arc(x + r * 0.2, y + r * 0.35, r * 0.55, 0, 7); c.fillStyle = '#d6c9a8'; c.fill(); }
+function ballAt(c, x, y, r, rot, sx = 1, dir = 0) {
+  c.save(); c.translate(x, y); c.rotate(dir); c.scale(sx, 1 / sx); c.rotate(rot); c.beginPath(); c.arc(0, 0, r, 0, 7); c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#fff'; c.fill(); c.clip(); c.fillStyle = INK;
+  for (let i = 0; i < 6; i++) { const g = i * 1.2566, q = i < 5 ? r * 0.95 : 0; c.beginPath(); c.arc(Math.cos(g) * q, Math.sin(g) * q, r * 0.33, 0, 7); c.fill(); } c.restore();
+}
+
+// Draws one moment. W x H = the stage in its own units. o: fx, bones, scroll (seconds of running so far)
+function stage(x, W, H, id, B, s, o = {}) {
+  const clip = CLIPS[id], p = PLAY[id], fx = o.fx !== false, at = (q) => (clip.loop ? clipAt(id, q) : clipAt(id, Math.max(0, q))), J = pose(clip, at(s), B), m = B.mass;
+  const cam = (i) => (fx && p.cam ? track(p.cam, s, i) : i === 1 ? 1 : 0), zoom = cam(1), dark = cam(3), BASE = 0.55;
+  // the camera trails a little behind the action
+  let cx = 0, n = 0; if (!clip.loop) for (let i = 0; i < 6; i++) { cx += pose(clip, at(s - i * 0.025), B).x; n++; } cx = (n ? cx / n : 0) + cam(4) + (J.lean < -40 ? -20 : J.lean > 60 ? 90 : 20);
+  let sx = 0, sy = 0;
+  if (fx) {
+    for (const h of p.hits ?? []) { const d = s - h.t; if (d >= 0 && d < 0.5) { const a = h.power * (h.p === 'ball' ? 1 : m) * 17 * Math.exp(-d * 9), q = Math.floor(d * 40); sx += (rnd(q + h.t * 90) - 0.5) * 2 * a * (h.p === 'feet' ? 0.4 : 1); sy += (q % 2 ? 1 : -1) * a * (h.p === 'feet' ? 1 : 0.5); } }
+    if (id === 'run') { const d = ((s / 0.6) * 2) % 1; if (d < 0.35) sy += Math.cos(d * 40) * 3.4 * m * (1 - d / 0.35); }
+  }
+  const rise = Math.min(420, Math.max(0, J.rise)) * BASE, S = BASE * zoom, my = Math.min(235, 262 / zoom) + rise * (0.62 + Math.max(0, zoom - 1)); // what the camera looks at, above the floor
+  const world = () => { x.translate(W * 0.47 + sx, H * 0.53 + sy); x.rotate((cam(2) * Math.PI) / 180); x.scale(S, S); x.translate(-cx, my / BASE); };
+  const off = clip.loop && !clip.still ? (o.scroll ?? s) * clip.travel : 0;
+
+  // ---- behind him ----
+  x.fillStyle = '#f4f1e8'; x.fillRect(0, 0, W, H);
+  x.save(); world();
+  const L = cx - W / S, R = cx + W / S;
+  x.fillStyle = '#e6dfcb'; x.fillRect(L, -330, R - L, 330); // hoardings, far away
+  const par = off * 0.35 + cx * -0.65; x.fillStyle = '#d8cfb6'; for (let i = Math.floor((L + par) / 420) - 1; i * 420 - par < R; i++) x.fill(P(`M ${i * 420 - par} -330 l 190 0 l -70 330 l -190 0 Z`));
+  x.fillStyle = '#4f9a52'; x.fillRect(L, -26, R - L, 900); x.fillStyle = '#458a48'; for (let i = Math.floor((L + off) / 560) - 1; i * 560 - off < R; i++) x.fill(P(`M ${i * 560 - off} -26 l 280 0 l -160 900 l -280 0 Z`));
+  x.restore();
+  if (dark > 0.01) { x.fillStyle = `rgba(20,14,38,${dark * 0.92})`; x.fillRect(0, 0, W, H); }
+  const J0 = J.neck, body = [W * 0.47 + (J.spine[5][0] - cx) * S, H * 0.53 + (J.spine[5][1] + my / BASE) * S];
+  const lines = fx && (id === 'run' ? [0, 9, 'speed'] : during(p.lines, s)), tick = Math.floor(s * 24);
+  if (lines) streaks(x, W, H, lines[2], body, tick, dark, id === 'run' ? 0.45 : 1);
+
+  // ---- the world around him ----
+  x.save(); world();
+  const near = Math.max(0.3, 1 - J.rise / 420); x.fillStyle = 'rgba(14,34,20,.35)'; x.beginPath(); x.ellipse(J.x + (J.lean < -40 ? 30 : 0), 6, (B.shoulder * 0.7 + 80) * near * (Math.abs(J.lean) > 50 ? 1.9 : 1), 15 * near, 0, 0, 7); x.fill();
+  if (fx) {
+    for (const [i, h] of (p.hits ?? []).entries()) shock(x, id, B, h, s, i, at, m);
+    const ch = during(p.charge, s); if (ch) aura(x, J, B, (s - ch[0]) / (ch[1] - ch[0]), tick, B.fx[0]);
+    for (const [a, b] of p.plume ?? []) for (let i = 0; i < 26; i++) { const q = a + ((b - a) * i) / 26, d = s - q; if (d < 0 || d > 0.55) continue; const z = pose(clip, at(q), B), u = d / 0.55, back = z.x > pose(clip, at(q - 0.03), B).x ? 1 : -1, X = (J.lean < -20 && back > 0 && id !== 'knees' && id !== 'fall' ? z.lN.toe[0] : id === 'gk_dive' ? z.aF.W[0] : z.x) - back * d * 260 * rnd(i); puff(x, X, -14 - out(u) * (60 + 130 * rnd(i + 9)), (24 + 34 * rnd(i + 4)) * Math.sin(Math.PI * Math.min(1, 0.25 + u * 0.75)), i); }
+    if (id === 'run') for (let i = 0; i < 6; i++) { const c = 0.3, q = Math.floor(s / c - i * 0.5 + 0.02) * c, k0 = s - Math.max(0, Math.floor(s / c) - i) * c - 0.05, u = k0 / 0.5; if (u < 0 || u > 1 || Math.floor(s / c) - i < 0) continue; for (let g = 0; g < 3; g++) puff(x, 40 - k0 * clip.travel * 0.8 - g * 34, -12 - out(u) * (30 + 40 * rnd(i + g)), (16 + 13 * m * rnd(g + q)) * Math.sin(Math.PI * Math.min(1, 0.3 + u * 0.7)), g + i); }
+    // after-images
+    if (during(p.ghosts, s)) for (const [i, a] of [[3, 0.22], [2, 0.34], [1, 0.5]]) { const q = s - i * 0.03; if (Math.abs(pose(clip, at(q), B).x - J.x) + Math.abs(pose(clip, at(q), B).rise - J.rise) > 12) silhouette(x, (g) => drawBody(g, B, clip, at(q), { kit: o.kit }), B.fx[1], a); }
+  }
+  const sh = fx && during(p.shiver, s), jx = sh ? (Math.floor(s * 45) % 2 ? 1 : -1) * sh[2] : 0;
+  // stretch while he shoots up or down, squash when the ground stops him
+  let st = 1; if (fx && !clip.loop) { const v = (J.rise - pose(clip, at(s - 0.02), B).rise) / 0.02; st = 1 + Math.min(0.13, Math.abs(v) / 26000); for (const h of p.hits ?? []) if (h.p !== 'ball' && s >= h.t && s < h.t + 0.22 && J.rise < 40) st = 1 - 0.13 * Math.exp(-(s - h.t) * 14); }
+  const ball = clip.ball && hitBall(id, B, s, J, at);
+  const behind = ball && clip.ball.hold && ball.held;
+  if (behind && !o.bones) ballAt(x, ball.x, ball.y, 26, 0);
+  x.save(); x.translate(J.x + jx, J.rise > 40 ? J.spine[5][1] : 0); x.scale(1 / Math.sqrt(st), st); x.translate(-J.x, J.rise > 40 ? -J.spine[5][1] : 0);
+  const gust = fx ? (ch2(p, s) ? [Math.sin(s * 34) * 5 - 3, -16] : dark > 0.4 ? [-10 + Math.sin(s * 40) * 5, Math.cos(s * 31) * 5] : [0, 0]) : [0, 0];
+  if (o.bones) drawBones(x, J, B); else drawBody(x, B, clip, at(s), { ago: (d) => at(s - d), wind: gust, kit: o.kit });
+  x.restore();
+  if (fx) { const sm = during(p.smear, s); if (sm) smear(x, clip, B, s, at); }
+  if (ball && !behind || (ball && o.bones)) drawBall(x, ball, fx);
+  if (fx && p.glint) { const d = s - p.glint; if (d > 0 && d < 0.28) { const u = d / 0.28, r = 130 * Math.sin(Math.PI * u) * B.headS; star(x, ...J.eye, r * 1.25, u * 0.9, B.fx[2]); star(x, ...J.eye, r, u * 0.9); } }
+  x.restore();
+
+  // ---- the manga frame at the moment of impact ----
+  if (fx && !o.calm) for (const h of p.hits ?? []) {
+    const d = s - h.t; if (!h.impact || d < 0 || d > 0.09) continue;
+    const q = pointOf(id, B, h, at), X = W * 0.47 + (q[0] - cx) * S, Y = H * 0.53 + (q[1] + my / BASE) * S, one = d < 0.05;
+    x.fillStyle = one ? '#000' : '#fff'; x.fillRect(0, 0, W, H); burst(x, W, H, X, Y, tick, one ? '#fff' : '#000', 60);
+    x.save(); world();
+    if (one) { silhouette(x, (g) => { g.lineWidth = 1; drawBody(g, B, clip, at(s), { kit: o.kit }); }, '#fff', 1); drawBody(x, B, clip, at(s), { kit: o.kit }); } else silhouette(x, (g) => drawBody(g, B, clip, at(s), { kit: o.kit }), '#000', 1);
+    if (ball) drawBall(x, ball, fx);
+    star(x, q[0], q[1], one ? 330 : 420, 0.4, one ? '#fff' : '#e0301e'); star(x, q[0], q[1], one ? 190 : 230, 0.8, one ? '#fff' : '#fff');
+    x.restore();
+    if (one) { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'saturation'; x.fillStyle = '#808080'; x.fillRect(0, 0, x.canvas.width, x.canvas.height); x.globalCompositeOperation = 'color-dodge'; x.fillStyle = '#848484'; x.fillRect(0, 0, x.canvas.width, x.canvas.height); x.restore(); }
+  }
+}
+const ch2 = (p, s) => during(p.charge, s);
+function pointOf(id, B, h, at) { const J = pose(CLIPS[id], at(h.t), B); return h.p === 'ball' ? J.ball[CLIPS[id].ball.at] : h.p === 'feet' ? [J.x, 0] : [J.spine[5][0], J.rise > 40 ? J.spine[5][1] : 0]; }
+
+function burst(x, W, H, X, Y, seed, color, r0) { x.fillStyle = color; for (let i = 0; i < 46; i++) { const a = (i / 46) * 6.283 + rnd(i + seed) * 0.1, w = 0.012 + rnd(i * 3 + seed) * 0.035, r = r0 + rnd(i * 7 + seed) * 210; x.beginPath(); x.moveTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); x.lineTo(X + Math.cos(a - w) * 1800, Y + Math.sin(a - w) * 1800); x.lineTo(X + Math.cos(a + w) * 1800, Y + Math.sin(a + w) * 1800); x.fill(); } }
+function streaks(x, W, H, kind, body, tick, dark, k) {
+  const c = dark > 0.3 ? 'rgba(255,255,255,.85)' : 'rgba(27,21,38,.75)';
+  if (kind === 'focus') { x.save(); x.globalAlpha = 0.75; burst(x, W, H, ...body, Math.floor(tick / 2), dark > 0.3 ? '#fff' : INK, 330); x.restore(); return; }
+  x.save(); x.fillStyle = c; const v = kind === 'rise' || kind === 'fall';
+  for (let i = 0; i < 34 * k; i++) { const a = rnd(i * 5 + tick * 13), b = rnd(i * 9 + tick * 7), l = 180 + 460 * rnd(i + tick), w = 1.5 + 5 * rnd(i * 2 + tick) * k; x.beginPath(); if (v) { const X = a * W, Y = b * H - l / 2; x.moveTo(X, Y); x.lineTo(X + w, Y + l * (kind === 'rise' ? 0.2 : 0.8)); x.lineTo(X, Y + l); x.lineTo(X - w, Y + l * 0.5); } else { const X = a * W - l / 2, Y = b * (H - 40); x.moveTo(X, Y); x.lineTo(X + l * (kind === 'back' ? 0.2 : 0.8), Y - w); x.lineTo(X + l, Y); x.lineTo(X + l * 0.5, Y + w); } x.fill(); }
+  x.restore();
+}
+function aura(x, J, B, u, tick, color) { // tongues of heat rising off him, grit lifting from the grass
+  const a = Math.min(1, u * 3), mid = J.spine[5], w = B.shoulder * 0.8 + 120, base = J.rise > 60 ? mid[1] + 330 : 0, h = (base - J.neck[1] + 260) * a;
+  for (const [k, c, o] of [[1.15, color, 0.5], [0.82, '#fff3c4', 0.55]]) {
+    x.save(); x.globalAlpha = o * a; x.fillStyle = c; x.beginPath(); const n = 7, W = w * k; x.moveTo(mid[0], base + 10);
+    x.quadraticCurveTo(mid[0] - W, base, mid[0] - W, base - h * 0.25);
+    for (let i = 0; i < n; i++) { // a lock of flame: up along a curve, back down into the next notch
+      const x0 = mid[0] - W + (2 * W * i) / n, x1 = x0 + (2 * W) / n, q = 1 - Math.abs((i + 0.5) / n - 0.5) * 1.3, tip = base - h * k * (0.55 + 0.5 * q) - 90 * rnd(i * 3 + tick), sway = (rnd(i + tick * 3) - 0.5) * 60, notch = base - h * k * 0.55 * (i === n - 1 ? 0.45 : q + 0.25);
+      x.quadraticCurveTo(x0 - 26, (tip + base - h * 0.4) / 2, (x0 + x1) / 2 + sway, tip); x.quadraticCurveTo(x1 - 34, (tip + notch) / 2 + 40, x1, notch);
+    }
+    x.quadraticCurveTo(mid[0] + W, base, mid[0], base + 10); x.fill(); x.restore();
+  }
+  const w0 = w; { const w = w0;
+  x.fillStyle = INK; for (let i = 0; i < 16; i++) { const v = (u * 1.7 + rnd(i)) % 1, X = J.x + (rnd(i * 3) - 0.5) * 2 * (w + 90), r = 5 + 9 * rnd(i * 5); x.save(); x.translate(X, base - v * 420 * a); x.rotate(i + v * 5); x.fillRect(-r / 2, -r / 2, r, r * 0.7); x.restore(); } }
+}
+function shock(x, id, B, h, s, i, at, m) {
+  const d = s - h.t; if (d < 0 || d > 0.9) return;
+  const q = pointOf(id, B, h, at), pw = h.power * (h.p === 'ball' ? 1 : 0.6 + m * 0.45), u = Math.min(1, d / 0.42), ground = h.p !== 'ball' && q[1] > -60;
+  if (u < 1) for (const [k, w] of [[1, 34], [0.66, 16]]) { const r = out(u) * 330 * pw * k + 20; x.lineWidth = w * (1 - u) + 5; x.strokeStyle = INK; x.beginPath(); x.ellipse(q[0], ground ? 4 : q[1], ground ? r : r * 0.5, ground ? r * 0.16 : r, 0, 0, 7); x.stroke(); x.lineWidth = Math.max(0.5, w * (1 - u)); x.strokeStyle = '#fff'; x.stroke(); }
+  if (ground) {
+    if (pw > 0.8) { x.save(); x.globalAlpha = Math.min(1, (0.9 - d) * 4); for (let c = 0; c < 9; c++) { const a = (c / 9) * 6.283 + rnd(c + i) * 0.5, l = (80 + 130 * rnd(c * 3 + i)) * pw; ink(x, [q[0], 6], [q[0] + Math.cos(a) * l * 0.5 + 14, 6 + Math.sin(a) * l * 0.13 - 8], [q[0] + Math.cos(a) * l, 6 + Math.sin(a) * l * 0.2], 13 * pw); } x.restore(); }
+    for (let c = 0; c < 10; c++) { const g = c % 2 ? 1 : -1, z = Math.min(1, d / 0.6); if (z < 1) puff(x, q[0] + g * (40 + out(z) * (120 + 190 * rnd(c + i)) * pw), -10 - out(z) * 90 * rnd(c * 3) * pw, (20 + 30 * rnd(c * 7)) * pw * Math.sin(Math.PI * Math.min(1, 0.3 + z * 0.7)), c); }
+    for (let c = 0; c < 16; c++) { const vx = (rnd(c * 11 + i) - 0.5) * 1500 * pw, vy = -(500 + 900 * rnd(c * 5 + i)) * Math.sqrt(pw), Y = vy * d + 1500 * d * d; if (Y > 10) continue; x.save(); x.translate(q[0] + vx * d, Y); x.rotate(c + d * 14); x.fillStyle = c % 3 ? '#2f7a3c' : '#5b3d25'; x.strokeStyle = INK; x.lineWidth = 3; x.beginPath(); x.moveTo(-10, 6); x.lineTo(12, 4); x.lineTo(2, -14); x.closePath(); x.stroke(); x.fill(); x.restore(); }
+  } else if (d < 0.3) for (let c = 0; c < 14; c++) { const a = (c / 14) * 6.283 + rnd(c) * 0.4, r = 50 + out(d / 0.3) * (150 + 260 * rnd(c * 3)) * pw; ink(x, [q[0] + Math.cos(a) * r * 0.7, q[1] + Math.sin(a) * r * 0.7], [q[0] + Math.cos(a) * r * 0.9, q[1] + Math.sin(a) * r * 0.9], [q[0] + Math.cos(a) * r * 1.25, q[1] + Math.sin(a) * r * 1.25], 26 * (1 - d / 0.3), c % 2 ? '#fff' : '#ffd24a'); }
+}
+function smear(x, clip, B, s, at) { // the swing leaves a blade of light behind the limb
+  const tip = [], mid = [], N = 30; for (let i = 0; i <= N; i++) { const J = pose(clip, at(s - (i / N) * 0.085), B); tip.push(clip.limb === 'toe' ? J.lN.toe : clip.limb === 'fist' ? J.ball.fist : J.ball.head); mid.push(clip.limb === 'toe' ? J.lN.K : clip.limb === 'fist' ? J.aN.E : J.neck); }
+  if (Math.hypot(tip[0][0] - tip[N][0], tip[0][1] - tip[N][1]) < 60) return;
+  const blade = (k, c, a) => { x.save(); x.globalAlpha = a; x.fillStyle = c; x.beginPath(); tip.forEach((p, i) => (i ? x.lineTo(...p) : x.moveTo(...p))); for (let i = N; i >= 0; i--) { const w = k * (1 - i / N); x.lineTo(tip[i][0] + (mid[i][0] - tip[i][0]) * w, tip[i][1] + (mid[i][1] - tip[i][1]) * w); } x.fill(); x.restore(); };
+  blade(0.75, B.fx[0], 0.8); blade(0.42, '#fff', 0.95);
+}
+function hitBall(id, B, s, J, at) {
+  const D = CLIPS[id].ball, k = strike(id), a = pose(CLIPS[id], CLIPS[id].hit, B).ball[D.at], floor = (y) => Math.min(-26, y);
+  if (s >= k.on && D.hold) return { held: true, x: J.ball.hands[0], y: J.ball.hands[1] };
+  const y0 = D.ground ? -26 : a[1];
+  if (s < k.on) { const d = k.on - s; return { x: a[0] - D.in[0] * d * (D.in[0] < 0 ? 1 : 1), y: floor(y0 + D.in[1] * d + (D.in[1] < -400 ? 500 * d * d : 0)), v: Math.hypot(...D.in), dir: Math.atan2(-D.in[1], D.in[0]), rot: -d * 14 }; }
+  if (s < k.off) return { x: a[0] - 6 + (Math.floor(s * 45) % 2) * 6, y: y0, squash: 0.62, rot: 0 };
+  const d = s - k.off, v = D.out; return { x: a[0] + v[0] * d, y: floor(y0 + v[1] * d + 700 * d * d), v: Math.hypot(...v) , dir: Math.atan2(v[1] + 1400 * d, v[0]), rot: d * 30, out: true, d };
+}
+function drawBall(x, b, fx) {
+  if (b.held) return ballAt(x, b.x, b.y, 26, 0);
+  if (fx && b.v > 1200) { // a comet
+    const l = Math.min(b.out ? b.v * b.d : 9999, b.v * 0.11), c = Math.cos(b.dir), n = Math.sin(b.dir);
+    for (const [w, k, col] of [[44, 1, b.out ? '#ff8a3a' : '#8fb7ff'], [30, 0.8, b.out ? '#ffd24a' : '#cfe0ff'], [18, 0.6, '#fff']]) { x.fillStyle = col; x.beginPath(); x.moveTo(b.x - c * l * k, b.y - n * l * k); x.lineTo(b.x - n * w, b.y + c * w); x.arc(b.x, b.y, w, b.dir + Math.PI / 2, b.dir - Math.PI / 2, true); x.closePath(); x.fill(); }
+  }
+  ballAt(x, b.x, b.y, 26, b.rot, b.squash ?? (fx && b.v > 1200 ? 1.25 : 1), b.squash ? 0 : b.dir ?? 0);
+}
+
+// The whole cast in the same clip at the same moment, two rows. Returns where everybody stands.
+function lineup(x, W, H, id, cast, s, o = {}) {
+  const clip = CLIPS[id], n = Math.ceil(cast.length / 2), spots = []; x.fillStyle = '#4f9a52'; x.fillRect(0, 0, W, H); x.fillStyle = '#458a48';
+  for (let i = -1; i < 8; i++) x.fill(P(`M ${i * 220 + 60} 0 l 110 0 l -110 ${H} l -110 0 Z`));
+  cast.forEach((B, i) => {
+    const X = (W / n) * ((i % n) + 0.5), Y = H * (i < n ? 0.455 : 0.955), k = ['fall', 'gk_dive', 'knees', 'tackle'].includes(id) ? 0.37 : 0.46, at = (q) => clipAt(id, clip.loop ? q : Math.max(0, q)), J = pose(clip, at(s), B);
+    spots.push({ B, x: X, y: Y, w: W / n, h: H / 2 });
+    x.save(); x.translate(X, Y); x.scale(k, k); x.fillStyle = 'rgba(14,34,20,.35)'; x.beginPath(); x.ellipse(0, 4, B.shoulder * 0.7 + 80, 15, 0, 0, 7); x.fill();
+    x.translate(-(J.eye[0] * 1.15 - J.x * 0.15 + (J.lN.A[0] + J.lF.A[0]) / 2) / 2, 0); // centred between head and feet
+    if (o.bones) drawBones(x, J, B); else drawBody(x, B, clip, at(s), { ago: (d) => at(s - d), kit: o.kit }); x.restore();
+    x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '700 19px system-ui,sans-serif'; x.fillText(B.name, X, Y + 28);
+  });
+  return spots;
+}
+// Portraits: the same drawing, seen from close by.
+function faces(x, W, H, cast, s, o = {}) {
+  const n = Math.ceil(cast.length / 2), w = W / n, h = H / 2, spots = [];
+  cast.forEach((B, i) => {
+    const X = w * (i % n), Y = h * (i < n ? 0 : 1), J = pose(CLIPS.idle, clipAt('idle', s), B), k = 1.04 / Math.sqrt(B.headS); spots.push({ B, x: X + w / 2, y: Y + h, w, h });
+    x.save(); x.beginPath(); x.rect(X + 5, Y + 5, w - 10, h - 10); x.clip(); x.fillStyle = B.fx[1]; x.fillRect(X, Y, w, h); x.fillStyle = 'rgba(255,255,255,.72)'; x.fillRect(X, Y, w, h); x.fillStyle = 'rgba(255,255,255,.5)'; x.fill(P(`M ${X + w * 0.6} ${Y} l ${w * 0.4} 0 l 0 ${h * 0.5} L ${X} ${Y + h} l 0 ${-h * 0.4} Z`));
+    x.translate(X + w * 0.5, Y + h * 0.7); x.scale(k, k); x.translate(-J.neck[0] - 4, -J.neck[1]); drawBody(x, B, CLIPS.idle, clipAt('idle', s), { ago: (d) => clipAt('idle', s - d), kit: o.kit, mood: o.mood }); x.restore();
+    x.fillStyle = INK; x.fillRect(X + 5, Y + h - 37, w - 10, 32); x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = '700 17px system-ui,sans-serif'; x.fillText(B.name, X + 15, Y + h - 15); x.textAlign = 'right'; x.font = '14px system-ui,sans-serif'; x.fillText(B.role, X + w - 15, Y + h - 15);
+  });
+  return spots;
+}
+
+return { PLAY, lengthOf, clipAt, stage, lineup, faces };
+})();
+const { CLIPS } = M_rig, { KITS } = M_parts, { CAST } = M_cast, { PLAY, lengthOf, stage, lineup, faces } = M_hype;
+
+const $=(i)=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),W=1240,Q=new URLSearchParams(location.search);
+let id=Q.get('clip')??'idle',who=CAST.find(b=>b.id===Q.get('who'))??CAST[0],view=Q.get('view')??'team',wear=Q.get('kit')??'red',mood=Q.get('mood')??'',s=+(Q.get('s')??0),playing=!Q.has('s'),run=s,last=performance.now(),spots=[];
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)$('flash').checked=false;
+$('bones').checked=Q.has('bones');
+const again=()=>{s=0;run=0;if(!playing)$('play').click()};
+const row=(box,list,get,set)=>{for(const [k,t] of list){const b=document.createElement('button');b.textContent=t;b.sel=()=>get()===k;b.onclick=()=>{set(k);mark()};$(box).append(b)}};
+const mark=()=>{document.querySelectorAll('button').forEach(b=>b.sel&&b.setAttribute('aria-pressed',b.sel()));$('clips').hidden=view==='faces';$('moods').hidden=view!=='faces'};
+row('views',[['team','Cả đội'],['one','Từng người'],['faces','Chân dung']],()=>view,v=>{view=v;again()});
+for(const [k,c] of Object.entries(CLIPS)){if(!PLAY[k])continue;if(k==='gk_ready')$('clips').append(Object.assign(document.createElement('b'),{textContent:'Thủ môn'}));row('clips',[[k,c.name]],()=>id,v=>{id=v;again()})}
+row('who',CAST.map(b=>[b,b.name]),()=>view==='one'?who:0,v=>{who=v;view='one';again()});
+$('kits').append('Áo');row('kits',Object.entries(KITS).map(([k,v])=>[k,v.name]),()=>wear,v=>wear=v);
+$('moods').append('Nét mặt');row('moods',[['','Thường'],['shout','Hét'],['joy','Vui'],['pain','Đau']],()=>mood,v=>mood=v);
+mark();
+cv.onclick=e=>{const r=cv.getBoundingClientRect(),X=(e.clientX-r.left)/r.width*W,Y=(e.clientY-r.top)/r.height*high();if(view==='one')return;const p=spots.find(q=>Math.abs(q.x-X)<q.w/2&&Y<q.y+36&&Y>q.y-q.h+36);if(p){who=p.B;view='one';again();mark()}};
+const high=()=>view==='one'?680:view==='team'?860:740;
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Dừng':'Chạy tiếp'};
+$('time').oninput=()=>{if(playing)$('play').click();s=run=$('time').value/1000*lengthOf(id)};
+$('speed').oninput=()=>$('sp').textContent=$('speed').value+'%';
+function draw(){const H=high(),d=Math.min(2,(devicePixelRatio||1)*Math.max(1,cv.clientWidth/W));if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+  cv.style.cursor=view==='one'?'default':'pointer';x.setTransform(d,0,0,d,0,0);const loop=CLIPS[id].loop,t=loop?run:Math.min(s,lengthOf(id)),bones=$('bones').checked;
+  if(view==='team')spots=lineup(x,W,H,id,CAST,t,{kit:wear,bones});else if(view==='faces')spots=faces(x,W,H,CAST,run,{kit:wear,mood:mood||undefined});
+  else stage(x,W,H,id,who,t,{fx:$('fx').checked,calm:!$('flash').checked,bones,scroll:run,kit:wear})}
+function tick(now){const dt=Math.min(.05,(now-last)/1000)*$('speed').value/100;last=now;
+  if(playing){s+=dt;run+=dt;const l=lengthOf(id);if(CLIPS[id].loop)s%=l;else if(s>l+.45)s=0;$('time').value=Math.min(1,s/l)*1000}
+  draw();requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+</script></body></html>
