@@ -17,6 +17,7 @@ import {
 } from './field.js';
 import { aggOf, isOff, isAble, outfield, stun, rollFoul, book, forfeits } from './rules.js';
 import { withTalk, opponentTalk, giveTalk } from './talks.js';
+import { groundF, refreshArena, shakeHeadless, setArena } from './arena.js';
 import { placeSetPiece, SET_ATK, SET_DEF } from './setpiece.js';
 
 export { other, setZone, SET_ATK, SET_DEF };
@@ -189,7 +190,7 @@ export function makeTeam({ name, players, mods, boss = null, aiSmart = 0.4, coac
     return {
       uid: p.uid ?? p.id, id: p.id, name: p.name, nation: p.nation, pos: p.pos, stats, skills: [...p.skills], plus: p.plus ?? [], freeSkills: p.freeSkills ?? [], maxGuts, guts: maxGuts,
       base: { ...stats }, tendency: p.tendency ?? 'balanced', role: null, fit: 1, tags: p.tags,
-      rarity: p.rarity, box: p.box ?? null, edition: p.edition ?? 'base', lastGasp: mods.flag('lastGasp'), agg: aggOf(p), yellow: 0, off: false,
+      rarity: p.rarity, box: p.box ?? null, edition: p.edition ?? 'base', lastGasp: mods.flag('lastGasp'), agg: aggOf(p), masked: p.masked ?? false, yellow: 0, off: false,
     };
   };
   return seat({
@@ -236,17 +237,18 @@ export function changeFormation(T, id, { mods = null, flex = T.flex } = {}) {
   return { ok: true };
 }
 
-export function createMatch({ home, away, rng, turnsPerHalf = 16 }) {
+export function createMatch({ home, away, rng, turnsPerHalf = 16, arena = null }) {
   const m = {
     home, away, half: 1, turn: 0, tph: turnsPerHalf,
     score: { home: 0, away: 0 }, poss: 'home', zone: 1, carrier: 2, clear: 1,
-    phase: 'play', log: [], pending: null, winner: null, pens: null, last: null,
+    phase: 'play', log: [], pending: null, winner: null, pens: null, last: null, arena: null, pools: null, // the ground of a boss (engine/arena.js)
     live: false, // true when a UI drives the field in real time (no formation snapping)
     eng: null, // defender index who engaged the carrier
     kick: null, // { side, to }: the keeper has just sent the ball to player `to` (already the carrier)
   };
   countMen(m);
   initField(m, 'home');
+  if (arena) setArena(m, arena, rng);
   log(m, 'KICK OFF!');
   prepareTurn(m, rng);
   return m;
@@ -382,7 +384,7 @@ export function getTell(m) {
 
 export function tellAccuracy(m) {
   const T = m.home;
-  return T.mods.flag('revealTell') || T.mind > 0 ? 1 : clamp(0.45 + T.mods.add('tell'), 0, 1);
+  return T.mods.flag('revealTell') || T.mind > 0 ? 1 : clamp(0.45 + T.mods.add('tell') + (T.env?.tell ?? 0), 0, 1);
 }
 
 // ---- AI intent (opponent attack / defence) -----------------------------------------------------
@@ -546,7 +548,7 @@ function attackPower(A, c, cmd, skill, target, rng) {
   else if (cmd === 'wall') base = ((eff(c, 'pas') + eff(target ?? c, 'pas')) / 2) * SCALE.wall;
   else base = eff(c, 'sho');
   if (cmd === 'trap') base *= 1.3; // the safe choice
-  let p = base * A.mods.mul(MODKEY[cmd]) * gutsF(c) * rng.range(0.8, 1.2) * teamF(A);
+  let p = base * groundF(A, cmd, !!skill?.lob) * A.mods.mul(MODKEY[cmd]) * gutsF(c) * rng.range(0.8, 1.2) * teamF(A);
   if (cmd === 'dribble' || cmd === 'dummy' || SHOT_CMDS.includes(cmd)) p *= 1 + A.mods.add('passChain') * Math.min(5, A.chain);
   if (skill) p *= skill.mult * A.mods.mul('skillPower');
   return p;
@@ -699,7 +701,7 @@ function evalPass(ctx, rng) {
   if (d0 > maxR) aim = { x: from.x + ((aim.x - from.x) * maxR) / d0, y: from.y + ((aim.y - from.y) * maxR) / d0 };
   aim = clampPitch(aim);
   const d = dist(from, aim);
-  const sigma = d * Math.max(0.01, 0.085 - passing(c) * 0.004) * (lob ? 1.4 : 1) * (skill ? 0.5 : 1) * (cmd === 'lay' ? LAY.wild : 1);
+  const sigma = d * Math.max(0.01, 0.085 - passing(c) * 0.004) * (lob ? 1.4 : 1) * (skill ? 0.5 : 1) * (cmd === 'lay' ? LAY.wild : 1) * (A.env?.[lob ? 'wildLob' : 'wildPass'] ?? 1);
   const land = clampPitch({
     x: aim.x + (rng.next() + rng.next() - 1) * sigma * 1.7,
     y: aim.y + (rng.next() + rng.next() - 1) * sigma * 1.7,
@@ -784,7 +786,8 @@ function evalShot(ctx, rng) {
   if (def.cmd !== 'block') sp *= 1.1;
   const run = runLane(ctx, sp, def.cmd === 'block' ? 1.35 : 0, rng);
   if (run.blockIdx !== null) return { outcome: 'shot_blocked', ...run };
-  return { ...run, ...keeperDuel(ctx, run.sp, 1, rng) };
+  const first = keeperDuel(ctx, run.sp, 1, rng);
+  return { ...run, ...(skill?.twin && first.outcome === 'shot_saved' ? keeperDuel(ctx, run.sp * skill.twin, 1, rng) : first) };
 }
 
 function makeReceptionCtx(m, side, atk, def) {
@@ -1244,6 +1247,11 @@ function resolveExchange(m, side, atk, def, rng) {
   else if (ev.outcome === 'pass_ok' || ev.outcome === 'wall_ok') A.chain++;
   dp.guts = Math.max(0, dp.guts - actionCost(D, def.cmd));
   if (dSkill) dp.guts = Math.max(0, dp.guts - skillCost(D, dSkill));
+  if (dSkill?.drain && ev.outcome.endsWith('_fail')) {
+    const g = Math.min(c.guts, dSkill.drain);
+    c.guts -= g;
+    dp.guts = Math.min(dp.maxGuts, dp.guts + g);
+  }
   if (skill) lines.push(`${c.name} uses ${skill.name.toUpperCase()}!`);
   if (dSkill) lines.push(`${dp.name} uses ${dSkill.name.toUpperCase()}!`);
 
@@ -1355,7 +1363,7 @@ export function passTime(m, rng) {
 
 function endTurn(m, rng, idle = false) {
   for (const T of [m.home, m.away]) {
-    const regen = 1 + T.mods.add('gutsRegen') + (T.boss === 'relentless' ? 4 : 0);
+    const regen = 1 + T.mods.add('gutsRegen') + (T.boss === 'relentless' ? 4 : 0) + (T.env?.regen ?? 0);
     for (const p of T.field) p.guts = Math.min(p.maxGuts, p.guts + regen);
     if (T.buff.turns > 0 && --T.buff.turns === 0) T.buff.mul = 1;
     if (T.hot > 0) T.hot--;
@@ -1363,9 +1371,11 @@ function endTurn(m, rng, idle = false) {
     if (T.decoy > 0) T.decoy--;
   }
   m.turn++;
+  refreshArena(m);
   m.f.idle = 0;
   // headless matches have no field clock: a stun lasts until after the next exchange
   if (!m.live) for (const s of ['home', 'away']) for (const pl of m.f.p[s]) pl.stun = Math.max(0, pl.stun - 2);
+  shakeHeadless(m, rng);
   m.f.aiCool = Math.max(m.f.aiCool, idle ? 0 : 1.2);
   if (m.turn >= m.tph) {
     if (m.half === 1) {

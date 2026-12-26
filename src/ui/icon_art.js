@@ -157,6 +157,13 @@ const ART = {
   super_save: (k) => { k.burst(24, 20, 25, GOLD, 12); glove(k, VIOLET); },
   quick_hands: (k) => { k.fx('M0 12 H12 M0 22 H9 M0 32 H12', SKY, 3); k.at(8, 3, 0.12, 0.86, () => glove(k, VIOLET)); },
   angle_cut: (k) => { k.fill('M2 46 L46 6 L46 46Z', 'rgba(127,178,255,0.55)'); k.l('M3 45 L45 7 M3 45 H46', 2.4, WHITE); k.at(12, 9, 0, 0.76, () => glove(k, BLUE)); },
+  // ---- boss skills: a violet glow behind them ----
+  iron_palm: (k) => { k.burst(24, 24, 24, VIOLET); glove(k, STEEL, IRON); },
+  rising_wall: (k) => { k.burst(24, 24, 24, VIOLET); k.at(5, 3, 0, 0.8, () => wall(k, WOOD, ORANGE)); k.l('M10 46 L10 40 M24 47 L24 40 M38 46 L38 40', 2.4); },
+  life_drain: (k) => { k.burst(24, 24, 24, VIOLET); k.s('M24 5 Q38 22 38 31 Q38 43 24 43 Q10 43 10 31 Q10 22 24 5Z', GREEN, { cut: 4 }); k.l('M24 20 V35 M18 29 L24 35 L30 29', 3, WHITE); },
+  twin_shot: (k) => { k.fx('M2 12 L18 20 M2 34 L18 40', RED, 4); k.ball(28, 15, 10); k.ball(33, 35, 10); },
+  mirror_step: (k) => { k.burst(24, 24, 24, VIOLET); k.s('M8 6 H40 V42 H8Z', SKY, { cut: 3 }); k.dot(18, 17, 5, NAVY); k.f('M11 38 Q12 24 18 24 Q24 24 25 38Z', NAVY); k.dot(31, 17, 5, VIOLET); k.f('M24 38 Q25 24 31 24 Q37 24 38 38Z', VIOLET); },
+  shadow_swap: (k) => { k.burst(24, 24, 24, VIOLET); k.c(15, 24, 9, SKIN); k.c(33, 24, 9, NAVY, { cut: 0 }); k.l('M12 9 Q24 1 35 9 L31 4 M35 9 L29 10', 2.4); k.l('M36 39 Q24 47 13 39 L17 44 M13 39 L19 38', 2.4); },
   titan_hands: (k) => { k.at(-2, 7, -0.12, 0.76, () => glove(k, GOLD, RED)); k.at(49, 2, 0.12, -0.76, () => glove(k, GOLD, RED)); signed(k); },
   cat_reflex: (k) => { k.s('M24 22 Q36 22 37 33 Q37 43 24 42 Q11 43 11 33 Q12 22 24 22Z', ORANGE, { cut: 3 }); for (const [x, y] of [[8, 21], [18, 11], [31, 11], [41, 21]]) { k.s(`M${x - 5} ${y + 2} Q${x - 5} ${y - 6} ${x} ${y - 6} Q${x + 5} ${y - 6} ${x + 5} ${y + 2} Q${x} ${y + 9} ${x - 5} ${y + 2}Z`, ORANGE, { cut: 1.6 }); k.s(`M${x - 2} ${y - 5} L${x} ${y - 11} L${x + 2} ${y - 5}Z`, WHITE, { cut: 0, line: 1.4 }); } k.f('M24 28 Q31 28 31 34 Q30 38 24 37 Q18 38 17 34 Q17 28 24 28Z', PINK); signed(k); },
   great_wall: (k) => { k.s('M4 14 V5 H12 V11 H19 V5 H29 V11 H36 V5 H44 V44 H4Z', GOLD, { cut: 4 }); k.l('M4 20 H44 M4 28 H44 M4 36 H44 M14 20 V28 M32 20 V28 M9 28 V36 M38 28 V36', 1.8); k.s('M17 44 V34 Q24 26 31 34 V44Z', NAVY, { cut: 0 }); signed(k); },

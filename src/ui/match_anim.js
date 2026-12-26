@@ -145,6 +145,8 @@ function play(an, m, dt, te) {
       const sway = Math.sin(slow * Math.PI * 6) * 1.6;
       A.y += sway;
       for (const g of [-1, 1]) O.ghosts.push({ side: a, idx: res.carrierIdx, x: A.x - 0.6 * dir, y: A.y + g * 2.2 * slow, pose: 'run', dir: o.dir, alpha: 0.4 * slow });
+    } else if (an.look === 'mirror') { // four more of him, and only one has the ball
+      for (const g of [-2, -1, 1, 2]) O.ghosts.push({ side: a, idx: res.carrierIdx, x: A.x - Math.abs(g) * 0.5 * dir, y: A.y + g * 3 * slow, pose: 'run', dir: o.dir, alpha: 0.75 * slow });
     } else if (an.look === 'feint') { // the whole body leans one way
       o.rot = Math.sin(slow * Math.PI) * 0.5 * o.dir;
       A.y -= Math.sin(slow * Math.PI) * 2;
@@ -211,6 +213,9 @@ function play(an, m, dt, te) {
       if (an.look === 'stepover') {
         for (const lag of [0.07, 0.14, 0.21]) { const g = at(Math.max(0, u - lag)); O.ghosts.push({ side: a, idx: res.carrierIdx, x: g.x, y: g.y, pose: 'run', dir, alpha: 0.5 - lag * 1.8 }); }
         O.ball.style = 'dots';
+      } else if (an.look === 'mirror') { // he went for one that was not there
+        for (const g of [-2, -1, 1, 2]) O.ghosts.push({ side: a, idx: res.carrierIdx, x: p.x, y: p.y + g * 3 * (1 - u), pose: 'run', dir, alpha: 0.7 * (1 - u) + 0.02 });
+        fall = { pose: t < 0.4 ? 'slide' : 'down', rot: 0, x: B.x, y: B.y - side * Math.min(1, t * 2.5) * 6 };
       } else if (an.look === 'feint') { // a shadow of him goes the wrong way, and the defender follows it
         const s = Math.min(1, t * 2.5);
         O.ghosts.push({ side: a, idx: res.carrierIdx, x: A.x + dir * s * 6, y: A.y - side * s * 7, pose: 'run', dir, alpha: 0.6 * (1 - s) + 0.05 });
@@ -282,7 +287,7 @@ function play(an, m, dt, te) {
     const lunge = ease(clamp01((t - 0.12) / (WALL_AT - 0.12)));
     const reach = { x: lerp(def0.x, cutAt.x, lunge * 0.8), y: lerp(def0.y, cutAt.y, lunge * 0.8) };
     const trail = { trail: [color], style: sk ? 'ribbon' : 'plain' };
-    if (an.look === 'mind') for (const q of [P0(a, res.carrierIdx), mate0]) O.fxs.push({ type: 'eye', x: q.x, y: q.y, color, a: clamp01(1.4 - t) }); // one mind, two men
+    if (an.look === 'mind' || an.look === 'swap') for (const q of [P0(a, res.carrierIdx), mate0]) O.fxs.push({ type: 'eye', x: q.x, y: q.y, color, a: clamp01(1.4 - t) }); // one mind, two men
     set(a, res.targetIdx, { pose: ok && t > kick + L1 - 0.05 && t < 0.85 ? 'kick' : 'stand', dir });
     if (t < WALL_AT) { // up to here nobody can tell
       const u = clamp01((t - kick) / L1);

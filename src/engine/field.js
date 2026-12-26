@@ -5,6 +5,7 @@
 // The turn-based exchange rules live in match.js; this file only moves bodies and detects contact.
 
 import { eff } from '../data/stats.js';
+import { stepArena } from './arena.js';
 import { slotsOf, ROLES, tendencyOf } from '../data/tactics.js';
 import { isOff, isAble, outfield, parkSentOff, OFF_SPOT } from './rules.js';
 
@@ -215,6 +216,16 @@ function moveDir(pl, dx, dy, speed, dt) {
   if (Math.abs(dx) > 0.01) pl.face = dx > 0 ? 1 : -1;
 }
 
+// On ice he keeps most of the speed he had: the new direction only comes slowly.
+function skid(pl, old, dt) {
+  const k = Math.min(1, dt * 3.2);
+  pl.vx = old.x + (pl.vx - old.x) * k;
+  pl.vy = old.y + (pl.vy - old.y) * k;
+  if (Math.hypot(pl.vx, pl.vy) < 0.3) pl.vx = pl.vy = 0;
+  pl.x = old.px + pl.vx * dt;
+  pl.y = old.py + pl.vy * dt;
+}
+
 export function contactChance(m, atkSide, carrierIdx, defSide, defIdx) {
   const A = atkSide === 'home' ? m.home : m.away;
   const D = defSide === 'home' ? m.home : m.away;
@@ -244,6 +255,7 @@ export function stepField(m, dt, input, rng) {
   F.idle += dt;
   F.since += dt;
   if (F.lastPoss !== m.poss) { F.lastPoss = m.poss; F.since = 0; }
+  if (m.arena) ev.push(...stepArena(m, dt, rng));
   F.shield = Math.max(0, F.shield - dt);
   F.aiCool = Math.max(0, F.aiCool - dt);
   for (const s of ['home', 'away']) for (const pl of F.p[s]) pl.stun = Math.max(0, pl.stun - dt);
@@ -277,16 +289,18 @@ export function stepField(m, dt, input, rng) {
   for (const s of ['home', 'away']) {
     const T = s === 'home' ? m.home : m.away;
     F.p[s].forEach((pl, i) => {
-      const sp = speedOf(T.field[i], s === poss && i === m.carrier);
+      const sp = speedOf(T.field[i], s === poss && i === m.carrier) * (T.env?.speed ?? 1);
       if (pl.stun > 0 || isOff(m, s, i)) { pl.vx = pl.vy = 0; return; }
       const user = s === 'home' && i === F.ctrl;
       if (user) {
+        const v0 = T.env?.slide && !m.recv ? { x: pl.vx, y: pl.vy, px: pl.x, py: pl.y } : null;
         if (input?.dx || input?.dy) { F.goto = null; moveDir(pl, input.dx, input.dy, sp, dt); }
         else if (F.goto) {
           const g = F.goto;
           approach(pl, g.x, g.y, sp, dt, 1.2);
           if (Math.hypot(g.x - pl.x, g.y - pl.y) < 1.2) F.goto = null;
         } else { pl.vx = pl.vy = 0; }
+        if (v0) skid(pl, v0, dt);
         return;
       }
       if (s === poss && i === m.carrier) {
@@ -359,7 +373,7 @@ export function stepField(m, dt, input, rng) {
   if (poss === 'away') {
     const must = held || attackP('away', car.x) >= SHOOT_P;
     if (must) { F.aiCool = Math.min(F.aiCool, 0.3); F.aiT = Math.min(F.aiT, 0.3); }
-    if (F.aiCool <= 0 && !ev.length) {
+    if (F.aiCool <= 0 && !ev.some((e) => e.type === 'slip')) {
       F.aiT -= dt;
       if (F.aiT <= 0) { F.aiT = 0.8 + rng.next() * 0.9; ev.push({ type: 'think', must }); }
     }

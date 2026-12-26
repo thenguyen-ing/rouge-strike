@@ -38,7 +38,7 @@ test('a run that is saved and loaded before every step plays out the same', () =
   for (const [seed, level] of [[11, 1], [12, 5], [13, 8]]) {
     const a = start(seed, level);
     let b = start(seed, level), n = 0;
-    while (a.phase !== 'won' && n++ < 80) {
+    while (a.phase !== 'won' && n++ < 140) {
       b = disk(b).run;
       const phase = a.phase;
       assert.equal(b.phase, phase);

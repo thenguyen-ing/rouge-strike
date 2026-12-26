@@ -71,11 +71,19 @@ export const SKILLS = {
   eye_of_needle: { id: 'eye_of_needle', name: 'Eye of the Needle', type: 'pass', cost: 8,  mult: 1.4,  signature: true, through: true, anim: 'needle', color: '#ffc84a', desc: 'SIGNATURE. A through pass (x1.4) that finds any gap.' },
   whirlwind:    { id: 'whirlwind',    name: 'Whirlwind Spin', type: 'dribble', cost: 10, mult: 1.9,  signature: true, anim: 'whirl', color: '#ffc84a', desc: 'SIGNATURE. Spins past anyone (x1.9).' },
   meteor_strike: { id: 'meteor_strike', name: 'Meteor Strike', type: 'shoot',    cost: 18, mult: 1.65, signature: true, blockResist: 0.85, anim: 'meteor', color: '#ffc84a', desc: 'SIGNATURE. Colossal power (x1.65), hard to block.' },
+  // ---- only bosses and mystery players know these: never sold, taught or collected ----
+  iron_palm:     { id: 'iron_palm',     name: 'Iron Palm',     type: 'save',    cost: 14, mult: 1.45, boss: true, hold: true, anim: 'save', color: '#c9d2dc', desc: 'BOSS SKILL. A save (x1.45) that never lets the ball go.' },
+  rising_wall:   { id: 'rising_wall',   name: 'Rising Wall',   type: 'block',   cost: 11, mult: 1.6,  boss: true, anim: 'wall', color: '#d8a26a', desc: 'BOSS SKILL. A wall grows out of the pitch in front of the shot (x1.6).' },
+  life_drain:    { id: 'life_drain',    name: 'Life Drain',    type: 'tackle',  cost: 6,  mult: 1.3,  boss: true, drain: 14, anim: 'charge', color: '#7dff9a', desc: 'BOSS SKILL. A tackle (x1.3) that takes 14 Guts from its victim.' },
+  twin_shot:     { id: 'twin_shot',     name: 'Twin Shot',     type: 'shoot',   cost: 16, mult: 1.2,  boss: true, twin: 0.8, anim: 'twin', color: '#ff6a8a', desc: 'BOSS SKILL. Two balls (x1.2): save the first and the second is on its way.' },
+  mirror_step:   { id: 'mirror_step',   name: 'Mirror Step',   type: 'dribble', cost: 9,  mult: 1.6,  boss: true, anim: 'mirror', color: '#b9a4ff', desc: 'BOSS SKILL. Which one of him is real (x1.6)?' },
+  shadow_swap:   { id: 'shadow_swap',   name: 'Shadow Swap',   type: 'pass', cmd: 'wall', cost: 9, mult: 1.6, boss: true, anim: 'swap', color: '#8a7dff', desc: 'BOSS SKILL. A 1-2 with his own shadow (x1.6).' },
   phantom_curl:  { id: 'phantom_curl',  name: 'Phantom Curl',  type: 'shoot',    cost: 14, mult: 1.35, signature: true, blockResist: 0.7, gkResist: 0.88, anim: 'phantom', color: '#ffc84a', desc: 'SIGNATURE. Bends past blockers and keeper alike.' },
 };
 
 // The pool for shops, events, free skills and opponents.
-export const SKILL_LIST = Object.values(SKILLS).filter((s) => !s.signature);
+export const SKILL_LIST = Object.values(SKILLS).filter((s) => !s.signature && !s.boss);
+export const BOSS_SKILLS = Object.values(SKILLS).filter((s) => s.boss);
 // A player holds this many skills, whatever they are.
 export const SKILL_SLOTS = 4;
 // A Skill Coach raises the power of one skill of one player: `p.plus` lists the ids. `skillOf` = the skill as he plays it.

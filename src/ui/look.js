@@ -95,6 +95,7 @@ const FRAMES = { GK: ['tall', 'athletic', 'broad', 'normal'], DF: ['broad', 'tal
 const cache = new Map();
 export function lookOf(p) {
   if (!p) return LOOKS.fw5;
+  if (p.masked) return MYSTERY; // a mystery player of a boss
   if (LOOKS[p.id]) return LOOKS[p.id];
   const key = `${p.name}|${p.pos}`;
   let l = cache.get(key);
@@ -104,6 +105,8 @@ export function lookOf(p) {
 
 // Somebody unknown: the outline of a player in one colour.
 export const shadowOf = (color) => ({ ...LOOKS.mf1, key: `flat${color}`, flat: color });
+
+const MYSTERY = shadowOf('#2c2140');
 
 // A known player as the outline of one colour (the frames of a hard impact).
 const flats = new Map();

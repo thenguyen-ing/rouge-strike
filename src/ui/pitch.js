@@ -13,9 +13,10 @@ export const inPitch = (X, Y) => X >= PXL && X <= PXL + PWP && Y >= PYT && Y <= 
 
 const half = (v) => Math.round(v * 2) / 2;
 
-export function drawGrass(r, m) {
-  r.rect(-60, -60, W + 120, H + 120, '#24774a'); // the grass runs off every edge of the screen
-  for (let i = 0; i < 10; i++) if (i % 2) r.rect(PXL + (i * PWP) / 10, -60, PWP / 10, H + 120, '#20703f');
+// `skin`: the colours of another ground (arena_fx.js)
+export function drawGrass(r, m, skin = null) {
+  r.rect(-60, -60, W + 120, H + 120, skin?.base ?? '#24774a'); // the grass runs off every edge of the screen
+  for (let i = 0; i < 10; i++) if (i % 2) r.rect(PXL + (i * PWP) / 10, -60, PWP / 10, H + 120, skin?.stripe ?? '#20703f');
   // shooting bands for the side that has the ball: it helps to see where a shot has full power
   if (m) {
     const s = m.poss;
@@ -26,7 +27,7 @@ export function drawGrass(r, m) {
     band(50, 75, 'rgba(255,255,255,0.045)');
     band(75, 100, 'rgba(255,230,120,0.10)');
   }
-  const L = '#c3dccb';
+  const L = skin?.line ?? '#c3dccb';
   r.outline(PXL, PYT, PWP, PHP, L);
   r.rect(px(50), PYT, 1, PHP, L);
   r.circle(px(50), py(16), 20, L, false);

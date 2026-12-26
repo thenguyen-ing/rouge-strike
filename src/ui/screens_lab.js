@@ -1,7 +1,9 @@
 // The Skill Coach: one player makes a skill stronger, or learns one of three.
-import { List } from './widgets.js';
-import { C, D, header, coinsBar, squadLine, playerColor, avatarIcon, portrait, hints, wrapped } from './common.js';
-import { WHITE, INK, SLAB, accent } from './theme.js';
+import { List, Cards } from './widgets.js';
+import { C, D, header, coinsBar, squadLine, playerColor, avatarIcon, portrait, hints, wrapped, sprite } from './common.js';
+import { WHITE, INK, SLAB, FAINT, OPP, accent } from './theme.js';
+import { homeKit } from './kits.js';
+import { lookOf } from './look.js';
 import { iconTile, skillSlots } from './icons.js';
 import { SKILL_KIND, SKILL_USE } from './tips.js';
 import { forgetList, drawForget } from './screens_run.js';
@@ -9,14 +11,21 @@ import { fx } from './fx.js';
 import { audio } from '../audio.js';
 import { SKILLS, SKILL_SLOTS, skillOf } from '../data/skills.js';
 import { skillTargets, slotsFull } from '../engine/shop.js';
-import { canUpgrade, upgradeSkill, learnInLab } from '../engine/lab.js';
+import { canUpgrade, DUEL, startDuel, answerDuel, finishDuel, duelOver, duelWins } from '../engine/lab.js';
 import { completeNode } from '../engine/run.js';
 
+const goesOn = (ev) => ev.type === 'click' || (ev.type === 'key' && ev.action === 'ok' && !ev.repeat);
+const NAME = { dribble: 'Dribble', pass: 'Pass', shoot: 'Shot' };
 const X = 262, SKIP = 'Skip the lesson';
 
 export const lab = {
-  touch() { return this.mode === 'player' ? [] : [['back', 'Back']]; },
-  enter(g) { this.p = null; this.mkPlayers(g); },
+  touch() { return ['player', 'duel', 'verdict'].includes(this.mode) ? [] : [['back', 'Back']]; },
+  enter(g) {
+    this.p = null;
+    this.t = 0;
+    this.said = null;
+    if (g.run.lab.duel) this.mkDuel(g); else this.mkPlayers(g); // back in the middle of it
+  },
   mkPlayers(g, idx = 0) {
     this.mode = 'player';
     this.list = new List({ x: 12, y: 62, w: 226, rows: 10, rowH: 17, size: 10,
@@ -47,8 +56,11 @@ export const lab = {
     g.route();
   },
   event(g, ev) {
+    if (this.mode === 'verdict') { if (goesOn(ev)) this.end(g); return; }
+    if (this.mode === 'duel') { this.duelEvent(g, ev); return; }
     const res = this.list.handle(ev);
     if (res?.cancel) {
+      if (this.mode === 'how') { this.mkOptions(g); return; }
       if (this.mode === 'option') this.mkPlayers(g, g.run.squad.indexOf(this.p));
       else if (this.mode === 'forget') this.mkOptions(g);
       return;
@@ -57,24 +69,114 @@ export const lab = {
     const it = this.list.items[res.ok];
     if (it.disabled) { audio.play('error'); return; }
     if (it.skip) { audio.play('ok'); completeNode(g.run); g.route(); return; }
+    if (this.mode === 'how') {
+      audio.play('ok');
+      startDuel(g.run, this.plan);
+      if (it.pay) this.finish(g, finishDuel(g.run, { pay: true })); else this.mkDuel(g);
+      return;
+    }
     if (this.mode === 'player') { audio.play('ok'); this.p = it.p; this.mkOptions(g); }
-    else if (this.mode === 'forget') this.finish(g, learnInLab(g.run, this.p.uid, this.learn, it.id));
-    else if (it.up) this.finish(g, upgradeSkill(g.run, this.p.uid, it.id));
+    else if (this.mode === 'forget') this.ask(g, { uid: this.p.uid, id: this.learn, up: false, forget: it.id });
+    else if (it.up) this.ask(g, { uid: this.p.uid, id: it.id, up: true, forget: null });
     else if (slotsFull(this.p)) { audio.play('ok'); this.learn = it.id; this.mode = 'forget'; this.list = forgetList(this.p, { x: 12, y: 104, w: 226 }); }
-    else this.finish(g, learnInLab(g.run, this.p.uid, it.id));
+    else this.ask(g, { uid: this.p.uid, id: it.id, up: false, forget: null });
   },
-  update() {},
+  update(g, dt) { this.t += dt; },
+
+  // ---- the duel ----
+  ask(g, plan) {
+    audio.play('ok');
+    this.plan = plan;
+    this.mode = 'how';
+    this.list = new Cards({ x: 12, y: 176, w: 238, h: 62, gap: 6, items: [
+      { text: 'Beat the coach', desc: `${DUEL.need} of ${DUEL.rounds} rounds. All ${DUEL.rounds}: +${DUEL.bonus} to every stat too.` },
+      { text: `Pay ${DUEL.fee} coins`, desc: 'The lesson without the duel.', pay: true, disabled: g.run.coins < DUEL.fee },
+    ] });
+  },
+  mkDuel(g) {
+    const d = g.run.lab.duel;
+    this.p = g.run.squad.find((p) => p.uid === d.plan.uid);
+    this.mode = duelOver(d) ? 'verdict' : 'duel';
+    this.t = 0;
+    this.list = new Cards({ x: 12, y: 182, w: 456, h: 56, gap: 6, items: [['tackle', 'Tackle', 'Stops a dribble'], ['intercept', 'Intercept', 'Stops a pass'], ['block', 'Block', 'Stops a shot']].map(([id, text, desc]) => ({ id, text, desc })) });
+  },
+  duelEvent(g, ev) {
+    if (this.said) { // look at what happened, then the next round
+      if (this.t > 0.5 && goesOn(ev)) { this.said = null; this.mkDuel(g); }
+      return;
+    }
+    const res = this.list.handle(ev);
+    if (res?.ok === undefined) return;
+    this.said = answerDuel(g.run, this.list.items[res.ok].id);
+    this.t = 0;
+    audio.play(this.said.won ? 'tackle' : 'dribble');
+    if (this.said.won) fx.sparks(270, 120, accent());
+  },
+  end(g) {
+    const out = finishDuel(g.run);
+    if (!out.lost) { this.finish(g, out); return; }
+    audio.play('error');
+    g.toast(out.msg, D.red);
+    g.route();
+  },
+  drawDuel(g, r) {
+    const d = g.run.lab.duel, n = d.won.length, now = this.said ? d.rounds[n - 1] : d.rounds[n], over = this.mode === 'verdict';
+    r.rect(12, 44, 456, 132, INK);
+    r.rect(12, 44, 456, 3, accent());
+    for (let i = 0; i < DUEL.rounds; i++) { // the rounds so far
+      const done = i < n, x = 24 + i * 40;
+      r.rect(x, 56, 36, 24, done ? (d.won[i] ? D.green : D.red) : '#3a453f');
+      r.text(done ? NAME[d.rounds[i].move] : `${i + 1}`, x + 18, 63, { c: done ? INK : D.dim, size: 8, bold: true, align: 'center', max: 34 });
+    }
+    const pose = over ? 'stand' : this.said ? { dribble: 'run', pass: 'kick', shoot: 'kick' }[now.move] : { dribble: 'run', pass: 'stand', shoot: 'wind' }[now.tell];
+    const man = (x, kit, look, dir, p) => { r.ctx.save(); r.ctx.translate(x, 146); r.ctx.scale(5, 5); sprite(r, 0, 0, kit, { look, dir, pose: p, frame: Math.floor(this.t * 8), age: this.t, noShadow: true }); r.ctx.restore(); };
+    man(210, homeKit(), lookOf(this.p), 1, this.said?.won ? 'slide' : 'stand');
+    man(330, OPP, lookOf({ name: 'Skill Coach', pos: 'MF' }), -1, pose);
+    const say = (text, note, c) => {
+      r.text(text, 24, 98, { c, size: 17, bold: true, max: 140 });
+      r.text(note, 24, 120, { c: D.dim, size: 9, max: 150 });
+      hints(r, '{tap}: continue');
+    };
+    if (over) {
+      const w = duelWins(d);
+      if (w < DUEL.need) say('The coach wins', 'No lesson this time', D.red);
+      else say(w === DUEL.rounds ? 'Perfect!' : 'Lesson earned', w === DUEL.rounds ? `and +${DUEL.bonus} to every stat` : `${w} of ${DUEL.rounds} rounds`, D.green);
+      return;
+    }
+    if (this.said) { say(this.said.won ? 'You read him!' : 'He got past you', `It was a ${NAME[now.move].toLowerCase()}`, this.said.won ? D.green : D.red); return; }
+    r.text('It looks like a', 370, 84, { c: D.dim, size: 8 });
+    r.text(NAME[now.tell], 370, 94, { c: WHITE, size: 18, bold: true });
+    r.text(`true ${Math.round(DUEL.tell * 100)}% of the time`, 370, 116, { c: D.dim, size: 7.5 });
+    r.text('He never makes the', 24, 98, { c: WHITE, size: 9, bold: true });
+    r.text('same move twice running.', 24, 109, { c: WHITE, size: 9, bold: true });
+    if (n) r.text(`Last one: ${NAME[d.rounds[n - 1].move].toLowerCase()}`, 24, 124, { c: D.gold, size: 8.5, bold: true });
+    this.drawChoices(r);
+    hints(r, 'Left / Right: choose    {ok}: call it');
+  },
+  drawChoices(r) {
+    this.list.draw(r, (it, b, sel) => {
+      const c = it.disabled ? FAINT : sel ? WHITE : INK;
+      r.text(it.text, b.x + 9, b.y + 9, { c, size: 12, bold: true, max: b.w - 14 });
+      r.wrap(it.desc, Math.floor(b.w / 4.2)).slice(0, 3).forEach((l, i) => r.text(l, b.x + 9, b.y + 26 + i * 9.5, { c: it.disabled ? FAINT : sel ? D.dim : C.dim, max: b.w - 14 }));
+    });
+  },
+
   draw(g, r) {
     header(r, 'Skill Coach', 'One free lesson: a skill gets stronger, or a player learns a new one.');
     coinsBar(g, r);
-    if (this.mode === 'forget') drawForget(r, this.list, this.p, this.learn, 12, 46);
+    if (this.mode === 'duel' || this.mode === 'verdict') { this.drawDuel(g, r); return; }
+    if (this.mode === 'how') {
+      r.text('How do you want the lesson?', 12, 44, { size: 10.5, bold: true });
+      wrapped(r, `The coach attacks ${DUEL.rounds} times and you call the counter. What his body says is true ${Math.round(DUEL.tell * 100)}% of the time, and he never makes the same move twice running. Lose, and there is no lesson.`, 12, 62, 50, C.dim);
+      this.drawChoices(r);
+    } else if (this.mode === 'forget') drawForget(r, this.list, this.p, this.learn, 12, 46);
     else {
       r.text(this.mode === 'player' ? 'Who takes the lesson?' : `What does ${this.p.name} work on?`, 12, 44, { size: 10.5, bold: true });
       this.list.draw(r);
     }
     r.rect(X, 46, 206, 200, WHITE);
     r.rect(X, 46, 206, 3, accent());
-    const p = this.mode === 'player' ? this.list.cur.p : this.p, it = this.list.cur;
+    const p = this.mode === 'player' ? this.list.cur.p : this.p, it = this.mode === 'how' ? this.plan : this.list.cur;
     if (p) {
       portrait(r, p, X, 49, 206, 56);
       r.text(p.name, X + 8, 109, { bold: true, size: 12, max: 190 });

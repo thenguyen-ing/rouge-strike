@@ -33,3 +33,46 @@ export function learnInLab(run, uid, id, forget = null) {
   completeNode(run);
   return { ok: true, msg };
 }
+
+// ---- the duel with the coach -----------------------------------------------------------------
+// Before the lesson he attacks three times and you call the counter. Two rounds won: the lesson. All three: a bonus on top.
+// He never makes the same move twice running, and what his body says is true `TELL` of the time.
+export const DUEL = { rounds: 3, need: 2, tell: 0.6, fee: 25, bonus: 0.5 };
+export const MOVES = { dribble: 'tackle', pass: 'intercept', shoot: 'block' };
+
+// `plan`: the lesson it is about, { uid, id, up, forget }.
+export function startDuel(run, plan) {
+  const rng = makeRng(hashSeed('duel', run.seed, run.node.id)), all = Object.keys(MOVES), rounds = [];
+  for (let i = 0; i < DUEL.rounds; i++) {
+    const move = rng.pick(all.filter((k) => k !== rounds[i - 1]?.move));
+    rounds.push({ move, tell: rng.chance(DUEL.tell) ? move : rng.pick(all.filter((k) => k !== move)) });
+  }
+  run.lab.duel = { plan, rounds, won: [] };
+}
+
+export const duelOver = (d) => d.won.length >= DUEL.rounds;
+export const duelWins = (d) => d.won.filter(Boolean).length;
+
+// `counter`: tackle, intercept or block.
+export function answerDuel(run, counter) {
+  const d = run.lab.duel, { move } = d.rounds[d.won.length], won = MOVES[move] === counter;
+  d.won.push(won);
+  return { won, move };
+}
+
+// The lesson, after the duel or for the fee. A lost duel ends the visit without one.
+export function finishDuel(run, { pay = false } = {}) {
+  const { plan, won } = run.lab.duel ?? {}, wins = won?.filter(Boolean).length ?? 0;
+  if (!plan) return { ok: false, msg: 'NOT POSSIBLE' };
+  if (pay && run.coins < DUEL.fee) return { ok: false, msg: 'NOT ENOUGH COINS' };
+  if (!pay && wins < DUEL.need) { completeNode(run); return { ok: true, lost: true, msg: 'NO LESSON THIS TIME' }; }
+  const p = run.squad.find((q) => q.uid === plan.uid);
+  const out = plan.up ? upgradeSkill(run, plan.uid, plan.id) : learnInLab(run, plan.uid, plan.id, plan.forget);
+  if (!out.ok) return out;
+  if (pay) run.coins -= DUEL.fee;
+  else if (wins === DUEL.rounds) {
+    for (const k of Object.keys(p.stats)) if (p.stats[k] > 0) p.stats[k] = Math.min(20, Math.round((p.stats[k] + DUEL.bonus) * 10) / 10);
+    out.msg += `, ALL STATS +${DUEL.bonus}`;
+  }
+  return out;
+}

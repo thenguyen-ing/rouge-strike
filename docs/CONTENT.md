@@ -107,7 +107,7 @@ Brazil, Argentina, United States, Mexico, England, France, Germany, Italy, Spain
 | HOLO | x1.08 | x1.8 | 1 |
 | POLY | x1.08 | x2.8 | 2 |
 
-## Skills (52)
+## Skills (58)
 
 | Name | Type | Guts | Power | Price | Effect |
 | --- | --- | --- | --- | --- | --- |
@@ -162,6 +162,12 @@ Brazil, Argentina, United States, Mexico, England, France, Germany, Italy, Spain
 | Eye of the Needle | pass | 8 | x1.4 | - | SIGNATURE. A through pass (x1.4) that finds any gap. |
 | Whirlwind Spin | dribble | 10 | x1.9 | - | SIGNATURE. Spins past anyone (x1.9). |
 | Meteor Strike | shoot | 18 | x1.65 | - | SIGNATURE. Colossal power (x1.65), hard to block. |
+| Iron Palm | save | 14 | x1.45 | boss only | BOSS SKILL. A save (x1.45) that never lets the ball go. |
+| Rising Wall | block | 11 | x1.6 | boss only | BOSS SKILL. A wall grows out of the pitch in front of the shot (x1.6). |
+| Life Drain | tackle | 6 | x1.3 | boss only | BOSS SKILL. A tackle (x1.3) that takes 14 Guts from its victim. |
+| Twin Shot | shoot | 16 | x1.2 | boss only | BOSS SKILL. Two balls (x1.2): save the first and the second is on its way. |
+| Mirror Step | dribble | 9 | x1.6 | boss only | BOSS SKILL. Which one of him is real (x1.6)? |
+| Shadow Swap | pass | 9 | x1.6 | boss only | BOSS SKILL. A 1-2 with his own shadow (x1.6). |
 | Phantom Curl | shoot | 14 | x1.35 | - | SIGNATURE. Bends past blockers and keeper alike. |
 
 ## Synergy tags (5)
@@ -319,6 +325,20 @@ The six formations for 5 players are owned from the start. Prices are for the ba
 | 4. GLACIER OPEN | Glacier Athletic | TWIN SNIPERS | Their shots hit 30% harder. Block them! |
 | 5. CROWN FINAL | Crown Royals | THE PHANTOM | Reads you: wrong guesses barely hurt them, shots +10%. |
 
+## Grounds of the bosses (7)
+
+Dealt anew in every run, one per stage.
+
+| Ground | Hazard | Effect |
+| --- | --- | --- |
+| Monsoon Park | Rain | Heavy rain. Passes along the ground are weaker and go astray. Lift the ball: lobs do not mind. |
+| Fault Line | Earthquake | Tremors. You get a warning: stand still when the ground shakes, whoever runs falls over. |
+| Volcano Bowl | Lava | Nobody gets his breath back in this heat. Running through the lava cracks burns Guts. |
+| Frozen Lake | Ice | You skid on the ice when you turn, and dribbling is harder. Turn early, pass more. |
+| Ghost Harbour | Fog | You only see who is near you or the ball. Tells are less reliable and long passes go astray. |
+| Tidal Reef | Tide | The tide comes and goes every 3 turns. In the water running, dribbling and ground passes suffer. Wait for low tide. |
+| Orbital Dome | Low gravity | Low gravity. Headers and volleys are stronger, everything else floats: slower runs, softer shots, wild long passes. |
+
 ## Difficulty levels (8)
 
 Each level keeps the rules of the levels below it.
@@ -328,7 +348,7 @@ Each level keeps the rules of the levels below it.
 | 1 | ROOKIE | The standard game. |
 | 2 | CHALLENGER | Opponents are 3% stronger from stage 2 on. |
 | 3 | AUSTERITY | Shops and markets cost 15% more, rerolls +5 coins. |
-| 4 | GAUNTLET | More elites, 5% stronger. From stage 2 on, the second floor is all elites. |
+| 4 | GAUNTLET | More elites, 5% stronger. From stage 2 on, the third round is all elites. |
 | 5 | SPECIALISTS | Every elite team has a special rule. Check it on the map. |
 | 6 | EXHAUSTION | Ordinary actions cost your team twice the Guts, in attack and defense. |
 | 7 | MASTERMINDS | Opponents guess your move more often. Their tells are right 35% of the time, not 45%. |

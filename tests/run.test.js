@@ -144,14 +144,16 @@ test('map traversal: pick, complete, boss advances the stage', () => {
   assert.equal(r.cur, null);
 });
 
-test('training camp raises a stat by 2 and finishes the node', () => {
+test('training camp raises a stat by the hits of the drill and finishes the node', () => {
   const r = started(22);
   r.node = { id: 'rest-test', kind: 'rest', floor: 1 };
   const p = r.squad[4];
   const stat = trainOptions(p)[0];
   const before = p.stats[stat];
+  r.drill = { uid: p.uid, stat, hits: [true, false, true] };
   assert.equal(train(r, p.uid, stat).ok, true);
   assert.ok(Math.abs(p.stats[stat] - before - 2) < 1e-9);
+  assert.equal(r.drill, null);
   assert.equal(r.phase, 'map');
 });
 

@@ -39,6 +39,9 @@ import { restartOf, atKickoff, refSpot, isTrigger, kickOut, kickAt, KICK_WIND, R
 import { iconTile } from './icons.js';
 import { tip, skillTip } from './tips.js';
 import { lowerThird } from './manga.js';
+import { SKIN, drawGround, drawWeather } from './arena_fx.js';
+import { ARENAS } from '../data/arenas.js';
+import { highTide, tideLeft, tremorIn, inSight } from '../engine/arena.js';
 import { pushTrail, drawTrail, drawSkillFx } from './skill_fx.js';
 
 // Speed of the running game: field seconds per real second. Everything on the pitch (runs, AI decisions,
@@ -733,7 +736,9 @@ export const match = {
     const evs = stepField(m, dt * PACE, inp, g.run.rng);
     for (const e of evs) {
       if (this.mode !== 'field') break;
-      if (e.type === 'contact') this.startBattle(g, { def: e.def, chance: e.chance });
+      if (e.type === 'rumble') { audio.play('heart'); fx.shake(1.2, 1); } // the warning
+      else if (e.type === 'tremor') { audio.play('smash'); fx.shake(7, 0.7); }
+      else if (e.type === 'contact') this.startBattle(g, { def: e.def, chance: e.chance });
       else if (e.type === 'slip') {
         const d = m.f.p[m.poss === 'home' ? 'away' : 'home'][e.def]; // he stumbles: dust and stars, no words
         fx.dust(px(d.x), py(d.y) + 5, d.face);
@@ -770,11 +775,13 @@ export const match = {
     const m = g.m;
     if (this.mode === 'scene') { drawScene(r, this.scene); this.drawSkip(r); return; }
     withCamera(r, this.over?.cam, () => {
-      drawGrass(r, this.suspense ? { poss: this.an.res.side } : m); // the bands must not give away who won it
+      drawGrass(r, this.suspense ? { poss: this.an.res.side } : m, SKIN[m.arena]); // the bands must not give away who won it
+      if (m.arena) drawGround(r, m, this.t);
       if (this.an?.tl) drawGoal(r, this.an, this.over);
       drawDim(r, this.over);
       drawHypeBack(r, this.over, this.t);
       this.drawActors(g, r, dt);
+      if (m.arena && !this.over?.dim) drawWeather(r, m, this.t);
       drawHypeFront(r, this.over, this.t, this.an?.res.side === 'away' ? -1 : 1, (id, color) => { const p = this.cast[id]; if (p) drawPlayer(r, p.X, p.Y, { ...p.o, look: flatOf(p.o.look, color), edition: 'base' }); });
       drawSpeedLines(r, this.over, this.t);
     });
@@ -807,15 +814,19 @@ export const match = {
     ctx.stroke();
     ctx.restore();
     for (const b of e.blockBy) {
-      if (b.p < 0.01) continue;
       const pl = g.m.f.p.away[b.idx];
+      if (b.p < 0.01 || !inSight(g.m, pl)) continue;
       threat(r, pl, b.p);
     }
   },
 
   // team-wide states that change the odds (relics, bet), as small tags in the top right corner
   drawTeamState(g, r) {
-    const m0 = g.m, T = m0.home, bits = [];
+    const m0 = g.m, T = m0.home, bits = [], ground = ARENAS[m0.arena];
+    if (ground) {
+      const shake = tremorIn(m0), tide = m0.arena === 'ocean' ? `${highTide(m0) ? 'High' : 'Low'} tide: ${tideLeft(m0)}` : null;
+      bits.push([shake !== null ? 'Stand still!' : tide ?? ground.short, shake !== null || (tide && highTide(m0)) ? D.red : D.blue, `${ground.name}. ${ground.desc}`]);
+    }
     if (g.run.wager) bits.push([`Bet: ${sent(WAGERS[g.run.wager.id].name)}`, D.purple, WAGERS[g.run.wager.id].desc]);
     const lean = m0.poss === 'home' && !this.suspense ? expects(m0) : null;
     if (lean) bits.push([`They expect ${{ tackle: 'a dribble', intercept: 'a pass', block: 'a shot' }[lean]}`, D.red, `They have learned your habits here${lean === 'block' ? ', and the keeper is ready too' : ''}. Do something else and they lose the thread; the odds on the cards include it.`]);
@@ -891,6 +902,7 @@ export const match = {
       T.field.forEach((p, i) => {
         const cur = F.p[side][i];
         const key = `${side}${i}`;
+        if (side === 'away' && !an && !(m.poss === 'away' && i === m.carrier) && !inSight(m, cur)) return; // lost in the fog
         if (p.off && !(an?.res.foul?.by === i && an.res.side !== side)) return; // gone, unless this is his red card
         let x = cur.x, y = cur.y;
         if (an) {
@@ -972,6 +984,7 @@ export const match = {
         pushTrail(an.trail, px(ball.x), py(ball.y) - (ball.h || 0), style);
         drawTrail(r, an.trail, style, ball.trail[0], this.t);
       } else if (an) an.trail.length = 0;
+      if (an?.look === 'twin' && ball.trail) drawBall(r, px(ball.x) - 6, py(ball.y) + 7, { h: ball.h || 0, spin: true, t: this.t + 0.3, glow: an.sk.color });
       drawBall(r, px(ball.x), py(ball.y), { h: ball.h || 0, spin: ball.spin, t: this.t, glow: an?.sk && ball.trail ? an.sk.color : null });
     }
     // who you control
@@ -1059,7 +1072,7 @@ export const match = {
       r.circle(px(pl.x), py(pl.y) - 2, 10, D.green, false);
       r.ctx.globalAlpha = 1;
     }
-    for (const cu of e?.cutBy || []) if (cu.p >= 0.03) threat(r, m.f.p.away[cu.idx], cu.p);
+    for (const cu of e?.cutBy || []) if (cu.p >= 0.03 && inSight(m, m.f.p.away[cu.idx])) threat(r, m.f.p.away[cu.idx], cu.p);
     const on = this.aimedPlayer(g);
     if (on) { // the player whose card is open: corner brackets
       const pl = m.f.p[on.side][on.idx], X = px(pl.x), Y = py(pl.y) - 3, q = 13 + Math.sin(this.t * 6);
@@ -1080,7 +1093,7 @@ export const match = {
   playerAt(g, X, Y, reach = 12) {
     let best = null;
     for (const side of ['home', 'away']) g.m.f.p[side].forEach((pl, i) => {
-      if (g.m[side].field[i].off) return;
+      if (g.m[side].field[i].off || (side === 'away' && !inSight(g.m, pl))) return;
       const d = Math.hypot(px(pl.x) - X, py(pl.y) - 4 - Y);
       if (d < reach && (!best || d < best.d)) best = { side, idx: i, d };
     });
@@ -1130,7 +1143,7 @@ export const match = {
       const X = x + i * cw, on = hl[k] !== undefined;
       r.ctx.save();
       if (any && !on) r.ctx.globalAlpha *= 0.72;
-      const nw = r.text(fmt(p.stats[k]), X, y, { c, size: 11, bold: true, measure: true });
+      const nw = r.text(p.masked ? '?' : fmt(p.stats[k]), X, y, { c, size: 11, bold: true, measure: true });
       const lw = r.text(STAT_TINY[k], X + nw + 2, y + 3.5, { c, size: 6.5, max: cw - nw - 5, measure: true });
       if (on) r.rect(X, y + 12.5, nw + 2 + Math.min(lw, cw - nw - 5), 1.5, c);
       r.ctx.restore();
@@ -1190,7 +1203,7 @@ export const match = {
     const dress = (o, atk) => {
       if (!o) return null;
       const main = o.stats?.find(([k]) => k !== 'skill')?.[0];
-      return { ...o, atk, hl: hlOf(o.stats ?? []), stat: main ? [STAT_NAME[main], fmt(o.p.stats[main])] : null };
+      return { ...o, atk, hl: hlOf(o.stats ?? []), stat: main ? [STAT_NAME[main], o.p.masked ? '?' : fmt(o.p.stats[main])] : null };
     };
     this.pair = { L: dress(L, home), R: dress(R, !home) };
     this.plates(r, this.pair.L, this.pair.R, duel);
@@ -1274,6 +1287,7 @@ export const match = {
       const agg = aggOf(q);
       if (q.pos !== 'GK' && (agg >= 1.2 || agg <= 0.7)) r.text(agg >= 1.2 ? 'Rough' : 'Clean', x + 104, 241, { c: agg >= 1.2 ? C.red : C.green, size: 8 });
       if (q.pos !== 'GK') tip(r, `ten_${t.id}`, x + 60, 240, 40, 11);
+      if (q.masked) { r.text('Skills unknown', x, 253, { c: C.dim, size: 8 }); return; }
       if (!q.skills.length) r.text('No skills', x, 253, { c: FAINT, size: 8 });
       let sx = x; // icon and name; only the icons when he knows many
       for (const id of q.skills) {
@@ -1444,7 +1458,7 @@ export const match = {
   drawAimPanels(g, r) {
     const m = g.m, A = this.aim, e = this.est, c = m.home.field[m.carrier];
     const on = this.aimedPlayer(g);
-    const rc = e?.recv[0], cut = e?.cutBy.find((o) => o.p >= 0.03);
+    const rc = e?.recv[0], cut = e?.cutBy.find((o) => o.p >= 0.03 && inSight(m, m.f.p.away[o.idx]));
     // the man under the cursor, else whoever threatens the pass
     const other = on ? m[on.side].field[on.idx] : cut ? m.away.field[cut.idx] : null;
     this.setPair(r, { p: c, tag: c.role, stats: e?.atkStats, cost: e?.guts.cost },
@@ -1453,10 +1467,10 @@ export const match = {
     const skill = A.skillId ? SKILLS[A.skillId] : null, sk = skill ? skill.name : A.cmd === 'lay' ? 'First-time pass' : A.cmd === 'long' ? 'Long pass' : 'Short pass';
     this.figures(r, [[sk, pct(e.p), inkOf(pctColor(e.p)), 78],
       ['Gets it', rc ? `${shortName(rc)} ${pct(rc.p)}` : 'Nobody', rc ? INK : C.red, 128],
-      ['Can cut it out', cut ? `${shortName(cut)} ${pct(cut.p)}` : 'Nobody', cut ? C.red : INK, 128],
+      ['Can cut it out', cut ? `${shortName(cut)} ${pct(cut.p)}` : m.arena === 'fog' ? 'Nobody you see' : 'Nobody', cut ? C.red : INK, 128],
       ['Cost', `${e.guts.cost} guts`, INK, 60]]);
     const box = !m.noRecv && inBox('home', A);
-    const note = e.outOfRange ? 'Too far: it will fall short.' : box ? ((skill?.height ?? (isLob(A.cmd, skill) ? 'high' : 'low')) === 'high' ? 'In the box: a high ball.' : 'In the box: a low ball.') : on && other.skills.length ? `Skills: ${other.skills.map((id) => SKILLS[id].name).join(', ')}` : 'Lead a runner into space.';
+    const note = e.outOfRange ? 'Too far: it will fall short.' : box ? ((skill?.height ?? (isLob(A.cmd, skill) ? 'high' : 'low')) === 'high' ? 'In the box: a high ball.' : 'In the box: a low ball.') : on && other.skills.length && !other.masked ? `Skills: ${other.skills.map((id) => SKILLS[id].name).join(', ')}` : 'Lead a runner into space.';
     r.wrap(note, 16).slice(0, 3).forEach((l, i) => r.text(l, 408, 214 + i * 10, { c: e.outOfRange ? C.red : C.text, max: 66 }));
     this.keys(r, isTouch() ? 'Tap or drag to aim, then tap the cursor to kick    Two fingers: back' : `Arrows / mouse: aim    {prev} {next}: next teammate    {ok}: kick    ${this.closable ? '{back}: back    {menu}: close' : '{back}: back'}    {stats}: all stats`);
   },

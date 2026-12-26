@@ -3,7 +3,7 @@ import { List, Cards, confirms } from './widgets.js';
 import { isTouch } from './device.js';
 import { W, H } from './renderer.js';
 import {
-  C, D, KIND_COLOR, bestStat, header, coinsBar, wrapped, drawCard, squadLine, playerColor, sprite, hints, button,
+  C, D, KIND_COLOR, bestStat, header, coinsBar, wrapped, drawCard, squadLine, playerColor, sprite, hints, button, football,
   portrait, editionColor, editionFrame, editionTag, editionName, shapeIcon, seatIcon, avatarIcon, fmt, rarityInk,
 } from './common.js';
 import { INK, PAPER, WHITE, SLAB, LINE, FAINT, OPP, accent, onAccent, onColor, inkOf, sent, title as named, slab } from './theme.js';
@@ -35,18 +35,21 @@ import { COACHES } from '../data/coaches.js';
 import { STAGES } from '../data/stages.js';
 import { STAT_NAME, STAT_HELP } from '../data/stats.js';
 import { EDITIONS, applyEdition } from '../data/editions.js';
-import { KIND_LABEL, FLOORS } from '../engine/map.js';
+import { KIND_LABEL } from '../engine/map.js';
+import { ARENAS } from '../data/arenas.js';
+import { arenaOf } from '../engine/arena.js';
+import { TRIES, QUICK, drillKind, drillTry, drillGain, markAt, startDrill, tryDrill } from '../engine/drill.js';
 import {
   availableNodes, pickNode, currentMatch, leaveShop, choosePerk, chooseReward,
-  trainOptions, train, TRAIN, completeNode, opponentLevel, teamLevel, makeOpponent, cancelNode, matchMod,
+  trainOptions, train, TRAIN, completeNode, opponentLevel, teamLevel, makeOpponent, cancelNode, matchMod, isMasked,
 } from '../engine/run.js';
 import { rerollCost, reroll, buy, skillTargets, sellPlayer, canSell, sellValue, slotsFull, skillLocked, refreshShelf } from '../engine/shop.js';
-import { applyEvent, eventOptionOk } from '../engine/events.js';
+import { applyEvent, eventOptionOk, eventView } from '../engine/events.js';
 
 // ---- map -------------------------------------------------------------------------------------
 
 // The stage as a fixture list: one column per round, read from left to right, the boss at the end.
-const COL_X = 12, COL_W = 112, CARD_W = 88, CARD_H = 34;
+const COL_X = 12, COL_W = 67, CARD_W = 57, CARD_H = 35;
 const LANE_Y = [48, 88, 128];
 const BOSS = { x: 350, y: 44, w: 130, h: 122 };
 const FIGHTS = ['match', 'elite', 'wager', 'boss'];
@@ -80,7 +83,7 @@ export const map = {
     return availableNodes(g.run);
   },
   pos(n) {
-    return n.floor >= FLOORS ? BOSS : { x: COL_X + n.floor * COL_W, y: LANE_Y[n.lane], w: CARD_W, h: CARD_H };
+    return n.kind === 'boss' ? BOSS : { x: COL_X + n.floor * COL_W, y: LANE_Y[n.lane], w: CARD_W, h: CARD_H };
   },
   event(g, ev) {
     const av = this.nodes(g);
@@ -148,11 +151,11 @@ export const map = {
     r.rect(p.x, y, p.w, h, bg);
     if (sel) r.rect(p.x, y, 3, h, accent());
     r.ctx.globalAlpha = missed ? 0.3 : 1;
-    iconTile(r, `node_${n.kind}`, p.x + 7, p.y + 6, 22, KIND_COLOR[n.kind], { tip: false });
+    iconTile(r, `node_${n.kind}`, p.x + 6, p.y + 4, 16, KIND_COLOR[n.kind], { tip: false });
     r.ctx.globalAlpha = 1;
     const c = sel ? WHITE : missed ? FAINT : done ? C.dim : INK;
-    r.text(sent(KIND_LABEL[n.kind]), p.x + 34, p.y + 7, { c, size: 9.5, bold: true, max: p.w - 37 });
-    r.text(done ? 'Played' : missed ? 'Missed' : avail ? 'Open' : `Round ${n.floor + 1}`, p.x + 34, p.y + 19, { c: sel ? D.dim : avail ? C.green : missed ? FAINT : C.dim, size: 7.5, bold: avail && !sel });
+    r.text(sent(KIND_LABEL[n.kind]), p.x + 6, p.y + 22, { c, size: 8.5, bold: true, max: p.w - 8 });
+    r.text(done ? 'Played' : missed ? 'Missed' : avail ? 'Open' : `Round ${n.floor + 1}`, p.x + 25, p.y + 7.5, { c: sel ? D.dim : avail ? C.green : missed ? FAINT : C.dim, size: 7, bold: avail && !sel, max: p.w - 26 });
   },
   drawBoss(r, run, n, stage, { sel, avail, done }) {
     const { x, y, w, h } = BOSS, bg = sel ? accent() : INK, c = sel ? onAccent() : WHITE, q = sel ? onAccent() : D.dim;
@@ -164,6 +167,7 @@ export const map = {
     r.ctx.translate(x + w - 30, y + h - 12); r.ctx.scale(-5, 5);
     sprite(r, 0, 0, OPP, { pose: 'stand', look: lookOf({ name: stage.boss.name, id: stage.boss.name }), noShadow: true });
     r.ctx.restore();
+    r.text(ARENAS[arenaOf(run)].short, x + 19, y + 73, { c: q, size: 8, bold: true });
     iconTile(r, 'node_boss', x + 14, y + h - 32, 24, KIND_COLOR.boss, { tip: false });
   },
   draw(g, r) {
@@ -184,7 +188,7 @@ export const map = {
       const st = { sel: selNode === n, avail, done, missed: !done && !avail && n.floor <= (run.cur ? m.byId[run.cur].floor : -1) };
       if (n.kind === 'boss') this.drawBoss(r, run, n, stage, st);
       else this.drawFixture(r, run, n, st);
-      if (run.cur === n.id && n.kind !== 'boss') { const p = this.pos(n); sprite(r, p.x + p.w - 9, p.y + 12 + Math.sin(this.t * 4), homeKit(), { pose: 'stand', look: lookOf(run.squad[4]) }); }
+      if (run.cur === n.id && n.kind !== 'boss') { const p = this.pos(n); sprite(r, p.x + p.w - 7, p.y + 14 + Math.sin(this.t * 4), homeKit(), { pose: 'stand', look: lookOf(run.squad[4]) }); }
     }
     r.rect(0, 176, W, H - 176, WHITE);
     if (shown) this.drawInfo(r, run, stage, m, shown, av);
@@ -202,7 +206,7 @@ export const map = {
     r.text(boss ? named(stage.boss.name) : sent(KIND_LABEL[n.kind]), 12, 181, { size: 14, bold: true, max: 140 });
     const mod = n.kind === 'elite' && ELITE_MODS[matchMod(run, n)];
     const fight = FIGHTS.includes(n.kind);
-    r.wrap(mod ? `${sent(mod.name)}: ${mod.desc}` : boss ? stage.boss.desc : KIND_DESC[n.kind], fight ? 30 : 46).slice(0, 4).forEach((l, i) => r.text(l, 12, 199 + i * 9.5, { c: C.dim, max: fight ? 126 : 206 }));
+    r.wrap(mod ? `${sent(mod.name)}: ${mod.desc}` : boss ? stage.boss.desc : KIND_DESC[n.kind], fight ? 30 : 46).slice(0, boss ? 2 : 4).forEach((l, i) => r.text(l, 12, 199 + i * 9.5, { c: C.dim, max: fight ? 126 : 206 }));
     if (fight) {
       const lvl = opponentLevel(run.stageIdx, n.kind, n.floor, run.level), you = teamLevel(run);
       [['You', you, you >= lvl ? C.green : INK], ['Them', lvl, you >= lvl ? INK : C.red]].forEach(([k, v, c], i) => {
@@ -211,6 +215,11 @@ export const map = {
         const men = i ? oppSize(run.stageIdx, n.floor, boss) : starterCount(run), less = !i && men < oppSize(run.stageIdx, n.floor, boss);
         r.text(`${men} players`, 146 + i * 40, 211, { c: less ? C.red : C.dim, size: 7, bold: less });
       });
+    }
+    if (boss) {
+      const ground = ARENAS[arenaOf(run)];
+      r.text(`${ground.name}${isMasked(run) ? ', against a team in masks' : ''}`, 12, 221, { bold: true, size: 8, max: 206 });
+      r.wrap(ground.desc, 62).slice(0, 2).forEach((l, i) => r.text(l, 12, 231 + i * 8.5, { c: C.dim, size: 7.2, max: 208 }));
     }
     if (n.next.length) {
       r.text('Leads to', 146, 221, { c: C.dim, size: 7.5 });
@@ -241,7 +250,7 @@ export const intro = {
     if (res.ok === 0) g.go('match');
     else if (res.ok === 1) g.go('squad', { back: 'intro' });
     else if (res.ok === 2) g.go('shop', { back: 'intro' });
-    else if (res.ok === 3) g.go('squad', { back: 'intro', view: { ...this.opp, boss: info.isBoss, rule: info.isBoss ? info.stage.boss.desc : info.isElite && info.mod ? ELITE_MODS[info.mod].desc : null } });
+    else if (res.ok === 3) g.go('squad', { back: 'intro', view: { ...this.opp, boss: info.isBoss, rule: info.isBoss ? `${info.stage.boss.desc} Ground: ${ARENAS[info.arena].name}.` : info.isElite && info.mod ? ELITE_MODS[info.mod].desc : null } });
     else { cancelNode(g.run); g.route(); }
   },
   draw(g, r) {
@@ -271,6 +280,12 @@ export const intro = {
     r.text('team level', 38, 39, { c: onAccent(), size: 7.5 });
     r.text(lvl.toFixed(1), W - 12, 35, { c: WHITE, size: 13, bold: true, align: 'right' });
     r.text(boss ? `${named(info.stage.boss.team)}, boss` : elite ? 'elite team' : 'local rivals', W - 40, 39, { c: '#d5e2ff', size: 7.5, align: 'right', max: 130 });
+    if (info.arena) { // the ground matters as much as the team
+      const { name: ground, desc: rule } = ARENAS[info.arena];
+      r.rect(0, 105, W, 17, INK);
+      const gw = r.text(ground, 12, 108, { c: D.gold, size: 9.5, bold: true, measure: true });
+      r.text(rule, 20 + gw, 109, { c: WHITE, size: 8, max: W - 32 - gw });
+    }
     // what is special about them
     const desc = boss ? info.stage.boss.desc : mod ? `${sent(mod.name)}: ${mod.desc} Win for coins and a relic.` : elite ? 'Win to earn coins and choose a relic.' : 'Win to earn coins and move on.';
     r.text(boss || mod ? 'Special rule' : 'At stake', 12, 130, { c: C.dim, size: 7.5 });
@@ -692,11 +707,13 @@ export const shop = {
 
 export const rest = {
   enter(g) {
+    this.t = 0;
+    this.stage = 'count';
+    if (g.run.drill) { this.p = g.run.squad.find((p) => p.uid === g.run.drill.uid); this.mode = 'drill'; return; } // back in the middle of it
     this.mode = 'player';
-    this.uid = null;
     this.mkPlayers(g);
   },
-  touch() { return this.mode === 'stat' ? [['back', 'Back']] : []; },
+  touch() { return this.mode === 'stat' || this.mode === 'how' ? [['back', 'Back']] : []; },
   mkPlayers(g) {
     this.list = new List({
       x: 12, y: 62, w: 226, rows: 10, rowH: 17, size: 10,
@@ -704,41 +721,83 @@ export const rest = {
         g.run.curses.map((id) => ({ text: `Lift ${CURSES[id].name}`, color: C.red, icon: (r, x, y) => iconTile(r, id, x - 8, y - 7, 14, C.red), curse: id }))),
     });
   },
+  mkStats(p) {
+    this.p = p;
+    this.mode = 'stat';
+    this.list = new List({
+      x: 12, y: 62, w: 226, rows: 9, rowH: 18, size: 10.5,
+      items: trainOptions(p).map((k) => ({ text: STAT_NAME[k], right: `${fmt(p.stats[k])} to ${fmt(Math.min(20, p.stats[k] + TRAIN))}`, k })),
+    });
+  },
+  done(g) {
+    const { drill } = g.run, out = train(g.run, drill.uid, drill.stat);
+    audio.play('perk');
+    fx.sparks(120, 120, accent());
+    g.toast(out.msg, D.green);
+    g.route();
+  },
   event(g, ev) {
+    if (this.mode === 'drill') { // the moment the finger, button or key goes down counts, not when it is let go
+      if (this.stage !== 'go' || !(ev.type === 'down' || (ev.type === 'key' && ev.action === 'ok' && !ev.repeat))) return;
+      const { hits, stat } = g.run.drill;
+      this.pos = markAt(drillKind(stat), drillTry(g.run, hits.length), this.t);
+      const hit = tryDrill(g.run, this.pos);
+      audio.play(hit ? 'coin' : 'error');
+      if (hit) fx.sparks(240, 140, accent());
+      this.stage = 'show';
+      this.t = 0;
+      return;
+    }
     const res = this.list.handle(ev);
     if (res?.cancel) {
-      if (this.mode === 'stat') { this.mode = 'player'; this.mkPlayers(g); }
+      if (this.mode === 'how') this.mkStats(this.p);
+      else if (this.mode === 'stat') { this.mode = 'player'; this.mkPlayers(g); }
       return;
     }
     if (res?.ok === undefined) return;
     audio.play('ok');
-    if (this.mode === 'player' && this.list.cur.curse) {
-      const out = liftCurse(g.run, this.list.cur.curse);
+    const it = this.list.items[res.ok];
+    if (this.mode === 'player' && it.curse) {
+      const out = liftCurse(g.run, it.curse);
       audio.play('perk');
       g.toast(out.msg, D.green);
       g.route();
-    } else if (this.mode === 'player') {
-      const p = this.list.items[res.ok].p;
-      this.p = p;
-      this.mode = 'stat';
-      this.list = new List({
-        x: 12, y: 62, w: 226, rows: 9, rowH: 18, size: 10.5,
-        items: trainOptions(p).map((k) => ({ text: STAT_NAME[k], right: `${fmt(p.stats[k])} to ${fmt(Math.min(20, p.stats[k] + TRAIN))}`, k })),
-      });
+    } else if (this.mode === 'player') this.mkStats(it.p);
+    else if (this.mode === 'stat') {
+      this.stat = it.k;
+      this.mode = 'how';
+      this.list = new Cards({ x: 12, y: 176, w: 238, h: 62, gap: 6, items: [
+        { text: 'Do the drill', desc: `${TRIES} tries. Every hit is worth +1. Never less than +${QUICK}.` },
+        { text: 'Quick session', desc: `+${QUICK} without the drill.`, quick: true },
+      ] });
     } else {
-      const k = this.list.items[res.ok].k;
-      const out = train(g.run, this.p.uid, k);
-      audio.play('perk');
-      fx.sparks(120, 120, accent());
-      g.toast(out.msg, D.green);
-      g.route();
+      startDrill(g.run, this.p.uid, this.stat);
+      if (it.quick) { this.done(g); return; }
+      this.mode = 'drill';
+      this.stage = 'count';
+      this.t = 0;
     }
   },
+  update(g, dt) {
+    this.t += dt;
+    if (this.mode !== 'drill') return;
+    if (g.run.drill.hits.length >= TRIES && this.stage !== 'show') { this.done(g); return; }
+    if (this.stage === 'count' && this.t > 0.8) { this.stage = 'go'; this.t = 0; }
+    else if (this.stage === 'show' && this.t > 1.1) { this.stage = 'count'; this.t = 0; }
+  },
   draw(g, r) {
-    header(r, 'Training camp', `One player gets +${TRAIN} on one stat, up to 20. It also raises what he is worth.`);
+    header(r, 'Training camp', this.mode === 'drill' ? 'Stop it at the right moment.' : `One player gets up to +${TRAIN} on one stat, up to 20. It also raises what he is worth.`);
     coinsBar(g, r);
-    r.text(this.mode === 'player' ? 'Who trains today?' : `What does ${this.p.name} work on?`, 12, 44, { size: 10.5, bold: true });
-    this.list.draw(r);
+    if (this.mode === 'drill') { this.drawDrill(g, r); return; }
+    r.text(this.mode === 'player' ? 'Who trains today?' : this.mode === 'how' ? `${this.p.name}: ${STAT_NAME[this.stat]}` : `What does ${this.p.name} work on?`, 12, 44, { size: 10.5, bold: true });
+    if (this.mode === 'how') {
+      wrapped(r, { bar: 'A mark sweeps over a bar. Stop it inside the coloured zone.', gap: 'A gap moves along the wall. Play the ball when it is in front of you.', ring: 'A ring closes in on the ball. Go when it lies on the coloured ring.' }[drillKind(this.stat)], 12, 64, 50, C.text);
+      wrapped(r, 'The better he already is, the smaller the target.', 12, 92, 50, C.dim);
+      this.list.draw(r, (it, b, sel) => {
+        r.text(it.text, b.x + 9, b.y + 9, { c: sel ? WHITE : INK, size: 12, bold: true, max: b.w - 14 });
+        r.wrap(it.desc, 26).slice(0, 3).forEach((l, i) => r.text(l, b.x + 9, b.y + 26 + i * 9.5, { c: sel ? D.dim : C.dim, max: b.w - 14 }));
+      });
+    } else this.list.draw(r);
     r.rect(262, 46, 206, 190, WHITE);
     r.rect(262, 46, 206, 3, accent());
     const p = this.mode === 'player' ? this.list.cur?.p : this.p, cu = this.list.cur?.curse;
@@ -750,7 +809,45 @@ export const rest = {
       wrapped(r, 'Lifting it uses up this training.', 272, 140, 46, C.dim);
     }
     if (this.mode === 'stat') r.text(STAT_HELP[this.list.cur.k], 12, 236, { bold: true, max: 456 });
-    hints(r, `{ok}: select${this.mode === 'stat' ? '    {back}: back' : ''}`);
+    hints(r, `{ok}: select${this.mode === 'player' ? '' : '    {back}: back'}`);
+  },
+  drawDrill(g, r) {
+    const { hits, stat } = g.run.drill, kind = drillKind(stat), show = this.stage === 'show', n = Math.min(TRIES - 1, show ? hits.length - 1 : hits.length);
+    const tr = drillTry(g.run, n), pos = show ? this.pos : this.stage === 'go' ? markAt(kind, tr, this.t) : 0, hit = show && hits[n], { ctx } = r;
+    r.rect(12, 44, 456, 194, INK);
+    r.rect(12, 44, 456, 3, accent());
+    r.text(this.p.name, 24, 54, { c: WHITE, size: 14, bold: true, max: 200 });
+    r.text(`${STAT_NAME[stat]} ${fmt(this.p.stats[stat])}`, 24, 72, { c: D.dim, size: 9 });
+    for (let i = 0; i < TRIES; i++) r.circle(400 + i * 22, 64, 8, i < hits.length ? (hits[i] ? D.green : D.red) : '#3a453f');
+    const mark = show ? (hit ? D.green : D.red) : WHITE;
+    const man = (x, y, pose) => { ctx.save(); ctx.translate(x, y); ctx.scale(4, 4); sprite(r, 0, 0, this.p.pos === 'GK' ? keeperKit() : homeKit(), { look: lookOf(this.p), pose, frame: Math.floor(this.t * 8), age: this.t, noShadow: true }); ctx.restore(); };
+    if (kind === 'bar') {
+      const x = 60, w = 360, y = 168;
+      man(240, 128, show ? 'kick' : 'stand');
+      r.rect(x, y, w, 22, '#3a453f');
+      r.rect(x + (tr.at - tr.width / 2) * w, y, tr.width * w, 22, accent());
+      r.rect(x + pos * w - 2, y - 6, 4, 34, mark);
+    } else if (kind === 'gap') {
+      const y0 = 88, h = 128, x = 330, Y = (v) => y0 + v * h;
+      man(90, Y(tr.at) - 12, show ? 'kick' : 'stand');
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = D.dim; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(110, Y(tr.at)); ctx.lineTo(x, Y(tr.at)); ctx.stroke(); ctx.restore();
+      const top = Math.max(0, pos - tr.width / 2), low = Math.min(1, pos + tr.width / 2);
+      r.rect(x, y0, 12, top * h, accent());
+      r.rect(x, Y(low), 12, (1 - low) * h, accent());
+      const u = show ? Math.min(1, this.t / 0.35) : 0;
+      football(r, 116 + u * ((hit ? 420 : x - 6) - 116), Y(tr.at), 6, this.t * 6);
+      if (show) r.rect(x, Y(tr.at) - 1.5, 12, 3, mark);
+    } else {
+      const x = 240, y = 152, R = (v) => 8 + (1 - v) * 66;
+      ctx.save(); ctx.strokeStyle = accent(); ctx.lineWidth = tr.width * 66; ctx.beginPath(); ctx.arc(x, y, R(tr.at), 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = mark; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, R(pos), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      football(r, x, y, 8, this.t);
+      man(100, 160, show ? (hit ? 'jump' : 'down') : 'ready');
+    }
+    if (show) r.text(hit ? 'Hit!' : 'Missed', 456, 78, { c: mark, size: 16, bold: true, align: 'right' });
+    else if (this.stage === 'count') r.text(`Try ${n + 1}`, 456, 78, { c: D.gold, size: 16, bold: true, align: 'right' });
+    r.text(`+${drillGain(hits)}`, 456, 214, { c: WHITE, size: 18, bold: true, align: 'right' });
+    hints(r, '{tap}: now!');
   },
 };
 
@@ -758,13 +855,18 @@ export const rest = {
 
 export const event = {
   enter(g) {
+    this.t = 0;
     this.result = g.run.eventDone; // already chosen, when the run was reloaded here
-    const ev = g.run.event;
-    this.list = new Cards({ x: 12, y: 152, w: 456, h: 84, gap: 6, items: ev.options.map((o) => ({ text: o.label, desc: o.desc, disabled: false })) });
-    this.refresh(g);
+    this.text = g.run.event.text;
+    if (!this.result) this.mk(g);
   },
-  refresh(g) {
-    this.list.items.forEach((it, i) => { it.disabled = !eventOptionOk(g.run, i); });
+  update(g, dt) { this.t += dt; },
+  // the options of this step: an event can go on after a choice
+  mk(g) {
+    const { options, text } = eventView(g.run);
+    this.text = text;
+    this.list = new Cards({ x: 12, y: 142, w: 456, h: 100, gap: 6, items: options.map((o, i) => ({ text: o.label, desc: o.desc, disabled: !eventOptionOk(g.run, i) })) });
+    this.list.idx = Math.max(0, this.list.items.findIndex((it) => !it.disabled));
   },
   event(g, ev) {
     if (this.result) {
@@ -775,17 +877,20 @@ export const event = {
     if (res?.ok === undefined) return;
     const o = applyEvent(g.run, res.ok);
     if (!o.ok) { audio.play('error'); return; }
-    audio.play('perk');
     g.bumpCoins();
+    this.t = 0;
+    if (o.more) { audio.play('coin'); this.mk(g); return; }
+    audio.play('perk');
     this.result = o.msg;
   },
   draw(g, r) {
     const e = g.run.event;
     r.rect(0, 0, W, H, PAPER);
-    slab(r, 0, 0, 400, 134, accent(), { rt: 60 });
-    r.text('On the road', 12, 12, { c: onAccent(), size: 8 });
-    r.text(sent(e.title), 11, 24, { c: onAccent(), size: 30, bold: true, max: 340 });
-    r.wrap(e.text, 58).forEach((l, i) => r.text(l, 12, 68 + i * 12, { c: onAccent(), size: 9.5, max: 320 }));
+    slab(r, 0, 0, 400, 128, accent(), { rt: 60 });
+    r.text('On the road', 12, 10, { c: onAccent(), size: 8 });
+    r.text(sent(e.title), 11, 22, { c: onAccent(), size: 30, bold: true, max: 340 });
+    r.wrap(this.text, 58).forEach((l, i) => r.text(l, 12, 66 + i * 12, { c: onAccent(), size: 9.5, max: 320 }));
+    if (e.id === 'betting') football(r, 432, 112 - Math.abs(Math.sin(this.t * 3)) * 62, 9, this.t * 4);
     coinsBar(g, r);
     if (this.result) {
       r.rect(12, 152, 456, 60, INK);
@@ -796,9 +901,9 @@ export const event = {
     }
     this.list.draw(r, (it, b, sel) => {
       const c = it.disabled ? FAINT : sel ? WHITE : INK;
-      r.text(sent(it.text), b.x + 10, b.y + 12, { c, size: 13, bold: true, max: b.w - 18 });
-      r.wrap(it.desc, Math.floor(b.w / 4.4)).forEach((l, i) => r.text(l, b.x + 10, b.y + 32 + i * 10, { c: it.disabled ? FAINT : sel ? D.dim : C.dim, max: b.w - 18 }));
-      if (it.disabled) r.text('Not available', b.x + 10, b.y + b.h - 15, { c: sel ? D.red : C.red, bold: true });
+      r.text(sent(it.text), b.x + 8, b.y + 9, { c, size: 12, bold: true, max: b.w - 14 });
+      r.wrap(it.desc, Math.floor(b.w / 4.3)).slice(0, 7).forEach((l, i) => r.text(l, b.x + 8, b.y + 27 + i * 9.5, { c: it.disabled ? FAINT : sel ? D.dim : C.dim, max: b.w - 14 }));
+      if (it.disabled) r.text('Not available', b.x + 8, b.y + b.h - 13, { c: sel ? D.red : C.red, bold: true });
     });
     hints(r, 'Left / Right: choose    {ok}: take it');
   },

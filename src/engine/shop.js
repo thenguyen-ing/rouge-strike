@@ -86,7 +86,7 @@ export function skillTargets(run, skillId) {
   return run.squad.filter((p) => !p.skills.includes(skillId) && skillFits(p.pos, sk));
 }
 
-export const skillLocked = (p, id) => !!SKILLS[id].signature || !!p.freeSkills?.includes(id);
+export const skillLocked = (p, id) => !!SKILLS[id].signature || !!SKILLS[id].boss || !!p.freeSkills?.includes(id);
 export const slotsFull = (p) => p.skills.length >= SKILL_SLOTS;
 
 // Learns a skill. A full player forgets `forget`, or his oldest skill when nobody chose; signature skills and those of

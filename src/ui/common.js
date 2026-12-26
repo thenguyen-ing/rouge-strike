@@ -63,7 +63,7 @@ const statTip = (r, k, v, x, y, w, h) => tip(r, { name: STAT_NAME[k], kind: PHYS
 export function statGrid(r, p, x, y, w, { rowH, size, dark = false, hl = null, stats = p.stats, compact = false } = {}) {
   const keeper = stats.cat > 0, rows = keeper ? [['cat', 'pun'], PHYSICAL] : [['dri', 'sho', 'pas'], ['tac', 'blk', 'int'], PHYSICAL];
   const h = rowH ?? (compact ? 9 : 17.5), z = size ?? (compact ? 8.5 : 9.8), cw = w / 3, last = rows.length - 1;
-  const top = Math.max(...rows.slice(0, last).flat().map((k) => stats[k]));
+  const top = p.masked ? NaN : Math.max(...rows.slice(0, last).flat().map((k) => stats[k]));
   rows.forEach((row, j) => row.forEach((k, i) => {
     const X = x + i * cw, Y = y + j * h, phys = j === last, on = hl ? hl[k] !== undefined : stats[k] === top && !phys;
     const c = on ? (dark ? D.gold : INK) : dark ? D.dim : C.dim, q = dark ? D.dim : C.dim;
@@ -71,11 +71,11 @@ export function statGrid(r, p, x, y, w, { rowH, size, dark = false, hl = null, s
     statTip(r, k, stats[k], X, Y, cw - 4, h);
     if (compact) {
       r.text(STAT_NAME[k], X, Y + 0.8, { c: q, size: 6.8, max: cw - 22 });
-      r.text(fmt(stats[k]), X + cw - 6, Y, { c, size: z, bold: true, align: 'right' });
+      r.text(p.masked ? '?' : fmt(stats[k]), X + cw - 6, Y, { c, size: z, bold: true, align: 'right' });
       return;
     }
-    const nw = r.text(fmt(stats[k]), X, Y, { c, size: z, bold: true, measure: true });
-    if (phys && cw > nw + 24) r.text(`x${coef(stats[k]).toFixed(2)}`, X + nw + 3, Y + z * 0.32, { c: q, size: 6.5 });
+    const nw = r.text(p.masked ? '?' : fmt(stats[k]), X, Y, { c, size: z, bold: true, measure: true });
+    if (phys && !p.masked && cw > nw + 24) r.text(`x${coef(stats[k]).toFixed(2)}`, X + nw + 3, Y + z * 0.32, { c: q, size: 6.5 });
     r.text(STAT_NAME[k], X, Y + z - 0.5, { c: q, size: 6.3, max: cw - 2 });
   }));
   return y + rows.length * h;
@@ -408,12 +408,12 @@ export function statCard(r, p, x, y, w, { hl = {}, form = 1, cost = 0, head = p.
   r.text(head, x, y, { c: color, bold: true, size: 11, max: w });
   const keys = statKeys(p);
   keys.forEach((k, i) => {
-    const yy = y + 15 + i * 8.7, used = hl[k] !== undefined, v = p.stats[k], phys = PHYSICAL.includes(k);
+    const yy = y + 15 + i * 8.7, used = hl[k] !== undefined, v = p.masked ? 0 : p.stats[k], phys = PHYSICAL.includes(k);
     if (used) r.rect(x - 3, yy - 0.5, w + 6, 8.7, SLAB);
     r.text(STAT_NAME[k], x, yy, { c: C.text, bold: used, size: 7.6 });
     r.rect(x + 42, yy + 3, w - 88, 3, LINE);
     r.rect(x + 42, yy + 3, (w - 88) * Math.min(1, v / 20), 3, used ? accent() : C.dim);
-    r.text(fmt(v), x + w - 22, yy, { align: 'right', bold: true });
+    r.text(p.masked ? '?' : fmt(v), x + w - 22, yy, { align: 'right', bold: true });
     if (phys || used) r.text(phys ? `x${coef(v).toFixed(2)}` : hl[k] === 1 ? 'used' : `x${hl[k]}`, x + w, yy, { c: C.dim, align: 'right', size: 7.2 });
   });
   const gy = y + 17 + keys.length * 8.7;

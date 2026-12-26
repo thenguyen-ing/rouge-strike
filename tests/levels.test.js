@@ -40,14 +40,14 @@ test('levels: shops cost more from level 3', () => {
   assert.equal(rerollCost(b), rerollCost(a) + 5);
 });
 
-test('levels: from level 4 the second floor is all elites, except in stage 1', () => {
+test('levels: from level 4 the third round is all elites, except in stage 1', () => {
   let more = 0;
   for (let seed = 1; seed <= 60; seed++) {
     assert.deepEqual(generateStageMap(seed, 1, levelRules(3)), generateStageMap(seed, 1));
-    for (let s = 1; s < STAGES.length; s++) assert.ok(kinds(generateStageMap(seed, s, levelRules(4)), 1).every((k) => k === 'elite'));
+    for (let s = 1; s < STAGES.length; s++) assert.ok(kinds(generateStageMap(seed, s, levelRules(4)), 2).every((k) => k === 'elite'));
     const count = (rules) => generateStageMap(seed, 0, rules).floors.flat().filter((n) => n.kind === 'elite').length;
     more += count(levelRules(4)) - count({});
-    if (kinds(generateStageMap(seed, 0, levelRules(4)), 1).some((k) => k !== 'elite')) more += 0.001;
+    if (kinds(generateStageMap(seed, 0, levelRules(4)), 2).some((k) => k !== 'elite')) more += 0.001;
   }
   assert.ok(more > 0 && more % 1 > 0);
 });
@@ -56,13 +56,13 @@ test('levels: level 5 elites carry a special rule into the match, never the stag
   for (let seed = 1; seed <= 20; seed++) for (const level of [4, 5]) {
     const run = runAt(level, seed);
     startStage(run, 1);
-    run.node = run.map.floors[1][0];
+    run.node = run.map.floors[2][0];
     const mod = matchMod(run, run.node);
     if (level === 4) assert.equal(mod, null);
     else { assert.ok(ELITE_MODS[mod]); assert.notEqual(mod, STAGES[1].boss.mod); }
     assert.equal(currentMatch(run).mod, mod);
     assert.equal(startMatch(run).away.boss, mod);
-    run.node = run.map.floors[3][0];
+    run.node = run.map.floors.at(-1)[0];
     assert.equal(startMatch(run).away.boss, STAGES[1].boss.mod);
   }
 });

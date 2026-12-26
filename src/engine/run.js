@@ -25,6 +25,8 @@ import { generateStageMap } from './map.js';
 import { defaultMeta, contentOpen } from './meta.js';
 import { pickEvent } from './events.js';
 import { makeRoster } from './roster.js';
+import { arenaOf } from './arena.js';
+import { TRIES, drillGain } from './drill.js';
 import { boosted, squadPerkMods, perkUseful } from './squad_perks.js';
 
 export const START_SQUAD = 5;
@@ -48,7 +50,8 @@ export function newRun(seed, meta = defaultMeta(), level = 1) {
     shop: null, market: null, lab: null, wager: null, wagerChoices: null,
     rerolls: 0, stock: 0, pricedFloor: -1, shopNew: false, // the shop: rerolls paid since the price was reset, shelves seen in this stage
     goals: 0, conceded: 0, matchesWon: 0, bossesWon: 0,
-    phase: 'starter', starters: null, perkChoices: null, rewardChoices: null, event: null, eventDone: null,
+    phase: 'starter', starters: null, perkChoices: null, rewardChoices: null, event: null, eventDone: null, eventState: null,
+    drill: null, tired: false, // the training camp under way, the team that comes from a brutal boot camp
     formation: DEFAULT_FORMATION, formations: startFormations(), seats: 0, // owned formations { id: edition }, bench seats bought
     stageIdx: 0, map: null, cur: null, node: null, visited: [],
   };
@@ -152,6 +155,8 @@ export function completeNode(run) {
   run.lab = null;
   run.event = null;
   run.eventDone = null;
+  run.eventState = null;
+  run.drill = null;
   run.market = null;
   run.wagerChoices = null;
   if (n.kind === 'boss') {
@@ -174,7 +179,7 @@ export function currentMatch(run) {
   const n = run.node;
   return {
     level: run.level, mod: matchMod(run, n), node: n, stageIdx: run.stageIdx, stage: STAGES[run.stageIdx], kind: n.kind, floor: n.floor,
-    isBoss: n.kind === 'boss', isElite: n.kind === 'elite', number: run.matchesWon + 1,
+    isBoss: n.kind === 'boss', isElite: n.kind === 'elite', arena: n.kind === 'boss' ? arenaOf(run) : null, number: run.matchesWon + 1,
   };
 }
 
@@ -210,12 +215,12 @@ export const PROFILE = {
 // bosses get a little less of it.
 const EARLY = [1, 0.5];
 export const OPP_BASE = 7.3;
-export const OPP_STEP = 1.8; // per stage
+export const OPP_STEP = 1.9; // per stage
 export const OPP_KEEPER = 1.02; // keepers from stage 2 on
 
 export function opponentLevel(stageIdx, kind, floor = 0, level = 1) {
   const early = (EARLY[stageIdx] ?? 0) * (kind === 'match' || kind === 'wager' ? 1 : kind === 'boss' ? 0.8 : 0.45);
-  const base = (OPP_BASE + OPP_STEP * stageIdx + 0.25 * floor + early) * (stageIdx > 0 ? levelRules(level).oppMul ?? 1 : 1);
+  const base = (OPP_BASE + OPP_STEP * stageIdx + 0.15 * floor + early) * (stageIdx > 0 ? levelRules(level).oppMul ?? 1 : 1);
   return base * (kind === 'boss' ? 1.04 : kind === 'elite' ? 1.08 * (levelRules(level).eliteMul ?? 1) : 1);
 }
 
@@ -264,9 +269,25 @@ export function makeOpponent(run, info) {
   if (info.stageIdx >= 2 && (info.isBoss || extra.chance(0.3))) mf.skills.push(extra.pick(['rising_cross', 'skimming_cross']));
   if (info.stageIdx >= 2 || info.isBoss) players[0].skills.push('quick_hands');
   if (info.stageIdx >= 3 && info.isBoss) players[0].skills = ['super_save', 'flying_punch'];
+  if (info.isBoss && info.stage.boss.skill) armBoss(run, info, players, fw, mf);
   const smart = Math.max(0.35, 0.25 + 0.05 * info.stageIdx) + (info.isBoss ? 0.1 : info.isElite ? 0.05 : 0) + (levelRules(run.level).aiSmart ?? 0);
   const name = info.isBoss ? info.stage.boss.team : info.isElite ? `${info.stage.team} Pros` : info.stage.team;
   return { name, players, aiSmart: smart, formation: tactics.formation };
+}
+
+// The skill only this boss has, for the man it fits. A masked team hides names, faces and stats, and all of them know something odd.
+const MYSTERY = { GK: ['iron_palm'], DF: ['rising_wall', 'life_drain'], MF: ['mirror_step', 'shadow_swap', 'life_drain'], FW: ['twin_shot', 'mirror_step'] };
+export const MASKED = 0.25; // chance for a boss who does not always wear them
+export const isMasked = (run, stageIdx = run.stageIdx) => !!STAGES[stageIdx].boss.masked || makeRng(hashSeed('mask', run.seed, stageIdx)).chance(MASKED);
+function armBoss(run, info, players, fw, mf) {
+  const id = info.stage.boss.skill, add = (p, s) => { if (!p.skills.includes(s)) p.skills = [s, ...p.skills].slice(0, 4); };
+  if (isMasked(run, info.stageIdx)) {
+    const rng = makeRng(hashSeed('mystery', run.seed, info.node.id));
+    players.forEach((p, i) => Object.assign(p, { masked: true, name: i ? `Mask ${i}` : 'Mask Zero' }));
+    players.forEach((p) => add(p, rng.pick(MYSTERY[p.pos])));
+  }
+  const to = { save: [players[0]], block: players.filter((p) => p.pos === 'DF'), tackle: players.filter((p) => p.pos === 'DF' || p.pos === 'MF'), shoot: [fw], dribble: [mf, fw] }[SKILLS[id].type];
+  to.forEach((p) => add(p, id));
 }
 
 export function startMatch(run) {
@@ -278,10 +299,14 @@ export function startMatch(run) {
     name: opp.name, players: opp.players, mods: buildMods([]), formation: opp.formation,
     boss: info.mod, aiSmart: opp.aiSmart,
   });
-  return createMatch({ home, away, rng: run.rng });
+  if (run.tired) for (const p of [...home.field, ...home.bench]) p.guts = Math.round(p.maxGuts * TIRED);
+  return createMatch({ home, away, rng: run.rng, arena: info.arena });
 }
 
+export const TIRED = 0.65; // Guts at kick-off after a brutal boot camp
+
 export function finishMatch(run, m) {
+  run.tired = false;
   const info = currentMatch(run);
   const won = m.winner === 'home';
   run.goals += m.score.home;
@@ -351,18 +376,18 @@ export function leaveShop(run) {
 
 // ---- training camp ---------------------------------------------------------------------------
 
-export const TRAIN = 2; // what one training is worth
+export const TRAIN = TRIES; // the most one training is worth (engine/drill.js)
 export function trainOptions(p) {
   return statKeys(p);
 }
 
-export function train(run, uid, stat) {
+export function train(run, uid, stat, gain = drillGain(run.drill?.hits ?? [])) {
   const p = run.squad.find((q) => q.uid === uid);
   if (!p || !(p.stats[stat] > 0)) return { ok: false, msg: 'INVALID' };
-  p.stats[stat] = Math.min(20, Math.round((p.stats[stat] + TRAIN) * 10) / 10);
+  p.stats[stat] = Math.min(20, Math.round((p.stats[stat] + gain) * 10) / 10);
   p.value = (p.value ?? 30) + 5;
   completeNode(run);
-  return { ok: true, msg: `${p.name} ${STAT_NAME[stat].toUpperCase()} +${TRAIN}` };
+  return { ok: true, msg: `${p.name} ${STAT_NAME[stat].toUpperCase()} +${gain}` };
 }
 
 // Put the best fitting players into the starting slots of the chosen formation.

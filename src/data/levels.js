@@ -13,7 +13,7 @@ export const LEVELS = [
     kit: { main: '#f4f6ff', alt: '#e03a3a', pattern: 'trim', shorts: '#e03a3a', socks: '#f4f6ff', accent: '#d4213d' } },
   { id: 3, name: 'AUSTERITY', desc: 'Shops and markets cost 15% more, rerolls +5 coins.', rules: { priceMul: 1.15, rerollAdd: 5 },
     kit: { main: '#e03a3a', alt: '#f4f6ff', pattern: 'stripes', shorts: '#14161f', socks: '#14161f', accent: '#a8122c' } },
-  { id: 4, name: 'GAUNTLET', desc: 'More elites, 5% stronger. From stage 2 on, the second floor is all elites.', rules: { eliteWeight: 1.5, eliteFloor: 1, eliteMul: 1.05 },
+  { id: 4, name: 'GAUNTLET', desc: 'More elites, 5% stronger. From stage 2 on, the third round is all elites.', rules: { eliteWeight: 1.5, eliteFloor: 2, eliteMul: 1.05 },
     kit: { main: '#1a1c26', alt: '#ff4a3a', pattern: 'sash', shorts: '#1a1c26', socks: '#ff4a3a', accent: '#ff3b1f' } },
   { id: 5, name: 'SPECIALISTS', desc: 'Every elite team has a special rule. Check it on the map.', rules: { eliteMods: true },
     kit: { main: '#a832d8', alt: '#f3c8ff', pattern: 'hoops', shorts: '#4a1468', socks: '#f3c8ff' } },
