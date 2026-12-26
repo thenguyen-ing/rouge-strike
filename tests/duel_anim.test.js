@@ -58,7 +58,7 @@ test('the charge goes back, slow, clash, done; slowInto never runs backwards', (
 
 test('every attacking skill of a type has its own animation, and bent shots still start and end on the line', () => {
   for (const type of ['shoot', 'dribble', 'pass']) {
-    const looks = Object.values(SKILLS).filter((s) => s.type === type).map((s) => s.anim);
+    const looks = Object.values(SKILLS).filter((s) => s.type === type && !s.boss).map((s) => s.anim);
     assert.equal(new Set(looks).size, looks.length, `${type}: ${looks}`);
   }
   for (const look of ['drive', 'curve', 'knuckle', 'phantom', 'meteor']) for (const u of [0, 1]) assert.ok(Math.abs(bend(look, u, 25)) < 1e-9);

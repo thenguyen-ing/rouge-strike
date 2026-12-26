@@ -5,7 +5,7 @@ Full tables of players, skills, relics and so on are in [CONTENT.md](CONTENT.md)
 ## The run
 
 1. Choose one of 3 starting squads. Each has 5 players and a coach.
-2. Cross 5 stages. In each one you visit 3 nodes of your choice, then the boss.
+2. Cross 5 stages. In each one you visit 5 nodes of your choice, then the boss.
 3. Lose a match and the run ends. Beat the fifth boss and you clear it.
 4. Win or lose, you earn Fame for The Club.
 
@@ -20,7 +20,7 @@ You pick a level before every run. Only level 1 is open at first; clearing the h
 | 1 Rookie | red | The standard game |
 | 2 Challenger | white, red trim | Opponents are 3% stronger from stage 2 on |
 | 3 Austerity | red and white stripes | Shops and markets cost 15% more, rerolls cost 5 more |
-| 4 Gauntlet | black, red sash | More elites, 5% stronger; from stage 2 on the whole second floor is elites |
+| 4 Gauntlet | black, red sash | More elites, 5% stronger; from stage 2 on the whole third round is elites |
 | 5 Specialists | purple hoops | Every elite has a special rule, shown on the map and before the match |
 | 6 Exhaustion | orange, black trim | Ordinary actions cost your team twice the Guts, in attack and defense |
 | 7 Masterminds | pink and black stripes | Opponents guess your move more often (+10%), and their tells are right 35% of the time, not 45% |
@@ -35,13 +35,13 @@ Your team wears the kit of the level. Every level above 1 adds 15% Fame and scor
 | Match | A normal match. |
 | Elite | A stronger opponent. Win and choose 1 of 2 relics. |
 | Wager | A normal match with an optional bet on how you win it. |
-| Skill Coach | One free lesson for one player: a skill gets stronger, or he learns one of three. |
-| Training | One stat of one player gets +2 (maximum 20), or you lift one curse. |
-| Event | A random situation with a choice. |
+| Skill Coach | A lesson for one player: a skill gets stronger, or he learns one of three. You earn it in a short duel with the coach, or pay for it. |
+| Training | A drill in timing: one stat of one player gets +1 to +3 (maximum 20). Or you lift one curse. |
+| Event | One of six situations. In most of them you decide how far to go. |
 | Black Market | Up to 3 strong offers at half price, each with a curse. |
 | Boss | Ends the stage. Win, choose 1 of 3 perks, then the shop opens with new goods. |
 
-The first floor of a stage only has matches and elites. Hover over any node to see what it is, how strong the opponent is compared with you, and where it leads.
+A stage has a rhythm: a match, a round to grow in (coach, training, event, market), mostly another match, another round to grow in, a round to get ready, the boss. Hover over any node to see what it is, how strong the opponent is compared with you, and where it leads.
 
 ### The shop
 
@@ -55,8 +55,23 @@ The shop is always open. Its door is under your coins on the map (or press V), a
 
 Choose a player, then one of these. You can also skip the lesson.
 
+Then comes **the duel**: the coach attacks three times and you call Tackle (dribble), Intercept (pass) or Block (shot). What his body says is true 60% of the time, and he never makes the same move twice running, so a tell that repeats his last move is a lie. Win two rounds for the lesson, all three for +0.5 to every stat of the player as well. Win fewer and there is no lesson. For 25 coins you get it without the duel.
+
 - **Make a skill stronger**: +0.15 power, for example x1.40 to x1.55, shown by a **+** after its name. Every skill can be raised once, signature skills too.
 - **Learn** one of the three skills he offers today.
+
+### Training
+
+Choose a player and a stat, then stop a moving mark in time, three tries: a bar for Shot, Power and Speed, a gap in a wall for Dribble, Pass and Technique, a closing ring for the defence and the keepers. Every hit is worth +1, and you never leave with less than +1. The better he already is, the smaller the target. A quick session gives +1 without the drill.
+
+### Events
+
+- **Street Juggling**: put down 20 coins. Every touch makes the pot bigger and the next one harder (85% down to 40%). Stop in time or lose it.
+- **Old Scout**: 40 coins for three ideas, each a skill for one of your players. Choose one.
+- **Boot Camp**: light (10% of your coins, +0.2 to all stats of everybody), hard (25%, +0.5) or brutal (25%, +0.9, and the team starts the next match with 65% Guts).
+- **Mystery Pack**: 50 coins for one of three cards. Looking at one first costs 15.
+- **Rival Offer**: 100 coins for your most valuable outfield player. Ask for more, and they add 30 or walk out.
+- **Lucky Fountain**: up to three times, a relic or a bite of 25 coins. Both get likelier.
 
 ### Coins
 
@@ -357,7 +372,21 @@ From **level 6** the ordinary price is doubled for your team only. Skill costs s
 
 ### Bosses
 
-Each boss breaks one rule. The pre-match screen describes it, along with the opponent's formation and style.
+Each boss breaks one rule. The pre-match screen describes it, along with the opponent's formation and style. Each also has a **boss skill** that nobody else can learn.
+
+**The ground.** Every run deals the grounds anew, one for each boss, and the map shows it from the start of the stage. It works on both teams, but the boss is used to it and feels half. The odds you see include it.
+
+| Ground | What it does |
+|---|---|
+| Monsoon Park (rain) | Passes along the ground are weaker and go astray. Lobs do not mind. |
+| Fault Line (earthquake) | A tremor every 13 seconds of play, announced on the scoreboard. Whoever runs falls over: stand still. Every second man of the boss stays up. |
+| Volcano Bowl (lava) | One Guts less back per turn. Running through the lava burns Guts. |
+| Frozen Lake (ice) | You skid when you change direction, and your dribbling is weaker. |
+| Ghost Harbour (fog) | You only see opponents near you or the ball. Tells are 15% less reliable, long passes less exact. |
+| Tidal Reef (tide) | High and low tide take turns, 3 turns each. In the water running, dribbling and ground passes suffer. |
+| Orbital Dome (low gravity) | Stronger headers and volleys, softer shots, slower runs, wild long passes. |
+
+**Mystery players.** The Phantom's team always wears masks, and one in four of the other bosses' teams does too. You see neither names nor stats nor skills, and every one of them knows a boss skill. The odds are still honest.
 
 ## Daily run
 

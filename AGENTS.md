@@ -4,7 +4,7 @@ Turn-based football **roguelike**, inspired by the feel of Captain Tsubasa 2 (NE
 
 ```
 ./serve.sh                 # http://localhost:8000  (python3 -m http.server)
-node --test tests/         # engine tests (207)
+node --test tests/         # engine tests (217)
 node tools/sim.js 500 [level]  # auto-pilot balance sim over full map runs
 node tools/live_sim.js 200 1-2-1 counter 0  # real-time field sim: results, average depth and regains per slot (formation, tendency, stage)
 node tools/content_check.js 600 [wagers|relics|curses|perks]  # wager hit rates, win-rate effect of each relic/curse
@@ -36,6 +36,8 @@ Engine (pure, deterministic, no DOM/audio) is separate from UI. Randomness alway
 | `src/engine/squad_perks.js` | Nationality / rarity perks: `boosted(run,p)` (copy with bonuses, used by `startMatch` and the squad board; never mutates the run), `squadPerkMods`, `perkCount`, `scoutedRegions` |
 | `src/engine/shop.js` | The shop of the run (`run.shop`, always open): `generateShop`, `restock`, `refreshShelf` (call before showing it), `buy(run,idx,uid,forget)`, `reroll`, sell, `teachSkill(p,id,forget)`, `skillLocked`, `slotsFull` |
 | `src/engine/lab.js` | Skill Coach node: `generateLab`, `upgradeSkill` (`p.plus`), `learnInLab` |
+| `src/data/arenas.js`, `src/engine/arena.js`, `src/ui/arena_fx.js` | Grounds of the bosses (user's choice: dealt anew every run, both teams feel it, the boss half): `arenaOf`, `m.arena`, `T.env`, `stepArena`, `inSight`; look and weather. Boss skills have `boss: true`: bosses and masked players only, never the user |
+| `src/engine/drill.js` | Training drill, `run.drill`. The duel with the Skill Coach is in `lab.js` (`run.lab.duel`), events in steps in `events.js` (`run.eventState`, `eventView`) |
 | `src/engine/map.js` | `generateStageMap(seed, stageIdx)` |
 | `src/engine/events.js` | 6 random events (betting, scout, bootcamp, pack, rival, fountain) |
 | `src/engine/meta.js` | Fame, unlock/upgrade purchase, `metaFor(save)`, `settleRun` |
@@ -72,7 +74,7 @@ Engine (pure, deterministic, no DOM/audio) is separate from UI. Randomness alway
 `title → level → starter (pick 1 of 3 squads+coach) → map → node → … → boss → perk → next stage (its shop opens first) → map … → won/over → end (Fame) → title`.
 
 - Run phases (`run.phase`): `map, intro, wager, shop, lab, market, rest, event, perk, reward, over, won`. UI uses `g.route()` + `PHASE_SCREEN` (`ui/screens.js`) to show the right screen.
-- **Map** (Slay the Spire style): per stage 3 choice floors × 3 lanes + a boss node. Node kinds: `match, elite, lab (Skill Coach), rest (training +2 stat), event, wager (match + optional side bet), market (Black Market), boss`. Floor 0 only match/elite. Nodes: `{id:'s0f1n2', floor, lane, kind, next:[ids]}`; `run.cur` last node, `run.visited` ids.
+- **Map** (Slay the Spire style): per stage 5 choice floors × 3 lanes + a boss node, in a fixed rhythm (play, grow, play, grow, get ready; user's choice: about as many matches as with 3 floors). Node kinds: `match, elite, lab (Skill Coach), rest (training: timing drill, +1 to +3), event, wager (match + optional side bet), market (Black Market), boss`. Floor 0 only match/elite. Nodes: `{id:'s0f1n2', floor, lane, kind, next:[ids]}`; `run.cur` last node, `run.visited` ids.
 - **Shop UI** is card based (players with portrait/edition backdrop, icon tiles for skills/relics/coach); Reroll/Sell/Squad/Leave are separate buttons at the bottom; arrows move focus geometrically.
 - **The shop is always open** (user's choice), never a node: from the map (door under the coins, `{menu}`) and the pre-match screen; the phase does not change. Goods stay until a reroll or the next stage (`startStage` restocks; `run.stock` is in the seed). Choosing a node resets the reroll price once per floor (`run.pricedFloor`). Boss → pick 1 of 3 perks → next stage, phase `shop` once → map. Elite → pick 1 of 2 relics.
 - 5 stages, lose one match = run over. Coins: win 50/75/100 (match/elite/boss) + 8 per goal, × `coinsMul`; start 40.
@@ -104,7 +106,7 @@ Headless (tests/sim/autoplay): `m.live=false` ⇒ after each exchange `snapForma
 - `evaluate(ctx,rng)` is pure; `resolveExchange` applies it (guts, log, positions, turnover). **Preview odds use the same `evaluate`**, so UI percentages are the real odds.
 Boss mods: `gkWall` (stage 1, shots −20%), `dribbleWall`, `relentless`, `snipers`, `phantom`.
 `step()` returns `res` with animation data: `side, cmd, goal, shot, carrierIdx, targetIdx, defIdx, zoneBefore, outcome, pos0 (positions before), path{from,aim,to,lob,through}, near[], recvIdx, cutIdx, cutAt, why, skillId, dSkillId, gkSkillId` and `outcome ∈ dribble_ok|dribble_fail|wall_ok|wall_fail|pass_ok|pass_fail|shot_blocked|shot_goal|shot_rebound|shot_saved|shot_miss|trap_ok|trap_fail|dummy_ok|dummy_fail|gk_clear|foul`. **Engine logic must not depend on UI.**
-Opponent level: `OPP_BASE (7.3) + OPP_STEP (1.8)*stage + 0.25*floor + EARLY[stage]` (1 / 0.5 in stages 1-2, 45% of it for elites, 80% for bosses; ×1.08 elite/×1.04 boss), then the level rules; keepers ×`OPP_KEEPER` (1.02) from stage 2. `currentMatch().mod` is the special rule of a boss or a level 5 elite, so `T.boss` being set does **not** mean a boss match (check `node.kind`).
+Opponent level: `OPP_BASE (7.3) + OPP_STEP (1.9)*stage + 0.15*floor + EARLY[stage]` (1 / 0.5 in stages 1-2, 45% of it for elites, 80% for bosses; ×1.08 elite/×1.04 boss), then the level rules; keepers ×`OPP_KEEPER` (1.02) from stage 2. `currentMatch().mod` is the special rule of a boss or a level 5 elite, so `T.boss` being set does **not** mean a boss match (check `node.kind`).
 
 ## Content summary
 

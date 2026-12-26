@@ -12,7 +12,7 @@ import {
 import { buy, sellPlayer, skillTargets, canSell, slotsFull, refreshShelf, reroll, rerollCost } from './shop.js';
 import { canUpgrade, upgradeSkill, learnInLab } from './lab.js';
 import { SKILLS } from '../data/skills.js';
-import { applyEvent, eventOptionOk } from './events.js';
+import { applyEvent, eventOptionOk, eventView } from './events.js';
 import { placeWager } from './wager.js';
 import { buyMarket } from './market.js';
 import { maxSquad, ownedFormations, canField, formationEdition, biggest } from './formations.js';
@@ -186,10 +186,13 @@ export function autoRun(run, rng, onMatch) {
       completeNode(run);
     } else if (run.phase === 'rest') {
       const fw = [...run.squad].sort((a, b) => (b.stats.sho ?? 0) - (a.stats.sho ?? 0))[0];
-      train(run, fw.uid, trainOptions(fw).includes('sho') ? 'sho' : trainOptions(fw)[0]);
+      train(run, fw.uid, trainOptions(fw).includes('sho') ? 'sho' : trainOptions(fw)[0], 2); // an average drill
     } else if (run.phase === 'event') {
-      const opts = run.event.options.map((o, i) => i).filter((i) => eventOptionOk(run, i));
-      applyEvent(run, opts[opts.length - 1] === 0 ? 0 : opts[0]);
+      for (let k = 0; !run.eventDone && k < 12; k++) {
+        const { options } = eventView(run), ok = options.map((o, i) => i).filter((i) => eventOptionOk(run, i));
+        const want = run.eventState ? run.event.safe : 0;
+        applyEvent(run, ok.includes(want) ? want : ok[ok.length - 1]);
+      }
       pickShape(run);
       completeNode(run);
     }

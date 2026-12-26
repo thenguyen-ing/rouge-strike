@@ -88,6 +88,14 @@ Coordinates: x 0-100 (home attacks towards 100), y 0-32. `attackP(side, x)` conv
 
 After a pass or 1-2 into the box `m.recv = { height, marker, serve }` waits for one more `step` in the same turn (`serve` = bonus of the pass skill). `wallHeight` decides how a 1-2 comes back, a skill's `height` overrides everything. `lay` is a pass with the first touch (`evalLay`, numbers in `LAY`, aimed like a pass): in the box it opens a second, low reception with `m.recv.laid`, in which `lay` is not offered, so a turn has at most two. `recvSkills` lists the `high` / `low` skills that fit. The defence answers with a counter for the marker and `gk: 'rush' | 'stay'` for the keeper; `evalRush` resolves a keeper who comes out **before** anything else (`res.rush`, outcome `gk_clear`), with the numbers in `RUSH`. `far` is what makes it a choice: around 10 units coming out stops being better than waiting against a volley, much closer against a header. `rushOdds` is how the AI decides, and the previews use the same function.
 
+### Grounds of the bosses
+
+`arenaOf(run, stage)` deals one per stage from the seed. `createMatch({ arena })` sets `m.arena`, and `T.env` holds what each team feels now (`refreshArena` after every turn, for the tide). `attackPower` multiplies by `groundF`, `evalPass` spreads by `wildPass` / `wildLob`, `stepField` runs with `speed`, `skid` and `stepArena` (tremors and lava, events `rumble` / `tremor`). As the previews use the same `evaluate`, the odds stay right. `inSight` is for the UI only. Masked players (`p.masked`) hide their numbers in the UI; the engine does not care.
+
+### Mini games
+
+State lives in the run, so a reload never gives another try: `run.drill` (`engine/drill.js`), `run.lab.duel` (`engine/lab.js`), `run.eventState` (`engine/events.js`). The screens only draw it.
+
 ### Tactics and movement
 
 `run.formation` and `p.tendency` go into `makeTeam`. In a match, `pos` is the natural position, `role` the slot, `base` the natural stats and `stats` the stats after the fit penalty.
@@ -164,7 +172,9 @@ Most content is one entry in `src/data`. Afterwards run the tests and `node tool
 | Team talk (half-time plan) | Add to `src/data/talks.js`: `mods`, one `good` and one `bad` line, a short `tag`. `when: 'behind'` limits it to losing teams. |
 | Formation | Add to `FORMATIONS`: 5 to 8 slots from back to front, id `DF-MF-FW`. For opponents, also add it to `STYLES` (by size) and `POWER`; measure `POWER` with `tools/formation_check.js`. |
 | Tendency | Add to `TENDENCIES` and a 7×7 `GLYPH` in `screens_squad.js`. The board has room for 5. |
-| Event | Add to `events.js`. |
+| Event | Add to `events.js`. An option returns a message (over) or `{ state }`; then `next(state, run)` gives the text and options of the following step (`safe` = what the autopilot picks). Everything in `state` must be plain data. |
+| Ground of a boss | Add to `ARENAS` (`data/arenas.js`), special rules in `engine/arena.js`, colours and weather in `ui/arena_fx.js`. |
+| Boss skill | `boss: true` in `skills.js` (never in `SKILL_LIST` or the collection), an icon, and `skill` in `stages.js` or `MYSTERY` in `run.js`. |
 | Stage | Add to `stages.js`. A new boss gimmick needs a rule in `match.js` and tactics in `BOSS_TACTICS`. |
 | Map node | Weights and label in `map.js`, phase in `pickNode`, a screen, `PHASE_SCREEN`, `KIND_COLOR`, `KIND_DESC`, a `node_<kind>` icon, and handling in `ai.js`. |
 
@@ -200,6 +210,7 @@ node --test tests/
 | `shop.test.js` | the shop that is always open, reroll price, Skill Coach, skill slots, raised skills in a match, runs saved before it |
 | `squad_perks.test.js` | nationality and rarity perks, unique ids |
 | `roster.test.js` | rarity odds, nations and names, signature skills |
+| `arena.test.js` | grounds, boss skills, drill, duel with the coach, events in steps, rhythm of the map |
 | `features.test.js` | editions, map, Club, events, old saves |
 | `levels.test.js` | difficulty rules, elite rules, unlocking, rewards |
 | `save.test.js` | saved runs and matches play on identically, collection, key bindings |

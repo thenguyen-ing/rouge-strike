@@ -1,5 +1,6 @@
 // Writes docs/CONTENT.md from src/data, so the reference tables never drift from the game:
 // node tools/gen_content_doc.js
+import { ARENA_LIST } from '../src/data/arenas.js';
 import { writeFileSync } from 'node:fs';
 import { FIELD_STATS, KEEPER_STATS, STAT_NAME, boxText } from '../src/data/stats.js';
 import { PLAYERS, RARITY_NAME, RARITY_PRICE, rarityWeights } from '../src/data/players.js';
@@ -60,7 +61,7 @@ ${table(['Edition', 'Stats', 'Price', 'Free skills'], Object.values(EDITIONS).ma
 
 ## Skills (${Object.keys(SKILLS).length})
 
-${table(['Name', 'Type', 'Guts', 'Power', 'Price', 'Effect'], Object.values(SKILLS).map((s) => [s.name, s.type, s.cost, `x${s.mult}`, s.price ?? '-', s.desc]))}
+${table(['Name', 'Type', 'Guts', 'Power', 'Price', 'Effect'], Object.values(SKILLS).map((s) => [s.name, s.type, s.cost, `x${s.mult}`, s.boss ? 'boss only' : s.price ?? '-', s.desc]))}
 
 ## Synergy tags (${TAG_LIST.length})
 
@@ -105,6 +106,12 @@ ${table(['Name', 'With', 'Without', 'Behaviour'], TENDENCY_LIST.map((t) => [t.na
 ## Stages and bosses (${STAGES.length})
 
 ${table(['Stage', 'Team', 'Boss', 'Boss gimmick'], STAGES.map((s, i) => [`${i + 1}. ${s.name}`, s.team, s.boss.name, s.boss.desc]))}
+
+## Grounds of the bosses (${ARENA_LIST.length})
+
+Dealt anew in every run, one per stage.
+
+${table(['Ground', 'Hazard', 'Effect'], ARENA_LIST.map((a) => [a.name, a.short, a.desc]))}
 
 ## Difficulty levels (${LEVELS.length})
 

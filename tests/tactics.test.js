@@ -166,7 +166,7 @@ test('opponents: deterministic tactics, first floor plain, and every formation c
   assert.deepEqual(makeOpponent(r, info('a', 1)), makeOpponent(r, info('a', 1)));
   assert.equal(makeOpponent(r, info('b', 0, 0)).formation, '1-2-1');
   const seen = new Set();
-  for (let i = 0; i < 60; i++) for (const [st, fl] of [[0, 1], [1, 1], [2, 2], [4, 1]]) seen.add(makeOpponent(r, info(`x${i}`, fl, st)).formation);
+  for (let i = 0; i < 60; i++) for (const [st, fl] of [[0, 1], [1, 2], [2, 4], [4, 2]]) seen.add(makeOpponent(r, info(`x${i}`, fl, st)).formation);
   assert.equal(seen.size, FORMATION_LIST.length);
   for (const f of FORMATION_LIST) for (const t of TENDENCY_LIST) {
     const q = withMen(run0(4), 8);

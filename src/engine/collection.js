@@ -11,7 +11,7 @@ export const COLLECTION = [
   { id: 'player', name: 'Players', items: PLAYERS },
   { id: 'relic', name: 'Relics', items: RELIC_LIST },
   { id: 'perk', name: 'Perks', items: PERK_LIST },
-  { id: 'skill', name: 'Skills', items: Object.values(SKILLS) },
+  { id: 'skill', name: 'Skills', items: Object.values(SKILLS).filter((s) => !s.boss) },
   { id: 'coach', name: 'Coaches', items: COACH_LIST },
   { id: 'curse', name: 'Curses', items: CURSE_LIST },
 ];

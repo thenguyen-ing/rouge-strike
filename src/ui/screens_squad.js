@@ -356,7 +356,7 @@ export const squad = {
     r.rect(x, y, 17, CH - 11, INK);
     r.rect(x, y + CH - 11, CW, 11, on ? accent() : INK);
     if (!p.off) editionSheen(r, x, y, CW, CH, p.edition, { k: OVER });
-    r.text(ovr(p, role ?? p.pos, flex), x + 8.5, y + 0.5, { size: 11, bold: true, c: WHITE, align: 'center' });
+    r.text(p.masked ? '?' : ovr(p, role ?? p.pos, flex), x + 8.5, y + 0.5, { size: 11, bold: true, c: WHITE, align: 'center' });
     r.text(role ?? p.pos, x + 8.5, y + 11.5, { bold: true, size: 7, c: role ? fitColor(f, D) : D.dim, align: 'center' });
     if (p.pos !== 'GK') tendencyIcon(r, p.tendency || 'balanced', x + 5, y + 21, 7);
     if (!p.yellow) drawFlag(r, p.nation, x + CW - 13, y + 3, 10, 7);
@@ -383,7 +383,7 @@ export const squad = {
     const f = role ? fitOf(p.pos, role, flex) : 1;
     portrait(r, this.view ? { ...p, kit: this.kitOf(p) } : p, X, 28, WD, 40);
     slab(r, X, 28, 34, 40, INK, { rt: 8 });
-    r.text(ovr(p, role ?? p.pos, flex), X + 13, 31, { size: 19, bold: true, c: WHITE, align: 'center' });
+    r.text(p.masked ? '?' : ovr(p, role ?? p.pos, flex), X + 13, 31, { size: 19, bold: true, c: WHITE, align: 'center' });
     r.text(role ?? p.pos, X + 13, 54, { size: 8, bold: true, c: role ? fitColor(f, D) : D.dim, align: 'center' });
     const ed = p.edition && p.edition !== 'base' ? p.edition : null;
     if (ed) {
@@ -414,6 +414,7 @@ export const squad = {
     if (rule) r.wrap(rule, 56).slice(0, 2).forEach((l, i) => r.text(l, 8, 222 + i * 11, { size: 9, bold: true, max: 290 }));
     const w = r.text(p.pos === 'GK' ? 'Stays in goal' : t.name, 312, y, { bold: true, measure: true });
     if (p.pos !== 'GK') r.text(t.desc, 312 + w + 5, y + 0.5, { c: C.dim, size: 7, max: 155 - w });
+    if (p.masked) { r.text('A mystery player', 312, y + 14, { bold: true }); r.text('Nobody knows what he can do.', 312, y + 25, { c: C.dim, max: 160 }); return; }
     p.skills.slice(0, 3).forEach((id, i) => {
       const yy = y + 13 + i * 19;
       tip(r, id, 312, yy, 162, 17);
