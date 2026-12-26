@@ -159,7 +159,7 @@ Players and relics carry tags. The starters and all your relics count; the bench
 
 ### Squad screen
 
-- **Swap**: drag a card onto another. On the keyboard, choose one with `X` and then the other.
+- **Swap**: drag a card onto another. On the keyboard, choose one with `X` and then the other; by touch, tap a card twice and then the other.
 - **Player info**: click a card to see the player and set his tendency. A click never moves anyone.
 - **Formation**: the button in the top right corner of the pitch opens the list of formations you own, with your synergies; `Q` / `E` change it directly. The rest of the right side is about the selected player. You can choose from the formations you own and have enough players for. Your starters are re-seated to fit as well as possible. At half time you can only change to a formation with the same number of players.
 - **Best team**: puts the best players in the current formation.

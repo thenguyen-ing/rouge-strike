@@ -1,5 +1,6 @@
 // In-run screens: map, match intro, squad, shop, training, event, reward/perk.
-import { List, Cards } from './widgets.js';
+import { List, Cards, confirms } from './widgets.js';
+import { isTouch } from './device.js';
 import { W, H } from './renderer.js';
 import {
   C, D, KIND_COLOR, bestStat, header, coinsBar, wrapped, drawCard, squadLine, playerColor, sprite, hints, button,
@@ -63,11 +64,13 @@ function shopDoor(r, run, on) {
   drawIcon(r, 'node_shop', x + 8, y + 2, 14);
   r.text('Shop', x + 25, y + 3.5, { c, size: 10, bold: true });
   if (run.shopNew) r.text('new', x + w - 6, y + 5.5, { c, size: 7.5, bold: true, align: 'right' });
-  else r.text('{menu}', x + w - 6, y + 5.5, { c, size: 7.5, align: 'right' });
+  else if (!isTouch()) r.text('{menu}', x + w - 6, y + 5.5, { c, size: 7.5, align: 'right' });
 }
 
 export const map = {
+  touch: () => [['back', 'Squad']],
   enter() {
+    this.armed = null;
     this.sel = 0;
     this.door = false;
     this.t = 0;
@@ -104,8 +107,8 @@ export const map = {
       if (hit >= 0) {
         if (ev.type === 'move' && hit !== this.sel) audio.play('move');
         this.sel = hit;
-        if (ev.type === 'click') this.go(g, n);
-      } else if (n && ev.type === 'click') audio.play('error');
+        if (ev.type === 'click' && confirms(this, n.id, ev)) this.go(g, n);
+      } else if (n && ev.type === 'click') audio.play(ev.touch ? 'move' : 'error'); // a tap only looks
     }
   },
   go(g, node) {
@@ -335,7 +338,9 @@ export function drawForget(r, list, p, newId, x, y) {
 }
 
 export const shop = {
+  touch: () => [['back', 'Back']],
   enter(g, data) {
+    this.armed = null;
     this.mode = 'list';
     this.msg = data?.keep ? this.msg : '';
     if (!data?.keep) { this.foc = 0; this.from = data?.back ?? 'map'; }
@@ -503,7 +508,8 @@ export const shop = {
       const i = this.nodes.findIndex((n) => ev.x >= n.x && ev.x < n.x + n.w && ev.y >= n.y && ev.y < n.y + n.h);
       if (i >= 0) {
         if (i !== this.foc) { this.foc = i; audio.play('move'); }
-        if (ev.type === 'click') this.activate(g, this.nodes[i]);
+        const n = this.nodes[i], leads = ['sell', 'squad', 'next'].includes(n.action); // only opens something
+        if (ev.type === 'click' && (leads || confirms(this, i, ev))) this.activate(g, n);
       }
     }
   },
@@ -690,6 +696,7 @@ export const rest = {
     this.uid = null;
     this.mkPlayers(g);
   },
+  touch() { return this.mode === 'stat' ? [['back', 'Back']] : []; },
   mkPlayers(g) {
     this.list = new List({
       x: 12, y: 62, w: 226, rows: 10, rowH: 17, size: 10,
@@ -784,7 +791,7 @@ export const event = {
       r.rect(12, 152, 456, 60, INK);
       r.rect(12, 152, 3, 60, accent());
       r.text(sent(this.result), 26, 172, { c: WHITE, size: 14, bold: true, max: 430 });
-      hints(r, '{ok}: continue');
+      hints(r, '{tap}: continue');
       return;
     }
     this.list.draw(r, (it, b, sel) => {

@@ -1,5 +1,7 @@
 // Key bindings. Every action has one key the player can change; arrows, Enter, Space and Esc always work too.
 // A key is stored as a readable name: 'X', '1', ';', 'Space', 'Shift'.
+import { modeOf } from './device.js';
+
 export const ACTIONS = [
   { id: 'up', name: 'Up', key: 'W' }, { id: 'down', name: 'Down', key: 'S' },
   { id: 'left', name: 'Left', key: 'A' }, { id: 'right', name: 'Right', key: 'D' },
@@ -49,5 +51,17 @@ export function loadBinds(saved = {}) {
   binds = new Set(Object.values(next)).size === ACTIONS.length ? next : defaults();
 }
 
-// '{ok}: buy' -> 'X: buy'. The renderer runs every text through this.
-export const keyText = (s) => (s.includes('{') ? s.replace(/\{(\w+)\}/g, (all, a) => binds[a] ?? all) : s);
+// Names for the other ways to play (device.js). `{tap}` is `{ok}` where a single tap is enough.
+const PAD = { ok: '✕', tap: '✕', back: '○', menu: '□', stats: '△', prev: 'L1', next: 'R1', pause: 'Options', up: 'Up', down: 'Down', left: 'Left', right: 'Right' };
+const TOUCH = { ok: 'Tap again', tap: 'Tap', back: 'Back', menu: 'Menu', stats: 'Stats', prev: '<', next: '>', pause: 'Pause' };
+// help that means nothing to a finger: it has buttons for these (touch_bar.js)
+const KEYS_ONLY = /^(\{(back|menu|prev|next|stats|pause)\}[^:]*:|Arrows|Left \/ Right:)/;
+
+// '{ok}: buy' -> 'X: buy', '✕: buy' or 'Tap again: buy'. The renderer runs every text through this.
+export function keyText(s, mode = modeOf()) {
+  if (!s.includes('{')) return s;
+  let t = s, names = { ...binds, tap: binds.ok };
+  if (mode === 'touch') { t = s.split(/ {4,}/).filter((p) => !KEYS_ONLY.test(p)).join('    '); names = TOUCH; }
+  if (mode === 'pad') { t = s.split(/ {4,}/).filter((p) => !p.startsWith('Arrows, Enter')).join('    ').replace('Arrows / mouse', 'Stick').replace(/Arrows( or click)?/, 'D-pad'); names = PAD; }
+  return t.replace(/\{(\w+)\}/g, (all, a) => names[a] ?? binds[a] ?? all);
+}

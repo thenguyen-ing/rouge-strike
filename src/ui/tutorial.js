@@ -3,6 +3,7 @@
 import { W } from './renderer.js';
 import { D, INK, WHITE, accent, onAccent, slab } from './theme.js';
 import { keyText } from './keys.js';
+import { modeOf } from './device.js';
 import { audio } from '../audio.js';
 import { writeSave } from '../save.js';
 import { newRun, chooseStarter, makeOpponent } from '../engine/run.js';
@@ -23,6 +24,8 @@ const nearGoal = (m) => {
 const STEPS = [
   {
     text: 'Welcome! You wear RED and attack to the RIGHT. The gold arrow marks who you control. Run with the arrow keys, {up} {left} {down} {right}, or by clicking the pitch.',
+    touch: 'Welcome! You wear RED and attack to the RIGHT. The gold arrow marks who you control. Tap the pitch to run there, or keep your finger down and he follows it.',
+    pad: 'Welcome! You wear RED and attack to the RIGHT. The gold arrow marks who you control. Run with the left stick.',
     goal: 'Run forward with the ball', setup: kick('home'), side: 'home', move: true,
   },
   {
@@ -35,6 +38,7 @@ const STEPS = [
   },
   {
     text: 'You can also act without a face-off. Press {menu} to open the menu ({menu} again closes it), choose SHORT PASS with {ok}, move the cursor ({prev} / {next} jumps to a teammate, hovering a player shows his stats) and press {ok} again.',
+    touch: 'You can also act without a face-off. Press Menu (Back closes it) and tap SHORT PASS twice: the first tap shows the odds, the second one decides, everywhere in the game. Then tap where the ball should go, and tap there again to kick.',
     goal: 'Press {menu} and make a SHORT PASS', setup: kick('home'), side: 'home', done: (res) => res.cmd === 'pass',
   },
   {
@@ -131,8 +135,8 @@ export function createTutorial(g) {
         slab(r, 70, 44, 350, 104, INK, { l: 10, rt: 10 });
         slab(r, 70, 44, 8, 104, accent(), { l: 10, rt: 10 });
         r.text(`Lesson ${n}`, 86, 52, { c: WHITE, size: 14, bold: true });
-        r.wrap(this.step.text, 74).forEach((l, i) => r.text(l, 85, 74 + i * 11, { c: WHITE, max: 318 }));
-        r.text(this.step.last ? '{ok}: finish' : '{ok}: try it', 402, 133, { c: D.gold, align: 'right', bold: true });
+        r.wrap(this.step[modeOf()] ?? this.step.text, 74).forEach((l, i) => r.text(l, 85, 74 + i * 11, { c: WHITE, max: 318 }));
+        r.text(this.step.last ? '{tap}: finish' : '{tap}: try it', 402, 133, { c: D.gold, align: 'right', bold: true });
         r.text('{back}: quit the tutorial', 82, 133, { c: D.dim, size: 7.5 });
       } else {
         const t = keyText(`${this.note}${this.step.goal}`), w = t.length * 4.6 + 20;

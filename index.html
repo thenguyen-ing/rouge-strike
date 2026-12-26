@@ -3,11 +3,17 @@
 <head>
   <meta charset="utf-8">
   <title>Rogue Strikers</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101613">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <canvas id="game" tabindex="0"></canvas>
+  <div id="turn" class="cover">Turn your phone sideways to play</div>
+  <button id="start" class="cover" hidden>Tap to play<small>opens in full screen</small></button>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

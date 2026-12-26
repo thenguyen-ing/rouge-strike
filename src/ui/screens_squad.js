@@ -12,6 +12,8 @@ import { tip, clearTips, ED_NOTE, ED_SHORT } from './tips.js';
 import { ownedTiles, iconTile, skillSlots } from './icons.js';
 import { synergyRows, tagChips } from './synergy_ui.js';
 import { lookOf } from './look.js';
+import { isTouch } from './device.js';
+import { confirms } from './widgets.js';
 import { fx } from './fx.js';
 import { audio } from '../audio.js';
 import { ownedFormations, canField, formationEdition, formationBonus } from '../engine/formations.js';
@@ -67,14 +69,17 @@ export const squad = {
     this.pick = -1;
     const n = this.size(g);
     this.sel = this.sel < n ? this.sel : n - 1;
-    this.msg = this.view ? '' : this.inMatch ? 'Changes last for this match.' : 'Drag a card onto another to swap. Click a card for info.';
+    this.msg = this.view ? '' : this.inMatch ? 'Changes last for this match.' : isTouch() ? '' : 'Drag a card onto another to swap. Click a card for info.';
     this.drag = null;
+    this.armed = null;
     this.skipClick = false;
     this.sellArmed = null;
     this.slide = {};
     this.mk(g);
     this.foc = this.nodes.findIndex((n) => n.kind === 'slot' && n.i === this.sel);
   },
+
+  touch() { return [['back', 'Back']]; },
 
   list(g) { return this.view ? this.view.players : this.inMatch ? [...g.m.home.field, ...g.m.home.bench] : g.run.squad; },
   formation(g) { return this.view ? this.view.formation : this.inMatch ? g.m.home.formation : g.run.formation; },
@@ -144,6 +149,7 @@ export const squad = {
   },
 
   swap(g, a, b) {
+    this.armed = null;
     const res = this.inMatch ? swapInTeam(g.m.home, a, b) : swapPlayers(g.run.squad, a, b, this.size(g));
     this.msg = res.msg;
     audio.play(res.ok ? 'coin' : 'error');
@@ -253,7 +259,9 @@ export const squad = {
     }
     const at = this.nodes.findIndex((n) => inBox(ev, n));
     const node = this.nodes[at];
-    if (ev.type === 'down') {
+    if (ev.type === 'drag') {
+      if (this.drag) { this.drag.on = true; this.pick = -1; this.armed = null; }
+    } else if (ev.type === 'down') {
       this.skipClick = false;
       if (node?.kind === 'slot' && !this.view) this.drag = { i: node.i, x: ev.x, y: ev.y, on: false };
     } else if (ev.type === 'move') {
@@ -270,8 +278,23 @@ export const squad = {
       if (this.skipClick) { this.skipClick = false; return; }
       if (at < 0) return;
       this.focus(at);
+      if (ev.touch) return this.tapped(g, node, ev);
       if (node.kind === 'slot') this.select(g, node.i); else this.activate(g, node);
     }
+  },
+
+  // Finger: tap a card to look at him, again to pick him up, then tap who he swaps with.
+  tapped(g, n, ev) {
+    if (n.kind === 'slot') {
+      if (this.view) return this.select(g, n.i);
+      if (this.pick >= 0) { this.armed = null; this.toggle(g, false, false); return this.activate(g, n); }
+      if (confirms(this, `slot${n.i}`, ev)) return this.activate(g, n);
+      this.select(g, n.i);
+      this.msg = `${this.list(g)[n.i].name}. Tap him again to swap him.`;
+      return null;
+    }
+    const leads = n.kind === 'form' || ['close', 'back', 'sell'].includes(n.action); // Sell asks by itself
+    return leads || confirms(this, `${n.kind}${n.id ?? n.action}`, ev) ? this.activate(g, n) : null;
   },
 
   update(g, dt) {
@@ -484,7 +507,7 @@ export const squad = {
       const label = n.action === 'sell' ? `Sell ${sellValue(p)}` : n.label;
       button(r, n, label, { focus: foc });
     });
-    r.text(sent(this.msg) || (this.view ? 'Arrows or click: look at a player    {back}: back' : 'Drag or {ok}: swap    Click: info    {prev} {next}: formation    {back}: back'), 6, 255, { bold: !!this.msg, c: this.msg ? INK : C.dim, max: 294 });
+    r.text(sent(this.msg) || (isTouch() ? (this.view ? 'Tap a player to look at him' : 'Tap: info    Tap again or drag: swap') : this.view ? 'Arrows or click: look at a player    {back}: back' : 'Drag or {ok}: swap    {prev} {next}: formation    {back}: back'), 6, 255, { bold: !!this.msg, c: this.msg ? INK : C.dim, max: 294 });
     if (this.drag?.on) this.drawPlayerCard(r, this.shown(g, list[this.drag.i]), mouse.x - CW / 2, mouse.y - CH / 2, { role: drop ? drop.role : null, flex, picked: true });
     if (this.drag?.on) clearTips();
   },

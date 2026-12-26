@@ -1,5 +1,6 @@
 // Wager node, Black Market node and the leaderboard.
-import { List } from './widgets.js';
+import { List, confirms } from './widgets.js';
+import { isTouch } from './device.js';
 import { W, H } from './renderer.js';
 import { C, D, header, coinsBar, wrapped, portrait, statGrid, boxTag, rarityInk, hints, button } from './common.js';
 import { INK, PAPER, WHITE, SLAB, LINE, FAINT, accent, onAccent, sent } from './theme.js';
@@ -25,6 +26,7 @@ const inBox = (ev, b) => ev.x >= b.x && ev.x < b.x + b.w && ev.y >= b.y && ev.y 
 // ---- wager -----------------------------------------------------------------------------------
 
 export const wager = {
+  touch: () => [['back', 'Back']],
   enter(g) {
     this.stake = 0;
     this.msg = '';
@@ -59,7 +61,7 @@ export const wager = {
     const info = currentMatch(g.run), id = this.list.cur.id, st = STAKES[this.stake];
     r.text('Your bet', 12, 48, { c: C.dim, size: 7.5 });
     this.list.draw(r);
-    r.text('Stake, Left / Right', 12, 164, { c: C.dim, size: 7.5 });
+    r.text(isTouch() ? 'Stake' : 'Stake, Left / Right', 12, 164, { c: C.dim, size: 7.5 });
     STAKES.forEach((s, i) => {
       const b = this.stakeBox(i), on = i === this.stake, can = g.run.coins >= s;
       r.rect(b.x, b.y, b.w, b.h, on ? INK : WHITE);
@@ -89,6 +91,7 @@ export const wager = {
 export const market = {
   enter(g, data) {
     if (!data?.keep) { this.foc = 0; this.msg = 'Half price. Every deal has a catch.'; }
+    this.armed = null;
     const items = g.run.market.items;
     this.nodes = [
       ...items.map((it, i) => ({ it, i, x: 12 + i * 154, y: 44, w: 148, h: 188 })),
@@ -117,7 +120,8 @@ export const market = {
       const i = this.nodes.findIndex((n) => inBox(ev, n));
       if (i < 0) return;
       if (i !== this.foc) { this.foc = i; audio.play('move'); }
-      if (ev.type === 'click') this.activate(g, this.nodes[i]);
+      const n = this.nodes[i];
+      if (ev.type === 'click' && (n.action || confirms(this, i, ev))) this.activate(g, n);
     }
   },
   drawOffer(g, r, n, focused) {
@@ -170,6 +174,7 @@ export const market = {
 const TABS = ['Today', 'Past dailies', 'Best runs'];
 
 export const scores = {
+  touch: () => [['back', 'Back']],
   enter(g, data) { this.tab = data?.tab ?? 0; },
   tabBox: (i) => ({ x: 12 + i * 80, y: 38, w: 76, h: 18 }),
   event(g, ev) {

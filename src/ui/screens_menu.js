@@ -1,5 +1,6 @@
 // Title, help, starter pick, the Club (meta shop) and the end-of-run screen.
-import { List } from './widgets.js';
+import { List, confirms } from './widgets.js';
+import { isTouch } from './device.js';
 import { W, H } from './renderer.js';
 import { editionFrame, editionSheen, header, wrapped, drawCard, sprite, football, hints, editionColor } from './common.js';
 import { startersOf } from '../engine/formations.js';
@@ -57,6 +58,7 @@ export const title = {
     ];
     this.list = new List(this.ask ? { x: 12, y: 150, w: 176, rows: 3, rowH: 19, size: 11, items } : { x: 12, y: 108, w: 176, rows: 9, rowH: 14, size: 10, items });
   },
+  touch() { return this.ask ? [['back', 'Back']] : []; },
   start(g, id) {
     if (id === 'daily') { g.run = newDailyRun(dateKey(new Date())); g.go('starter'); return; }
     g.go('level', { seed: this.seedText ? Number(this.seedText) : Math.floor(Math.random() * 1e9) });
@@ -122,7 +124,7 @@ export const title = {
     r.text(`Level ${l.id}`, W - 10, 8, { c: on, size: 16, bold: true, align: 'right' });
     r.text(sent(l.name), W - 10, 27, { c: on, size: 9, align: 'right' });
     r.text(`Seed ${this.seedText || 'random'}`, 12, 238, { size: 8.5, bold: true });
-    r.text('type digits to choose one', 86, 238.5, { c: C.dim, size: 7.5 });
+    if (!isTouch()) r.text('type digits to choose one', 86, 238.5, { c: C.dim, size: 7.5 });
     r.text(s.runs ? `Best run ${s.best} wins, ${s.clears} cups from ${s.runs} runs` : 'Turn-based football roguelike', 12, 252, { c: C.dim, size: 8 });
   },
 };
@@ -153,7 +155,7 @@ export const help = {
       lines.forEach((l, k) => r.text(l, x, y + 12.5 + k * 8.4, { c: C.dim, size: 7.8, max: 226 }));
     });
     TAG_LIST.forEach((t, i) => { iconTile(r, t.id, 12 + i * 82, 236, 13, t.color); r.text(t.name, 29 + i * 82, 238, { size: 8, bold: true }); });
-    r.text('{ok}: back', W - 12, 258, { c: C.dim, size: 7, align: 'right' });
+    r.text('{tap}: back', W - 12, 258, { c: C.dim, size: 7, align: 'right' });
   },
 };
 
@@ -172,10 +174,12 @@ function bigKit(r, x, y, kit, t, { locked = false, run = false } = {}) {
 }
 
 export const level = {
+  touch: () => [['back', 'Back']],
   enter(g, data) {
     this.seed = data.seed;
     this.t = 0;
     this.open = g.save.maxLevel || 1;
+    this.armed = null;
     this.sel = Math.min(g.save.level || 1, this.open) - 1;
   },
   box: (i) => { const step = 465 / LEVELS.length; return { x: 12 + i * (457 / LEVELS.length), y: 36, w: step - 5, h: 88 }; },
@@ -198,8 +202,9 @@ export const level = {
     } else if (ev.type === 'click') {
       const i = LEVELS.findIndex((_, k) => { const b = this.box(k); return ev.x >= b.x && ev.x < b.x + b.w && ev.y >= b.y && ev.y < b.y + b.h; });
       if (i < 0) return;
-      if (i === this.sel) this.start(g);
-      else { this.sel = i; audio.play('move'); }
+      const same = i === this.sel;
+      if (!same) { this.sel = i; audio.play('move'); }
+      if (confirms(this, i, ev) && (same || ev.touch)) this.start(g);
     }
   },
   draw(g, r) {
@@ -232,6 +237,7 @@ export const level = {
 // ---- starter pick ----------------------------------------------------------------------------
 
 export const starter = {
+  touch: () => [['back', 'Back']],
   enter(g) {
     this.list = new List({
       x: 12, y: 58, w: 146, rows: 3, rowH: 18, size: 11,
@@ -291,6 +297,7 @@ export const starter = {
 // ---- the club (meta progression) --------------------------------------------------------------
 
 export const club = {
+  touch: () => [['back', 'Back']],
   enter(g) {
     this.msg = '';
     this.list = null;
@@ -349,7 +356,7 @@ export const club = {
       wrapped(r, o.desc, 266, 72, 46, C.text);
       if (it.up) for (let i = 0; i < o.max; i++) r.rect(266 + i * 18, 116, 15, 5, i < lvl ? accent() : LINE);
       r.text(done ? (it.up ? 'Fully upgraded' : 'Already yours') : `${cost}`, 266, 130, { size: done ? 12 : 24, bold: true, c: done ? C.green : cost > g.save.fame ? C.red : INK });
-      if (!done) r.text(cost > g.save.fame ? `${cost - g.save.fame} Fame short` : 'Fame. X to buy', 304, 142, { c: C.dim });
+      if (!done) r.text(cost > g.save.fame ? `${cost - g.save.fame} Fame short` : 'Fame. {ok} to buy', 304, 142, { c: C.dim });
     }
     if (this.msg) r.text(sent(this.msg), 256, 176, { bold: true, size: 9, max: 212 });
     r.text('Every run pays Fame', 256, 194, { bold: true });
@@ -428,6 +435,6 @@ export const end = {
       r.text('What you carried', 362, 86, { c: C.dim, size: 7.5 });
       ownedTiles(r, run, 362, 98, { size: 18, perRow: 5, max: 25 });
     }
-    r.text('{ok}: back to the title', 12, 252, { bold: true, size: 9 });
+    r.text('{tap}: back to the title', 12, 252, { bold: true, size: 9 });
   },
 };

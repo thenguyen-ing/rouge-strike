@@ -15,6 +15,7 @@ import { completeNode } from '../engine/run.js';
 const X = 262, SKIP = 'Skip the lesson';
 
 export const lab = {
+  touch() { return this.mode === 'player' ? [] : [['back', 'Back']]; },
   enter(g) { this.p = null; this.mkPlayers(g); },
   mkPlayers(g, idx = 0) {
     this.mode = 'player';

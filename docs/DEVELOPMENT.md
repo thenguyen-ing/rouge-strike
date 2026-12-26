@@ -118,9 +118,11 @@ Relics, perks, curses and synergy tiers have `mods: { key: { mul | add | flag } 
 
 A screen is `{ enter(g, data), event(g, ev), update(g, dt), draw(g, r, dt) }`, registered in `src/ui/screens.js`. Useful parts of `g`: `run`, `m` (match), `save`, `input`, `go(name, data)`, `route()`, `toast(text)`.
 
-Events: `key` (with `action`: `up down left right ok cancel`), `char` (`v q e c m p`: the action of a bound key, never the real key), `move`, `down`, `up`, `click`.
+Events: `key` (with `action`: `up down left right ok cancel`), `char` (`v q e c m p`: the action of a bound key, never the real key), `move`, `down`, `up`, `click`. A finger sends `down`, `up` and either `click` with `touch: true` or, once it moves, `drag` (`x0 y0` = where it started, `first`), never `move`.
 
-Never write a key name in a text: use `{ok} {back} {menu} {prev} {next} {stats} {coach} {pause} {mute}`, which the renderer replaces with the player's key. `g.overlay` (the pause menu) gets all events and stops `update`.
+Ways to play (`device.js`): `modeOf()` is `touch`, `keys` or `pad`, whatever was used last. A new screen needs three things for touch: `touch(g)` returns the buttons beside the picture as `[action, label]` (at least Back), a click that decides something goes through `confirms(owner, id, ev)` (`widgets.js`; `List` and `Cards` do it themselves), and nothing may depend on hovering. Controllers are read by `gamepad.js` and arrive as the same `key` / `char` events as the keyboard.
+
+Never write a key name in a text: use `{ok} {back} {menu} {prev} {next} {stats} {coach} {pause} {mute}` (and `{tap}` for `{ok}` where one tap is enough), which the renderer replaces with the player's key. `g.overlay` (the pause menu) gets all events and stops `update`.
 
 Drawing uses 480×270 logical units, while the canvas matches the real screen pixels. Some rules follow:
 
@@ -248,4 +250,4 @@ Wager odds are set near break-even for the auto-pilot.
 - Boots per nation / rarity are planned, not built.
 - The music and sound effects have only been checked for errors, never judged by ear.
 - Movement and AI are tuned by simulation, with little human playtesting.
-- Ideas: difficulty levels, shot aiming, shorter matches, touch and gamepad controls.
+- Ideas: difficulty levels, shot aiming, shorter matches.

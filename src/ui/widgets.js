@@ -2,6 +2,15 @@
 import { audio } from '../audio.js';
 import { C, D, INK, PAPER, SLAB, FAINT, WHITE, accent, inkOf, sent, ease } from './theme.js';
 
+// Touch: the first tap chooses and shows, a second one on the same thing confirms, also when it was chosen already.
+// `owner` remembers what was tapped last. A click of the mouse confirms at once.
+export function confirms(owner, id, ev) {
+  if (!ev.touch) return true;
+  const again = owner.armed === id;
+  owner.armed = again ? null : id;
+  return again;
+}
+
 export class List {
   constructor({ x, y, w, rows = 8, rowH = 11, items = [], size = 8, silent = false }) {
     Object.assign(this, { x, y, w, rows, rowH, size, items, idx: 0, top: 0, silent });
@@ -39,7 +48,11 @@ export class List {
   // returns { ok: index } | { cancel: true } | null. Screens play 'ok'/'error' themselves
   // (they know if the item is enabled); 'cancel' is played here.
   handle(ev) {
-    if (ev.type === 'key') {
+    if (ev.type === 'drag') { // a finger pulls the list
+      if (ev.first) this.pull = ev.x0 >= this.x && ev.x0 <= this.x + this.w && ev.y0 >= this.y && ev.y0 < this.y + this.rows * this.rowH ? this.top : null;
+      if (this.pull != null) this.top = Math.max(0, Math.min(this.items.length - this.rows, this.pull + Math.round((ev.y0 - ev.y) / this.rowH)));
+    } else if (ev.type === 'key') {
+      this.armed = null;
       if (ev.action === 'up') this.move(-1);
       else if (ev.action === 'down') this.move(1);
       else if (ev.action === 'ok') return this.items.length ? { ok: this.idx } : null;
@@ -49,7 +62,7 @@ export class List {
       if (i >= 0) {
         if (i !== this.idx && !this.silent) audio.play('move');
         this.idx = i;
-        if (ev.type === 'click') return { ok: i };
+        if (ev.type === 'click') return confirms(this, i, ev) ? { ok: i } : null;
       }
     }
     return null;
@@ -94,6 +107,7 @@ export class Cards {
 
   handle(ev) {
     if (ev.type === 'key') {
+      this.armed = null;
       if (!ev.repeat) this.fresh = true;
       else if (!this.fresh) return null; // still running with the arrow held when the cards came up
       if (ev.action === 'left' || ev.action === 'up') this.move(-1);
@@ -104,7 +118,7 @@ export class Cards {
       const i = this.items.findIndex((_, k) => { const b = this.box(k); return ev.x >= b.x && ev.x < b.x + b.w && ev.y >= b.y - this.lift && ev.y < b.y + b.h; });
       if (i < 0) return null;
       if (i !== this.idx) this.move(i - this.idx);
-      if (ev.type === 'click') return { ok: i };
+      if (ev.type === 'click') return confirms(this, i, ev) ? { ok: i } : null;
     }
     return null;
   }

@@ -34,6 +34,30 @@ Every letter below can be changed in **Settings**. Arrows, `Enter`, `Space` and 
 | Mouse | hover and click; in Squad, drag cards to swap and click one for info / tendency | click the pitch to run there; hover a player for his stats, also while aiming a pass |
 | Digits, on the title screen | type a seed (`Backspace` deletes) | - |
 
+### Controller (PS4)
+
+| Button | Menus | Match |
+|---|---|---|
+| Left stick | move | run, or move the pass cursor |
+| D-pad | move | move in the action menu |
+| Cross | confirm | confirm, skip; switch defender while defending |
+| Circle | back (squad on the map) | back, close the action menu |
+| Square | shop, on the map | open and close the action menu |
+| Triangle (hold) | - | show every stat |
+| L1 / R1 | change tab or formation | inspect players, or snap the pass cursor to a teammate |
+| Options | pause | pause |
+
+Press any button once so that the browser finds the controller. If it disconnects during a run, the game pauses.
+
+### Touch
+
+The first tap chooses and shows the details, a second tap on the same thing confirms. Buttons for Pause, Back, Menu and so on stand beside the picture.
+
+- **Running**: tap the pitch, or keep a finger down and the player follows it. While defending, tap a teammate to take him over.
+- **Passing**: tap or drag to aim, then tap the cursor to kick.
+- **Squad**: drag a card onto another, or tap it twice and then tap the other one.
+- **Full screen**: tap *Tap to play* when the page opens on a phone, or add the page to the home screen.
+
 ## Features
 
 - **5 stages**, each a branching map of matches, elites, Skill Coaches, training, events, wagers and black markets, ending in a boss with its own gimmick; opponents grow from 5 to 8 players
@@ -71,7 +95,8 @@ Needs Node 18 or newer. More tools are described in [docs/DEVELOPMENT.md](docs/D
 ## Known limits
 
 - Saves and scores live in the browser's localStorage, so they do not move between browsers.
-- No touch or gamepad controls.
+- A seed can only be typed on a keyboard, and only keyboard keys can be changed in Settings.
+- iPhones have no full screen in the browser: add the page to the home screen instead.
 
 ## Font
 
