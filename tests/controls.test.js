@@ -67,6 +67,6 @@ test('help names the button in the hand of the player', () => {
   assert.equal(keyText(s, 'keys'), 'Left / Right: choose    X: take it    Z: back');
   assert.equal(keyText(s, 'pad'), 'Left / Right: choose    ✕: take it    ○: back');
   assert.equal(keyText(s, 'touch'), 'Tap again: take it');
-  assert.equal(keyText('{tap}: skip', 'keys'), 'X: skip');
-  assert.equal(keyText('{tap}: skip', 'touch'), 'Tap: skip');
+  assert.equal(keyText('{hold}: skip', 'keys'), 'Hold X: skip');
+  assert.equal(keyText('{hold}: skip', 'touch'), 'Hold: skip');
 });

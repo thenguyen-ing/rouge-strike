@@ -23,14 +23,15 @@ Every letter below can be changed in **Settings**. Arrows, `Enter`, `Space` and 
 | Arrows | move | run, or move the pass cursor |
 | `W` `A` `S` `D` | move | run, or move the pass cursor |
 | `V` | - | open the action menu while you have the ball; again to close it and play on |
-| `X` | confirm | confirm, skip an animation; switch defender while defending |
-| `Enter` / `Space` | confirm | confirm, skip an animation |
+| `X` | confirm | confirm; switch defender while defending |
+| `Enter` / `Space` | confirm | confirm |
 | `Z` / `Esc` / right-click | back (squad on the map) | back |
 | `Q` / `E` | change formation (Squad screen) | inspect players, or snap the pass cursor to a teammate |
 | `F` (hold) | - | show every stat of the two players in the panel |
 | `C` | - | use the coach while running |
 | `P` | pause: settings, save and quit | the same |
 | `M` | mute | mute |
+| Hold `X`, the mouse button or Cross | - | skip an animation or a cutscene |
 | Mouse | hover and click; in Squad, drag cards to swap and click one for info / tendency | click the pitch to run there; hover a player for his stats, also while aiming a pass |
 | Digits, on the title screen | type a seed (`Backspace` deletes) | - |
 
@@ -40,7 +41,7 @@ Every letter below can be changed in **Settings**. Arrows, `Enter`, `Space` and 
 |---|---|---|
 | Left stick | move | run, or move the pass cursor |
 | D-pad | move | move in the action menu |
-| Cross | confirm | confirm, skip; switch defender while defending |
+| Cross | confirm | confirm, hold to skip; switch defender while defending |
 | Circle | back (squad on the map) | back, close the action menu |
 | Square | shop, on the map | open and close the action menu |
 | Triangle (hold) | - | show every stat |
@@ -51,7 +52,10 @@ Press any button once so that the browser finds the controller. If it disconnect
 
 ### Touch
 
-The first tap chooses and shows the details, a second tap on the same thing confirms. Buttons for Pause, Back, Menu and so on stand beside the picture.
+The first tap chooses and shows the details, a second tap on the same thing confirms. Outside a match, buttons for Pause, Back and so on stand beside the picture. A match has none:
+
+- **Two fingers at once**: open the action menu while you have the ball, take the next defender while you do not, go one step back in a menu.
+- **Pause**: tap the scoreboard. **All stats**: rest a finger on the names under the pitch. **Skip** an animation or a cutscene: hold a finger down.
 
 - **Running**: tap the pitch, or keep a finger down and the player follows it. While defending, tap a teammate to take him over.
 - **Passing**: tap or drag to aim, then tap the cursor to kick.

@@ -205,7 +205,7 @@ You control the ball carrier or, without the ball, the defender near it. The oth
 - **MF** support the carrier, close passing lanes and press in midfield.
 - **FW** push up, look for space and press high.
 
-Touching an opponent can start a **face-off**. The chance is the big number beside his name, in the strip under the pitch. If it fails, the defender is left behind for a moment. You can also press `V` to open the action menu at any time, and `V` again to close it and play on (a face-off cannot be closed). Each action uses a turn, and so does running for about 12 seconds without one.
+Touching an opponent can start a **face-off**. The chance is the big number beside his name, in the strip under the pitch. If it fails, the defender is left behind for a moment. You can also press `V` (by touch: two fingers) to open the action menu at any time, and `V` again to close it and play on (a face-off cannot be closed). Each action uses a turn, and so does running for about 12 seconds without one.
 
 The pitch only shows the action: names, odds and results are in the panels below it and on the scoreboard. In a face-off (and in the action menu) the strip shows the Guts and all stats of both players, with the ones the chosen command uses underlined; the thin line under a name is his Guts. **Hold `F`** to see the weight of each stat in the command, the Guts it costs and the skills of both players.
 
@@ -239,15 +239,15 @@ A shot flies in a straight line to the corner of the goal with the fewest bodies
 - While SHOOT (or a shot skill) is selected, the pitch shows the line and a red ring around each opponent who could block it (thicker = likelier). Moving a few steps sideways before you shoot can open the lane.
 - Curve Shot, Meteor Strike and Phantom Curl weaken every blocker, not only the first.
 
-The ball slows down for each clash, longest for skills, close duels and crushing ones (`X` skips). How far a beaten player or keeper flies shows how much power was to spare; a shot skill that crushes the keeper tears the net. The torn net is only for show. The picture also freezes for a moment when the shot is struck, when it reaches the keeper in a close duel, and after a big save. Skills get the same treatment; ordinary dribbles and passes stay short. None of this gives the result away early. If your system asks for reduced motion, the black and white flashes and most of the shaking are left out.
+The ball slows down for each clash, longest for skills, close duels and crushing ones (hold `X`, the mouse button or a finger to skip). How far a beaten player or keeper flies shows how much power was to spare; a shot skill that crushes the keeper tears the net. The torn net is only for show. The picture also freezes for a moment when the shot is struck, when it reaches the keeper in a close duel, and after a big save. Skills get the same treatment; ordinary dribbles and passes stay short. None of this gives the result away early. If your system asks for reduced motion, the black and white flashes and most of the shaking are left out.
 
-After each goal of yours the scorer celebrates in front of the crowd with his teammates for about 5 seconds. The match stands still meanwhile, and `X` or a click skips it. Goals against you have no such scene.
+After each goal of yours the scorer celebrates in front of the crowd with his teammates for about 5 seconds. The match stands still meanwhile, and holding `X`, the mouse button or a finger skips it. Goals against you have no such scene.
 
-Short manga-style scenes also mark a foul (the referee blows, then shows the card if there is one), a corner, half time and full time. `X` or a click skips them one at a time.
+Short manga-style scenes also mark a foul (the referee blows, then shows the card if there is one), a corner, half time and full time. Hold `X`, the mouse button or a finger to skip them, one at a time; a short press does nothing.
 
 Play never restarts by itself after the ball is dead. At kick-off (start of the match, after every goal, second half) and when a shot goes wide or the keeper holds it, both teams and the referee stand still until you press any button or click. Then he blows and play goes on. No turn passes while you wait. A match you load waits in the same way.
 
-After a wide shot or a save the keeper then kicks the ball out to a random teammate. Nobody can cut out this kick and it costs no turn. `X` or a click skips it.
+After a wide shot or a save the keeper then kicks the ball out to a random teammate. Nobody can cut out this kick and it costs no turn. It can be skipped in the same way.
 
 Passes and dribbles have the same slow motion: a pass slows down in front of every opponent who can reach it, and in a dribble the two players charge at each other. The result stays hidden until the clash is over. Every skill has its own look: Drive Shot burns in a straight line, Curve Shot bends, Knuckle Shot shivers, Rainbow Flick goes over the defender's head, and so on. Looks never change the odds.
 
@@ -261,6 +261,7 @@ A pass that reaches a teammate inside the penalty box has to be played at once. 
 | High | Volley | 6 | Very powerful, but the easiest to put wide, and slow. |
 | Low | First-time shot | 5 | The keeper has a little less time. |
 | Low | Dummy | 3 | Only when marked: leave the marker behind and get a better shot next turn. |
+| Either | First-time pass (head it on) | 3 | You aim it. Shorter (32 units) and less exact than a normal pass; a marker can spoil it. In the box the next man gets it low with a slightly better shot, still in the same turn, but he cannot lay it off again. |
 | Either | Trap (chest trap) | 2 | Keep the ball. Safe when nobody is near. |
 
 Shooting skills can be used on a volley or a first-time shot. Other skills only work here:
@@ -277,7 +278,7 @@ A defender within 8 units of the receiver **marks** him and contests the ball. U
 | Counter | Guts | Beats |
 |---|---|---|
 | Air duel | 3 | Header |
-| Block | 3 | Volley and first-time shot |
+| Block | 3 | Volley, first-time shot and first-time pass |
 | Close down | 2 | Trap and dummy |
 
 **The goalkeeper** has a choice as well, before the ball is played:

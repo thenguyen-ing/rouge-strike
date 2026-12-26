@@ -7,6 +7,7 @@ import { PadReader } from './gamepad.js';
 // Screens never see the real key, only what it is bound to (keys.js): moving, ok and cancel arrive as 'key'
 // events, the rest as a 'char' event with the letter below. Digits and Backspace pass through for the seed.
 // Keys without a job arrive as 'other': only "press any button" listens to them.
+// Two fingers at once give 'two'. How long the mouse, a finger or the ok button is held: `heldSince`.
 // A finger gives 'down', 'up' and either a 'click' with `touch: true` or, once it moves, 'drag' events; never 'move'.
 const CHAR = { menu: 'v', prev: 'q', next: 'e', coach: 'c', mute: 'm', pause: 'p' };
 const REPEATS = new Set(['up', 'down', 'left', 'right', 'prev', 'next']);
@@ -25,6 +26,9 @@ export class Input {
     this.padOn = false; // a controller was used and is still there
     this.onPadLost = null;
     this.finger = null;
+    this.fingers = new Set(); // every finger on the page
+    this.press = null; // what is held down: { src, at, used }
+    this.eaten = false; // the click of a press that was used up
     this.touchAt = -GHOST;
     window.addEventListener('keydown', (e) => {
       const id = keyId(e), act = actionOf(id), where = e.code || id;
@@ -69,18 +73,30 @@ export class Input {
       this.mouse = { ...p, t: performance.now() };
       this.q.push({ type: 'move', ...p });
     });
-    on(canvas, 'mousedown', (e) => { setMode('keys'); if (e.button === 0) this.q.push({ type: 'down', ...pos(e) }); });
-    on(window, 'mouseup', (e) => { if (e.button === 0) this.q.push({ type: 'up', ...pos(e) }); });
-    on(canvas, 'click', (e) => { canvas.focus(); this.q.push({ type: 'click', ...pos(e) }); });
+    on(canvas, 'mousedown', (e) => {
+      setMode('keys');
+      if (e.button !== 0) return;
+      this.eaten = false;
+      this.begin('mouse');
+      this.q.push({ type: 'down', ...pos(e) }); });
+    on(window, 'mouseup', (e) => { if (e.button === 0) { this.eaten = this.finish('mouse'); this.q.push({ type: 'up', ...pos(e) }); } });
+    on(canvas, 'click', (e) => { canvas.focus(); if (this.eaten) return; this.q.push({ type: 'click', ...pos(e) }); });
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!ghost() && !this.finger) this.q.push({ type: 'key', action: 'cancel' }); });
   }
 
   listenTouch(canvas) {
-    canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // no scrolling, no copied mouse events
-    canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse') return;
+    const ours = (e) => e.target === canvas || !e.target?.closest?.('#bar, .cover'); // also the dark edges beside the picture
+    document.addEventListener('touchstart', (e) => { if (ours(e)) e.preventDefault(); }, { passive: false }); // no scrolling, no copied mouse events
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || !ours(e)) return;
       this.touched();
-      if (this.finger) return; // a second finger on the canvas means nothing
+      this.fingers.add(e.pointerId);
+      if (this.finger) { // a second one, whether the first just came down or has been leading a player
+        if (this.fingers.size === 2) { this.finger.used = true; this.press = null; this.q.push({ type: 'two', touch: true }); }
+        return;
+      }
+      if (this.fingers.size > 1) return; // left over from the last gesture
+      this.begin('finger');
       const p = this.pos(e);
       this.finger = { id: e.pointerId, ...p, drag: false };
       this.mouse = { ...p, t: 0 }; // an open tip goes away
@@ -88,7 +104,7 @@ export class Input {
     });
     window.addEventListener('pointermove', (e) => {
       const f = this.finger;
-      if (f?.id !== e.pointerId) return;
+      if (f?.id !== e.pointerId || f.used) return;
       const p = this.pos(e), first = !f.drag;
       if (first && Math.hypot(p.x - f.x, p.y - f.y) < SLOP) return;
       f.drag = true;
@@ -96,19 +112,36 @@ export class Input {
       this.q.push({ type: 'drag', touch: true, first, x0: f.x, y0: f.y, ...p });
     });
     const lift = (e, lost) => {
+      this.fingers.delete(e.pointerId);
       const f = this.finger;
       if (f?.id !== e.pointerId) return;
       this.finger = null;
+      if (this.finish('finger')) f.used = true;
       this.touchAt = performance.now();
       const p = lost ? { x: -99, y: -99 } : this.pos(e);
       this.q.push({ type: 'up', touch: true, ...p });
-      if (f.drag || lost) return;
+      if (f.drag || f.used || lost) return;
       this.mouse = { x: f.x, y: f.y, t: performance.now(), tap: true };
       this.q.push({ type: 'click', touch: true, x: f.x, y: f.y });
     };
     window.addEventListener('pointerup', (e) => lift(e, false));
     window.addEventListener('pointercancel', (e) => lift(e, true));
   }
+
+  begin(src) { this.press = { src, at: performance.now(), used: false }; }
+
+  // -> whether that press had been used for something already
+  finish(src) {
+    if (this.press?.src !== src) return false;
+    const { used } = this.press;
+    this.press = null;
+    return used;
+  }
+
+  // Seconds the current press has lasted, if it began after `since` and has not been used (`usePress`).
+  heldSince(since) { return this.press && !this.press.used && this.press.at >= since ? (performance.now() - this.press.at) / 1000 : 0; }
+
+  usePress() { if (this.press) this.press.used = true; }
 
   touched() { this.touchAt = performance.now(); setMode('touch'); }
 
@@ -121,9 +154,15 @@ export class Input {
     else this.q.push({ type: 'key', action: act === 'back' ? 'cancel' : act, main, repeat });
   }
 
-  hold(where, act) { this.down.set(where, act); this.stats = [...this.down.values()].includes('stats'); }
+  hold(where, act) {
+    if (act === 'ok' && !this.down.has(where)) this.begin(where);
+    this.down.set(where, act); this.stats = [...this.down.values()].includes('stats');
+  }
 
-  let(where) { this.down.delete(where); this.stats = [...this.down.values()].includes('stats'); }
+  let(where) {
+    this.finish(where);
+    this.down.delete(where); this.stats = [...this.down.values()].includes('stats');
+  }
 
   // Controllers have no events: the game loop asks once per frame.
   poll(now = performance.now()) {
@@ -141,7 +180,7 @@ export class Input {
     }
   }
 
-  release() { this.down.clear(); this.stats = false; }
+  release() { this.down.clear(); this.stats = false; this.press = null; }
 
   // direction from the held keys, or from the stick of a controller
   dir() {

@@ -15,9 +15,9 @@ export class TouchBar {
     for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => input.let(`bar${e.pointerId}`));
   }
 
-  // once per frame; the page is only touched when something changed
+  // once per frame; the page is only touched when something changed. null = no column at all (a match)
   show(list) {
-    const on = isTouch(), key = on ? list.map((b) => b.join()).join('|') : 'off';
+    const on = isTouch() && !!list, key = on ? list.map((b) => b.join()).join('|') : 'off';
     if (key === this.key) return;
     this.key = key;
     document.body.classList.toggle('touch', on);

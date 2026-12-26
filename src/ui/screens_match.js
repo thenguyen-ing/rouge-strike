@@ -49,6 +49,9 @@ export const PACE = 0.6;
 const coachItem = (m) => ({ id: 'coach', text: 'COACH', right: COACHES[m.home.coach]?.short, disabled: !m.home.coach || m.home.coachUsed, why: 'NO COACH ABILITY LEFT' });
 const coachText = (id) => `${COACHES[id].name}: ${COACHES[id].desc.replace('Active: ', '')}`;
 
+const SKIP_HOLD = 0.6; // seconds to hold before an animation or a cutscene is skipped
+const STRIP_HOLD = 0.35; // seconds a finger rests on the names until all stats show
+
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
 const ease = (k) => k * k * (3 - 2 * k);
@@ -60,7 +63,7 @@ const threat = (r, pl, p) => {
 };
 const pctColor = (v) => (v >= 0.6 ? D.green : v >= 0.35 ? D.gold : D.red);
 const CMD_NAME = { dribble: 'DRIBBLE', pass: 'SHORT PASS', long: 'LONG PASS', wall: 'ONE-TWO', shoot: 'SHOOT', tackle: 'TACKLE', intercept: 'INTERCEPT', block: 'BLOCK',
-  header: 'HEADER', volley: 'VOLLEY', first: 'FIRST-TIME SHOT', dummy: 'DUMMY', trap: 'TRAP', air: 'AIR DUEL', press: 'CLOSE DOWN',
+  header: 'HEADER', volley: 'VOLLEY', lay: 'FIRST-TIME PASS', first: 'FIRST-TIME SHOT', dummy: 'DUMMY', trap: 'TRAP', air: 'AIR DUEL', press: 'CLOSE DOWN',
   rush: 'COME OUT', stay: 'STAY ON HIS LINE',
   pk_top: 'TOP CORNER', pk_mid: 'DOWN THE MIDDLE', pk_bot: 'BOTTOM CORNER', dive_top: 'DIVE TOP', dive_mid: 'STAY CENTRAL', dive_bot: 'DIVE BOTTOM' };
 // the defence's calls at a set piece
@@ -75,17 +78,18 @@ const SET_HELP = {
   pass: 'Play it short along the ground.',
   long: 'Swing it in. A ball into the box arrives HIGH: header or volley.',
 };
-const SHORT = { dribble: 'dribble', pass: 'pass', long: 'long pass', wall: '1-2', shoot: 'shot', header: 'header', volley: 'volley', first: 'first time', dummy: 'dummy', trap: 'trap', pk_top: 'top', pk_mid: 'middle', pk_bot: 'bottom' };
+const SHORT = { dribble: 'dribble', pass: 'pass', long: 'long pass', wall: '1-2', shoot: 'shot', header: 'header', volley: 'volley', first: 'first time', lay: 'pass', dummy: 'dummy', trap: 'trap', pk_top: 'top', pk_mid: 'middle', pk_bot: 'bottom' };
 const RECV_HELP = {
   header: 'Attack it with the head. Quick and hard to block: Shot and some Block, both with Power.',
   volley: 'Hit it out of the air. Very powerful, but easy to put wide.',
   first: 'Shoot before he settles. The keeper has little time.',
+  lay: 'Pass it on with the first touch. Short range, less exact. In the box the next man can shoot, but not pass it on again.',
   dummy: 'Let it run through your legs and leave the marker behind.',
   trap: 'Bring it down and keep the ball. Slow: a keeper who comes out gets there first.',
   rush: 'Your keeper clears it first. Good for a close ball; if he is late, the goal is empty.',
   stay: 'Your keeper waits for the shot. Your marker has to win the ball.',
   air: 'Jump with him. Beats a HEADER.',
-  block: 'Get in the way. Beats a VOLLEY and a FIRST-TIME SHOT.',
+  block: 'Get in the way. Beats a VOLLEY and anything played FIRST TIME.',
   press: 'Stick to him. Beats a TRAP and a DUMMY.',
 };
 
@@ -136,17 +140,31 @@ export const match = {
     this.est = null;
   },
 
-  // the buttons beside the picture when he plays by touch (touch_bar.js)
-  touch(g) {
-    if (this.tut?.reading) return [['back', 'Quit']];
-    const stats = ['stats', 'Stats'], back = ['back', 'Back'];
-    switch (this.mode) {
-      case 'field': return [stats, ['next', 'Player'], g.m.poss === 'home' ? ['menu', 'Menu'] : ['ok', 'Switch']];
-      case 'aim': case 'wallpick': return [stats, ['prev', '<'], ['next', '>'], back];
-      case 'atk': case 'def': case 'skill': return this.mode === 'skill' || this.closable || (this.mode === 'def' && this.gkPick) ? [stats, back] : [stats];
-      case 'talk': return [['back', 'No plan']];
-      default: return [];
-    }
+  // Two fingers at once: the menu while he has the ball, the next defender while he has not, one step back elsewhere.
+  twoFingers(g) {
+    if (this.mode !== 'field') return ['atk', 'def', 'skill', 'aim', 'wallpick', 'talk'].includes(this.mode) ? this.event(g, { type: 'key', action: 'cancel' }) : null;
+    if (g.m.poss === 'away') this.switchDefender(g);
+    else { audio.play('ok'); this.openFree(g); }
+    return null;
+  },
+
+  // Animations and cutscenes end early only when he holds the mouse, a finger or the ok button, never by a stray tap.
+  updateSkip(g) {
+    const { mode } = this, what = mode === 'scene' ? this.scene : mode === 'result' ? this.an : mode === 'kick' ? this.kick : null;
+    if (what !== this.skipOf) { this.skipOf = what; this.skipFrom = performance.now(); } // each one needs a press of its own
+    this.skipK = what ? clamp01(g.input.heldSince(this.skipFrom) / SKIP_HOLD) : 0;
+    if (this.skipK < 1 || (mode === 'scene' && !canSkip(what))) return;
+    g.input.usePress();
+    this.skipK = 0;
+    if (mode === 'scene') this.nextScene(g);
+    else if (mode === 'kick') what.t = Math.max(what.t, what.dur - 0.004);
+    else { what.skipped = true; what.t = Math.max(what.t, what.dur - 0.004); this.tick(0.004); }
+  },
+
+  drawSkip(r) {
+    if (!(this.skipK > 0.15)) return; // an ordinary tap shows nothing
+    r.rect(W - 72, H - 5, 60, 3, '#3a453f');
+    r.rect(W - 72, H - 5, 60 * this.skipK, 3, WHITE);
   },
 
   // ---- battle menus -----------------------------------------------------------------------------
@@ -247,14 +265,14 @@ export const match = {
     const skills = recvSkills(m, 'home');
     const items = [];
     for (const cmd of receptionCmds(m)) {
-      const text = cmd === 'trap' && high ? 'CHEST TRAP' : CMD_NAME[cmd];
-      items.push({ id: cmd, cmd, text, cost: actionCost(m.home, cmd) });
+      const text = high && cmd === 'trap' ? 'CHEST TRAP' : high && cmd === 'lay' ? 'HEAD IT ON' : CMD_NAME[cmd];
+      items.push({ id: cmd, cmd, text, cost: actionCost(m.home, cmd), right: cmd === 'lay' ? 'Aim' : undefined });
       for (const u of skills) {
         if (u.cmd === cmd) items.push({ id: `${cmd}:${u.skill.id}`, cmd, skillId: u.skill.id, skill: u.skill, text: u.skill.name, cost: actionCost(m.home, cmd) + u.cost, disabled: !u.ok, why: u.why });
       }
     }
     for (const it of items) {
-      if (it.disabled) continue;
+      if (it.disabled || it.cmd === 'lay') continue;
       const p = estimateAttack(m, { cmd: it.cmd, skillId: it.skillId }).p;
       it.right = pct(p);
       it.rightColor = pctColor(p);
@@ -385,7 +403,7 @@ export const match = {
     this.an = makeAnim(m, res);
     this.an.score = scoreBefore;
     this.over = null;
-    audio.play(res.shot ? 'shoot' : res.cmd === 'long' || res.cmd === 'wall' ? 'pass' : res.height ? 'dribble' : res.cmd);
+    audio.play(res.shot ? 'shoot' : res.cmd === 'long' || res.cmd === 'wall' || res.path ? 'pass' : res.height ? 'dribble' : res.cmd);
     if (res.skillId || res.dSkillId) audio.play('coach');
     this.mk([]);
     m.f.goto = null;
@@ -538,24 +556,17 @@ export const match = {
   event(g, ev) {
     this._g = g;
     if (ev.type === 'move') this.mouse = { x: ev.x, y: ev.y };
+    // the scoreboard is the pause button for a finger
+    if (ev.type === 'click' && ev.touch && this.mode !== 'scene' && ev.y < 22 && ev.x < 200) { g.pause(); return null; }
     if (this.tut?.event(ev, this)) return null;
+    if (ev.type === 'two') return this.twoFingers(g);
     if (ev.type === 'char' && ev.key.toLowerCase() === 'v' && this.closable) { audio.play('cancel'); this.closeFree(g); return null; }
     switch (this.mode) {
       case 'field': return this.eventField(g, ev);
       case 'ready': return this.eventReady(ev);
-      case 'kick':
-        if (ev.type === 'click' || (ev.type === 'key' && ev.action === 'ok' && !ev.repeat)) this.kick.t = Math.max(this.kick.t, this.kick.dur - 0.004);
-        return null;
+      case 'kick': case 'result': case 'scene': return null; // updateSkip
       case 'aim': return this.eventAim(g, ev);
       case 'wallpick': return this.eventWallPick(g, ev);
-      case 'result':
-        if (ev.type === 'click' || (ev.type === 'key' && ev.action === 'ok')) {
-          if (this.an) { this.an.skipped = true; this.an.t = Math.max(this.an.t, this.an.dur - 0.004); this.tick(0.004); }
-        }
-        return null;
-      case 'scene':
-        if (canSkip(this.scene) && (ev.type === 'click' || (ev.type === 'key' && ev.action === 'ok'))) this.nextScene(g);
-        return null;
       default: return this.eventMenu(g, ev);
     }
   },
@@ -622,6 +633,7 @@ export const match = {
       case 'atk':
         if (m.recv) {
           if (it.id === 'coach') this.useCoachNow(g);
+          else if (it.id === 'lay') this.openAim(g, 'lay');
           else this.submit(g, { cmd: it.cmd, skillId: it.skillId });
         } else if (m.set?.type === 'penalty') this.submit(g, { cmd: it.cmd });
         else if (it.id === 'dribble') this.submit(g, { cmd: 'dribble' });
@@ -674,7 +686,7 @@ export const match = {
       if (inPitch(ev.x, ev.y)) { A.x = ux(ev.x); A.y = uy(ev.y); this.confirmAim(g); }
     } else if (ev.type === 'key') {
       if (ev.action === 'ok') this.confirmAim(g);
-      else if (ev.action === 'cancel') { audio.play('cancel'); this.openAtk(g); }
+      else if (ev.action === 'cancel') { audio.play('cancel'); if (m.recv) this.openRecv(g); else this.openAtk(g); }
     } else if (ev.type === 'char') {
       const k = ev.key.toLowerCase();
       if (k === 'q' || k === 'e') {
@@ -704,6 +716,7 @@ export const match = {
     this.t += dt;
     if (this.scoreT > 0) this.scoreT -= dt;
     if (this.tut?.reading) return;
+    this.updateSkip(g);
     if (this.mode === 'kick') this.updateKick(g, dt);
     this.updateReady(dt);
     if (this.mode === 'field' && m.phase === 'play') this.updateField(g, dt);
@@ -755,7 +768,7 @@ export const match = {
 
   draw(g, r, dt) {
     const m = g.m;
-    if (this.mode === 'scene') { drawScene(r, this.scene); return; }
+    if (this.mode === 'scene') { drawScene(r, this.scene); this.drawSkip(r); return; }
     withCamera(r, this.over?.cam, () => {
       drawGrass(r, this.suspense ? { poss: this.an.res.side } : m); // the bands must not give away who won it
       if (this.an?.tl) drawGoal(r, this.an, this.over);
@@ -772,6 +785,7 @@ export const match = {
     drawCutIn(r, this.an);
     this.drawBottom(g, r);
     this.drawFullStats(g, r);
+    this.drawSkip(r);
     this.tut?.draw(r);
   },
 
@@ -836,6 +850,7 @@ export const match = {
     const m = g.m, score = this.suspense ? this.an.score : m.score, y = 3, h = 14;
     const away = m.away.name, aw = Math.min(96, away.length * 4.9 + 14);
     const hot = this.scoreT > 0;
+    if (isTouch()) { r.rect(0, y, 8, h, INK); r.rect(2, y + 4, 1.5, 6, WHITE); r.rect(5, y + 4, 1.5, 6, WHITE); } // tap: pause
     r.rect(8, y, 32, h, accent());
     r.text('You', 24, y + 2.5, { c: onAccent(), size: 9, bold: true, align: 'center' });
     r.rect(40, y, 36, h, hot ? D.gold : WHITE);
@@ -1156,7 +1171,8 @@ export const match = {
 
   // F held: both players in full
   drawFullStats(g, r) {
-    if (!g.input.stats || !this.pair) return;
+    const f = g.input.finger, rest = f && !f.drag && f.y >= DUEL_Y && f.y < INFO_Y && g.input.heldSince(0) > STRIP_HOLD;
+    if (!(g.input.stats || rest) || !this.pair) return;
     const { L, R, e } = this.pair;
     slab(r, 90, 38, 300, 142, INK, {});
     [[L, 92, accent()], [R, 242, OPP]].forEach(([o, x, c]) => {
@@ -1199,7 +1215,7 @@ export const match = {
         r.text(sent(label.text), 24, PLATE_Y + 9, { c: label.color, size: 26, bold: true });
       }
       if (!this.an?.res.foul) m.last?.lines.forEach((l, i) => r.text(l, 24, PLATE_Y + 42 + i * 11, { c: i ? D.dim : WHITE, max: 440, size: 9 }));
-      r.text('{tap}: skip', W - 10, 258, { c: D.dim, align: 'right', size: 7 });
+      r.text('{hold}: skip', W - 10, 258, { c: D.dim, align: 'right', size: 7 });
       return null;
     }
     // half time and full time: the score takes over
@@ -1273,13 +1289,14 @@ export const match = {
     side(p, 328);
     r.rect(166, 215, 1, 48, LINE);
     r.rect(318, 215, 1, 48, LINE);
-    const tips = isTouch() ? [home ? ['Menu', 'Pass, shoot, skill'] : ['Switch', 'Or tap a teammate'], ['Tap', 'Run there'], ['Drag', 'He follows'], ['Player', 'Look at players'], ['Stats', 'Hold for all stats']] : home ? [['{menu}', 'Pass, shoot, skill'], ['Arrows', 'Run with the ball'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']]
+    const tips = isTouch() ? [['2 fingers', home ? 'Pass, shoot, skill' : 'Next defender'], ['Tap', home ? 'Run there' : 'Run, or take a man'], ['Drag', 'He follows'], ['Score', 'Tap it to pause'], ['Names', 'Hold for all stats']] : home ? [['{menu}', 'Pass, shoot, skill'], ['Arrows', 'Run with the ball'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']]
       : [['{ok}', 'Switch defender'], ['Arrows', 'Close him down'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']];
     tips.forEach(([key, t], i) => {
       const k = key === 'Arrows' && modeOf() === 'pad' ? 'Stick' : keyText(key), y = 212 + i * 11, w = k.length * 4.3 + 7;
       r.rect(174, y, w, 10, i ? '#dfe4db' : INK);
       r.text(k, 174 + w / 2, y + 0.8, { c: i ? INK : WHITE, size: 7.5, bold: true, align: 'center' });
-      r.text(t, 212, y + 0.8, { size: 8, bold: !i, max: 102 });
+      const x = isTouch() ? 224 : 212;
+      r.text(t, x, y + 0.8, { size: 8, bold: !i, max: 314 - x });
     });
   },
 
@@ -1316,9 +1333,10 @@ export const match = {
 
   // reminder of the way out, on the free space right of the cards or over the grass
   back(r, text, top = PLATE_Y) {
-    if (isTouch()) return; // a real button
-    r.rect(W - 46, top - 13, 46, 13, INK);
-    r.text(text, W - 23, top - 11, { c: WHITE, size: 7.5, align: 'center' });
+    const w = isTouch() ? 82 : 46;
+    if (isTouch()) text = text.replace(/\{\w+\}/, 'Two fingers');
+    r.rect(W - w, top - 13, w, 13, INK);
+    r.text(text, W - w / 2, top - 11, { c: WHITE, size: 7.5, align: 'center' });
   },
 
   helpText(it, m) {
@@ -1420,7 +1438,7 @@ export const match = {
     const box = !m.noRecv && inBox('home', wallEnd(m, 'home', e.eng));
     const note = box ? `You get it back in the box as a ${wallHeight(m, 'home', idx, e.eng, W_.skillId ? SKILLS[W_.skillId] : null)} ball.` : m.eng == null ? 'You run on and get it back further up.' : 'Beats a tackle, loses to an intercept.';
     r.wrap(note, 26).forEach((l, i) => r.text(l, 380, 226 + i * 10, { c: C.dim }));
-    this.keys(r, isTouch() ? 'Tap a partner to see the odds, tap him again to play it' : 'Left / Right: partner    {ok}: play it    {back}: back    {stats}: all stats');
+    this.keys(r, isTouch() ? 'Tap a partner to see the odds, tap him again to play it    Two fingers: back' : 'Left / Right: partner    {ok}: play it    {back}: back    {stats}: all stats');
   },
 
   drawAimPanels(g, r) {
@@ -1432,7 +1450,7 @@ export const match = {
     this.setPair(r, { p: c, tag: c.role, stats: e?.atkStats, cost: e?.guts.cost },
       other && { p: other, tag: on ? (on.side === 'home' ? `${other.role}, yours` : other.role) : `${other.role}, threat`, stats: on?.side === 'home' ? null : statsUsed('intercept', 'def', { p: other }) });
     if (!e) return;
-    const skill = A.skillId ? SKILLS[A.skillId] : null, sk = skill ? skill.name : A.cmd === 'long' ? 'Long pass' : 'Short pass';
+    const skill = A.skillId ? SKILLS[A.skillId] : null, sk = skill ? skill.name : A.cmd === 'lay' ? 'First-time pass' : A.cmd === 'long' ? 'Long pass' : 'Short pass';
     this.figures(r, [[sk, pct(e.p), inkOf(pctColor(e.p)), 78],
       ['Gets it', rc ? `${shortName(rc)} ${pct(rc.p)}` : 'Nobody', rc ? INK : C.red, 128],
       ['Can cut it out', cut ? `${shortName(cut)} ${pct(cut.p)}` : 'Nobody', cut ? C.red : INK, 128],
@@ -1440,6 +1458,6 @@ export const match = {
     const box = !m.noRecv && inBox('home', A);
     const note = e.outOfRange ? 'Too far: it will fall short.' : box ? ((skill?.height ?? (isLob(A.cmd, skill) ? 'high' : 'low')) === 'high' ? 'In the box: a high ball.' : 'In the box: a low ball.') : on && other.skills.length ? `Skills: ${other.skills.map((id) => SKILLS[id].name).join(', ')}` : 'Lead a runner into space.';
     r.wrap(note, 16).slice(0, 3).forEach((l, i) => r.text(l, 408, 214 + i * 10, { c: e.outOfRange ? C.red : C.text, max: 66 }));
-    this.keys(r, isTouch() ? 'Tap or drag to aim, then tap the cursor to kick    < >: next teammate' : `Arrows / mouse: aim    {prev} {next}: next teammate    {ok}: kick    ${this.closable ? '{back}: back    {menu}: close' : '{back}: back'}    {stats}: all stats`);
+    this.keys(r, isTouch() ? 'Tap or drag to aim, then tap the cursor to kick    Two fingers: back' : `Arrows / mouse: aim    {prev} {next}: next teammate    {ok}: kick    ${this.closable ? '{back}: back    {menu}: close' : '{back}: back'}    {stats}: all stats`);
   },
 };
