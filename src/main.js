@@ -3,6 +3,8 @@ import { Input } from './ui/input.js';
 import { SCREENS, PHASE_SCREEN, MUSIC, IN_RUN } from './ui/screens.js';
 import { pause } from './ui/screens_system.js';
 import { loadBinds } from './ui/keys.js';
+import { TouchBar } from './ui/touch_bar.js';
+import { isTouch, modeOf, coarse, upright, canFull, goFull } from './ui/device.js';
 import { setHomeKit } from './ui/kits.js';
 import { fx } from './ui/fx.js';
 import { D, INK, sent } from './ui/theme.js';
@@ -15,11 +17,13 @@ import { discover } from './engine/collection.js';
 const canvas = document.getElementById('game');
 const r = new Renderer(canvas);
 const input = new Input(canvas);
+const bar = new TouchBar(input);
 
 const g = {
   r, input, overlay: null, run: null, m: null, screen: null, screenName: '', save: loadSave(), coinsShown: 0, toasts: [],
   go(name, data) {
     this.screenName = name;
+    if (input.mouse.tap) input.mouse.t = 0; // the tip of a tap belongs to the screen before
     // menus show the last level picked; the tutorial is always level 1
     setHomeKit(data?.tutorial ? 1 : name === 'title' || !this.run ? this.save.level : this.run.level);
     this.screen = SCREENS[name];
@@ -59,18 +63,40 @@ canvas.focus();
 // audio needs a user gesture
 const unlock = () => audio.unlock();
 window.addEventListener('keydown', unlock);
-window.addEventListener('pointerdown', unlock);
+for (const t of ['pointerdown', 'pointerup']) window.addEventListener(t, unlock); // for a finger only lifting it counts
 window.addEventListener('pagehide', () => g.autosave());
 
+// phones and tablets: one tap for full screen (a browser refuses it without one)
+const start = document.getElementById('start');
+if (coarse() && canFull()) {
+  start.hidden = false;
+  start.addEventListener('click', () => { start.hidden = true; goFull(); });
+}
+
+function openPause() {
+  input.release();
+  g.overlay = pause;
+  pause.enter(g);
+}
+input.onPadLost = () => { if (IN_RUN.has(g.screenName) && !g.overlay) openPause(); };
+
+function barButtons() {
+  const top = g.overlay ?? g.screen, list = [];
+  if (!g.overlay && IN_RUN.has(g.screenName)) list.push(['pause', 'Pause']);
+  if ((g.overlay === pause || g.screenName === 'title') && canFull()) list.push(['full', 'Full screen']);
+  return [...list, ...(top.touch?.(g) ?? [])];
+}
+
 function handle(ev) {
+  if (modeOf() === 'pad' && ev.type === 'key') unlock();
   if (ev.type === 'char' && ev.key === 'm') { g.toggleMute(); return; }
   if (g.overlay) { g.overlay.event(g, ev); return; }
   if (ev.type === 'char' && ev.key === 'p') {
-    if (IN_RUN.has(g.screenName)) { input.release(); g.overlay = pause; pause.enter(g); }
+    if (IN_RUN.has(g.screenName)) openPause();
     return;
   }
   g.screen.event?.(g, ev);
-  if (ev.type !== 'move' && !ev.repeat) g.autosave();
+  if (!['move', 'drag'].includes(ev.type) && !ev.repeat) g.autosave();
 }
 
 let last = performance.now();
@@ -78,8 +104,13 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   try {
-    for (const ev of input.drain()) handle(ev);
-    if (!g.overlay) {
+    input.poll(now);
+    const away = upright() || !start.hidden; // something covers the picture: the match waits
+    for (const ev of input.drain()) {
+      if (!away) handle(ev);
+      else if (ev.type === 'key' && ev.action === 'ok') start.hidden = true; // a controller plays on without full screen
+    }
+    if (!g.overlay && !away) {
       // the speed setting only touches matches; small steps keep fast play as exact as slow play
       const t = dt * (g.screenName === 'match' ? g.save.speed : 1), n = Math.ceil(t / 0.05);
       for (let i = 0; i < n; i++) g.screen.update?.(g, t / n);
@@ -96,6 +127,7 @@ function frame(now) {
     g.screen.draw(g, r, dt);
     fx.draw(r);
     fx.end(r);
+    if (input.mouse.tap && now - input.mouse.t > 4000) input.mouse.t = 0; // nobody moves a finger away
     if (!g.overlay) drawTip(r, input.mouse, g.run);
     g.toasts.forEach((t, i) => {
       t.t -= dt;
@@ -108,7 +140,8 @@ function frame(now) {
     g.toasts = g.toasts.filter((t) => t.t > 0);
     fx.drawOverlay(r);
     g.overlay?.draw(g, r, dt);
-    if (audio.muted) r.text('Muted ({mute})', 474, 259, { c: '#929c95', align: 'right', size: 7 });
+    bar.show(isTouch() ? barButtons() : []);
+    if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', 474, 259, { c: '#929c95', align: 'right', size: 7 });
   } catch (err) {
     console.error(err);
     r.clear('#300');

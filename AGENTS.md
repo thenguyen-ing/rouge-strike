@@ -4,7 +4,7 @@ Turn-based football **roguelike**, inspired by the feel of Captain Tsubasa 2 (NE
 
 ```
 ./serve.sh                 # http://localhost:8000  (python3 -m http.server)
-node --test tests/         # engine tests (200)
+node --test tests/         # engine tests (206)
 node tools/sim.js 500 [level]  # auto-pilot balance sim over full map runs
 node tools/live_sim.js 200 1-2-1 counter 0  # real-time field sim: results, average depth and regains per slot (formation, tendency, stage)
 node tools/content_check.js 600 [wagers|relics|curses|perks]  # wager hit rates, win-rate effect of each relic/curse
@@ -55,6 +55,7 @@ Engine (pure, deterministic, no DOM/audio) is separate from UI. Randomness alway
 | `src/ui/screens_extra.js` | Wager, Black Market and leaderboard screens |
 | `src/ui/screens_lab.js` | Skill Coach (shares `forgetList` / `drawForget` with the shop in `screens_run.js`; `skillSlots` in `icons.js` draws the 4 slots) |
 | `src/ui/screens_system.js` | `settings`, `pause` (`g.overlay`), `collection` |
+| `src/ui/device.js`, `gamepad.js`, `touch_bar.js` | `modeOf()` = `touch` / `keys` / `pad` (last thing used), full screen; `PadReader` (pure, PS4 buttons → actions); DOM buttons beside the canvas, listed by each screen in `touch(g)`. Touch: first tap selects, second confirms (`confirms` in `widgets.js`), user's choice everywhere; no virtual stick (user's choice): tap or drag on the pitch |
 | `src/ui/keys.js` | Key bindings (`ACTIONS`, `bind`, `keyText`); texts use `{ok}`, `{menu}`..., never a letter |
 | `src/ui/tutorial.js` | Playable tutorial: `STEPS` run inside the match screen through `this.tut` hooks (`event`, `onMove`, `onBattle`, `onResult`, `draw`) |
 | `src/ui/synergy_ui.js` | `synergyRows`, `tagChips` |
@@ -129,7 +130,7 @@ Opponent level: `OPP_BASE (7.3) + OPP_STEP (1.8)*stage + 0.25*floor + EARLY[stag
 
 ## Testing & balance
 
-- `tests/shop.test.js` (open shop, reroll price, Skill Coach, slots, v2 saves), `tests/depth.test.js` (habits, talks, stopping early), `tests/formations.test.js` (sizes 5-8, editions, bench, growing opponents), `tests/hype.test.js` (who gets holds, the clock, nothing tells the result early), `tests/figure.test.js` (poses fit the stamp, feet on the ground, frames, a unique look for each of the 64), `tests/icons.test.js` (every content id has a drawing), `tests/celebration.test.js`, `tests/cutscene.test.js` (which scenes, timing), `tests/restart.test.js` (which stops wait for the player, the keeper's kick), `tests/tips.test.js` (every icon has a tip, help or harm), `tests/duel_anim.test.js` (pass / dribble timing, one `anim` per attacking skill), `tests/shot.test.js` (lane, blockers, force, shot timing), `tests/levels.test.js` (difficulty rules, unlocks), `tests/squad_perks.test.js`, `tests/roster.test.js` (rarity odds, nations, names, signatures), `tests/tactics.test.js` (formations, fit, lineup rules, role movement), `tests/roguelike.test.js` (synergies, rule relics, wagers, market/curses, daily, scores), `tests/match.test.js`, `tests/reception.test.js`, `tests/stats.test.js` (stats, box skills, crosses, free 1-2, keeper choice), `tests/discipline.test.js` (fouls, cards, stun, set pieces), `run.test.js`, `features.test.js` (editions, map, meta, events, save compat). Tests build runs with `newRun(seed)` and set `run.node` manually for match helpers.
+- `tests/controls.test.js` (pad buttons and stick, two taps, dragging lists, help per way to play), `tests/shop.test.js` (open shop, reroll price, Skill Coach, slots, v2 saves), `tests/depth.test.js` (habits, talks, stopping early), `tests/formations.test.js` (sizes 5-8, editions, bench, growing opponents), `tests/hype.test.js` (who gets holds, the clock, nothing tells the result early), `tests/figure.test.js` (poses fit the stamp, feet on the ground, frames, a unique look for each of the 64), `tests/icons.test.js` (every content id has a drawing), `tests/celebration.test.js`, `tests/cutscene.test.js` (which scenes, timing), `tests/restart.test.js` (which stops wait for the player, the keeper's kick), `tests/tips.test.js` (every icon has a tip, help or harm), `tests/duel_anim.test.js` (pass / dribble timing, one `anim` per attacking skill), `tests/shot.test.js` (lane, blockers, force, shot timing), `tests/levels.test.js` (difficulty rules, unlocks), `tests/squad_perks.test.js`, `tests/roster.test.js` (rarity odds, nations, names, signatures), `tests/tactics.test.js` (formations, fit, lineup rules, role movement), `tests/roguelike.test.js` (synergies, rule relics, wagers, market/curses, daily, scores), `tests/match.test.js`, `tests/reception.test.js`, `tests/stats.test.js` (stats, box skills, crosses, free 1-2, keeper choice), `tests/discipline.test.js` (fouls, cards, stun, set pieces), `run.test.js`, `features.test.js` (editions, map, meta, events, save compat). Tests build runs with `newRun(seed)` and set `run.node` manually for match helpers.
 - `tests/field.test.js`: field movement/contact, geometric passes, wall pass, preview accuracy. `tools/sim.js`: autopilot (dumb, only picks open teammates) clears ≈2.2 / 0.7 / 0.1 / 0.4 / 0.1 / 0 / 0 / 0% at levels 1-8, avg ~3.8 matches/run at level 1 (humans do better). Retune constants in `match.js`/`run.js` (`opponentLevel`) when changing difficulty.
 - Browser checks: `window.__game` (`g.run`, `g.screen`, `g.go(name)`); remove test saves with `localStorage.removeItem('rogue-strikers-v1')`.
 
@@ -137,4 +138,4 @@ Opponent level: `OPP_BASE (7.3) + OPP_STEP (1.8)*stage + 0.25*floor + EARLY[stag
 ~5 min per match (32 turns: about 3 min of running and animations when nothing is skipped, plus menu time), ~15–20 min per stage, ~1.5 h for a full run.
 
 ## Known gaps / ideas
-Boots per nation / rarity are planned. Shot corner aiming; defender running to cut lanes during aim; shorter match option; mobile touch; tuning of AI carrier / contact odds by playtest; more content (stages, players); audio has never been listened to by the AI (only error-checked).
+Boots per nation / rarity are planned. Shot corner aiming; defender running to cut lanes during aim; shorter match option; tuning of AI carrier / contact odds by playtest; more content (stages, players); audio has never been listened to by the AI (only error-checked).

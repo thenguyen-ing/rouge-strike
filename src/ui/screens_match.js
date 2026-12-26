@@ -2,7 +2,8 @@
 // defender (probability shown) starts a battle where you pick a command and see the odds before you commit.
 import { homeKit, keeperKit, levelBadge } from './kits.js';
 import { shortName } from '../data/nations.js';
-import { Cards } from './widgets.js';
+import { Cards, confirms } from './widgets.js';
+import { isTouch, modeOf } from './device.js';
 import { keyText } from './keys.js';
 import { W, H } from './renderer.js';
 import { statCard, statGrid, boxTag, fmt, STAT_TINY } from './common.js';
@@ -133,6 +134,19 @@ export const match = {
     const first = items.findIndex((i) => !i.disabled);
     this.list.idx = first < 0 ? 0 : first;
     this.est = null;
+  },
+
+  // the buttons beside the picture when he plays by touch (touch_bar.js)
+  touch(g) {
+    if (this.tut?.reading) return [['back', 'Quit']];
+    const stats = ['stats', 'Stats'], back = ['back', 'Back'];
+    switch (this.mode) {
+      case 'field': return [stats, ['next', 'Player'], g.m.poss === 'home' ? ['menu', 'Menu'] : ['ok', 'Switch']];
+      case 'aim': case 'wallpick': return [stats, ['prev', '<'], ['next', '>'], back];
+      case 'atk': case 'def': case 'skill': return this.mode === 'skill' || this.closable || (this.mode === 'def' && this.gkPick) ? [stats, back] : [stats];
+      case 'talk': return [['back', 'No plan']];
+      default: return [];
+    }
   },
 
   // ---- battle menus -----------------------------------------------------------------------------
@@ -306,7 +320,7 @@ export const match = {
     const t = passTargets(m, 'home').map((o) => o.pos).sort((a, b) => b.x - a.x)[0];
     const r0 = passRange(cmd, skillId ? SKILLS[skillId] : null);
     const start = t && dist(t, c) <= r0 ? { x: t.x + 3, y: t.y } : { x: Math.min(98, c.x + 20), y: c.y };
-    this.aim = { cmd, skillId, x: start.x, y: start.y, snap: -1 };
+    this.aim = { cmd, skillId, x: start.x, y: start.y, snap: -1, armed: null };
     this.mode = 'aim';
     this.aimMouse = { ...this.mouse };
     this.est = null;
@@ -340,6 +354,7 @@ export const match = {
       const on = this.playerAt(g, ev.x, ev.y);
       const hit = on?.side === 'home' ? W_.cands.indexOf(on.idx) : -1;
       if (hit >= 0 && ev.type === 'move') { if (hit !== W_.i) turn(hit - W_.i); } // hovering shows his card
+      else if (hit >= 0 && !confirms(W_, hit, ev)) turn(hit - W_.i); // first tap: his odds
       else if (hit >= 0) { W_.i = hit; audio.play('ok'); this.submit(g, { cmd: 'wall', skillId: W_.skillId ?? undefined, target: W_.cands[hit] }); }
     }
   },
@@ -549,7 +564,9 @@ export const match = {
     const m = g.m;
     if (ev.type === 'key' && ev.action === 'ok' && ev.main) { // with the ball it does nothing here: the menu key opens the menu
       if (m.poss === 'away') this.switchDefender(g);
-    } else if (ev.type === 'click' && inPitch(ev.x, ev.y)) {
+    } else if (ev.type === 'click' && ev.touch && m.poss === 'away' && this.takeOver(g, ev)) {
+      m.f.goto = null; // tapped a teammate: he is the one to defend with now
+    } else if (ev.type === 'drag' ? inPitch(ev.x0, ev.y0) : ev.type === 'click' && inPitch(ev.x, ev.y)) { // he follows a finger
       m.f.goto = clampPitch({ x: ux(ev.x), y: uy(ev.y) });
     } else if (ev.type === 'char') {
       const k = ev.key.toLowerCase();
@@ -557,6 +574,14 @@ export const match = {
       else if (k === 'q' || k === 'e') this.cycleInspect(g, k === 'e' ? 1 : -1);
       else if (k === 'c' && useCoach(m, 'home')) { audio.play('coach'); this.coachToast(g); }
     }
+  },
+
+  takeOver(g, ev) {
+    const m = g.m, on = this.playerAt(g, ev.x, ev.y);
+    if (on?.side !== 'home' || !on.idx || on.idx === m.f.ctrl || !isAble(m, 'home', on.idx)) return false;
+    m.f.ctrl = on.idx;
+    audio.play('move');
+    return true;
   },
 
   switchDefender(g) {
@@ -636,7 +661,16 @@ export const match = {
       const lm = this.aimMouse || { x: -99, y: -99 };
       if (Math.hypot(ev.x - lm.x, ev.y - lm.y) > 2 && inPitch(ev.x, ev.y)) { A.x = ux(ev.x); A.y = uy(ev.y); A.snap = -1; this.aimMouse = { x: ev.x, y: ev.y }; }
     }
-    else if (ev.type === 'click') {
+    else if (ev.type === 'drag') { // pull the cursor, then tap it
+      if (!inPitch(ev.x0, ev.y0)) return;
+      const p = clampPitch({ x: ux(ev.x), y: uy(ev.y) });
+      Object.assign(A, { x: p.x, y: p.y, snap: -1, armed: 'here' });
+    } else if (ev.type === 'click' && ev.touch) { // the first tap aims and shows the odds, a second one there kicks
+      if (!inPitch(ev.x, ev.y)) return;
+      if (A.armed && Math.hypot(px(A.x) - ev.x, py(A.y) - ev.y) < 18) { this.confirmAim(g); return; }
+      Object.assign(A, { x: ux(ev.x), y: uy(ev.y), snap: -1, armed: 'here' });
+      audio.play('move');
+    } else if (ev.type === 'click') {
       if (inPitch(ev.x, ev.y)) { A.x = ux(ev.x); A.y = uy(ev.y); this.confirmAim(g); }
     } else if (ev.type === 'key') {
       if (ev.action === 'ok') this.confirmAim(g);
@@ -650,6 +684,7 @@ export const match = {
         const p = m.f.p.home[A.snap];
         A.x = Math.min(99, p.x + 3);
         A.y = p.y;
+        A.armed = 'here';
         audio.play('move');
       }
     }
@@ -1164,7 +1199,7 @@ export const match = {
         r.text(sent(label.text), 24, PLATE_Y + 9, { c: label.color, size: 26, bold: true });
       }
       if (!this.an?.res.foul) m.last?.lines.forEach((l, i) => r.text(l, 24, PLATE_Y + 42 + i * 11, { c: i ? D.dim : WHITE, max: 440, size: 9 }));
-      r.text('{ok}: skip', W - 10, 258, { c: D.dim, align: 'right', size: 7 });
+      r.text('{tap}: skip', W - 10, 258, { c: D.dim, align: 'right', size: 7 });
       return null;
     }
     // half time and full time: the score takes over
@@ -1238,10 +1273,10 @@ export const match = {
     side(p, 328);
     r.rect(166, 215, 1, 48, LINE);
     r.rect(318, 215, 1, 48, LINE);
-    const tips = home ? [['{menu}', 'Pass, shoot, skill'], ['Arrows', 'Run with the ball'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']]
+    const tips = isTouch() ? [home ? ['Menu', 'Pass, shoot, skill'] : ['Switch', 'Or tap a teammate'], ['Tap', 'Run there'], ['Drag', 'He follows'], ['Player', 'Look at players'], ['Stats', 'Hold for all stats']] : home ? [['{menu}', 'Pass, shoot, skill'], ['Arrows', 'Run with the ball'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']]
       : [['{ok}', 'Switch defender'], ['Arrows', 'Close him down'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']];
     tips.forEach(([key, t], i) => {
-      const k = keyText(key), y = 212 + i * 11, w = k.length * 4.3 + 7;
+      const k = key === 'Arrows' && modeOf() === 'pad' ? 'Stick' : keyText(key), y = 212 + i * 11, w = k.length * 4.3 + 7;
       r.rect(174, y, w, 10, i ? '#dfe4db' : INK);
       r.text(k, 174 + w / 2, y + 0.8, { c: i ? INK : WHITE, size: 7.5, bold: true, align: 'center' });
       r.text(t, 212, y + 0.8, { size: 8, bold: !i, max: 102 });
@@ -1281,6 +1316,7 @@ export const match = {
 
   // reminder of the way out, on the free space right of the cards or over the grass
   back(r, text, top = PLATE_Y) {
+    if (isTouch()) return; // a real button
     r.rect(W - 46, top - 13, 46, 13, INK);
     r.text(text, W - 23, top - 11, { c: WHITE, size: 7.5, align: 'center' });
   },
@@ -1384,7 +1420,7 @@ export const match = {
     const box = !m.noRecv && inBox('home', wallEnd(m, 'home', e.eng));
     const note = box ? `You get it back in the box as a ${wallHeight(m, 'home', idx, e.eng, W_.skillId ? SKILLS[W_.skillId] : null)} ball.` : m.eng == null ? 'You run on and get it back further up.' : 'Beats a tackle, loses to an intercept.';
     r.wrap(note, 26).forEach((l, i) => r.text(l, 380, 226 + i * 10, { c: C.dim }));
-    this.keys(r, 'Left / Right: partner    {ok}: play it    {back}: back    {stats}: all stats');
+    this.keys(r, isTouch() ? 'Tap a partner to see the odds, tap him again to play it' : 'Left / Right: partner    {ok}: play it    {back}: back    {stats}: all stats');
   },
 
   drawAimPanels(g, r) {
@@ -1404,6 +1440,6 @@ export const match = {
     const box = !m.noRecv && inBox('home', A);
     const note = e.outOfRange ? 'Too far: it will fall short.' : box ? ((skill?.height ?? (isLob(A.cmd, skill) ? 'high' : 'low')) === 'high' ? 'In the box: a high ball.' : 'In the box: a low ball.') : on && other.skills.length ? `Skills: ${other.skills.map((id) => SKILLS[id].name).join(', ')}` : 'Lead a runner into space.';
     r.wrap(note, 16).slice(0, 3).forEach((l, i) => r.text(l, 408, 214 + i * 10, { c: e.outOfRange ? C.red : C.text, max: 66 }));
-    this.keys(r, `Arrows / mouse: aim    {prev} {next}: next teammate    {ok}: kick    ${this.closable ? '{back}: back    {menu}: close' : '{back}: back'}    {stats}: all stats`);
+    this.keys(r, isTouch() ? 'Tap or drag to aim, then tap the cursor to kick    < >: next teammate' : `Arrows / mouse: aim    {prev} {next}: next teammate    {ok}: kick    ${this.closable ? '{back}: back    {menu}: close' : '{back}: back'}    {stats}: all stats`);
   },
 };

@@ -4,6 +4,7 @@ import { W, H } from './renderer.js';
 import { C, header, hints, button, drawCard, portrait, sprite, wrapped } from './common.js';
 import { INK, PAPER, WHITE, SLAB, LINE, FAINT, accent, onAccent, title as named, sent, slab } from './theme.js';
 import { ACTIONS, keyOf, bind, canBind, resetBinds, changedBinds, isDefault } from './keys.js';
+import { isTouch } from './device.js';
 import { shadowOf } from './look.js';
 import { iconTile, KIND_STYLE } from './icons.js';
 import { SKILL_KIND } from './tips.js';
@@ -78,6 +79,7 @@ export const settings = {
     if (n.leave) return this.close(g);
     return null;
   },
+  touch: () => [['back', 'Back']],
   event(g, ev) {
     if (this.waiting) { // a click gives up on choosing a key
       if (ev.type === 'click') { this.waiting = null; g.input.capture = null; }
@@ -95,6 +97,12 @@ export const settings = {
       else if (n.reset && ev.action === 'right') move(this.foc + 1);
       else if (ev.action === 'left') move(Math.min(right - 1, Math.floor((n.y - 46) / 36)));
       else if (ev.action === 'right' && n.mute) move(right + 10);
+    } else if (ev.type === 'drag') { // pull a slider
+      const s = this.nodes.find((k) => k.s && inBox({ x: ev.x0, y: ev.y0 }, k));
+      if (!s) return;
+      const to = Math.max(0, Math.min(s.s.steps.length - 1, Math.floor(((ev.x - s.x - 8) / (s.w - 16)) * s.s.steps.length)));
+      this.foc = this.nodes.indexOf(s);
+      if (to !== this.at(g, s.s)) this.set(g, s.s, to);
     } else if (ev.type === 'move' || ev.type === 'click') {
       const i = this.nodes.findIndex((k) => inBox(ev, k));
       if (i < 0) return;
@@ -106,7 +114,7 @@ export const settings = {
   },
   draw(g, r) {
     header(r, 'Settings', 'Saved in this browser');
-    r.text('Keys', 250, 33, { c: C.dim, size: 7.5 });
+    r.text(isTouch() ? 'Keys, for a keyboard' : 'Keys', 250, 33, { c: C.dim, size: 7.5 });
     this.nodes.forEach((n, i) => {
       const on = i === this.foc, c = on ? WHITE : INK;
       if (n.s) {
@@ -139,6 +147,7 @@ export const pause = {
     this.list = new List({ x: 150, y: 116, w: 180, rows: 3, rowH: 21, size: 12, items: [{ text: 'Play on' }, { text: 'Settings' }, { text: quit }] });
     audio.play('ok');
   },
+  touch: () => [['back', 'Back']],
   event(g, ev) {
     if (ev.type === 'char' && ev.key === 'p') { g.overlay = null; audio.play('cancel'); return; }
     const res = this.list.handle(ev);
@@ -192,6 +201,7 @@ export const collection = {
   get grid() { const c = COLLECTION[this.tab]; return c.id === 'player' ? GRID.player : c.items.length > 40 ? GRID.many : GRID.other; },
   box(i) { const { cols, w, h, gap } = this.grid; return { x: 12 + (i % cols) * (w + gap), y: 62 + Math.floor(i / cols) * (h + gap), w, h }; },
   tabBox: (i) => ({ x: 12 + i * 49, y: 38, w: 46, h: 17 }),
+  touch: () => [['back', 'Back'], ['prev', '<'], ['next', '>']],
   event(g, ev) {
     const { items } = COLLECTION[this.tab], { cols } = this.grid;
     if (ev.type === 'key') {

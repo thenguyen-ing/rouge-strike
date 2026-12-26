@@ -1,22 +1,34 @@
-// Collects keyboard + mouse events into a queue the game loop drains once per frame.
+// Collects keyboard, mouse, touch and controller events into a queue the game loop drains once per frame.
 import { W, H } from './renderer.js';
 import { keyId, actionOf, canBind } from './keys.js';
+import { setMode } from './device.js';
+import { PadReader } from './gamepad.js';
 
 // Screens never see the real key, only what it is bound to (keys.js): moving, ok and cancel arrive as 'key'
 // events, the rest as a 'char' event with the letter below. Digits and Backspace pass through for the seed.
 // Keys without a job arrive as 'other': only "press any button" listens to them.
+// A finger gives 'down', 'up' and either a 'click' with `touch: true` or, once it moves, 'drag' events; never 'move'.
 const CHAR = { menu: 'v', prev: 'q', next: 'e', coach: 'c', mute: 'm', pause: 'p' };
 const REPEATS = new Set(['up', 'down', 'left', 'right', 'prev', 'next']);
+const SLOP = 5; // a finger that moves less than this (logical units) taps
+const GHOST = 800; // ms in which the browser may repeat a tap as mouse events
 
 export class Input {
   constructor(canvas) {
     this.q = [];
-    this.down = new Map(); // physical key -> action, while held
+    this.down = new Map(); // physical key or button -> action, while held
     this.stats = false; // the "all stats" key is held
     this.capture = null; // set by Settings: gets the next key instead of the game
     this.mouse = { x: 0, y: 0, t: 0 };
+    this.stick = { dx: 0, dy: 0 };
+    this.pads = new Map(); // index -> PadReader
+    this.padOn = false; // a controller was used and is still there
+    this.onPadLost = null;
+    this.finger = null;
+    this.touchAt = -GHOST;
     window.addEventListener('keydown', (e) => {
       const id = keyId(e), act = actionOf(id), where = e.code || id;
+      if (act || canBind(id)) setMode('keys');
       if (this.capture) {
         e.preventDefault();
         if (!e.repeat) this.capture(id);
@@ -29,40 +41,111 @@ export class Input {
         return;
       }
       if (e.target === canvas || e.target === document.body) e.preventDefault();
-      this.down.set(where, act);
-      if (act === 'stats') this.stats = true;
-      if (e.repeat && !REPEATS.has(act)) return; // holding a key must not run through the next menu
-      if (CHAR[act]) this.q.push({ type: 'char', key: CHAR[act], repeat: e.repeat });
-      else if (act === 'stats') this.q.push({ type: 'other' });
-      else {
-        // `main` tells the bound key from Enter / Space
-        this.q.push({ type: 'key', action: act === 'back' ? 'cancel' : act, main: id !== 'Enter' && id !== 'Space', repeat: e.repeat });
-      }
+      this.hold(where, act);
+      // `main` tells the bound key from Enter / Space
+      this.fire(act, { repeat: e.repeat, main: id !== 'Enter' && id !== 'Space' });
     });
-    window.addEventListener('keyup', (e) => {
-      this.down.delete(e.code || keyId(e));
-      this.stats = [...this.down.values()].includes('stats');
-    });
+    window.addEventListener('keyup', (e) => this.let(e.code || keyId(e)));
     window.addEventListener('blur', () => this.release());
-    const pos = (e) => {
+    this.listenMouse(canvas);
+    this.listenTouch(canvas);
+    window.addEventListener('gamepaddisconnected', (e) => {
+      if (!this.pads.delete(e.gamepad.index) || !this.padOn) return;
+      this.padOn = false;
+      this.release();
+      this.onPadLost?.();
+    });
+  }
+
+  listenMouse(canvas) {
+    const ghost = () => performance.now() - this.touchAt < GHOST;
+    const on = (el, type, fn) => el.addEventListener(type, (e) => { if (!ghost()) fn(e); });
+    const pos = this.pos = (e) => {
       const r = canvas.getBoundingClientRect();
       return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
     };
-    canvas.addEventListener('mousemove', (e) => {
+    on(canvas, 'mousemove', (e) => {
       const p = pos(e);
       this.mouse = { ...p, t: performance.now() };
       this.q.push({ type: 'move', ...p });
     });
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 0) this.q.push({ type: 'down', ...pos(e) }); });
-    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.q.push({ type: 'up', ...pos(e) }); });
-    canvas.addEventListener('click', (e) => { canvas.focus(); this.q.push({ type: 'click', ...pos(e) }); });
-    canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); this.q.push({ type: 'key', action: 'cancel' }); });
+    on(canvas, 'mousedown', (e) => { setMode('keys'); if (e.button === 0) this.q.push({ type: 'down', ...pos(e) }); });
+    on(window, 'mouseup', (e) => { if (e.button === 0) this.q.push({ type: 'up', ...pos(e) }); });
+    on(canvas, 'click', (e) => { canvas.focus(); this.q.push({ type: 'click', ...pos(e) }); });
+    canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!ghost() && !this.finger) this.q.push({ type: 'key', action: 'cancel' }); });
+  }
+
+  listenTouch(canvas) {
+    canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // no scrolling, no copied mouse events
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      this.touched();
+      if (this.finger) return; // a second finger on the canvas means nothing
+      const p = this.pos(e);
+      this.finger = { id: e.pointerId, ...p, drag: false };
+      this.mouse = { ...p, t: 0 }; // an open tip goes away
+      this.q.push({ type: 'down', touch: true, ...p });
+    });
+    window.addEventListener('pointermove', (e) => {
+      const f = this.finger;
+      if (f?.id !== e.pointerId) return;
+      const p = this.pos(e), first = !f.drag;
+      if (first && Math.hypot(p.x - f.x, p.y - f.y) < SLOP) return;
+      f.drag = true;
+      this.mouse = { ...p, t: 0 };
+      this.q.push({ type: 'drag', touch: true, first, x0: f.x, y0: f.y, ...p });
+    });
+    const lift = (e, lost) => {
+      const f = this.finger;
+      if (f?.id !== e.pointerId) return;
+      this.finger = null;
+      this.touchAt = performance.now();
+      const p = lost ? { x: -99, y: -99 } : this.pos(e);
+      this.q.push({ type: 'up', touch: true, ...p });
+      if (f.drag || lost) return;
+      this.mouse = { x: f.x, y: f.y, t: performance.now(), tap: true };
+      this.q.push({ type: 'click', touch: true, x: f.x, y: f.y });
+    };
+    window.addEventListener('pointerup', (e) => lift(e, false));
+    window.addEventListener('pointercancel', (e) => lift(e, true));
+  }
+
+  touched() { this.touchAt = performance.now(); setMode('touch'); }
+
+  // an action from a key, a button on the screen or a controller
+  fire(act, { repeat = false, main = true } = {}) {
+    if (this.capture) { if (act === 'back') this.capture('Escape'); return; } // Settings waits for a real key
+    if (repeat && !REPEATS.has(act)) return; // holding a key must not run through the next menu
+    if (CHAR[act]) this.q.push({ type: 'char', key: CHAR[act], repeat });
+    else if (!act || act === 'stats') this.q.push({ type: 'other' });
+    else this.q.push({ type: 'key', action: act === 'back' ? 'cancel' : act, main, repeat });
+  }
+
+  hold(where, act) { this.down.set(where, act); this.stats = [...this.down.values()].includes('stats'); }
+
+  let(where) { this.down.delete(where); this.stats = [...this.down.values()].includes('stats'); }
+
+  // Controllers have no events: the game loop asks once per frame.
+  poll(now = performance.now()) {
+    let list = [];
+    try { list = [...(navigator.getGamepads?.() ?? [])].filter((p) => p?.connected); } catch { /* not allowed on this page */ }
+    this.stick = { dx: 0, dy: 0 };
+    for (const pad of list) {
+      if (!this.pads.has(pad.index)) this.pads.set(pad.index, new PadReader());
+      const s = this.pads.get(pad.index).read(pad, now);
+      if (s.active) { setMode('pad'); this.padOn = true; this.mouse.t = 0; }
+      if (s.dx || s.dy) this.stick = { dx: s.dx, dy: s.dy };
+      for (const [k] of [...this.down]) if (k.startsWith(`pad${pad.index}:`) && !s.held.has(k.split(':')[1])) this.let(k);
+      for (const act of s.held) this.hold(`pad${pad.index}:${act}`, act);
+      for (const { act, repeat } of s.press) this.fire(act, { repeat });
+    }
   }
 
   release() { this.down.clear(); this.stats = false; }
 
-  // unit-ish direction from the held keys
+  // direction from the held keys, or from the stick of a controller
   dir() {
+    if (this.stick.dx || this.stick.dy) return { ...this.stick };
     const h = new Set(this.down.values());
     return { dx: (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0), dy: (h.has('down') ? 1 : 0) - (h.has('up') ? 1 : 0) };
   }
