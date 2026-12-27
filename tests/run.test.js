@@ -159,6 +159,17 @@ test('training camp raises a stat by the hits of the drill and finishes the node
   assert.equal(r.phase, 'map');
 });
 
+test('training adds less to a high stat', () => {
+  for (const [v, gain] of [[8, 3], [11.9, 3], [12, 2], [15, 2], [15.1, 1], [19.5, 0.5]]) {
+    const r = started(22), p = r.squad[4];
+    r.node = { id: 'rest-test', kind: 'rest', floor: 1 };
+    p.stats.sho = v;
+    r.drill = { uid: p.uid, stat: 'sho', hits: [true, true, true] };
+    train(r, p.uid, 'sho');
+    assert.ok(Math.abs(p.stats.sho - v - gain) < 1e-9, `${v} -> ${p.stats.sho}`);
+  }
+});
+
 test('auto runs terminate in over/won and keep invariants', () => {
   let won = 0;
   for (let seed = 1; seed <= 40; seed++) {

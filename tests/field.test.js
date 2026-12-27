@@ -101,6 +101,25 @@ test('a keeper in a face-off is stronger than on paper; beaten, he lies on the g
   assert.ok(won > down && down > 5, `keeper ${won}, striker ${down}`);
 });
 
+test('a pass or a 1-2 past the keeper in a face-off never puts him on the ground', () => {
+  const seen = {};
+  for (const cmd of ['pass', 'long', 'wall']) for (let s = 0; s < 150; s++) {
+    const { m } = fresh(7);
+    m.live = m.noFouls = m.noSet = m.noRecv = true;
+    m.carrier = 4;
+    Object.assign(m.home.field[4].stats, { pas: 14, tec: 14 });
+    Object.assign(m.f.p.home[4], { x: 80, y: 16 });
+    Object.assign(m.f.p.home[3], { x: 76, y: 24 });
+    m.f.p.away.forEach((p, i) => Object.assign(p, i ? { x: 40, y: 2 + i } : { x: 83, y: 16 }));
+    beginBattle(m, makeRng(s), 0);
+    const res = step(m, { cmd, target: 3 }, makeRng(s));
+    if (!res.outcome.endsWith('_ok')) continue;
+    seen[cmd] = (seen[cmd] ?? 0) + 1;
+    assert.equal(m.f.p.away[0].stun, 0, cmd);
+  }
+  assert.ok(seen.pass > 5 && seen.long > 5 && seen.wall > 5, JSON.stringify(seen));
+});
+
 test('a man who throws himself at a pass and misses is stunned', () => {
   let missed = 0;
   for (let s = 0; s < 200; s++) {

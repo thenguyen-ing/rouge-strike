@@ -20,9 +20,12 @@ export const RARITY_COLOR = per('color');
 export const RARITY_BG = per('bg');
 export const COMMON = 1, RARE = 2, EPIC = 3, LEGENDARY = 4;
 
-// Chance of each rarity when a player is offered; better players show up later in the run.
-export const rarityWeights = (stageIdx = 0) => ({
-  1: Math.max(6, 22 - 5 * stageIdx), 2: 55, 3: 9 + 6 * stageIdx, 4: 1.5 + 2.5 * stageIdx,
+// Chance of each rarity when a player is offered; better players show up later in the run. `meta`: the Club upgrades, which
+// make epics and legendaries a share more likely (epicOdds, legendOdds), each on its own.
+const LEGENDARY_WEIGHT = [0, 0.5, 1.5, 3, 4]; // by stage: none in the first, where one of them wins every match
+export const rarityWeights = (stageIdx = 0, meta = null) => ({
+  1: Math.max(6, 22 - 5 * stageIdx), 2: 55, 3: (6 + 3 * stageIdx) * (1 + (meta?.epicOdds ?? 0)),
+  4: (LEGENDARY_WEIGHT[stageIdx] ?? LEGENDARY_WEIGHT.at(-1)) * (1 + (meta?.legendOdds ?? 0)),
 });
 
 // An entry: id, style, rarity, stats, guts, tags, skills, [name, nation] for the stars, box.

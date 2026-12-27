@@ -5,6 +5,8 @@ import { makeRng, hashSeed } from '../rng.js';
 export const TRIES = 3;
 export const QUICK = 1; // what a session without the drill is worth
 export const drillGain = (hits) => Math.max(QUICK, hits.filter(Boolean).length);
+// The better he already is, the less one session can add: up to +3 below 12, +2 from 12 to 15, +1 above 15.
+export const trainCap = (v) => (v < 12 ? TRIES : v <= 15 ? 2 : 1);
 
 // bar: the mark sweeps over a bar. gap: the gap moves, your line stands still. ring: a ring closes in on the ball.
 const KIND = { sho: 'bar', pow: 'bar', spd: 'bar', dri: 'gap', pas: 'gap', tec: 'gap', tac: 'ring', blk: 'ring', int: 'ring', cat: 'ring', pun: 'ring' };

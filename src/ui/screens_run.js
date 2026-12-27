@@ -38,7 +38,7 @@ import { EDITIONS, applyEdition } from '../data/editions.js';
 import { KIND_LABEL } from '../engine/map.js';
 import { ARENAS } from '../data/arenas.js';
 import { arenaOf } from '../engine/arena.js';
-import { TRIES, QUICK, drillKind, drillTry, drillGain, markAt, startDrill, tryDrill } from '../engine/drill.js';
+import { TRIES, QUICK, trainCap, drillKind, drillTry, drillGain, markAt, startDrill, tryDrill } from '../engine/drill.js';
 import {
   availableNodes, pickNode, currentMatch, leaveShop, choosePerk, chooseReward,
   trainOptions, train, TRAIN, completeNode, opponentLevel, teamLevel, makeOpponent, cancelNode, matchMod, isMasked,
@@ -731,7 +731,7 @@ export const rest = {
     this.mode = 'stat';
     this.list = new List({
       x: 12, y: 62, w: 226, rows: 9, rowH: 18, size: 10.5,
-      items: trainOptions(p).map((k) => ({ text: STAT_NAME[k], right: `${fmt(p.stats[k])} to ${fmt(Math.min(20, p.stats[k] + TRAIN))}`, k })),
+      items: trainOptions(p).map((k) => ({ text: STAT_NAME[k], right: `${fmt(p.stats[k])} to ${fmt(Math.min(20, p.stats[k] + trainCap(p.stats[k])))}`, k })),
     });
   },
   done(g) {
@@ -772,7 +772,7 @@ export const rest = {
       this.stat = it.k;
       this.mode = 'how';
       this.list = new Cards({ x: 12, y: 176, w: 238, h: 62, gap: 6, items: [
-        { text: 'Do the drill', desc: `${TRIES} tries. Every hit is worth +1. Never less than +${QUICK}.` },
+        { text: 'Do the drill', desc: `${TRIES} tries. Every hit is worth +1, up to +${trainCap(this.p.stats[this.stat])} here.` },
         { text: 'Quick session', desc: `+${QUICK} without the drill.`, quick: true },
       ] });
     } else {
@@ -791,7 +791,7 @@ export const rest = {
     else if (this.stage === 'show' && this.t > 1.1) { this.stage = 'count'; this.t = 0; }
   },
   draw(g, r) {
-    header(r, 'Training camp', this.mode === 'drill' ? 'Stop it at the right moment.' : `One player gets up to +${TRAIN} on one stat, up to 20. It also raises what he is worth.`);
+    header(r, 'Training camp', this.mode === 'drill' ? 'Stop it at the right moment.' : `One player gets up to +${TRAIN} on one stat, less if it is 12 or more.`);
     coinsBar(g, r);
     if (this.mode === 'drill') { this.drawDrill(g, r); return; }
     r.text(this.mode === 'player' ? 'Who trains today?' : this.mode === 'how' ? `${this.p.name}: ${STAT_NAME[this.stat]}` : `What does ${this.p.name} work on?`, 12, 44, { size: 10.5, bold: true });
@@ -851,7 +851,7 @@ export const rest = {
     }
     if (show) r.text(hit ? 'Hit!' : 'Missed', 456, 78, { c: mark, size: 16, bold: true, align: 'right' });
     else if (this.stage === 'count') r.text(`Try ${n + 1}`, 456, 78, { c: D.gold, size: 16, bold: true, align: 'right' });
-    r.text(`+${drillGain(hits)}`, 456, 214, { c: WHITE, size: 18, bold: true, align: 'right' });
+    r.text(`+${Math.min(drillGain(hits), trainCap(this.p.stats[stat]))}`, 456, 214, { c: WHITE, size: 18, bold: true, align: 'right' });
     hints(r, '{tap}: now!');
   },
 };

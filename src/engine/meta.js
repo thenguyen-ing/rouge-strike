@@ -5,7 +5,7 @@ import { UNLOCKS, UPGRADES, LOCKED_IDS } from '../data/meta.js';
 
 export function defaultMeta() {
   // unlocked === null means "everything open" (tests / sim). The real game passes metaFor(save).
-  return { unlocked: null, coinsBonus: 0, rerollDiscount: 0, editionBonus: 0, benchBonus: 0, tellBonus: 0 };
+  return { unlocked: null, coinsBonus: 0, rerollDiscount: 0, editionBonus: 0, epicOdds: 0, legendOdds: 0, benchBonus: 0, tellBonus: 0 };
 }
 
 export const contentOpen = (meta, id) => !LOCKED_IDS.has(id) || meta.unlocked === null || meta.unlocked.has(id);

@@ -36,7 +36,7 @@ Your team wears the kit of the level. Every level above 1 adds 15% Fame and scor
 | Elite | A far cleverer opponent with a secret line-up. Win and choose 1 of 2 relics. |
 | Wager | A normal match with an optional bet on how you win it. |
 | Skill Coach | A lesson for one player: a skill gets stronger, or he learns one of three. You earn it in a short duel with the coach, or pay for it. |
-| Training | A drill in timing: one stat of one player gets +1 to +3 (maximum 20). Or you lift one curse. |
+| Training | A drill in timing: one stat of one player gets +1 to +3, less for a high stat (maximum 20). Or you lift one curse. |
 | Event | One of six situations. In most of them you decide how far to go. |
 | Black Market | Up to 3 strong offers at half price, each with a curse. |
 | Boss | Ends the stage. Win, choose 1 of 3 perks, then the shop opens with new goods. |
@@ -63,7 +63,7 @@ Then comes **the duel**: the coach attacks three times and you call Tackle (drib
 
 ### Training
 
-Choose a player and a stat, then stop a moving mark in time, three tries: a bar for Shot, Power and Speed, a gap in a wall for Dribble, Pass and Technique, a closing ring for the defence and the keepers. Every hit is worth +1, and you never leave with less than +1. The better he already is, the smaller the target. A quick session gives +1 without the drill.
+Choose a player and a stat, then stop a moving mark in time, three tries: a bar for Shot, Power and Speed, a gap in a wall for Dribble, Pass and Technique, a closing ring for the defence and the keepers. Every hit is worth +1, and you never leave with less than +1. One session adds at most +3 to a stat below 12, +2 from 12 to 15 and +1 above 15. The better he already is, the smaller the target. A quick session gives +1 without the drill.
 
 ### Events
 
@@ -122,6 +122,8 @@ Outfield players have nine stats. The three in the last row are **coefficients**
 
 A coefficient of 10 is neutral (x1) and every point is worth 2.5%: Shot 12 with Power 14 counts as 12 x 1.10 = 13.2. Speed is also how fast a player runs.
 
+In a duel, points above 14 count half, for both teams: 18 plays like 16, 20 like 17. This does not apply to the coefficients.
+
 Goalkeepers have five:
 
 | Stat | Used for | Multiplied by |
@@ -135,7 +137,7 @@ Some players are **made for the box**: a tag such as `High balls +20%` raises ev
 
 ### Rarity and nationality
 
-Players are **Common** (grey), **Rare** (blue), **Epic** (purple) or **Legendary** (gold); the name has the colour of the rarity. Better rarities have better stats and Guts, cost more, and are offered more often in later stages. Every epic has **2 signature skills** of his own and every legendary **4**. He comes with one of them, picked at random each time he is offered, and never forgets that one. The others he can learn from a Skill Coach. Nobody else can learn them, and they are never for sale.
+Players are **Common** (grey), **Rare** (blue), **Epic** (purple) or **Legendary** (gold); the name has the colour of the rarity. Better rarities have better stats and Guts, cost more, and are offered more often in later stages (no legendaries in stage 1, not even on the Black Market). Every epic has **2 signature skills** of his own and every legendary **4**. He comes with one of them, picked at random each time he is offered, and never forgets that one. The others he can learn from a Skill Coach. Nobody else can learn them, and they are never for sale.
 
 The flag shows a player's nationality. Commons and rares get a new nationality and a matching name in every run; epics and legendaries are always the same person. Nationality and rarity matter through perks.
 
@@ -267,6 +269,7 @@ A shot flies in a straight line to the corner of the goal with the fewest bodies
 - **Distance**: within 14 units of the goal a shot has its full power, further out it loses 1.7% per unit, 45% at most. Long-range skills lose only a third of that.
 - **Angle**: the further to the side, the weaker, up to 36% on the byline (a little less for skills). When this matters, *Narrow angle* or *Long range* and the loss are shown next to the odds.
 - Every man the ball goes through takes power off it, up to 25% from an ordinary shot and 10% from a skill. Then the keeper has his turn.
+- **Miracle save**: a shot that beats the keeper can still be saved. 35% when it barely beats him, less the stronger it is, never below 8%. The odds you see include it. It does not help a keeper who is on the ground.
 - Whoever blocks it gets the ball. A man beaten by a wide margin is **blown away** and stunned.
 - While SHOOT (or a shot skill) is selected, the pitch shows the line and a red ring around each opponent who could block it (thicker = likelier). Moving a few steps sideways before you shoot can open the lane.
 - Curve Shot, Meteor Strike and Phantom Curl weaken every blocker, not only the first.
@@ -365,7 +368,7 @@ An opponent with the ball does not wait for you. He looks for an open teammate, 
 
 Whoever loses a face-off (dribble, 1-2, a contested ball in the box) or has a shot blocked is **stunned** for 3 seconds of field time (about 5 real seconds). A stunned player cannot run, tackle, cut out a pass or receive one. Stars around his head show it. The same goes for anybody who throws himself at a pass or a shot and misses (for a pass a little shorter). A stoppage clears it.
 
-**The goalkeeper in a face-off** can stop the dribble, the pass or the shot, and he is stronger there than his numbers say. Beat him and he is stunned as well: until he is up, only a body in the way can stop a shot.
+**The goalkeeper in a face-off** can stop the dribble, the pass or the shot, and he is stronger there than his numbers say. Dribble past him and he is stunned as well: until he is up, only a body in the way can stop a shot. A pass or a 1-2 does not stun him, and neither does a first-time pass when he came out for the ball.
 
 ### Fouls and cards
 
@@ -436,7 +439,7 @@ Boards keep the 10 best results, and the last 30 days of dailies.
 
 **The tutorial** has 6 lessons. Each pays 5 Fame the first time, and all of them together 20 more.
 
-Fame per run: 5 per win, 15 per boss, 1 per 2 goals, 60 for a clear. **Unlocks** add players, skills, relics, coaches and perks to the pool. **Upgrades** are permanent bonuses, such as more starting coins or a third bench seat.
+Fame per run: 5 per win, 15 per boss, 1 per 2 goals, 60 for a clear. **Unlocks** add players, skills, relics, coaches and perks to the pool. **Upgrades** are permanent bonuses, such as more starting coins or a third bench seat. Two of them make better players turn up more often, each on its own: **Talent Scouts** for epics, **Star Agents** for legendaries. Even at the highest level they stay rare.
 
 ## Saving, collection, settings
 

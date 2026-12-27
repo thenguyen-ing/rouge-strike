@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import { newRun, startMatch, chooseStarter } from '../src/engine/run.js';
-import { step, shotLane, forceTier, TEAR } from '../src/engine/match.js';
+import { step, shotLane, forceTier, miracleOdds, TEAR } from '../src/engine/match.js';
 import { estimateAttack } from '../src/engine/preview.js';
 import { syncZone } from '../src/engine/field.js';
 import { shotTimeline, ballAt } from '../src/ui/shot_timeline.js';
@@ -86,6 +86,20 @@ test('whoever blocks gets the ball; men blown away are stunned; only a skill tea
     if (res.netTorn) { seen.add('torn'); assert.ok(res.goal && res.skillId && res.keeper.ratio >= TEAR); }
   }
   assert.deepEqual([...seen].sort(), ['blown', 'lane', 'marker', 'torn']);
+});
+
+test('a keeper always has a chance: a shot that beats him can still be saved, and then he counts as the winner', () => {
+  assert.ok(Math.abs(miracleOdds(1) - 0.35) < 1e-9 && Math.abs(miracleOdds(2) - 0.2) < 1e-9 && miracleOdds(9) === 0.08);
+  let miracles = 0;
+  for (let s = 0; s < 1000; s++) {
+    const m = setup();
+    Object.assign(m.home.field[4].stats, { sho: 20, pow: 20 });
+    const res = step(m, { cmd: 'shoot' }, makeRng(s));
+    if (!res.keeper?.miracle) continue;
+    miracles++;
+    assert.ok(!res.goal && !res.keeper.won && res.keeper.ratio < 1);
+  }
+  assert.ok(miracles > 60 && miracles < 350, `${miracles}`);
 });
 
 test('timeline: the ball only goes forward, slows at every man, and ends where the result says', () => {

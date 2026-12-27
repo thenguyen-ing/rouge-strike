@@ -6,7 +6,7 @@ import { drawFlag } from './flags.js';
 import { skillOf, RANKS } from '../data/skills.js';
 import { EDITIONS } from '../data/editions.js';
 import { slotsOf } from '../data/tactics.js';
-import { STAT_NAME, STAT_HELP, PHYSICAL, coef, statKeys, boxText } from '../data/stats.js';
+import { STAT_NAME, STAT_HELP, PHYSICAL, SOFT, worthOf, coef, statKeys, boxText } from '../data/stats.js';
 import { lookOf, LOOKS } from './look.js';
 import { homeKit, keeperKit } from './kits.js';
 import { figure } from './figure.js';
@@ -55,7 +55,7 @@ export function button(r, { x, y, w, h }, label, { focus = false, primary = fals
 
 export const fmt = (v) => String(Math.round(v * 10) / 10);
 
-const statTip = (r, k, v, x, y, w, h) => tip(r, { name: STAT_NAME[k], kind: PHYSICAL.includes(k) ? `x${coef(v).toFixed(2)}` : 'Stat', desc: STAT_HELP[k] }, x, y, w, h);
+const statTip = (r, k, v, x, y, w, h, hidden) => tip(r, { name: STAT_NAME[k], kind: PHYSICAL.includes(k) ? `x${coef(v).toFixed(2)}` : 'Stat', desc: STAT_HELP[k] + (v > SOFT.from && !PHYSICAL.includes(k) && !hidden ? ` Points above ${SOFT.from} count half: ${fmt(v)} plays like ${fmt(worthOf(v))}.` : '') }, x, y, w, h);
 
 // The stats in three columns, each over the physical stat that multiplies it: Dribble and Tackle over Speed, Shot and
 // Block over Power, Pass and Intercept over Technique. Keepers have Catch and Punch over the same three.
@@ -68,7 +68,7 @@ export function statGrid(r, p, x, y, w, { rowH, size, dark = false, hl = null, s
     const X = x + i * cw, Y = y + j * h, phys = j === last, on = hl ? hl[k] !== undefined : stats[k] === top && !phys;
     const c = on ? (dark ? D.gold : INK) : dark ? D.dim : C.dim, q = dark ? D.dim : C.dim;
     if (phys) r.rect(X, Y - 1, cw - 5, 0.7, dark ? '#ffffff44' : LINE);
-    statTip(r, k, stats[k], X, Y, cw - 4, h);
+    statTip(r, k, stats[k], X, Y, cw - 4, h, p.masked);
     if (compact) {
       r.text(STAT_NAME[k], X, Y + 0.8, { c: q, size: 6.8, max: cw - 22 });
       r.text(p.masked ? '?' : fmt(stats[k]), X + cw - 6, Y, { c, size: z, bold: true, align: 'right' });

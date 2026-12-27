@@ -104,7 +104,7 @@ export const EVENTS = [
           for (let i = 0; i < 3; i++) {
             const pool = availablePlayers(r).filter((t) => !cards.some((c) => c.id === t.id));
             if (!pool.length) break;
-            const tpl = drawPlayer(rng, pool, r.stageIdx), ed = rollEdition(rng, r.stageIdx, 15 + (r.meta.editionBonus || 0));
+            const tpl = drawPlayer(rng, pool, r.stageIdx, r.meta), ed = rollEdition(rng, r.stageIdx, 15 + (r.meta.editionBonus || 0));
             cards.push({ id: tpl.id, ed, free: pickFreeSkills(rng, tpl, EDITIONS[ed].free, (id) => contentOpen(r.meta, id)), sig: rollSignature(rng, tpl) });
           }
           if (!cards.length) return 'THE PACK IS EMPTY!';
