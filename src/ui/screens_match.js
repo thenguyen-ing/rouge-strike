@@ -46,6 +46,7 @@ import { highTide, tideLeft, tremorIn, inSight } from '../engine/arena.js';
 import { pushTrail, drawTrail, drawSkillFx } from './skill_fx.js';
 import { MatchCamera } from './match_camera.js';
 import { Stadium } from './stadium.js';
+import { matchMusic } from './match_music.js';
 import { BallFx, embers } from './ball_fx.js';
 
 // Speed of the running game: field seconds per real second. Everything on the pitch (runs, AI decisions,
@@ -142,6 +143,7 @@ export const match = {
     this.kick = null;
     this.camera = new MatchCamera({ calm: !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches });
     this.stadium = new Stadium();
+    this.tune = undefined;
     this.ballFx = new BallFx();
     this.over = null;
     this.cutin = null;
@@ -461,6 +463,7 @@ export const match = {
     this.over = null;
     audio.play(res.shot ? 'shoot' : res.cmd === 'long' || res.cmd === 'wall' || res.path ? 'pass' : res.height ? 'dribble' : res.cmd);
     if (res.skillId || res.dSkillId) audio.play('coach');
+    if (res.side === 'home' ? res.skillId : res.dSkillId) audio.skillMusic(); // one of yours
     this.mk([]);
     m.f.goto = null;
   },
@@ -790,6 +793,20 @@ export const match = {
     if (this.mode === 'save') this.lag += dt; // everybody hangs in the air
     else this.tick(dt);
     this.stadium.update(dt, m, this.an, this.suspense);
+    this.music(g);
+  },
+
+  // the music follows the play; the player changes it on the next bar
+  music(g) {
+    const m = g.m;
+    if (!m) return;
+    const boss = !!m.away?.boss && g.run?.node?.kind === 'boss';
+    const now = matchMusic(m, { mode: this.mode, scene: this.scene, tutorial: !!this.tut, boss }, this.tune);
+    if (audio.wanted === now.track && this.tune?.pressure === now.pressure) return;
+    if (this.jingle && this.tune?.track === now.track) return; // it has played, the map music is on
+    this.jingle = m.phase === 'ended' && !!now.track && now.track !== this.tune?.track;
+    this.tune = now;
+    audio.setMusic(now.track, { pressure: now.pressure, then: this.jingle ? 'map' : null, ring: !now.track });
   },
 
   updateField(g, dt) {

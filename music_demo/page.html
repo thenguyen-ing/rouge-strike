@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rogue Strikers: nghe thử nhạc</title>
+<style>
+:root{--ink:#101613;--paper:#f1f3ee;--slab:#dfe4db;--line:#cfd5cd;--dim:#59645d;--kit:#c8321f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}
+h2{font-size:19px;margin:32px 0 4px}
+p{margin:0 0 14px;color:var(--dim)}
+button{font:inherit;color:inherit;background:#fff;border:2px solid var(--ink);border-radius:4px;padding:9px 14px;cursor:pointer}
+button:hover{background:var(--slab)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--kit);outline-offset:2px}
+button.on{background:var(--ink);color:#fff}
+button.wait{border-style:dashed}
+.bar{position:sticky;top:0;z-index:1;background:var(--ink);color:#fff;border-radius:4px;padding:12px 16px;margin:18px 0;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+#now{flex:1 1 220px;min-width:0}
+#now b{display:block}
+#now span{font-size:14px;color:#b9c4bc}
+.bar button{background:transparent;border-color:#fff;color:#fff}
+.bar button:hover{background:#2b352f}
+#meter{height:4px;background:#39443d;flex:1 0 100%}
+#meter i{display:block;height:100%;width:0;background:#f0b429}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.track{display:flex;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.track button{flex:0 0 86px}
+.track b{display:block}
+.track span{font-size:14px;color:var(--dim)}
+label{display:flex;align-items:center;gap:8px;font-size:14px}
+</style></head><body><main>
+<h1>Nghe thử nhạc Rogue Strikers</h1>
+<p>Chất NES 8-bit, giai điệu viết mới.</p>
+<div class="bar"><div id="now" aria-live="polite"><b>Chưa phát</b><span>Chọn một bản bên dưới</span></div>
+<label>Âm lượng <input id="vol" type="range" min="0" max="100" value="70"></label>
+<button id="stop">Dừng</button><div id="meter"><i></i></div></div>
+<h2>Thử như trong trận</h2>
+<p>Bấm để đổi tình huống. Nhạc chờ hết ô nhịp rồi mới chuyển (tối đa 1,6 giây) nên không bị cắt ngang.</p>
+<div class="row" id="states"></div>
+<div class="row" id="events"></div>
+<h2>Nghe từng bản</h2>
+<div id="list"></div>
+</main><script>
+/*BUNDLE*/
+const INFO = {
+  menu: 'Menu chính. Hào hứng, phiêu lưu', match: 'Trận thường. Thoáng, để còn suy nghĩ', attack: 'Đội mình tấn công. Dồn lên khung thành',
+  defense: 'Đối thủ tấn công. Căng, bị ép', boss: 'Trận boss. Nặng, giai điệu riêng', victory: 'Thắng trận', defeat: 'Thua trận. Buồn nhưng còn hy vọng',
+  goal: 'Ghi bàn', skill: 'Tung chiêu', pressure: 'Lớp trống chồng thêm khi sắp hết giờ' };
+const $ = (s) => document.querySelector(s);
+let ac, master, cur = null, press = null, pressOn = false, pending = null, shots = [], queue = [], job = 0;
+const cache = {}, pos = {};
+const FAMILY = ['match', 'attack', 'defense'];
+function boot() {
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination); master.gain.value = $('#vol').value / 100; }
+  ac.resume();
+}
+function buf(id) {
+  if (!cache[id]) {
+    const r = renderSong(SONGS[id], 44100), b = ac.createBuffer(2, r.L.length, 44100);
+    b.copyToChannel(r.L, 0); b.copyToChannel(r.R, 1);
+    cache[id] = { b, barLen: r.barLen };
+  }
+  return cache[id];
+}
+function start(id, when, offset = 0, vol = 1) {
+  const { b, barLen } = buf(id), src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = b; src.loop = SONGS[id].loop; src.connect(g); g.connect(master); g.gain.value = vol;
+  src.start(when, offset);
+  return { id, src, g, t0: when - offset, when, barLen, dur: b.duration };
+}
+function end(v, when, fade = 0.06) {
+  if (!v) return;
+  v.g.gain.setValueAtTime(1, when); v.g.gain.linearRampToValueAtTime(0, when + fade); v.src.stop(when + fade + 0.05);
+}
+const next = (v, unit) => { const t = ac.currentTime + 0.06; return v.t0 + Math.ceil((t - v.t0) / unit) * unit; };
+function silence() {
+  job++; queue.forEach(clearTimeout); queue = [];
+  for (const v of [cur, press, ...shots]) if (v) try { v.src.stop(); } catch {}
+  cur = press = pending = null; shots = [];
+}
+const later = (when, fn) => queue.push(setTimeout(fn, Math.max(0, (when - ac.currentTime) * 1000)));
+function ready(ids, fn) {
+  boot(); const my = ++job, need = ids.filter((i) => !cache[i]);
+  const go = () => { if (my !== job) return; const id = need.shift(); if (!id) return fn(); say('Đang dựng nhạc…', SONGS[id].title); setTimeout(() => { buf(id); go(); }, 30); };
+  go();
+}
+function solo(id) { silence(); ready([id], () => { cur = start(id, ac.currentTime + 0.05); draw(); }); }
+function state(id) {
+  ready([...FAMILY, 'pressure', 'goal', 'skill', 'victory', 'defeat'], () => {
+    queue.forEach(clearTimeout); queue = [];
+    if (pending) { try { pending.src.stop(); } catch {} pending = null; }
+    if (!cur || !FAMILY.includes(cur.id)) { silence(); cur = start(id, ac.currentTime + 0.05); syncPress(cur.when); return draw(); }
+    cur.g.gain.cancelScheduledValues(0); cur.g.gain.setValueAtTime(1, ac.currentTime);
+    if (cur.id === id) return draw();
+    swap(id, next(cur, cur.barLen));
+  });
+}
+function swap(id, when) {            // the match theme picks up where it stopped, the others start from the top
+  const old = cur, off = id === 'match' ? pos.match || 0 : 0;
+  if (old.id === 'match') pos.match = Math.round((when - old.t0) / old.barLen) * old.barLen % old.dur;
+  // committed at the bar line, so a new click before it can still change the choice
+  const lead = Math.max(ac.currentTime, when - 0.05);
+  pending = { id, src: { stop() {} } }; draw();
+  later(lead, () => { end(old, when); cur = start(id, when, off); pending = null; draw(); });
+}
+function syncPress(when) {
+  if (pressOn && !press) press = start('pressure', when);
+  if (!pressOn && press) { end(press, when); press = null; }
+}
+function togglePress() {
+  pressOn = !pressOn;
+  if (!cur || !FAMILY.includes(cur.id)) return pressOn ? state('match') : draw();
+  syncPress(next(cur, cur.barLen)); draw();
+}
+function event(id) {
+  if (!cur || !FAMILY.includes(cur.id)) { silence(); return ready([id, ...FAMILY, 'pressure'], () => { cur = start(id, ac.currentTime + 0.05); draw(); }); }
+  queue.forEach(clearTimeout); queue = []; pending = null;
+  if (id === 'skill') {
+    const w = next(cur, cur.barLen), v = start(id, w), g = cur.g.gain, back = w + cur.barLen * 2;
+    shots.push(v);
+    g.setValueAtTime(1, w); g.linearRampToValueAtTime(0.12, w + 0.05); g.setValueAtTime(0.12, back - 0.2); g.linearRampToValueAtTime(1, back);
+    return draw();
+  }
+  const w = next(cur, cur.barLen / 4), old = cur;
+  cur.g.gain.cancelScheduledValues(0); end(old, w); if (press) { end(press, w); press = null; }
+  cur = start(id, w);
+  if (id === 'goal') { const back = w + cur.barLen * 4; later(back - 0.1, () => { shots.push(cur); pos.match = 0; cur = start('match', back); syncPress(back); draw(); }); }
+  draw();
+}
+function say(a, b) { $('#now b').textContent = a; $('#now span').textContent = b; }
+const btn = (id, text, fn, box) => { const e = document.createElement('button'); e.textContent = text; e.dataset.id = id; e.onclick = fn; $(box).append(e); return e; };
+btn('match', 'Bình thường', () => state('match'), '#states'); btn('attack', 'Mình tấn công', () => state('attack'), '#states');
+btn('defense', 'Bị tấn công', () => state('defense'), '#states'); btn('pressure', 'Sắp hết giờ', togglePress, '#states');
+btn('skill', 'Tung chiêu', () => event('skill'), '#events'); btn('goal', 'Ghi bàn', () => event('goal'), '#events');
+btn('victory', 'Thắng trận', () => event('victory'), '#events'); btn('defeat', 'Thua trận', () => event('defeat'), '#events');
+for (const [id, s] of Object.entries(SONGS)) {
+  const d = document.createElement('div'); d.className = 'track';
+  const secs = Math.round(s.bars.length * 240 / s.bpm), b = document.createElement('button');
+  b.textContent = 'Phát'; b.dataset.solo = id; b.setAttribute('aria-label', 'Phát ' + s.title); b.onclick = () => solo(id);
+  const t = document.createElement('div'); t.innerHTML = `<b>${s.title}</b><span>${INFO[id]} · ${s.bpm} BPM · ${secs} giây${s.loop ? ', lặp' : ''}</span>`;
+  d.append(b, t); $('#list').append(d);
+}
+function draw() {
+  document.querySelectorAll('[data-id]').forEach((e) => {
+    const id = e.dataset.id, on = id === 'pressure' ? pressOn : cur?.id === id;
+    e.classList.toggle('on', !!on); e.classList.toggle('wait', pending?.id === id);
+    if (FAMILY.includes(id) || id === 'pressure') e.setAttribute('aria-pressed', !!on);
+  });
+  if (cur) say(SONGS[cur.id].title, INFO[cur.id]); else say('Đã dừng', 'Chọn một bản để nghe');
+}
+$('#stop').onclick = () => { silence(); pressOn = false; draw(); };
+$('#vol').oninput = (e) => { if (master) master.gain.value = e.target.value / 100; };
+(function tick() {
+  let w = 0;
+  if (cur && ac) { const t = ac.currentTime - cur.t0; w = SONGS[cur.id].loop ? (t % cur.dur) / cur.dur : t / cur.dur; if (w > 1) { cur = null; w = 0; draw(); } }
+  $('#meter i').style.width = Math.max(0, w * 100) + '%';
+  requestAnimationFrame(tick);
+})();
+</script></body></html>

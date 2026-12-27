@@ -263,6 +263,7 @@ export function shotFrame(an, O, te, dt, set) {
       focus.x = tl.goalX - dir * 3; focus.y = e.y; focus.z = t < tl.tail - 0.45 ? (res.netTorn || force >= 2 ? 2 : 1.6) : 1;
       once(an, 'gl', () => {
         audio.play(a === 'home' ? 'goal' : 'concede');
+        if (a === 'home') audio.goalMusic();
         audio.play(res.netTorn ? 'rip' : 'whistle');
         if (a === 'home') { fx.confetti(px(e.x) - 24 * dir, py(e.y)); fx.flash('#ffffff', 0.3); fx.shake(4, 0.4); }
         else { fx.flash('#ff3030', 0.3); fx.shake(3, 0.4); }

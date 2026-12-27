@@ -29,9 +29,9 @@ const g = {
     this.screen = SCREENS[name];
     fx.fade(0.25);
     this.screen.enter?.(this, data);
-    let track = MUSIC[name];
-    if (name === 'match' && this.run && this.m?.away?.boss && this.run.node?.kind === 'boss') track = 'boss';
-    audio.setMusic(track);
+    if (name === 'match') this.screen.music(this); // follows the play from here on
+    else if (name === 'end') audio.setMusic(this.run?.phase === 'won' ? 'victory' : 'defeat', { then: 'menu' });
+    else audio.setMusic(MUSIC[name]);
     this.autosave();
   },
   // Keeps the run (and the match) on disk, and the collection up to date. Called after every input and by
