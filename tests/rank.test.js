@@ -8,7 +8,7 @@ import { pickFreeSkills } from '../src/data/editions.js';
 import { newRun, chooseStarter, startStage, startMatch, makeOpponent, currentMatch, instantiate } from '../src/engine/run.js';
 import { skillTargets, teachSkill } from '../src/engine/shop.js';
 import { oppKnows } from '../src/engine/mystery.js';
-import { step, readLevel, startSecondHalf } from '../src/engine/match.js';
+import { step, readLevel, startSecondHalf, viewOf } from '../src/engine/match.js';
 import { stepField } from '../src/engine/field.js';
 import { estimateAttack } from '../src/engine/preview.js';
 import { restartOf } from '../src/ui/restart.js';
@@ -100,4 +100,26 @@ test('big shots go wide now and then; an Ultimate the keeper holds starts a coun
 test('the pool has a shot skill of every rank, and something for keepers of every rarity', () => {
   for (const rank of RANK_ORDER) assert.ok(SKILL_LIST.some((s) => s.rank === rank && isShotSkill(s)), rank);
   for (const rank of ['C', 'B', 'A', 'S', 'SS', 'SSS']) assert.ok(SKILL_LIST.some((s) => s.rank === rank && ['save', 'rush'].includes(s.type)), rank);
+});
+
+test('a skill they have worked out is still better than an ordinary shot', () => {
+  for (const id of ['toe_poke', 'drive_shot', 'power_volley', 'sonic_shot', 'supernova', 'big_bang']) {
+    const { m } = match(id, 3, 1);
+    m.home.reads = { [id]: 3 };
+    m.away.field[0].stats.cat = m.away.field[0].stats.pun = 11;
+    const p = (skillId) => estimateAttack(m, { cmd: 'shoot', skillId }, { n: 4000 }).p;
+    assert.ok(p(id) > p(undefined), `${id}: ${p(id)} ${p(undefined)}`);
+  }
+});
+
+test('shots weaken with distance and angle, the same for both sides; a long shot minds the distance less', () => {
+  const v = (x, y, s = null) => viewOf('home', { x, y }, s).power;
+  assert.equal(v(88, 16), 1);
+  assert.ok(v(88, 16) > v(76, 16) && v(76, 16) > v(66, 16) && v(66, 16) > v(52, 16));
+  assert.ok(v(88, 16) > v(88, 8) && v(88, 8) > v(95, 5));
+  assert.ok(Math.abs(v(70, 8) - viewOf('away', { x: 30, y: 24 }).power) < 1e-9);
+  assert.ok(v(60, 16, SKILLS.long_shot) > v(60, 16, SKILLS.curve_shot) + 0.1);
+  const { m, i } = match('drive_shot', 3, 1), p = (x, y) => { Object.assign(m.f.p.home[i], { x, y }); return estimateAttack(m, { cmd: 'shoot' }, { n: 3000 }); };
+  assert.ok(p(88, 16).p > p(94, 5).p + 0.1);
+  assert.ok(p(94, 5).view.angle < 0.8);
 });

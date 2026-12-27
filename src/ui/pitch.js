@@ -24,8 +24,9 @@ export function drawGrass(r, m, skin = null) {
       const a = s === 'home' ? px(p0) : px(100 - p1), b = s === 'home' ? px(p1) : px(100 - p0);
       r.rect(a, PYT, b - a, PHP, col);
     };
-    band(50, 75, 'rgba(255,255,255,0.045)');
-    band(75, 100, 'rgba(255,230,120,0.10)');
+    band(50, 72, 'rgba(255,255,255,0.045)');
+    band(72, 86, 'rgba(255,230,120,0.055)');
+    band(86, 100, 'rgba(255,230,120,0.12)'); // VIEW.near: no loss over distance from here
   }
   const L = skin?.line ?? '#c3dccb';
   r.outline(PXL, PYT, PWP, PHP, L);

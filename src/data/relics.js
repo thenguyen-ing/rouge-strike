@@ -17,7 +17,7 @@ export const RELICS = {
   sports_drink:  { id: 'sports_drink',  name: 'Half-Time Orange', price: 45, desc: 'Recover +20% extra Guts at half-time.', mods: { halfRestore: { add: 0.2 } } },
   // ---- rule changers: these alter how a match plays instead of adding a flat % ----
   hot_streak:    { id: 'hot_streak',    tag: 'power',    name: 'Hot Streak',      price: 60, desc: 'After you score, the whole team gets +20% power for 3 turns.', mods: { hotStreak: { flag: true } } },
-  sniper_scope:  { id: 'sniper_scope',  tag: 'power',    name: 'Sniper Scope',    price: 65, desc: 'Shots from the attacking third have full power (normally 70%).', mods: { longRange: { flag: true } } },
+  sniper_scope:  { id: 'sniper_scope',  tag: 'power',    name: 'Sniper Scope',    price: 65, desc: 'Shots lose no power over distance.', mods: { longRange: { flag: true } } },
   last_gasp:     { id: 'last_gasp',     tag: 'power',    name: 'Last Gasp',       price: 55, desc: 'Players at 30% Guts or less are not tired: they get +25% power instead.', mods: { lastGasp: { flag: true } } },
   ghost_boots:   { id: 'ghost_boots',   tag: 'swift',    name: 'Ghost Boots',     price: 60, desc: 'Your first dribble of each half always succeeds.', mods: { freeDribble: { flag: true } } },
   metronome:     { id: 'metronome',     tag: 'maestro',  name: 'Metronome',       price: 60, desc: 'Each completed pass in a row adds +8% to your next dribble or shot (max +40%).', mods: { passChain: { add: 0.08 } } },

@@ -4,7 +4,7 @@ Turn-based football **roguelike**, inspired by the feel of Captain Tsubasa 2 (NE
 
 ```
 ./serve.sh                 # http://localhost:8000  (python3 -m http.server)
-node --test tests/         # engine tests (241)
+node --test tests/         # engine tests (243)
 node tools/sim.js 500 [level]  # auto-pilot balance sim over full map runs
 node tools/live_sim.js 200 1-2-1 counter 0  # real-time field sim: results, average depth and regains per slot (formation, tendency, stage)
 node tools/content_check.js 600 [wagers|relics|curses|perks]  # wager hit rates, win-rate effect of each relic/curse
@@ -106,11 +106,12 @@ Headless (tests/sim/autoplay): `m.live=false` ⇒ after each exchange `snapForma
 - **Keeper in a face-off** (`m.eng === 0`): three counters like anybody, power from his better hand x `KEEPER_DUEL`. **Any keeper who loses a duel is stunned**, and `ctx.down` / `res.gkDown` = a shot can then only be stopped by a body in the lane.
 - **Stun**: losers of a face-off (3 s), men who went for a shot (3 s) or a pass (`STUN_LANE` 2.2 s) and missed; not the marker beside the receiver in the box (the reception is still to come). Whoever gets the ball is on his feet.
 - **Goal kick**: `placeGoalKick` puts everybody back into the formation; `m.kick.from` = where they were, for the walk back (`walkAt` in `restart.js`).
-- **Skill ranks** (user's design): `rank` C B A S SS SSS UR on every skill (`RANKS`: power and Guts of shots; saves / blocks / air / rush share the power). `canLearn` by rarity (A / S / SS / UR), `OPP_RANK` by stage. `classOf` = Technique / Special / Ultimate follows from the rank and sets the risk. **Reads** (`READ`, `T.reads`): opponents learn a repeated skill shot in 4 steps, both sides, per skill for the whole team.
+- **Skill ranks** (user's design): `rank` C B A S SS SSS UR on every skill (`RANKS`: power and Guts of shots; saves / blocks / air / rush share the power). `canLearn` by rarity (A / S / SS / UR), `OPP_RANK` by stage. `classOf` = Technique / Special / Ultimate follows from the rank and sets the risk. **Reads** (`READ`, `T.reads`): opponents learn a repeated skill shot in 4 steps, which eats its bonus only (user's choice: never worse than an ordinary shot), both sides, per skill for the whole team.
 - **Habits** (`HABIT`, `guessOdds`, `expects`): the AI's guesses lean to the counters of the player's last 5 commands (`T.habit.near/far`, open play only); an expected shot gives the keeper ×1.1 (`ctx.ready`). Previews use the same `guessOdds`.
 - **Team talks** (`src/data/talks.js`, `src/engine/talks.js`): `T.talk` + `withTalk`; the away team picks at half time (`opponentTalk`), the player in mode `talk`.
 - **Stopped early**: home leads by `MERCY` (4) ⇒ `m.mercy` = turns left = extra coins (`m.noMercy` switches it off: tutorial, tests).
 - **Shot lane** (`shotLane`, `runLane`; numbers in `LANE`): a shot meets everybody near its line, then the keeper. `res.duels` = `[{idx,t,eng,won,ratio,tier}]` in order (won = the ball got through), `res.keeper` = `{won,ratio,tier}` (null for blocks, misses and penalties), `res.blockIdx` = who blocked (**not** always `defIdx`), `res.lane`, `res.netTorn`. `forceTier` / `FORCE` turn a ratio into the animation tier; tier ≥2 stuns a beaten man. `KEEPER_EDGE` (0.88) offsets the extra blockers in the balance.
+- **Distance and angle** (`VIEW`, `viewOf`, `ctx.view`): shots weaken with both, ordinary ones also lose 25% per beaten blocker (`LANE.plain`), against spamming ordinary shots (user's wish).
 - **1-2 wall** (`cmd:'wall'`; in a face-off or freely from the menu; partner = nearest outfield mate ≤38 away, `one_two` skill boosts it): beats the defender on success (carrier ends ~12 units past him), cut out on failure; weaker vs intercept, stronger vs tackle.
 - `evaluate(ctx,rng)` is pure; `resolveExchange` applies it (guts, log, positions, turnover). **Preview odds use the same `evaluate`**, so UI percentages are the real odds.
 Boss mods: `gkWall` (stage 1, shots −20%), `dribbleWall`, `relentless`, `snipers`, `phantom`.

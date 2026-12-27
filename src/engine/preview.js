@@ -107,7 +107,7 @@ export function estimateAttack(m, choice, { n = 260 } = {}) {
     atkStats: statsUsed(cmd, 'atk', { skill: ctx.skill, p: ctx.c }),
     defStats: eng == null ? [] : statsUsed(idealFor(m, cmd), 'def', { p: ctx.dp }),
     cutBy: Object.entries(cut).map(([j, c]) => ({ idx: Number(j), name: ctx.D.field[j].name, p: c / r.n })).sort((a, b) => b.p - a.p),
-    lane: ctx.lane,
+    lane: ctx.lane, view: ctx.view ?? null,
     blockBy: Object.entries(block).map(([j, c]) => ({ idx: Number(j), name: ctx.D.field[j].name, p: c / r.n })).sort((a, b) => b.p - a.p),
     loose: loose / r.n,
     recv: Object.entries(recv).map(([i, c]) => ({ idx: Number(i), name: ctx.A.field[i].name, p: c / r.n })).sort((a, b) => b.p - a.p),

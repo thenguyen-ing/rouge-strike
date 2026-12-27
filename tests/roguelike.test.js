@@ -12,7 +12,7 @@ import { tagCounts, synergies } from '../src/engine/synergy.js';
 import { WAGERS, placeWager } from '../src/engine/wager.js';
 import { generateMarket, buyMarket, liftCurse } from '../src/engine/market.js';
 import { newDailyRun, dailySeed, dateKey, dailyTwist, calcScore, recordScore, TOP_N } from '../src/engine/daily.js';
-import { makeCtx, evaluate, step, setZone, skillCost, gutsF, shotZoneMult, startSecondHalf } from '../src/engine/match.js';
+import { makeCtx, evaluate, step, setZone, skillCost, gutsF, viewOf, startSecondHalf } from '../src/engine/match.js';
 import { SKILLS } from '../src/data/skills.js';
 import { autoRun } from '../src/engine/ai.js';
 
@@ -77,8 +77,8 @@ test('wild card, last gasp and sniper scope change costs and power', () => {
   p.guts = 0;
   assert.equal(gutsF(p), 1.25);
   assert.ok(gutsF({ guts: 0, maxGuts: 50 }) < 1);
-  assert.equal(shotZoneMult(2, null, m.home), 1);
-  assert.equal(shotZoneMult(2, null, m.away), 0.7);
+  assert.equal(viewOf('home', { x: 60, y: 16 }, null, m.home).dist, 1);
+  assert.ok(viewOf('away', { x: 40, y: 16 }, null, m.away).dist < 0.7);
 });
 
 test('hat-trick hat doubles exactly the 3rd goal; hot streak and twelfth man follow the score', () => {

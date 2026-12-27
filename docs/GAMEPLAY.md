@@ -177,7 +177,7 @@ Every skill has a rank, shown on its icon. For shots the rank decides power, Gut
 |---|---|---|---|---|---|
 | C, B, A | x1.10, x1.17, x1.25 | 13, 15, 18 | Technique | 3% | as any shot |
 | S, SS | x1.33, x1.42 | 22, 28 | Special | 7% | blocked, he stays down longer |
-| SSS, UR | x1.51, x1.60 | 35, 45 | Ultimate | 12% | blocked, he stays down longest; if the keeper holds it, they counter at once |
+| SSS, UR | x1.51, x1.60 | 35, 45 | Ultimate | 8% | blocked, he stays down longest; if the keeper holds it, they counter at once |
 
 Saves, blocks, air duels and keepers coming out have the power of their rank at a lower price. Dribbles, passes, tackles and intercepts have numbers of their own; there the rank says how good they are.
 
@@ -247,7 +247,7 @@ The pitch only shows the action: names, odds and results are in the panels below
 | Short pass | 2 | Range 42. Only opponents in the path of the ball can cut it out. |
 | Long pass | 3 | Range 80. Can be cut out while the ball is low, near the kick and where it comes down. At its highest nobody reaches it. |
 | 1-2 | 3 | Give-and-go with a teammate within 38 units; you choose who. In a face-off it takes you past the defender. You can also start one yourself while running (`V`): you get the ball back about 16 units further on. |
-| Shoot | 5 | From the attacking third (70% power) or the box (full power). |
+| Shoot | 5 | From the attacking half on. The closer and straighter, the harder (see below). |
 | Skill | extra | Adds the skill's Guts cost to the command. |
 | Coach | - | Once per half, takes no turn. Also `C` while running. The card shows what your coach does; a timed effect shows its turns left at the top right. |
 
@@ -264,7 +264,9 @@ While you aim, green rings mark who can receive the ball and red rings who can c
 A shot flies in a straight line to the corner of the goal with the fewest bodies in the way, and it has to get through everybody on that line:
 
 - The defender in the face-off blocks only if he chose **Block**. **Any other opponent close to the line** throws himself at the ball, whatever was chosen. The further he has to stretch, the weaker he is.
-- Every man the ball goes through takes up to 10% of the power off it, then the keeper has his turn.
+- **Distance**: within 14 units of the goal a shot has its full power, further out it loses 1.7% per unit, 45% at most. Long-range skills lose only a third of that.
+- **Angle**: the further to the side, the weaker, up to 36% on the byline (a little less for skills). When this matters, *Narrow angle* or *Long range* and the loss are shown next to the odds.
+- Every man the ball goes through takes power off it, up to 25% from an ordinary shot and 10% from a skill. Then the keeper has his turn.
 - Whoever blocks it gets the ball. A man beaten by a wide margin is **blown away** and stunned.
 - While SHOOT (or a shot skill) is selected, the pitch shows the line and a red ring around each opponent who could block it (thicker = likelier). Moving a few steps sideways before you shoot can open the lane.
 - Curve Shot, Meteor Strike and Phantom Curl weaken every blocker, not only the first.
@@ -334,12 +336,14 @@ The right counter gives ×1.2 power and a wrong one ×0.9. The opponent shows a 
 
 A skill shot loses its surprise when it comes again, whoever takes it. The three dots on its card fill up:
 
-| Time | They | Keeper | Blocks |
-|---|---|---|---|
-| 1st | do not know it | normal | normal |
-| 2nd | the keeper recognises it | +15% | normal |
-| 3rd | the defenders go for it too | +30% | +15%, reach +25% |
-| 4th and later | they have worked it out | +50% | +30%, reach +50% |
+| Time | Left of its bonus | Drive Shot (x1.25) |
+|---|---|---|
+| 1st | 100% | x1.25 |
+| 2nd | 75% | x1.19 |
+| 3rd | 50% | x1.13 |
+| 4th and later | 25% | x1.06 |
+
+So a shot they know is still a little stronger than an ordinary one, but it costs the same Guts and can still go wide.
 
 At half time every skill goes back one step. Your team learns the shots of the opponents in the same way.
 
