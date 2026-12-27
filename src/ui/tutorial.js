@@ -55,7 +55,7 @@ const STEPS = [
   {
     id: 'defend',
     text: 'Now defend. Stay close to the ball carrier until the face-off starts. The gold line is his TELL: what he seems to be planning. It is only right some of the time. Pick the counter you believe in.',
-    goal: 'Meet the carrier and choose a counter', setup: kick('away'), side: 'away', done: () => true,
+    goal: 'Meet the carrier and choose a counter', setup: kick('away'), side: 'away', done: (res) => !res.open,
   },
   {
     text: 'That is a match. In a run you pick a path on the MAP: shops, training, wagers, black markets and a BOSS. Players and relics carry TAGS: 2 or 4 of the same tag give the team a SYNERGY bonus. Lose one match and the run is over.',

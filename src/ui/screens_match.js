@@ -23,11 +23,11 @@ import { startMatch, finishMatch } from '../engine/run.js';
 import {
   lobHeight, step, startSecondHalf, useCoach, canShoot, usableSkills, getTell, passTime, beginBattle, aiInitiate,
   wallPartner, passTargets, passRange, gutsF, actionCost, BASE_COST, skillCost, INTENT_TEXT, idealFor, receptionCmds, inBox, setCmds, expects, readLevel, MERCY,
-  cmdOfSkill, isLob, saveStat, recvSkills, wallEnd, wallHeight,
+  cmdOfSkill, isLob, saveStat, saveSkills, canHold, recvSkills, wallEnd, wallHeight,
 } from '../engine/match.js';
 import { isAble, offCount, aggOf } from '../engine/rules.js';
-import { stepField, nearestDefender, dist, clampPitch, attackP, FW, FH } from '../engine/field.js';
-import { estimateAttack, estimateDefense, estimatePass, aiCounterWeights, countersOf, statsUsed, STAT_NAME } from '../engine/preview.js';
+import { stepField, TURN_TIME, nearestDefender, dist, clampPitch, attackP, FW, FH } from '../engine/field.js';
+import { estimateAttack, estimateDefense, estimatePass, estimateSave, aiCounterWeights, countersOf, statsUsed, STAT_NAME } from '../engine/preview.js';
 import { PXL, PYT, PWP, PHP, SX, SY, px, py, ux, uy, inPitch, drawGrass, drawPlayer, drawBall } from './pitch.js';
 import { TENDENCIES } from '../data/tactics.js';
 import { createTutorial } from './tutorial.js';
@@ -68,7 +68,7 @@ const threat = (r, pl, p) => {
 const pctColor = (v) => (v >= 0.6 ? D.green : v >= 0.35 ? D.gold : D.red);
 const CMD_NAME = { dribble: 'DRIBBLE', pass: 'SHORT PASS', long: 'LONG PASS', wall: 'ONE-TWO', shoot: 'SHOOT', tackle: 'TACKLE', intercept: 'INTERCEPT', block: 'BLOCK',
   header: 'HEADER', volley: 'VOLLEY', lay: 'FIRST-TIME PASS', first: 'FIRST-TIME SHOT', dummy: 'DUMMY', trap: 'TRAP', air: 'AIR DUEL', press: 'CLOSE DOWN',
-  rush: 'COME OUT', stay: 'STAY ON HIS LINE',
+  rush: 'COME OUT', stay: 'STAY ON HIS LINE', hold: 'DO NOTHING', catch: 'CATCH', punch: 'PUNCH',
   pk_top: 'TOP CORNER', pk_mid: 'DOWN THE MIDDLE', pk_bot: 'BOTTOM CORNER', dive_top: 'DIVE TOP', dive_mid: 'STAY CENTRAL', dive_bot: 'DIVE BOTTOM' };
 // the defence's calls at a set piece
 const SET_NAME = {
@@ -99,6 +99,14 @@ const RECV_HELP = {
   press: 'Stick to him. Beats a TRAP and a DUMMY.',
 };
 
+const HOLD_HELP = 'Stay out of it: no Guts, no stun. If he dribbles he just runs on; a pass or a shot is up to the others.';
+// the keeper in front of a shot
+const SAVE_HELP = {
+  catch: 'Hold it with both hands (Catch). It rarely comes back into play.',
+  punch: 'Beat it away (Punch). A little stronger, but it often stays in play or goes behind for a corner.',
+  skill: 'Use one of his saving skills. It costs Guts.',
+};
+
 // how well they know a skill shot (readLevel)
 const KNOWN = ['A surprise: they have not seen this shot lately. It has its full bonus.', 'They have seen it: 75% of its bonus is left.', 'They know it: half of its bonus is left.', 'They have worked it out: 25% of its bonus is left. Try something else.'];
 // why a shot is weaker from here, or null
@@ -115,6 +123,7 @@ export const match = {
     this.tut = data?.tutorial ? createTutorial(g, data.lesson) : null;
     if (!data?.restored) g.m = this.tut ? this.tut.m : startMatch(g.run); // restored: a saved match goes on
     g.m.live = true;
+    g.m.askSave = !this.tut; // you decide what your keeper does with a shot
     this.mode = 'field';
     this.msg = '';
     this.scoreT = 0;
@@ -152,7 +161,7 @@ export const match = {
 
   // Two fingers at once: the menu while he has the ball, the next defender while he has not, one step back elsewhere.
   twoFingers(g) {
-    if (this.mode !== 'field') return ['atk', 'def', 'skill', 'aim', 'wallpick', 'talk'].includes(this.mode) ? this.event(g, { type: 'key', action: 'cancel' }) : null;
+    if (this.mode !== 'field') return ['atk', 'def', 'skill', 'aim', 'wallpick', 'talk', 'save'].includes(this.mode) ? this.event(g, { type: 'key', action: 'cancel' }) : null;
     if (g.m.poss === 'away') this.switchDefender(g);
     else { audio.play('ok'); this.openFree(g); }
     return null;
@@ -168,7 +177,7 @@ export const match = {
     this.skipK = 0;
     if (mode === 'scene') this.nextScene(g);
     else if (mode === 'kick') what.t = Math.max(what.t, what.dur - 0.004);
-    else { what.skipped = true; what.t = Math.max(what.t, what.dur - 0.004); this.tick(0.004); }
+    else { what.skipped = true; what.t = Math.max(what.t, (what.askAt ?? what.dur) - 0.004); this.tick(0.004); }
   },
 
   drawSkip(r) {
@@ -179,10 +188,12 @@ export const match = {
 
   // ---- battle menus -----------------------------------------------------------------------------
 
+  // `fromAi`: he plays the ball with nobody in front of him. No menu then: whoever is in its path goes for it by himself.
   startBattle(g, { def = null, fromAi = false } = {}) {
     const m = g.m;
-    if (!fromAi) beginBattle(m, g.run.rng, def);
     this.free = false;
+    if (fromAi) { this.submit(g, { cmd: 'auto' }); return; }
+    beginBattle(m, g.run.rng, def);
     audio.play('dribble');
     if (m.poss === 'home') this.openAtk(g); else this.openDef(g);
     this.tut?.onBattle(this);
@@ -191,7 +202,6 @@ export const match = {
   openFree(g) {
     const m = g.m;
     if (m.poss !== 'home') return;
-    this.idle0 = m.f.idle;
     beginBattle(m, g.run.rng, null);
     this.free = true;
     this.openAtk(g);
@@ -202,7 +212,7 @@ export const match = {
 
   closeFree(g) {
     g.m.eng = null;
-    g.m.f.idle = this.idle0; // looking at the menu does not buy extra time
+    g.m.open = false; // the countdown goes on where it was
     this.mode = 'field';
     this.free = false;
     this.msg = '';
@@ -304,8 +314,36 @@ export const match = {
       const e = estimateDefense(m, id, { gk: this.gkPick ?? 'stay' });
       return { id, text, cost: e.cost, right: pct(e.stop), rightColor: pctColor(e.stop) };
     });
+    if (canHold(m)) { const e = estimateDefense(m, 'hold', { gk: this.gkPick ?? 'stay' }); items.push({ id: 'hold', text: CMD_NAME.hold, right: pct(e.stop), rightColor: pctColor(e.stop) }); }
     items.push(coachItem(m));
     this.mk(items);
+  },
+
+  // A shot has come through to our keeper: time stands still until you have chosen.
+  openSave(g, skills = false) {
+    const m = g.m, list = saveSkills(m), best = saveStat(m.home.field[0]) === 'pun' ? 'punch' : 'catch';
+    this.mode = 'save';
+    this.saveSkills = skills;
+    const card = (it, choice) => { const e = estimateSave(m, choice); return { ...it, choice, e, right: pct(e.stop), rightColor: pctColor(e.stop) }; };
+    this.mk(skills ? list.map(({ skill, cost, ok }) => card({ id: skill.id, text: skill.name, skill, cost, disabled: !ok, why: 'NO GUTS' }, { cmd: best, skillId: skill.id }))
+      : [...['catch', 'punch'].map((id) => card({ id, text: CMD_NAME[id] }, { cmd: id })), { id: 'skill', text: 'SKILL', right: 'Choose', disabled: !list.some((s) => s.ok), why: list.length ? 'NO GUTS' : 'HE KNOWS NO SAVE' }]);
+    if (!skills && best === 'punch') this.list.idx = 1;
+  },
+
+  // The same picture goes on from where it stopped, now that the end is known.
+  submitSave(g, choice) {
+    const was = this.an;
+    this.submit(g, choice);
+    if (was) Object.assign(this.an, { t: was.t, fired: was.fired, trail: was.trail, cam: was.cam });
+  },
+
+  // a match that was left with the ball in front of the keeper
+  resumeSave(g) {
+    const an = makeAnim(g.m, g.m.save.res);
+    Object.assign(an, { score: { ...g.m.score }, skipped: true, t: an.askAt - 0.05 });
+    this.an = an;
+    this.tick(0.05);
+    an.skipped = false;
   },
 
   // A ball in our box: does the keeper come out for it? The odds count on the marker's best answer.
@@ -405,6 +443,11 @@ export const match = {
     const res = step(m, choice, g.run.rng);
     if (!res) return;
     g.autosave(); // decided, whatever the player does during the animation
+    if (res.held) { // he ran on: nothing to see, play goes on in the same turn
+      this.mk([]);
+      this.mode = 'field';
+      return;
+    }
     this.mode = 'result';
     this.an = makeAnim(m, res);
     this.an.score = scoreBefore;
@@ -418,10 +461,12 @@ export const match = {
   tick(dt) {
     const an = this.an;
     if (!an) return;
-    this.over = animFrame(an, this._g.m, dt);
+    const ask = an.askAt != null && an.t + dt >= an.askAt;
+    this.over = animFrame(an, this._g.m, ask ? Math.max(0, an.askAt - an.t) : dt);
     if (this.over.held) this.lag += dt;
     fx.cam = this.over.cam ?? null;
-    if (an.t >= an.dur) this.endAnim(this._g);
+    if (ask) this.openSave(this._g);
+    else if (an.t >= an.dur) this.endAnim(this._g);
   },
 
   endAnim(g) {
@@ -459,6 +504,7 @@ export const match = {
     const m = g.m;
     if (m.phase === 'half') this.openHalf(g);
     else if (m.phase === 'ended') this.openEnd(g);
+    else if (m.save) this.resumeSave(g);
     else if (m.recv) this.announceRecv(g);
     else if (m.set) this.announceSet(g);
     else if (restart && !this.tut) this.openReady(g, restart);
@@ -626,6 +672,7 @@ export const match = {
     if (res.cancel) {
       if (this.mode === 'talk') { giveTalk(m.home, null); this.openHalf(g); }
       else if (this.mode === 'skill') this.openAtk(g);
+      else if (this.mode === 'save') { if (this.saveSkills) this.openSave(g); }
       else if (this.mode === 'def' && this.gkPick) { this.gkPick = null; this.openDef(g); }
       else if (this.closable) this.closeFree(g);
       return;
@@ -662,6 +709,7 @@ export const match = {
         else if (it.gk) this.submit(g, { cmd: 'press', gk: it.id }); // nobody near the receiver
         else this.submit(g, { cmd: it.id, gk: this.gkPick ?? undefined });
         break;
+      case 'save': if (it.id === 'skill') this.openSave(g, true); else this.submitSave(g, it.choice); break;
       case 'talk': giveTalk(m.home, it.talk.id); this.openHalf(g); break;
       case 'half':
         if (res.ok === 0) { startSecondHalf(m, g.run.rng); this.openReady(g, 'kickoff'); }
@@ -728,7 +776,8 @@ export const match = {
     if (this.mode === 'field' && m.phase === 'play') this.updateField(g, dt);
     else if (this.mode === 'aim') this.updateAim(g, dt);
     else if (this.mode === 'scene') { if (updateScene(this.scene, dt)) this.nextScene(g); }
-    this.tick(dt);
+    if (this.mode === 'save') this.lag += dt; // everybody hangs in the air
+    else this.tick(dt);
   },
 
   updateField(g, dt) {
@@ -743,6 +792,7 @@ export const match = {
       else if (e.type === 'tremor') { audio.play('smash'); fx.shake(7, 0.7); }
       else if (e.type === 'contact') this.startBattle(g, { def: e.def });
       else if (e.type === 'think') {
+        if (this.tut && !e.must) continue; // the lesson is about face-offs
         if (aiInitiate(m, g.run.rng, e.must)) this.startBattle(g, { fromAi: true });
       } else if (e.type === 'clock') {
         passTime(m, g.run.rng);
@@ -846,7 +896,7 @@ export const match = {
     let x = W - 8, y = 4;
     for (const [t, c, desc] of bits) {
       const w = t.length * 4.1 + 10;
-      if (x - w < 280) { x = W - 8; y += 14; } // next row: the scoreboard starts there
+      if (x - w < 300) { x = W - 8; y += 14; } // next row: the scoreboard starts there
       x -= w;
       if (desc) tip(r, { name: t, desc }, x, y, w, 12);
       r.rect(x, y, w, 12, INK);
@@ -874,7 +924,15 @@ export const match = {
     r.rect(x, y, 44, h, INK);
     r.text(clock, x + 22, y + 3, { c: WHITE, size: 8, align: 'center' });
     r.rect(x, y + h - 1.5, 44 * (m.turn / m.tph), 1.5, accent());
-    x += 47;
+    x += 45;
+    if (m.phase === 'play') { // the countdown of this turn: at zero it is gone
+      const k = clamp01(1 - m.f.idle / TURN_TIME), left = Math.ceil((k * TURN_TIME) / PACE - 0.01), soon = k < 0.4;
+      r.rect(x, y, 18, h, INK);
+      r.text(`${Math.max(0, left)}`, x + 9, y + 2, { c: soon ? D.red : WHITE, size: 9, bold: true, align: 'center' });
+      r.rect(x, y + h - 1.5, 18 * k, 1.5, soon ? D.red : WHITE);
+      tip(r, { name: 'Time for this turn', desc: 'Running without an action costs a turn when it reaches zero. Every action starts it again.' }, x, y, 18, h);
+      x += 20;
+    }
     if (m.phase === 'play') {
       const home = (this.suspense ? this.an.res.side : m.poss) === 'home';
       const what = this.an ? null : m.set ? SET_TITLE[m.set.type] : m.recv ? (m.recv.height === 'high' ? 'HIGH BALL' : 'LOW BALL') : null;
@@ -1232,6 +1290,7 @@ export const match = {
     if (mode === 'kick') return this.drawKick(g, r);
     if (mode === 'atk' || mode === 'skill') return this.drawAtkPanels(g, r);
     if (mode === 'def') return this.drawDefPanels(g, r);
+    if (mode === 'save') return this.drawSavePanels(g, r);
     if (mode === 'aim') return this.drawAimPanels(g, r);
     if (mode === 'wallpick') return this.drawWallPanels(g, r);
     if (mode === 'result') {
@@ -1383,6 +1442,20 @@ export const match = {
     return o[it.id] || it.skill?.desc || '';
   },
 
+  drawSavePanels(g, r) {
+    const m = g.m, it = this.list.cur, e = it?.e, gk = m.home.field[0], A = m.away.field[m.carrier], S = m.save;
+    const hand = it?.choice?.cmd ?? (saveStat(gk) === 'pun' ? 'punch' : 'catch');
+    this.setPair(r, { p: gk, tag: 'GK', stats: statsUsed(hand, 'def', { p: gk }), cost: it?.cost }, { p: A, tag: A.role, stats: statsUsed(S.cmd, 'atk', { p: A }) }, true);
+    const t = S.skillId ? SKILLS[S.skillId].name : 'Shot on goal', w = t.length * 6 + 20;
+    slab(r, W - w, DUEL_Y - 20, w, 20, OPP, { l: 8 });
+    r.text(t, W - w + 8, DUEL_Y - 17.5, { c: WHITE, size: 12, bold: true });
+    if (this.msg) this.info(r, sent(this.msg));
+    else if (it?.disabled) this.info(r, sent(it.why));
+    else this.info(r, it?.skill ? it.skill.desc : SAVE_HELP[it?.id] ?? '', e ? `Loose ball ${pct(e.loose)}, goal ${pct(e.goal)}` : '', C.dim);
+    this.drawCards(r);
+    if (this.saveSkills) this.back(r, '{back}: back', DUEL_Y - 20);
+  },
+
   drawDefPanels(g, r) {
     const m = g.m, it = this.list.cur, tell = getTell(m);
     const key = `def${it?.id}`;
@@ -1398,6 +1471,7 @@ export const match = {
       r.text(tell.sure ? 'certain' : `true ${pct(tell.acc)} of the time`, W - 6, DUEL_Y - 13, { c: '#d5e2ff', size: 7, align: 'right' });
     }
     if (this.msg) this.info(r, sent(this.msg));
+    else if (it?.id === 'hold') this.info(r, HOLD_HELP);
     else if (it?.gk) this.info(r, RECV_HELP[it.id], m.recv.marker == null ? 'Nobody marks him' : 'Your marker is next', m.recv.marker == null ? C.red : C.dim);
     else if (e) {
       const bits = Object.entries(e.byCmd).map(([c, v]) => `${SHORT[c]} ${pct(v.stop)}`).join(', ');

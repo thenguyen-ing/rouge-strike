@@ -6,16 +6,17 @@ import { makeTeam, createMatch, step, startSecondHalf, beginBattle, aiInitiate, 
 import { stepField, attackP } from '../src/engine/field.js';
 import { buildMods } from '../src/engine/effects.js';
 import { slotsOf, sizeOf, POWER } from '../src/data/tactics.js';
-import { PROFILE } from '../src/engine/run.js';
+import { PROFILE, SPEARHEAD } from '../src/engine/run.js';
 import { autoChoice, autoPlayMatch } from '../src/engine/ai.js';
 
 const STANDARD = { 5: '1-2-1', 6: '2-2-1', 7: '2-3-1', 8: '3-3-1' };
 const away = process.argv[2], N = Number(process.argv[3] || 200), home = process.argv[4] || STANDARD[sizeOf(away)], power = Number(process.argv[5] || POWER[away]);
+const front = (f) => (slotsOf(f).some((s) => s.role === 'FW') ? -1 : slotsOf(f).reduce((b, s, i, all) => (s.p > all[b].p ? i : b), 0)); // a team without strikers, see makeOpponent
 const side = (formation, lvl, rng) => makeTeam({
   name: formation, mods: buildMods([]), formation, aiSmart: 0.35,
   players: slotsOf(formation).map(({ role }, i) => ({
     id: `x${i}`, name: `${formation} ${i}`, pos: role, guts: 75, skills: [], agg: 1, tendency: 'balanced',
-    stats: Object.fromEntries(Object.entries(PROFILE[role]).map(([k, v]) => [k, Math.round(lvl * v * rng.range(0.92, 1.08) * 10) / 10])),
+    stats: Object.fromEntries(Object.entries(PROFILE[role]).map(([k, v]) => [k, Math.round(lvl * (i === front(formation) && (k === 'sho' || k === 'pow') ? SPEARHEAD * PROFILE.FW[k] : v) * rng.range(0.92, 1.08) * 10) / 10])),
   })),
 });
 const game = (k) => { const rng = makeRng(k * 31); return { rng, m: createMatch({ home: side(home, 9, rng), away: side(away, 9 * power, rng), rng }) }; };

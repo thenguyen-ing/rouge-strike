@@ -109,7 +109,7 @@ const OPP_SIZE = [[5, 5, 5, 5], [5, 6, 6, 6], [6, 6, 7, 7], [7, 7, 7, 7], [7, 8,
 export const oppSize = (stageIdx, floor, isBoss) => OPP_SIZE[stageIdx][isBoss ? 3 : floor < 2 ? 0 : floor < 4 ? 1 : 2];
 // Opponent stats are scaled so that every formation is about equally hard to beat (tools/live_sim.js, sim.js).
 export const POWER = {
-  '1-2-1': 1, '2-1-1': 0.96, '1-1-2': 0.91, '2-0-2': 0.98, '1-3-0': 1.12, '3-0-1': 1,
+  '1-2-1': 1, '2-1-1': 0.96, '1-1-2': 0.91, '2-0-2': 0.98, '1-3-0': 1.04, '3-0-1': 1,
   '2-2-1': 1, '2-1-2': 0.9, '1-3-1': 1, '3-1-1': 0.99,
   '2-3-1': 1, '3-2-1': 1.01, '2-2-2': 0.94, '2-1-3': 0.87,
   '3-3-1': 1, '3-2-2': 0.93, '2-4-1': 1.04, '2-3-2': 0.9,

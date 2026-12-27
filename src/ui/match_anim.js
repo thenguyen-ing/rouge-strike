@@ -67,6 +67,7 @@ function withHolds(an) {
   an.holds = holdsFor(an);
   an.dur = an.intro + an.body + held(an.holds);
   an.reveal = an.intro + wallTime(an.holds, an.hit);
+  an.askAt = an.ask == null ? null : an.intro + wallTime(an.holds, an.ask);
   return an;
 }
 
@@ -340,10 +341,11 @@ function play(an, m, dt, te) {
     if (leg2 >= 1) once(an, 'w2', () => fx.sparks(px(end.x), py(end.y), '#6ad0ff'));
   }
 
-  // interception skills of the engaged defender, while the ball is still coming
-  function senses(idx, p, k, ball, to) {
-    if (idx !== res.defIdx || dSkill?.type !== 'intercept') return;
-    guard(p, k * 2);
+  // interception skills of whoever goes for it, while the ball is still coming
+  function senses(idx, p, k, ball, to, dSkill = res.dSkillId && idx === res.defIdx ? SKILLS[res.dSkillId] : null) {
+    if (dSkill?.type !== 'intercept') return;
+    const e = DEFENCE_LOOKS[dSkill.id]?.fx;
+    if (e) O.fxs.push({ x: p.x, y: p.y, dir: -dir, color: dSkill.color, ...e, a: Math.min(1, k * 2) });
     O.fxs.push({ type: 'eye', x: p.x, y: p.y, color: dSkill.color, a: clamp01(k * 3) });
     if (['lane_reader', 'checkmate', 'hawk_eye'].includes(dSkill.id)) O.fxs.push({ type: 'lane', x: ball.x, y: ball.y, x1: to.x, y1: to.y, color: dSkill.color, a: 0.8 });
     else for (const g of [0.35, 0.6]) O.ghosts.push({ side: d, idx, x: lerp(p.x, P0(d, idx).x, g), y: lerp(p.y, P0(d, idx).y, g), pose: 'run', dir: -dir, alpha: 0.55 - g * 0.5 });
@@ -486,8 +488,8 @@ function play(an, m, dt, te) {
       }
       set(d, s.idx, o);
       if (close) {
-        s.skillId = s.idx === res.defIdx && dSkill?.type === 'intercept' ? res.dSkillId : null;
-        senses(s.idx, o, b.mode === 'slow' ? b.k : 1, O.ball, res.path.to);
+        s.skillId ??= s.idx === res.defIdx && dSkill?.type === 'intercept' ? res.dSkillId : null;
+        senses(s.idx, o, b.mode === 'slow' ? b.k : 1, O.ball, res.path.to, SKILLS[s.skillId]);
         if (b.mode === 'clash') { O.ball.x += Math.sin(te * 90) * 0.2; O.ball.y += Math.cos(te * 77) * 0.2; }
         suspense(s, b.mode, b.k, p, h);
       }

@@ -46,7 +46,7 @@ export const SKILLS = {
   slide_tackle:  { id: 'slide_tackle',  name: 'Slide Tackle',  type: 'tackle', rank: 'A',   cost: 13, mult: 1.5,  price: 35, anim: 'slide', color: '#9cf07a', desc: 'Auto-used when this player tackles.' },
   iron_wall:     { id: 'iron_wall',     name: 'Iron Wall',     type: 'block', rank: 'A',    cost: 15, mult: 1.25,  price: 35, anim: 'wall', color: '#9cf07a', desc: 'Auto-used when this player blocks.' },
   sixth_sense:   { id: 'sixth_sense',   name: 'Sixth Sense',   type: 'intercept', rank: 'A', cost: 11, mult: 1.45, price: 35, anim: 'sense', color: '#9cf07a', desc: 'Auto-used when this player intercepts.' },
-  super_save:    { id: 'super_save',    name: 'Super Save',    type: 'save', rank: 'S',     cost: 19, mult: 1.33,  price: 50, anim: 'save', color: '#d28aff', desc: 'Goalkeeper: auto-used when facing a shot.' },
+  super_save:    { id: 'super_save',    name: 'Super Save',    type: 'save', rank: 'S',     cost: 19, mult: 1.33,  price: 50, anim: 'save', color: '#d28aff', desc: 'Goalkeeper: throws himself at everything (x1.33).' },
   quick_hands:   { id: 'quick_hands',   name: 'Quick Hands',   type: 'save', rank: 'B',     cost: 10,  mult: 1.17, price: 30, anim: 'save', color: '#d28aff', desc: 'Goalkeeper: cheap save boost.' },
   angle_cut:     { id: 'angle_cut',     name: 'Angle Cut',     type: 'save', rank: 'A',     cost: 14, mult: 1.25, price: 40, anim: 'save', color: '#b0a0ff', desc: 'Goalkeeper: rushes out to close the angle.' },
   knuckle_shot:  { id: 'knuckle_shot',  name: 'Knuckle Shot',  type: 'shoot', rank: 'B',    cost: 15, mult: 1.17, price: 40, gkResist: 0.93, anim: 'knuckle', color: '#9affe0', desc: 'Wobbles in the air (the keeper is 7% weaker).' },

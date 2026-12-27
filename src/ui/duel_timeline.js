@@ -19,7 +19,7 @@ export function passTimeline(res, look) {
   const len = Math.max(1, dist(from, to));
   const cutT = cut ? Math.max(0.02, res.near.find((n) => n.caught)?.t ?? 1) : 1;
   const stops = res.near.filter((n) => !n.over).map((n) => ({
-    idx: n.idx, kind: 'man', tag: 'INTERCEPT', won: !n.caught, ratio: n.caught ? 0.7 : 1.4, tier: 0, u: n.caught ? 1 : clamp(n.t / cutT, 0.06, 0.94),
+    idx: n.idx, kind: 'man', tag: 'INTERCEPT', won: !n.caught, ratio: n.caught ? 0.7 : 1.4, tier: 0, skillId: n.skillId ?? null, u: n.caught ? 1 : clamp(n.t / cutT, 0.06, 0.94),
   }));
   stops.forEach((s, i) => { if (i) s.u = Math.min(1, Math.max(s.u, stops[i - 1].u + 0.02)); });
   stops.slice(-2).forEach((s) => { s.full = true; }); // two long build-ups at most: the last two men

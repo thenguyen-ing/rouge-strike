@@ -132,7 +132,7 @@ Brazil, Argentina, United States, Mexico, England, France, Germany, Italy, Spain
 | Slide Tackle | A | tackle | 13 | x1.5 | 35 | Auto-used when this player tackles. |
 | Iron Wall | A | block | 15 | x1.25 | 35 | Auto-used when this player blocks. |
 | Sixth Sense | A | intercept | 11 | x1.45 | 35 | Auto-used when this player intercepts. |
-| Super Save | S | save | 19 | x1.33 | 50 | Goalkeeper: auto-used when facing a shot. |
+| Super Save | S | save | 19 | x1.33 | 50 | Goalkeeper: throws himself at everything (x1.33). |
 | Quick Hands | B | save | 10 | x1.17 | 30 | Goalkeeper: cheap save boost. |
 | Angle Cut | A | save | 14 | x1.25 | 40 | Goalkeeper: rushes out to close the angle. |
 | Knuckle Shot | B | shoot | 15 | x1.17 | 40 | Wobbles in the air (the keeper is 7% weaker). |

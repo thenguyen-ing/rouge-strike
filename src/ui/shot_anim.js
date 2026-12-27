@@ -26,7 +26,9 @@ export function startShot(an) {
   const { res } = an;
   const look = an.sk?.anim ?? (res.cmd === 'volley' ? 'volley' : undefined);
   const tl = shotTimeline(res, look);
-  for (const s of tl.stops) s.skillId = s.kind === 'gk' || s.rush ? res.gkSkillId : s.eng ? res.dSkillId : null;
+  for (const s of tl.stops) s.skillId = s.kind === 'gk' || s.rush ? res.gkSkillId : s.eng ? res.dSkillId : s.skillId ?? null;
+  const gk = tl.stops.find((s) => s.kind === 'gk'), slow = res.atGoal && tl.segs.find((g) => g.mode === 'slow' && g.stop === gk);
+  an.ask = slow ? tl.wind + slow.t0 + (slow.t1 - slow.t0) * 0.45 : null; // here the picture waits for the player's keeper
   Object.assign(an, {
     tl, look, body: tl.dur, hit: tl.wind + tl.end, tag: 'SHOT',
   });
@@ -290,7 +292,7 @@ export function shotFrame(an, O, te, dt, set) {
     once(an, 'sv', () => {
       const X = px(hold.x) - 6 * dir, Y = py(hold.y) - 20;
       if (s.kind === 'man') {
-        const g = s.eng && res.dSkillId ? SKILLS[res.dSkillId] : null;
+        const g = s.skillId ? SKILLS[s.skillId] : null;
         audio.play('block'); fx.sparks(X, Y + 16, '#ffffff');
         an.label = { text: 'BLOCKED!', color: g?.color ?? C.blue };
       } else {
