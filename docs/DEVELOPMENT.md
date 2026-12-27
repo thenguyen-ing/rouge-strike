@@ -36,6 +36,8 @@ src/
     renderer.js input.js widgets.js fx.js     basics
     common.js icons.js icon_art.js look.js synergy_ui.js  shared drawing
     pitch.js match_anim.js shot_anim.js shot_timeline.js                    match visuals
+    turf.js stadium.js ball_fx.js                                           the scene: grass and lines; stands, fans, boards, lights; what the ball stirs up
+    match_camera.js layers.js                                               camera between two exchanges; cached bitmaps of the scene
     anime.js rig.js parts.js body.js          the players: drawing kit; skeleton + clips (key poses); parts (builds, hair, eyes...); a body hung on the skeleton
     figure.js                                 full-body players on the pitch: which frames of which clip make a pose
     cutscene.js cutscene_timeline.js manga.js manga_people.js               faces and avatars; cutscenes: referee, cards, corners, end of a half

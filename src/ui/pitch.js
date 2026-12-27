@@ -1,6 +1,7 @@
 // Pitch geometry (field units -> canvas pixels) and the drawing of grass, players and ball.
 import { sprite, football } from './common.js';
-import { W, H } from './renderer.js';
+import { PEN_P } from '../engine/setpiece.js';
+import { drawTurf, drawMarkings, drawNets } from './turf.js';
 import { FW, FH, GOAL_Y0, GOAL_Y1, BOX_P, BOX_Y0, BOX_Y1, attackP } from '../engine/field.js';
 
 export const PXL = 10, PYT = 21, PWP = 460, PHP = 158;
@@ -13,10 +14,16 @@ export const inPitch = (X, Y) => X >= PXL && X <= PXL + PWP && Y >= PYT && Y <= 
 
 const half = (v) => Math.round(v * 2) / 2;
 
-// `skin`: the colours of another ground (arena_fx.js)
-export function drawGrass(r, m, skin = null) {
-  r.rect(-60, -60, W + 120, H + 120, skin?.base ?? '#24774a'); // the grass runs off every edge of the screen
-  for (let i = 0; i < 10; i++) if (i % 2) r.rect(PXL + (i * PWP) / 10, -60, PWP / 10, H + 120, skin?.stripe ?? '#20703f');
+// the same geometry in canvas units, for turf.js
+const wide = (p) => (100 - p) * SX;
+export const GROUND = {
+  x: PXL, y: PYT, w: PWP, h: PHP, cx: px(50), cy: py(16), spot: wide(PEN_P), arc: 30,
+  box: { w: wide(BOX_P), y0: py(BOX_Y0), y1: py(BOX_Y1) }, six: { w: 6 * SX, y0: py(10), y1: py(22) }, goal: { y0: py(GOAL_Y0), y1: py(GOAL_Y1) },
+};
+
+// `skin`: the colours of another ground (arena_fx.js); t: seconds
+export function drawGrass(r, m, skin = null, t = 0) {
+  drawTurf(r, GROUND, skin, !skin);
   // shooting bands for the side that has the ball: it helps to see where a shot has full power
   if (m) {
     const s = m.poss;
@@ -28,23 +35,8 @@ export function drawGrass(r, m, skin = null) {
     band(72, 86, 'rgba(255,230,120,0.055)');
     band(86, 100, 'rgba(255,230,120,0.12)'); // VIEW.near: no loss over distance from here
   }
-  const L = skin?.line ?? '#c3dccb';
-  r.outline(PXL, PYT, PWP, PHP, L);
-  r.rect(px(50), PYT, 1, PHP, L);
-  r.circle(px(50), py(16), 20, L, false);
-  r.rect(px(50) - 1, py(16) - 1, 2, 2, L);
-  for (const s of ['home', 'away']) {
-    const bx = s === 'home' ? px(100 - (100 - BOX_P)) : px(0);
-    const bw = (100 - BOX_P) * SX;
-    r.outline(bx, py(BOX_Y0), bw, (BOX_Y1 - BOX_Y0) * SY, L);
-    const sw = 6 * SX;
-    r.outline(s === 'home' ? px(100) - sw : px(0), py(10), sw, 12 * SY, L);
-  }
-  for (const gx of [PXL - 6, PXL + PWP]) {
-    r.rect(gx, py(GOAL_Y0), 6, (GOAL_Y1 - GOAL_Y0) * SY, '#164d2e');
-    for (let i = 0; i < (GOAL_Y1 - GOAL_Y0) * SY; i += 3) r.rect(gx, py(GOAL_Y0) + i, 6, 1, '#ffffff44');
-    r.outline(gx, py(GOAL_Y0), 6, (GOAL_Y1 - GOAL_Y0) * SY, '#fff');
-  }
+  drawMarkings(r, GROUND, skin, t);
+  drawNets(r, GROUND);
 }
 
 export function drawPlayer(r, x, y, { col, pose = 'stand', frame = 0, age = null, dir = 1, h = 0, alpha = 1, scale = 1.5, look = null, edition = 'base', rot = 0 }) {
@@ -66,8 +58,16 @@ export function drawPlayer(r, x, y, { col, pose = 'stand', frame = 0, age = null
 
 export function drawBall(r, x, y, { h = 0, spin = false, t = 0, glow = null, big = false } = {}) {
   const s = big ? 4 : 3.5;
-  r.rect(half(x) - 2, half(y) + 3, 4 - Math.min(1.5, h / 14), 1.5, 'rgba(0,0,0,0.4)');
-  if (glow) { r.ctx.globalAlpha = 0.35; r.circle(x, y - h, 5.5, glow); r.ctx.globalAlpha = 1; }
+  // its shadow stays on the grass: the higher the ball, the wider, softer and further away from the lamps
+  const { ctx } = r, up = Math.min(1, h / 36);
+  ctx.save();
+  for (const [k, a] of [[1.5, 0.16], [1, 0.3]]) {
+    ctx.fillStyle = `rgba(0,14,6,${a * (1 - up * 0.45)})`;
+    ctx.beginPath(); ctx.ellipse(x + 0.6 + up * 3, y + 3.4, (2.3 + up * 2) * k, (1 + up * 0.8) * k, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  if (glow) for (const [q, a] of [[8.5, 0.16], [5.5, 0.35]]) { ctx.globalAlpha = a; r.circle(x, y - h, q, glow); ctx.globalAlpha = 1; }
+  r.circle(x, y - h, s / 2 + 0.95, 'rgba(8,20,14,0.55)'); // a dark edge: white on chalk and on white boots
   football(r, x, y - h, s / 2 + 0.4, spin ? t * 16 : x * 0.25); // it rolls with the distance
 }
 

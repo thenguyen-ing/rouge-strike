@@ -7,10 +7,11 @@ import { homeKit, keeperKit } from './kits.js';
 import { fx } from './fx.js';
 import { audio } from '../audio.js';
 import { SKILLS } from '../data/skills.js';
-import { px, py, PXL, PYT, PWP, PHP } from './pitch.js';
+import { px, py, PXL, PWP } from './pitch.js';
 import { GOAL_Y0, GOAL_Y1 } from '../engine/field.js';
 import { shotTimeline, ballAt } from './shot_timeline.js';
 import { SHOT_LOOKS, DEFENCE_LOOKS } from './looks.js';
+import { MID, REST, restAt } from './match_camera.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
@@ -308,29 +309,30 @@ export function shotFrame(an, O, te, dt, set) {
 // Eases the match camera towards `focus` {x, y, z} (field units) and back out before the animation ends.
 export function moveCamera(an, O, focus, te, dt) {
   const c = an.cam;
-  if (te > an.body - 0.4) focus.z = 1;
+  if (te > an.body - 0.4) focus.z = 1; // back to where the match camera takes over (match_camera.js)
   else focus.z += an.punch ?? 0; // closer while the world stands still
   const k = 1 - Math.exp(-dt * (an.punch ? 16 : focus.z > c.z ? 9 : 7));
-  c.z = lerp(c.z, focus.z, k);
-  c.x = lerp(c.x, px(focus.x), k);
-  c.y = lerp(c.y, py(focus.y), k);
-  if (an.t >= an.dur - 0.02) c.z = 1;
+  // far away it only leans after the ball; the closer it is, the more it goes to where things happen
+  const X = px(focus.x), Y = py(focus.y), far = restAt(X, Y), near = clamp01((c.z - REST) * 2.5);
+  c.z = lerp(c.z, Math.max(REST, focus.z), k);
+  c.x = lerp(c.x, lerp(far.x, X, near), k);
+  c.y = lerp(c.y, lerp(far.y, Y, near), k);
   // keep the view on the pitch, with a little room behind each goal
   const hw = 240 / c.z, hh = (VIEW.y1 - VIEW.y0) / 2 / c.z;
-  const room = 40 * clamp01((c.z - 1) * 2);
+  const room = 10 + 30 * clamp01((c.z - 1) * 2);
   O.cam = {
-    z: c.z, x: Math.max(hw - room, Math.min(480 + room - hw, c.x)), y: Math.max(VIEW.y0 + hh, Math.min(VIEW.y1 - hh, c.y)),
-    cx: 240, cy: (VIEW.y0 + VIEW.y1) / 2,
+    z: c.z, x: Math.max(hw - room, Math.min(480 + room - hw, c.x)), y: Math.max(VIEW.y0 + hh - 3, Math.min(VIEW.y1 - hh + 3, c.y)),
+    cx: MID.x, cy: MID.y,
   };
 }
 
-// Runs `draw` through the camera, clipped to the pitch band.
-export function withCamera(r, cam, draw) {
-  if (!cam || cam.z < 1.005) { draw(); return; }
+// Runs `draw` through the camera, clipped to the pitch band (`y1`: how far down that goes).
+export function withCamera(r, cam, draw, y1 = VIEW.y1) {
+  if (!cam) { draw(); return; }
   const { ctx } = r;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, VIEW.y0, 480, VIEW.y1 - VIEW.y0);
+  ctx.rect(0, VIEW.y0, 480, y1 - VIEW.y0);
   ctx.clip();
   applyCam(ctx, cam);
   draw();
@@ -343,7 +345,7 @@ export function applyCam(ctx, cam) {
   ctx.translate(-cam.x, -cam.y);
 }
 
-// The goal being shot at, seen from close up: stands behind it and a deep net that bulges or tears.
+// The goal being shot at, seen from close up: a deep net that bulges or tears. The stands behind it: stadium.js.
 export function drawGoal(r, an, O) {
   const { tl } = an;
   if (!tl || !O?.cam) return;
@@ -353,11 +355,6 @@ export function drawGoal(r, an, O) {
   const { ctx } = r;
   const X = (v) => x0 + dir * v;
   const box = (v, y, w, h, c) => r.rect(right ? X(v) : X(v + w), y, w, h, c);
-  box(1, PYT - 4, 70, PHP + 8, '#1c2440');
-  for (let i = 0; i < 90; i++) { // the crowd, on its feet when it goes in
-    const hop = O.net ? Math.abs(Math.sin(O.net.t * 9 + i)) * 2 : 0;
-    box(20 + ((i * 17) % 48), PYT + ((i * 41) % PHP) - hop, 2, 2, ['#c85a4a', '#4a78c8', '#d8c26a', '#8a93b8'][i % 4]);
-  }
   const y0 = py(GOAL_Y0), y1 = py(GOAL_Y1);
   box(0, y0, deep, y1 - y0, '#0d3a18');
   const net = O.net;
@@ -381,13 +378,13 @@ export function drawGoal(r, an, O) {
   ctx.stroke();
   ctx.restore();
   r.rect(x0 - (right ? 0 : 1), y0, 1, y1 - y0, '#ffffff');
-  box(-1, y0 - 2, 3, 2, '#ffffff');
-  box(-1, y1, 3, 2, '#ffffff');
+  const ring = net ? Math.sin(net.t * 70) * Math.exp(-net.t * 5) * net.amp * 0.12 : 0; // the frame trembles with the net
+  for (const y of [y0 - 1, y1 + 1]) { r.circle(x0 + ring * 0.5, y + ring, 1.7, '#ffffff'); r.circle(x0 + ring * 0.5 + 0.4, y + ring + 0.4, 0.8, '#c4ccd2'); }
 }
 
 // darkens the grass, not the players
 export function drawDim(r, O) {
-  if (O?.dim) r.rect(-60, 0, 600, 180, `rgba(4,6,20,${O.dim})`);
+  if (O?.dim) r.rect(-90, -30, 660, 256, `rgba(4,6,20,${O.dim})`);
 }
 
 export function drawSpeedLines(r, O, t) {
