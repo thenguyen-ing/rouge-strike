@@ -12,7 +12,7 @@ import { C, D, INK, PAPER, WHITE, LINE, FAINT, OPP, accent, onAccent, inkOf, sen
 import { lookOf, flatOf } from './look.js';
 import { fx } from './fx.js';
 import { audio } from '../audio.js';
-import { SKILLS, skillOf } from '../data/skills.js';
+import { SKILLS, skillOf, isShotSkill } from '../data/skills.js';
 import { COACHES } from '../data/coaches.js';
 import { TALKS } from '../data/talks.js';
 import { newGait, stepGait } from './gait.js';
@@ -22,7 +22,7 @@ import { WAGERS } from '../engine/wager.js';
 import { startMatch, finishMatch } from '../engine/run.js';
 import {
   lobHeight, step, startSecondHalf, useCoach, canShoot, usableSkills, getTell, passTime, beginBattle, aiInitiate,
-  wallPartner, passTargets, passRange, gutsF, actionCost, BASE_COST, skillCost, INTENT_TEXT, idealFor, receptionCmds, inBox, setCmds, expects, MERCY,
+  wallPartner, passTargets, passRange, gutsF, actionCost, BASE_COST, skillCost, INTENT_TEXT, idealFor, receptionCmds, inBox, setCmds, expects, readLevel, MERCY,
   cmdOfSkill, isLob, saveStat, recvSkills, wallEnd, wallHeight,
 } from '../engine/match.js';
 import { isAble, offCount, aggOf } from '../engine/rules.js';
@@ -37,7 +37,7 @@ import { drawHypeBack, drawHypeFront } from './hype_fx.js';
 import { startScene, updateScene, drawScene, canSkip, refOf, REF_KIT } from './cutscene.js';
 import { sceneList } from './cutscene_timeline.js';
 import { restartOf, atKickoff, walkAt, WALK, refSpot, isTrigger, kickOut, kickAt, KICK_WIND, READY_AFTER, BLOW } from './restart.js';
-import { iconTile } from './icons.js';
+import { iconTile, rankChip } from './icons.js';
 import { tip, skillTip } from './tips.js';
 import { lowerThird } from './manga.js';
 import { SKIN, drawGround, drawWeather } from './arena_fx.js';
@@ -99,6 +99,8 @@ const RECV_HELP = {
   press: 'Stick to him. Beats a TRAP and a DUMMY.',
 };
 
+// how well they know a skill shot (readLevel)
+const KNOWN = ['A surprise: they have not seen this shot lately.', 'The keeper has seen this shot and is stronger against it.', 'They know this shot: the defenders go for it too.', 'They have worked this shot out. Try something else.'];
 const hlOf = (list) => Object.fromEntries(list.filter(([k]) => k !== 'skill'));
 
 // The lower third of the screen: name plate, one line of facts, then the cards.
@@ -1181,6 +1183,12 @@ export const match = {
       const m = /^(\d+)%$/.exec(it.right ?? '');
       const v = m ? `${Math.round(m[1] * k)}%` : it.right; // odds count up as the cards arrive
       if (v) r.text(v, x, b.y + 14, { c: it.rightColor ? (sel ? it.rightColor : inkOf(it.rightColor)) : c, size: m ? 18 : 14, bold: true, max: w });
+      if (it.skill) { // his rank, and how well they know this shot by now
+        const right = b.x + b.w - 5, level = readLevel(this._g.m.home, it.skill);
+        rankChip(r, it.skill.rank, right, b.y + 17, 7);
+        if (isShotSkill(it.skill)) tip(r, { name: `Seen ${level} of 3`, desc: KNOWN[level] }, right - 18, b.y + 15, 20, 17);
+        if (isShotSkill(it.skill)) for (let i = 0; i < 3; i++) r.rect(right - 3 - (2 - i) * 5, b.y + 27, 3, 3, i < level ? (sel ? D.red : C.red) : sel ? '#ffffff44' : LINE);
+      }
       if (it.cost) r.text(`${it.cost} guts`, x, b.y + 34, { c: sel ? D.dim : C.dim, size: 7 });
       if (lean && idealFor(this._g.m, it.cmd ?? it.id) === lean) r.text('expected', b.x + b.w - 4, b.y + 34, { c: sel ? D.red : C.red, size: 7, bold: true, align: 'right' });
     });

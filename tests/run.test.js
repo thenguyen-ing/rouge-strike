@@ -97,13 +97,15 @@ test('skills go to a chosen player; a full one forgets what was chosen, or his o
   assert.deepEqual(t.plus, []);
 });
 
-test('skills of an edition take slots like any other but are never forgotten', () => {
+test('skills of an edition take slots like any other and can be forgotten; a signature cannot', () => {
   const p = { name: 'X', skills: ['curve_shot', 'step_over', 'one_two'], freeSkills: ['curve_shot'] };
   assert.ok(!teachSkill(p, 'drive_shot').includes('FORGOT')); // the 4th slot was free
-  assert.equal(teachSkill(p, 'long_shot', 'curve_shot'), null);
-  assert.ok(teachSkill(p, 'long_shot').includes('FORGOT STEP OVER'));
-  assert.deepEqual([...p.skills].sort(), ['curve_shot', 'drive_shot', 'long_shot', 'one_two']);
-  assert.equal(teachSkill(p, 'curve_shot'), null);
+  assert.ok(teachSkill(p, 'long_shot', 'curve_shot').includes('FORGOT CURVE SHOT'));
+  assert.deepEqual(p.freeSkills, []);
+  assert.equal(teachSkill(p, 'long_shot'), null);
+  p.skills[0] = 'thunderstorm';
+  assert.equal(teachSkill(p, 'knuckle_shot', 'thunderstorm'), null);
+  assert.ok(teachSkill(p, 'knuckle_shot').includes('FORGOT ONE-TWO'));
 });
 
 test('reroll costs coins, respects meta discount', () => {

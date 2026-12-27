@@ -61,7 +61,7 @@ ${table(['Edition', 'Stats', 'Price', 'Free skills'], Object.values(EDITIONS).ma
 
 ## Skills (${Object.keys(SKILLS).length})
 
-${table(['Name', 'Type', 'Guts', 'Power', 'Price', 'Effect'], Object.values(SKILLS).map((s) => [s.name, s.type, s.cost, `x${s.mult}`, s.boss ? 'boss only' : s.price ?? '-', s.desc]))}
+${table(['Name', 'Rank', 'Type', 'Guts', 'Power', 'Price', 'Effect'], Object.values(SKILLS).map((s) => [s.name, s.rank, s.type, s.cost, `x${s.mult}`, s.boss ? 'boss only' : s.price ?? '-', s.desc]))}
 
 ## Synergy tags (${TAG_LIST.length})
 

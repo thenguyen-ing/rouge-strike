@@ -14,6 +14,7 @@ import { px, py } from './pitch.js';
 import { startShot, shotFrame, moveCamera } from './shot_anim.js';
 import { ballAt } from './shot_timeline.js';
 import { lobHeight } from '../engine/match.js';
+import { DRIBBLE_LOOKS, PASS_LOOKS, CONTROL_LOOKS, DEFENCE_LOOKS } from './looks.js';
 import { passTimeline, chargeAt, CHARGE_END, slowInto } from './duel_timeline.js';
 import { dist, other } from '../engine/field.js';
 import { holdsFor, held, wallTime } from './hype_timeline.js';
@@ -27,6 +28,7 @@ const clamp01 = (k) => Math.max(0, Math.min(1, k));
 const ease = (k) => k * k * (3 - 2 * k);
 const CONTROL = ['trap', 'dummy'];
 const PASS_TRAIL = { through: 'ribbon', laser: 'beam', needle: 'needle', cross: 'ribbon', skim: 'beam', scoop: 'rings' };
+const moveOf = (look) => DRIBBLE_LOOKS[look]?.like ?? look; // whose feet he has
 const WALL_AT = 0.42; // choreography time at which the ball of a 1-2 goes past the defender
 const WALL_SLOW = 0.8;
 const TAG = { dribble: 'DRIBBLE', wall: '1-2', pass: 'PASS', long: 'LONG PASS', lay: 'FIRST-TIME PASS', trap: 'TRAP', dummy: 'DUMMY', header: 'HEADER' };
@@ -51,7 +53,7 @@ export function makeAnim(m, res) {
   if (res.foul) {
     hit = res.cmd === 'dribble' ? CHARGE_END : 0.4;
     body = hit + 0.6; // the whistle and the card are cutscenes
-  } else if (res.cmd === 'dribble') { hit = CHARGE_END; body = hit + (an.look === 'whirl' ? 1.2 : 1); }
+  } else if (res.cmd === 'dribble') { hit = CHARGE_END; body = hit + (moveOf(an.look) === 'whirl' ? 1.2 : 1); }
   else if (res.cmd === 'wall') { hit = WALL_AT + WALL_SLOW - 0.16; body = hit + 1.3; }
   else if (res.path) { // a pass, a long pass or a ball laid off in the box
     an.pl = passTimeline(res, an.look);
@@ -94,6 +96,9 @@ function play(an, m, dt, te) {
   const set = (s, i, o) => { O.players[key(s, i)] = { ...(O.players[key(s, i)] || {}), ...o }; };
   const sk = an.sk;
   const dSkill = res.dSkillId ? SKILLS[res.dSkillId] : null;
+  const move = moveOf(an.look), own = DRIBBLE_LOOKS[an.look] ?? PASS_LOOKS[an.look] ?? CONTROL_LOOKS[an.look] ?? {};
+  const effect = (e, p, a_, o = {}) => e && a_ > 0 && O.fxs.push({ x: p.x, y: p.y, h: p.h ?? 0, dir, color: sk?.color, ...e, a: Math.min(1, a_), ...o });
+  const guard = (p, a_) => { const e = DEFENCE_LOOKS[dSkill?.id]?.fx; if (e) O.fxs.push({ x: p.x, y: p.y, dir: -dir, color: dSkill.color, ...e, a: Math.min(1, a_) }); }; // what a defending skill looks like
   const ballOn = (p, h = 0) => ({ x: p.x + 1.1 * dir, y: p.y + 0.6, h });
   const say = (text, color) => { an.label = { text, color }; };
   const focus = { x: car0.x, y: car0.y, z: 1 };
@@ -141,28 +146,30 @@ function play(an, m, dt, te) {
     const o = { pose: 'run', dir: face(n.x, dir), rot: 0 };
     let ball = 0, ballStyle = null;
     const slow = c.mode === 'slow' ? c.k : c.mode === 'back' ? 0 : 1;
-    if (an.look === 'stepover') { // legs over the ball, left and right
+    if (move === 'stepover') { // legs over the ball, left and right
       const sway = Math.sin(slow * Math.PI * 6) * 1.6;
       A.y += sway;
       for (const g of [-1, 1]) O.ghosts.push({ side: a, idx: res.carrierIdx, x: A.x - 0.6 * dir, y: A.y + g * 2.2 * slow, pose: 'run', dir: o.dir, alpha: 0.4 * slow });
-    } else if (an.look === 'mirror') { // four more of him, and only one has the ball
+    } else if (move === 'mirror') { // four more of him, and only one has the ball
       for (const g of [-2, -1, 1, 2]) O.ghosts.push({ side: a, idx: res.carrierIdx, x: A.x - Math.abs(g) * 0.5 * dir, y: A.y + g * 3 * slow, pose: 'run', dir: o.dir, alpha: 0.75 * slow });
-    } else if (an.look === 'feint') { // the whole body leans one way
+    } else if (move === 'feint') { // the whole body leans one way
       o.rot = Math.sin(slow * Math.PI) * 0.5 * o.dir;
       A.y -= Math.sin(slow * Math.PI) * 2;
-    } else if (an.look === 'rainbow') { // rolls the ball up the back of the leg
+    } else if (move === 'rainbow') { // rolls the ball up the back of the leg
       ball = slow * 9;
       ballStyle = 'rainbow';
-    } else if (an.look === 'jet') { // engines on: his own shadow is late
+    } else if (move === 'jet') { // engines on: his own shadow is late
       for (const g of [1, 2, 3]) O.ghosts.push({ side: a, idx: res.carrierIdx, x: A.x - n.x * g * 1.6 * slow, y: A.y - n.y * g * 1.6 * slow, pose: 'run', dir: o.dir, alpha: 0.45 - g * 0.11 });
       if (slow > 0.4) fx.dust(px(A.x), py(A.y) + 4, o.dir);
-    } else if (an.look === 'vanish') { // he fades out
+    } else if (move === 'vanish') { // he fades out
       o.alpha = 1 - slow * 0.75;
       O.fxs.push({ type: 'shock', x: A.x, y: A.y, r: 4 + slow * 12, color: sk.color, a: slow });
-    } else if (an.look === 'whirl') { // starts to spin on the spot
+    } else if (move === 'whirl') { // starts to spin on the spot
       if (slow > 0.25) o.dir = Math.floor(te * 14) % 2 ? 1 : -1;
       O.fxs.push({ type: 'swirl', x: A.x, y: A.y, r: 6 + slow * 9, color: sk.color, a: slow });
     }
+    effect(own.charge, A, slow, { r: (own.charge?.r ?? 10) * (0.4 + slow * 0.6), dir: o.dir });
+    if (dSkill) guard(B, slow);
     const q = { pose: 'run', dir: face(-n.x, -dir), rot: 0 };
     if (['slide', 'sweep'].includes(dSkill?.anim) && c.mode !== 'back') {
       q.pose = 'slide';
@@ -199,8 +206,8 @@ function play(an, m, dt, te) {
       const at = (v) => {
         const k = ease(clamp01(v));
         let x = lerp(A.x, carEnd.x, k), y = lerp(A.y, carEnd.y, k) + Math.sin(clamp01(v) * Math.PI) * side * 3;
-        if (an.look === 'stepover') y += Math.sin(clamp01(v) * Math.PI * 5) * 3 * (1 - v);
-        if (an.look === 'whirl' && v < 0.6) { // all the way round him
+        if (move === 'stepover') y += Math.sin(clamp01(v) * Math.PI * 5) * 3 * (1 - v);
+        if (move === 'whirl' && v < 0.6) { // all the way round him
           const w = (v / 0.6) * Math.PI * 2, r0 = 4;
           x = lerp(x, B.x - Math.cos(w) * r0 * dir, 0.75); y = lerp(y, B.y + Math.sin(w) * r0 * side, 0.75);
         }
@@ -210,35 +217,38 @@ function play(an, m, dt, te) {
       const o = { x: p.x, y: p.y, pose: 'run', dir, rot: 0, h: 0 };
       O.ball = { ...ballOn(p), trail: sk ? [sk.color] : null, style: 'ribbon' };
       let fall = { pose: t > 0.4 ? 'down' : t > 0.12 ? 'hit' : 'slide', rot: 0, x: B.x - n.x * Math.min(1, t * 4) * 2, y: B.y - side * Math.min(1, t * 4) };
-      if (an.look === 'stepover') {
+      if (move === 'stepover') {
         for (const lag of [0.07, 0.14, 0.21]) { const g = at(Math.max(0, u - lag)); O.ghosts.push({ side: a, idx: res.carrierIdx, x: g.x, y: g.y, pose: 'run', dir, alpha: 0.5 - lag * 1.8 }); }
         O.ball.style = 'dots';
-      } else if (an.look === 'mirror') { // he went for one that was not there
+      } else if (move === 'mirror') { // he went for one that was not there
         for (const g of [-2, -1, 1, 2]) O.ghosts.push({ side: a, idx: res.carrierIdx, x: p.x, y: p.y + g * 3 * (1 - u), pose: 'run', dir, alpha: 0.7 * (1 - u) + 0.02 });
         fall = { pose: t < 0.4 ? 'slide' : 'down', rot: 0, x: B.x, y: B.y - side * Math.min(1, t * 2.5) * 6 };
-      } else if (an.look === 'feint') { // a shadow of him goes the wrong way, and the defender follows it
+      } else if (move === 'feint') { // a shadow of him goes the wrong way, and the defender follows it
         const s = Math.min(1, t * 2.5);
         O.ghosts.push({ side: a, idx: res.carrierIdx, x: A.x + dir * s * 6, y: A.y - side * s * 7, pose: 'run', dir, alpha: 0.6 * (1 - s) + 0.05 });
         fall = { pose: s < 1 ? 'slide' : 'down', rot: 0, x: B.x, y: B.y - side * s * 5 };
-      } else if (an.look === 'rainbow') { // over both of them
+      } else if (move === 'rainbow') { // over both of them
         O.ball = { x: lerp(A.x, carEnd.x + 1.1 * dir, u), y: lerp(A.y, carEnd.y + 0.6, u), h: 9 * (1 - u) + Math.sin(u * Math.PI) * 32, spin: true, trail: [sk.color], style: 'rainbow' };
         fall = { pose: 'stand', dir, rot: 0, x: B.x, y: B.y }; // he can only turn and watch it
-      } else if (an.look === 'jet') { // the ball goes one way round him, he goes the other, and he gets there first
+      } else if (move === 'jet') { // the ball goes one way round him, he goes the other, and he gets there first
         O.ball = { x: lerp(A.x, carEnd.x + 1.1 * dir, Math.min(1, u * 1.5)), y: lerp(A.y, carEnd.y + 0.6, u) - Math.sin(u * Math.PI) * side * 4, h: 1, spin: true, trail: [sk.color], style: 'beam' };
         for (const lag of [0.06, 0.12, 0.18, 0.24]) O.ghosts.push({ side: a, idx: res.carrierIdx, ...at(Math.max(0, u - lag)), pose: 'run', dir, alpha: 0.5 - lag * 1.6 });
         fall = { pose: t < 0.35 ? 'run' : 'hit', dir, rot: 0, x: B.x, y: B.y }; // turned round, and too late
-      } else if (an.look === 'vanish') { // gone, and back again behind him
+      } else if (move === 'vanish') { // gone, and back again behind him
         const gone = u < 0.6;
         o.alpha = gone ? Math.max(0, 0.25 - u) : clamp01((u - 0.6) * 5);
         O.ball = { ...O.ball, style: 'dots' };
         const q = gone ? A : p;
         O.fxs.push({ type: 'shock', x: q.x, y: q.y, r: 5 + (gone ? u / 0.6 : (u - 0.6) / 0.4) * 20, color: sk.color, a: 1 - (gone ? u / 0.6 : (u - 0.6) / 0.4) });
         fall = { pose: 'stand', dir: Math.floor(t * 6) % 2 ? 1 : -1, rot: 0, x: B.x, y: B.y }; // he looks left and right
-      } else if (an.look === 'whirl') {
+      } else if (move === 'whirl') {
         if (u < 0.6) o.dir = Math.floor(t * 16) % 2 ? 1 : -1;
         O.fxs.push({ type: 'swirl', x: p.x, y: p.y, r: 14 * (1 - u * 0.5), color: sk.color, a: 1 - u });
         fall = { pose: t < 0.5 ? 'hit' : 'down', x: B.x - n.x * 2, y: B.y, h: Math.sin(clamp01(t / 0.5) * Math.PI) * 12, rot: clamp01(t / 0.5) * Math.PI * 4 };
       }
+      if (own.trail) O.ball.style = own.trail;
+      effect(own.run, p, 1.3 - u);
+      if (t < 0.45) effect(own.hit, B, 1 - t / 0.45, { r: (own.hit?.r ?? 10) * (0.3 + t * 1.6) });
       set(a, res.carrierIdx, o);
       set(d, res.defIdx, { ...fall, x: lerp(fall.x, defEnd.x, home), y: lerp(fall.y, defEnd.y, home) });
       focus.x = p.x; focus.y = p.y;
@@ -262,7 +272,7 @@ function play(an, m, dt, te) {
     const w = { x: lerp(H.x, defEnd.x, home), y: lerp(H.y, defEnd.y, home) };
     set(d, res.defIdx, { ...w, pose: thru && t < 0.4 ? 'slide' : 'stand', dir: -dir, rot: 0 });
     O.ball = { x: w.x - dir * 1.1, y: w.y + 0.6, h: Math.sin(k * Math.PI) * 4, trail: null };
-    if (dSkill?.id === 'wrecking_ball' && t < 0.5) O.fxs.push({ type: 'shock', x: mid.x, y: mid.y, r: 6 + t * 90, color: dSkill.color, a: 1 - t * 2 });
+    if (['wrecking_ball', 'drawbridge', 'bear_trap'].includes(dSkill?.id) && t < 0.5) O.fxs.push({ type: 'shock', x: mid.x, y: mid.y, r: 6 + t * 90, color: dSkill.color, a: 1 - t * 2 });
     if (dSkill?.id === 'perpetual_motion') for (const g of [1, 2]) O.ghosts.push({ side: d, idx: res.defIdx, x: H.x - n.x * -g * 1.8, y: H.y + n.y * g * 1.8, pose: 'run', dir: -dir, alpha: Math.max(0.05, 0.5 - g * 0.15 - t) });
     if (look === 'sweep' && t < 0.5) O.fxs.push({ type: 'swirl', x: H.x, y: H.y, r: 13 + t * 30, color: dSkill.color, a: 1 - t * 2 });
     focus.x = w.x; focus.y = w.y;
@@ -286,7 +296,8 @@ function play(an, m, dt, te) {
     const color = sk?.color ?? '#ffffff';
     const lunge = ease(clamp01((t - 0.12) / (WALL_AT - 0.12)));
     const reach = { x: lerp(def0.x, cutAt.x, lunge * 0.8), y: lerp(def0.y, cutAt.y, lunge * 0.8) };
-    const trail = { trail: [color], style: sk ? 'ribbon' : 'plain' };
+    const trail = { trail: [color], style: own.trail ?? (sk ? 'ribbon' : 'plain') };
+    if (own.both) for (const q of [car0, mate0]) effect(own.both, q, 1.5 - t);
     if (an.look === 'mind' || an.look === 'swap') for (const q of [P0(a, res.carrierIdx), mate0]) O.fxs.push({ type: 'eye', x: q.x, y: q.y, color, a: clamp01(1.4 - t) }); // one mind, two men
     set(a, res.targetIdx, { pose: ok && t > kick + L1 - 0.05 && t < 0.85 ? 'kick' : 'stand', dir });
     if (t < WALL_AT) { // up to here nobody can tell
@@ -323,6 +334,7 @@ function play(an, m, dt, te) {
     O.ball = u1 < 1 ? { x: lerp(car0.x, mate0.x, u1), y: lerp(car0.y, mate0.y, u1), h: Math.sin(u1 * Math.PI) * 3, ...trail }
       : { x: lerp(mate0.x, end.x, leg2), y: lerp(mate0.y, end.y, leg2), h: res.reception === 'high' ? Math.sin(leg2 * Math.PI) * 14 + leg2 * 16 : Math.sin(leg2 * Math.PI) * 4, ...trail };
     focus.x = O.ball.x; focus.y = O.ball.y; focus.z = 1.3;
+    effect(own.fly, O.ball, 1);
     say('1-2!', C.green);
     if (u1 >= 1) once(an, 'w1', () => { audio.play('pass'); fx.sparks(px(mate0.x), py(mate0.y), '#6ad0ff'); });
     if (leg2 >= 1) once(an, 'w2', () => fx.sparks(px(end.x), py(end.y), '#6ad0ff'));
@@ -331,8 +343,9 @@ function play(an, m, dt, te) {
   // interception skills of the engaged defender, while the ball is still coming
   function senses(idx, p, k, ball, to) {
     if (idx !== res.defIdx || dSkill?.type !== 'intercept') return;
+    guard(p, k * 2);
     O.fxs.push({ type: 'eye', x: p.x, y: p.y, color: dSkill.color, a: clamp01(k * 3) });
-    if (['lane_reader', 'checkmate'].includes(dSkill.id)) O.fxs.push({ type: 'lane', x: ball.x, y: ball.y, x1: to.x, y1: to.y, color: dSkill.color, a: 0.8 });
+    if (['lane_reader', 'checkmate', 'hawk_eye'].includes(dSkill.id)) O.fxs.push({ type: 'lane', x: ball.x, y: ball.y, x1: to.x, y1: to.y, color: dSkill.color, a: 0.8 });
     else for (const g of [0.35, 0.6]) O.ghosts.push({ side: d, idx, x: lerp(p.x, P0(d, idx).x, g), y: lerp(p.y, P0(d, idx).y, g), pose: 'run', dir: -dir, alpha: 0.55 - g * 0.5 });
   }
 
@@ -376,7 +389,9 @@ function play(an, m, dt, te) {
       set(d, 0, { x: lerp(g0.x, car0.x + dir * 0.6, k2), y: lerp(g0.y, car0.y + (car0.y > 16 ? -3 : 3), k2), pose: te > 0.3 ? (te > 0.8 ? 'down' : 'dive') : 'run', dir: -dir });
     }
     if (sk) O.auras.push({ x: c.x, y: c.y, color: sk.color, r: 5 + u * 9, a: 0.6 * (1 - u) + 0.1 });
-    if (sk && an.look === 'ghost') for (const g of [-1, 1]) O.ghosts.push({ side: a, idx: res.carrierIdx, x: c.x - dir * u * 2, y: c.y + g * 3 * u, pose: 'run', dir, alpha: 0.5 * (1 - u) + 0.1 });
+    effect(own.both, c, 1.4 - u);
+    if (own.spin && u < 1) O.players[key(a, res.carrierIdx)].dir = Math.floor(te * 12) % 2 ? 1 : -1;
+    if (sk && (own.like ?? an.look) === 'ghost') for (const g of [-1, 1]) O.ghosts.push({ side: a, idx: res.carrierIdx, x: c.x - dir * u * 2, y: c.y + g * 3 * u, pose: 'run', dir, alpha: 0.5 * (1 - u) + 0.1 });
     if (res.defIdx != null) {
       const near = { x: car0.x + dir * 1.5, y: car0.y };
       const x = lerp(def0.x, ok && dummy ? def0.x - dir * 2 : near.x, u), y = lerp(def0.y, near.y, u);
@@ -405,6 +420,8 @@ function play(an, m, dt, te) {
     if (sk && t < 0) O.auras.push({ x: car0.x, y: car0.y, color: sk.color, r: 5 + u * 9, a: 0.5 });
     const gs = SKILLS[res.gkSkillId];
     if (gs) {
+      const e = DEFENCE_LOOKS[gs.id]?.fx, now = { x: lerp(gk0.x, at.x, run), y: lerp(gk0.y, at.y, run) };
+      if (e && t < 0.4) O.fxs.push({ ...now, dir: -dir, color: gs.color, ...e, a: Math.min(1, u * 1.5) * (1 - Math.max(0, t) * 2.5) });
       O.auras.push({ x: lerp(gk0.x, at.x, run), y: lerp(gk0.y, at.y, run), color: gs.color, r: 6 + u * 8, a: 0.7 * Math.max(0, 1 - Math.max(0, t) * 2) });
       if (t < 0) for (const g of [0.1, 0.2]) { const q = Math.max(0, run - g); O.ghosts.push({ side: d, idx: 0, x: lerp(gk0.x, at.x, q), y: lerp(gk0.y, at.y, q), pose: 'run', dir: -dir, alpha: 0.5 - g * 1.5 }); }
     }
@@ -440,10 +457,12 @@ function play(an, m, dt, te) {
       set(a, res.carrierIdx, { pose: ts > -0.15 ? (down ? 'jump' : 'kick') : 'stand', dir, h: down && ts > -0.15 ? 5 : 0 });
       O.ball = ballOn(car0, down);
       if (sk) O.auras.push({ x: car0.x, y: car0.y, color, r: 4 + (te / pl.wind) * 12, a: 0.6 });
+      effect(own.both, car0, te / pl.wind);
     } else {
       set(a, res.carrierIdx, { pose: ts < 0.3 ? (down ? 'jump' : 'kick') : 'stand', dir, h: down ? 5 * Math.max(0, 1 - ts / 0.3) : 0 });
       if (res.rush) set(d, 0, { x: lerp(P0(d, 0).x, car0.x + dir, clamp01(ts / 0.3)), y: lerp(P0(d, 0).y, car0.y + (car0.y > 16 ? -3 : 3), clamp01(ts / 0.3)), pose: ts < 0.3 ? 'dive' : 'down', dir: -dir }); // too late
-      O.ball = { x: p.x, y: p.y, h, trail: [color], style: PASS_TRAIL[an.look] ?? 'plain', spin: lob };
+      O.ball = { x: p.x, y: p.y, h, trail: [color], style: PASS_TRAIL[an.look] ?? own.trail ?? 'plain', spin: lob };
+      effect(own.fly, O.ball, 1);
       once(an, 'snd', () => { audio.play('pass'); if (sk) fx.burst(px(car0.x), py(car0.y), { n: 14, colors: [color, '#fff'], speed: 90, life: 0.3, gravity: 0 }); });
       if (an.look === 'through' && b.mode === 'fly') fx.dust(px(p.x), py(p.y) + 3, dir);
     }

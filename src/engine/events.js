@@ -3,8 +3,8 @@
 // An option: { label, desc, can?, apply(run, rng) } -> a message (the event is over) or { state } (it goes on).
 // `safe`: the option an autopilot takes in the middle of it.
 import { makeRng, hashSeed } from '../rng.js';
-import { RARITY_NAME, PLAYER_BY_ID } from '../data/players.js';
-import { SKILL_LIST, SKILLS } from '../data/skills.js';
+import { RARITY_NAME, PLAYER_BY_ID, rollSignature } from '../data/players.js';
+import { SKILL_LIST, SKILLS, canLearn } from '../data/skills.js';
 import { RELIC_LIST, RELICS } from '../data/relics.js';
 import { EDITIONS, rollEdition, pickFreeSkills, skillFits } from '../data/editions.js';
 import { contentOpen } from './meta.js';
@@ -68,7 +68,7 @@ export const EVENTS = [
         apply: (r, rng) => {
           const ideas = [];
           for (const p of rng.shuffle([...r.squad.filter((q) => !slotsFull(q)), ...rng.shuffle(r.squad.filter(slotsFull))]).slice(0, 5)) {
-            const pool = SKILL_LIST.filter((s) => skillFits(p.pos, s) && !p.skills.includes(s.id) && contentOpen(r.meta, s.id) && !ideas.some((o) => o.id === s.id));
+            const pool = SKILL_LIST.filter((s) => skillFits(p.pos, s) && canLearn(p, s) && !p.skills.includes(s.id) && contentOpen(r.meta, s.id) && !ideas.some((o) => o.id === s.id));
             if (pool.length && ideas.length < 3) ideas.push({ uid: p.uid, id: rng.pick(pool).id });
           }
           if (!ideas.length) return 'HE HAS NOTHING LEFT TO TEACH.';
@@ -105,7 +105,7 @@ export const EVENTS = [
             const pool = availablePlayers(r).filter((t) => !cards.some((c) => c.id === t.id));
             if (!pool.length) break;
             const tpl = drawPlayer(rng, pool, r.stageIdx), ed = rollEdition(rng, r.stageIdx, 15 + (r.meta.editionBonus || 0));
-            cards.push({ id: tpl.id, ed, free: pickFreeSkills(rng, tpl, EDITIONS[ed].free, (id) => contentOpen(r.meta, id)) });
+            cards.push({ id: tpl.id, ed, free: pickFreeSkills(rng, tpl, EDITIONS[ed].free, (id) => contentOpen(r.meta, id)), sig: rollSignature(rng, tpl) });
           }
           if (!cards.length) return 'THE PACK IS EMPTY!';
           r.coins -= PACK.price;
@@ -122,7 +122,7 @@ export const EVENTS = [
           label: i < seen ? cardName(r, c) : `CARD ${i + 1}`,
           desc: i < seen ? `${PLAYER_BY_ID[c.id].pos}, ${RARITY_NAME[PLAYER_BY_ID[c.id].rarity].toLowerCase()}.` : 'Face down.',
           apply: () => {
-            const p = instantiate(r, PLAYER_BY_ID[c.id], c.ed, c.free);
+            const p = instantiate(r, PLAYER_BY_ID[c.id], c.ed, c.free, c.sig);
             r.squad.push(p);
             return `YOU GOT ${RARITY_NAME[p.rarity]} ${cardName(r, c)}!`;
           },

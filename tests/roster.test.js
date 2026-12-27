@@ -2,14 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
-import { PLAYERS, PLAYER_BY_ID, RARITY_NAME, RARITY_PRICE, RARITY_COLOR, RARITY_BG, rarityWeights } from '../src/data/players.js';
+import { PLAYERS, PLAYER_BY_ID, signaturesOf, rollSignature, RARITY_NAME, RARITY_PRICE, RARITY_COLOR, RARITY_BG, rarityWeights } from '../src/data/players.js';
 import { NATIONS, NATION_LIST, genName } from '../src/data/nations.js';
-import { SKILLS, SKILL_LIST } from '../src/data/skills.js';
+import { SKILLS, SKILL_LIST, canLearn } from '../src/data/skills.js';
 import { AGGRESSION } from '../src/data/discipline.js';
 import { skillFits } from '../src/data/editions.js';
 import { makeRoster, drawPlayer, availablePlayers } from '../src/engine/roster.js';
 import { newRun, chooseStarter, instantiate, makeOpponent, currentMatch, pickNode, availableNodes } from '../src/engine/run.js';
-import { teachSkill } from '../src/engine/shop.js';
+import { teachSkill, generateShop, buy } from '../src/engine/shop.js';
+import { generateLab, startDuel, answerDuel, finishDuel, learnInLab, MOVES } from '../src/engine/lab.js';
 
 const inPool = ({ name, nation }) => {
   const n = NATIONS[nation], words = name.split(' ');
@@ -39,9 +40,10 @@ test('better rarities are stronger in the key stat of their position', () => {
   }
 });
 
-test('every epic and legendary has a signature skill of his own, which never enters a pool or gets forgotten', () => {
-  const own = PLAYERS.filter((p) => p.rarity >= 3).map((p) => p.skills.find((s) => SKILLS[s].signature));
-  assert.ok(own.every(Boolean));
+test('every epic has 2 signature skills of his own and every legendary 4; they never enter a pool', () => {
+  for (const p of PLAYERS) assert.equal(signaturesOf(p.id).length, { 1: 0, 2: 0, 3: 2, 4: 4 }[p.rarity], p.id);
+  const own = PLAYERS.flatMap((p) => signaturesOf(p.id));
+  for (const p of PLAYERS) for (const id of signaturesOf(p.id)) assert.ok(skillFits(p.pos, SKILLS[id]) && canLearn(p, SKILLS[id]), id);
   assert.equal(new Set(own).size, own.length);
   assert.deepEqual([...own].sort(), Object.keys(SKILLS).filter((s) => SKILLS[s].signature).sort());
   for (const p of PLAYERS) assert.equal(p.skills.filter((s) => SKILLS[s].signature).length, p.rarity >= 3 ? 1 : 0, p.id);
@@ -50,6 +52,51 @@ test('every epic and legendary has a signature skill of his own, which never ent
   for (const s of ['step_over', 'one_two', 'curve_shot', 'drive_shot']) teachSkill(p, s);
   assert.deepEqual(p.skills, ['meteor_strike', 'one_two', 'curve_shot', 'drive_shot']);
   assert.equal(teachSkill(p, 'long_shot', 'meteor_strike'), null);
+});
+
+test('a star brings one of his signatures at random: only that one is locked, the others can be learned and forgotten', () => {
+  const tpl = PLAYER_BY_ID.fw15, all = signaturesOf('fw15'), rng = makeRng(4), n = {};
+  for (let i = 0; i < 400; i++) { const s = rollSignature(rng, tpl); n[s] = (n[s] ?? 0) + 1; }
+  assert.deepEqual(Object.keys(n).sort(), [...all].sort());
+  assert.ok(Object.values(n).every((v) => v > 60));
+  assert.equal(rollSignature(rng, PLAYER_BY_ID.fw1), null);
+  const p = instantiate(newRun(1), tpl, 'base', [], 'solar_flare');
+  assert.deepEqual(p.skills, ['solar_flare']);
+  for (const s of ['meteor_strike', 'drive_shot', 'curve_shot']) assert.ok(teachSkill(p, s), s);
+  assert.equal(teachSkill(p, 'long_shot', 'solar_flare'), null);
+  assert.ok(teachSkill(p, 'long_shot', 'meteor_strike'));
+  assert.equal(teachSkill(p, 'ghost_train', 'drive_shot'), null, 'the skill of somebody else');
+  // what the shop shows is what you get
+  let stars = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const run = newRun(seed); chooseStarter(run, 0); run.stageIdx = 4; run.coins = 9999; run.seats = 2;
+    const shop = generateShop(run); run.shop = shop;
+    assert.deepEqual(generateShop(run), shop);
+    shop.items.forEach((it, i) => {
+      if (it.kind !== 'player' || !it.sig || run.squad.length >= 7) return;
+      stars++;
+      assert.ok(signaturesOf(it.id).includes(it.sig));
+      assert.ok(buy(run, i).ok);
+      assert.ok(run.squad.at(-1).skills.includes(it.sig) && run.squad.at(-1).signature === it.sig);
+    });
+  }
+  assert.ok(stars > 10);
+});
+
+test('the coach teaches a star his other signatures, for three rounds out of three and never for money', () => {
+  const at = () => { const r = newRun(3); chooseStarter(r, 0); r.coins = 500; const star = instantiate(r, PLAYER_BY_ID.mf16, 'base', [], 'last_waltz'); r.squad[3] = star; r.node = { id: 's0f1n1', kind: 'lab', floor: 1, next: [] }; r.phase = 'lab'; r.lab = generateLab(r); return { r, star, id: r.lab.sig.id }; };
+  const go = (wins) => { const o = at(); startDuel(o.r, { uid: o.star.uid, id: o.id, up: false, forget: null }); o.r.lab.duel.rounds.forEach((q, i) => answerDuel(o.r, i < wins ? MOVES[q.move] : 'nothing')); return { ...o, before: { ...o.star.stats }, out: finishDuel(o.r) }; };
+  assert.ok(signaturesOf('mf16').includes(at().id) && at().id !== 'last_waltz');
+  assert.ok(go(2).out.lost);
+  const won = go(3);
+  assert.ok(won.out.ok && won.star.skills.includes(won.id));
+  assert.deepEqual(won.star.stats, won.before);
+  const { r, star, id } = at();
+  startDuel(r, { uid: star.uid, id, up: false, forget: null });
+  assert.equal(finishDuel(r, { pay: true }).ok, false);
+  assert.equal(r.coins, 500);
+  assert.equal(learnInLab(r, r.squad[1].uid, id).ok, false);
+  const plain = newRun(3); chooseStarter(plain, 0); plain.node = r.node; assert.equal(generateLab(plain).sig, null);
 });
 
 test('names fit the nationality, are unique, and depend only on the seed', () => {

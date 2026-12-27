@@ -10,6 +10,7 @@ import { SKILLS } from '../data/skills.js';
 import { px, py, PXL, PYT, PWP, PHP } from './pitch.js';
 import { GOAL_Y0, GOAL_Y1 } from '../engine/field.js';
 import { shotTimeline, ballAt } from './shot_timeline.js';
+import { SHOT_LOOKS, DEFENCE_LOOKS } from './looks.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
@@ -39,6 +40,8 @@ const once = (an, name, fn, final = false) => {
 };
 
 const ballHeight = (an, u) => {
+  const own = SHOT_LOOKS[an.look]?.h;
+  if (own) return own(u);
   if (an.look === 'anvil') return lerp(24, 2, u * u); // from above everybody
   if (an.look === 'howitzer') return 3 + Math.sin(u * Math.PI) * 11;
   if (an.look === 'storm' || an.look === 'ram') return 3;
@@ -60,7 +63,8 @@ export function shotFrame(an, O, te, dt, set) {
   const a = res.side, d = a === 'home' ? 'away' : 'home';
   const car0 = res.pos0[a][res.carrierIdx];
   const color = sk?.color ?? '#ffffff';
-  const header = res.cmd === 'header';
+  const header = res.cmd === 'header', L = SHOT_LOOKS[an.look] ?? {};
+  const effect = (e, x, y, o) => e && O.fxs.push({ x, y, dir, color, ...e, ...o });
   const ts = te - WIND;
   const wu = clamp01(te / WIND);
   const focus = { x: car0.x, y: car0.y, z: 1 };
@@ -68,19 +72,21 @@ export function shotFrame(an, O, te, dt, set) {
 
   if (ts < 0) {
     const meteor = an.look === 'meteor';
-    const flat = an.look === 'diving' || an.look === 'sliding'; // he throws himself at it
-    const air = ['volley', 'bicycle'].includes(an.look) || meteor || (header && !flat);
+    const flat = an.look === 'diving' || an.look === 'sliding' || !!L.flat; // he throws himself at it
+    const air = ['volley', 'bicycle'].includes(an.look) || meteor || !!L.air || (header && !flat);
     const up = clamp01((te - (WIND - 0.4)) / 0.4); // the jump just before he strikes it
-    const h = air ? Math.sin(up * (an.look === 'anvil' ? 0.55 : 1) * Math.PI) * (an.look === 'anvil' ? 26 : 11) : 0; // the anvil strikes at the top of his jump
+    const top = an.look === 'anvil' || L.high; // struck at the top of his jump
+    const h = air ? Math.sin(up * (top ? 0.55 : 1) * Math.PI) * (top ? 26 : 11) : 0; // the anvil strikes at the top of his jump
     const x = car0.x - dir * 0.8 * wu;
     set(a, res.carrierIdx, flat && up > 0 ? { pose: header ? 'dive' : 'slide', dir, x: car0.x - dir * 3 * (1 - up), y: car0.y, h: header ? Math.sin(up * Math.PI) * 6 : 0, rot: 0 }
       : { pose: air && up > 0 ? 'jump' : te > WIND - 0.06 ? 'kick' : te > WIND - 0.45 ? 'wind' : 'stand', dir, x, y: car0.y, h, rot: sk && ['volley', 'bicycle'].includes(an.look) ? -dir * up * Math.PI * 2 : 0 });
     // a high ball drops onto the receiver's head or boot
-    O.ball = { x: x + 1.1 * dir, y: car0.y + 0.6, h: an.look === 'anvil' ? lerp(16, 34, wu) : res.height === 'high' ? lerp(16, header ? 13 : 7, wu) : h * 0.6 };
+    O.ball = { x: x + 1.1 * dir, y: car0.y + 0.6, h: top ? lerp(16, 34, wu) : res.height === 'high' ? lerp(16, header ? 13 : 7, wu) : h * 0.6 };
     if (meteor) { // up into the sky, and back down in flames
       O.ball = { ...O.ball, h: 7 + Math.sin(wu * Math.PI) * 62, spin: true, style: 'fire', trail: [color] };
       O.fxs.push({ type: 'swirl', x: car0.x, y: car0.y, r: 10 + wu * 10, color, a: wu });
     }
+    if (L.wind) effect(L.wind, car0.x, car0.y, { a: L.wind.type === 'lightning' ? up : wu, r: (L.wind.r ?? 10) * (L.wind.inward ? 1.15 - wu : 0.4 + wu * 0.6) });
     if (an.look === 'storm' && up > 0) O.fxs.push({ type: 'lightning', x: car0.x + 1.1 * dir, y: car0.y, color, a: up });
     if (an.look === 'howitzer') O.fxs.push({ type: 'shock', x: car0.x, y: car0.y, r: 34 * (1 - wu) + 5, color, a: wu }); // all the air is drawn in
     if (an.look === 'ram') { O.players[`${a}${res.carrierIdx}`].x -= dir * 2.5 * Math.sin(wu * Math.PI); fx.dust(px(car0.x), py(car0.y) + 5, dir); } // paws the ground like a bull
@@ -105,15 +111,18 @@ export function shotFrame(an, O, te, dt, set) {
   const p = tl.at(b.u);
   if (ts >= 0) {
     const h = ballHeight(an, b.u);
-    O.ball = { x: p.x, y: p.y, h, spin: true, trail: [color], style: sk ? TRAIL[an.look] ?? 'ribbon' : 'plain' };
-    if (['howitzer', 'anvil'].includes(an.look) && ts < 0.35) O.fxs.push({ type: 'shock', x: tl.from.x, y: tl.from.y, r: 6 + ts * 110, color, a: 1 - ts / 0.35 });
+    O.ball = { x: p.x, y: p.y, h, spin: true, trail: [color], style: sk ? TRAIL[an.look] ?? L.trail ?? 'ribbon' : 'plain' };
+    if (L.fly && b.mode !== 'done') effect(L.fly, p.x, p.y, { h, a: 1, r: L.fly.r * (L.fly.grow ? 0.6 + b.u * 1.5 : 1) });
+    if (L.clash && b.mode === 'clash') effect(L.clash, p.x, p.y, { a: 1 - b.k * 0.6, r: L.clash.r * (0.3 + b.k * 0.7) });
+    for (let q = 1; q <= (b.mode === 'done' ? 0 : L.balls ?? 0); q++) O.fxs.push({ type: 'ghostball', x: p.x - dir * 0.6, y: p.y - Math.sin(Math.min(1, b.u) * Math.PI) * 6 * q, h, a: 0.5, color });
+    if ((['howitzer', 'anvil'].includes(an.look) || L.start) && ts < 0.35) O.fxs.push({ type: 'shock', x: tl.from.x, y: tl.from.y, r: 6 + ts * 110, color, a: 1 - ts / 0.35 });
     if (an.look === 'storm' && b.mode === 'clash') O.fxs.push({ type: 'lightning', x: p.x, y: p.y, color, a: 1 - b.k * 0.5 });
     if (an.look === 'ram' && b.mode !== 'done') O.fxs.push({ type: 'horns', x: p.x, y: p.y, h, dir, color, a: b.mode === 'clash' ? 1 : 0.7 });
     if (an.look === 'phantom' && b.mode !== 'done') { // two more balls that are not there
       const off = Math.sin(Math.min(1, b.u) * Math.PI) * 4.5;
       for (const q of [-1, 1]) O.fxs.push({ type: 'ghostball', x: p.x - dir * 0.6, y: p.y + q * off, h, a: 0.4 + Math.sin(te * 30 + q) * 0.15, color });
     }
-    if (sk && b.mode === 'fly' && ['drive', 'meteor', 'ram', 'howitzer'].includes(an.look)) fx.dust(px(p.x), py(p.y) + 3, dir); // it scorches the grass
+    if (sk && b.mode === 'fly' && (L.dust || ['drive', 'meteor', 'ram', 'howitzer'].includes(an.look))) fx.dust(px(p.x), py(p.y) + 3, dir); // it scorches the grass
     if (b.mode === 'clash') { // it grinds against him
       O.ball.x += Math.sin(te * 90) * 0.25;
       O.ball.y += Math.cos(te * 77) * 0.25;
@@ -218,14 +227,17 @@ export function shotFrame(an, O, te, dt, set) {
     const o = O.players[`${d}${s.idx}`];
     if (!g || !o) return;
     const at = { x: o.x - dir * 1.2, y: o.y, dir: -dir, color: g.color, a: Math.min(1, k * 2) };
-    if (g.type === 'block') { O.fxs.push({ type: 'barrier', ...at, big: g.id === 'great_wall' }); return; }
+    const L = DEFENCE_LOOKS[g.id] ?? {};
+    if (L.fx) O.fxs.push({ x: o.x, y: o.y, dir: -dir, color: g.color, a: Math.min(1, k * 1.5), ...L.fx, r: (L.fx.r ?? 12) * (0.5 + k * 0.5) });
+    if (g.type === 'block' || g.type === 'air') { O.fxs.push({ type: 'barrier', ...at, big: !!L.big, small: !!L.small }); return; }
+    if (L.hands) { O.fxs.push({ type: 'hands', ...at, n: L.hands[0], size: L.hands[1] }); return; }
     if (g.id === 'absolute_zero') { O.fxs.push({ type: 'ice', ...at }); return; } // a sheet of ice across the goal
     if (g.id === 'vacuum_grip') { O.fxs.push({ type: 'hands', ...at, n: 1, size: 3.2 }, { type: 'shock', x: at.x, y: o.y, r: 30 * (1 - k) + 4, color: g.color, a: k }); return; }
     if (g.id === 'titan_hands') O.fxs.push({ type: 'hands', ...at, n: 1, size: 5 });
     else if (g.id === 'quick_hands') O.fxs.push({ type: 'hands', ...at, n: 5, size: 1.6 });
     else if (g.id === 'super_save') O.fxs.push({ type: 'hands', ...at, n: 1, size: 2.6 }, { type: 'swirl', x: o.x, y: o.y, r: 9 + k * 8, color: g.color, a: k });
     else { // cat reflex zigzags to the ball, angle cut comes charging off the line
-      const zig = g.id === 'cat_reflex' ? 3 : 0;
+      const zig = g.id === 'cat_reflex' ? 3 : L.zig ?? 0;
       for (let i = 1; i <= 4; i++) O.ghosts.push({ side: d, idx: s.idx, x: o.x + dir * i * (zig ? 0.5 : 1.3), y: o.y + (i % 2 ? zig : -zig), pose: zig ? 'dive' : 'run', dir: -dir, alpha: 0.5 - i * 0.1 });
       O.auras.push({ x: o.x, y: o.y, color: g.color, r: 9 + k * 5, a: 0.6 * k });
     }

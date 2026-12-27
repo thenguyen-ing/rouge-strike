@@ -1,5 +1,8 @@
 // Makes up the mystery players of one opponent. Pure and seeded; the level of the match (stage, round, elite, difficulty) comes in.
-import { MYSTERY_TYPES, MYSTERY_SKILLS } from '../data/mystery.js';
+import { MYSTERY_TYPES, MYSTERY_SKILLS, OPP_RANK } from '../data/mystery.js';
+import { SKILLS, rankNo } from '../data/skills.js';
+
+export const oppKnows = (id, stageIdx, better = false) => rankNo(SKILLS[id].rank) <= (stageIdx < 0 ? -1 : rankNo(OPP_RANK[Math.min(stageIdx, OPP_RANK.length - 1)])) + (better ? 1 : 0);
 
 const NUMBERS = { GK: [1], DF: [2, 3, 4, 5], MF: [6, 8, 14, 16], FW: [9, 10, 11, 7] };
 
@@ -19,11 +22,13 @@ export function dressMystery(rng, players, { stageIdx = 0, elite = false, level 
   const order = ['FW', 'GK', 'MF', 'DF'].flatMap((pos) => players.map((p, i) => i).filter((i) => players[i].pos === pos));
   let left = N.team[stage] + (elite ? N.elite : 0) + (level >= N.hard ? 1 : 0);
   const max = N.perMan[stage] + (elite ? 1 : 0);
+  const known = types.map((t) => t.skills.filter((id) => oppKnows(id, stageIdx, elite)));
   for (let round = 0; left > 0 && round < max; round++) for (const i of order) {
-    const p = players[i], next = types[i].skills.find((id) => !p.skills.includes(id));
+    const p = players[i], next = known[i].find((id) => !p.skills.includes(id));
     if (!left || !next) continue;
-    // early in the run the first ideas of the list, later any of them
-    const open = types[i].skills.filter((id) => !p.skills.includes(id)).slice(0, 2 + stage);
+    // early in the run the first ideas of the list, later one of his best
+    const rest = known[i].filter((id) => !p.skills.includes(id));
+    const open = stage < 2 ? rest.slice(0, 2 + stage) : rest.sort((a, b) => rankNo(SKILLS[b].rank) - rankNo(SKILLS[a].rank)).slice(0, 3);
     p.skills.push(rng.pick(open));
     left--;
   }

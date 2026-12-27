@@ -15,7 +15,7 @@ import { benchSeats, starterCount, startersOf, MAX_BENCH } from '../engine/forma
 import { shortName } from '../data/nations.js';
 import { tendencyIcon } from './screens_squad.js';
 import { iconTile, drawIcon, KIND_STYLE, ownedTiles, skillSlots } from './icons.js';
-import { KIND_DESC, ED_NOTE, SKILL_USE, SKILL_KIND, clearTips, tip } from './tips.js';
+import { KIND_DESC, ED_NOTE, riskOf, learners, SKILL_USE, SKILL_KIND, clearTips, tip } from './tips.js';
 import { synergyRows } from './synergy_ui.js';
 import { CURSES } from '../data/curses.js';
 import { TAGS } from '../data/tags.js';
@@ -24,7 +24,7 @@ import { liftCurse } from '../engine/market.js';
 import { tagCounts } from '../engine/synergy.js';
 import { fx } from './fx.js';
 import { audio } from '../audio.js';
-import { PLAYER_BY_ID, RARITY_NAME } from '../data/players.js';
+import { PLAYER_BY_ID, RARITY_NAME, withSignature } from '../data/players.js';
 import { NATIONS } from '../data/nations.js';
 import { perkCount } from '../engine/squad_perks.js';
 import { drawFlag } from './flags.js';
@@ -327,7 +327,7 @@ export const intro = {
 
 export function previewPlayer(run, item) {
   const tpl = PLAYER_BY_ID[item.id];
-  const p = { ...tpl, ...run.roster[tpl.id], stats: { ...tpl.stats }, skills: [...tpl.skills], freeSkills: [] };
+  const p = { ...tpl, ...run.roster[tpl.id], stats: { ...tpl.stats }, skills: withSignature(tpl, item.sig), freeSkills: [], signature: item.sig ?? undefined };
   return applyEdition(p, item.edition, item.free);
 }
 
@@ -342,7 +342,7 @@ export function forgetList(p, box) {
   const list = new List({ ...box, rows: SKILL_SLOTS, rowH: 20, size: 10, items: p.skills.map((id) => {
     const s = skillOf(p, id), keep = skillLocked(p, id);
     return { id, text: s.name, disabled: keep, icon: (r, x, y) => iconTile(r, id, x - 8, y - 7.5, 15, s.color, { tip: false }),
-      right: s.signature ? 'Signature, stays' : keep ? `${editionName(p.edition)} skill, stays` : `x${s.mult} for ${s.cost} guts`, rightW: 100 };
+      right: keep ? 'Signature, stays' : `x${s.mult} for ${s.cost} guts`, rightW: 100 };
   }) });
   list.idx = Math.max(0, list.items.findIndex((it) => !it.disabled));
   return list;
@@ -679,7 +679,7 @@ export const shop = {
       const o = this.dataOf(it);
       iconTile(r, it.id, x, y, 38, KIND_STYLE[it.kind].color, { tip: false });
       r.wrap(o.name, 13).slice(0, 2).forEach((l, i) => r.text(l, x + 46, y - 1 + i * 14, { bold: true, size: 13, max: W2 - 46 }));
-      r.text(it.kind === 'skill' ? `${SKILL_KIND[o.type]} skill` : it.kind === 'relic' ? 'Relic, always on' : 'Coach, once a half', x + 46, y + 29, { c: C.dim, size: 7.5 });
+      r.text(it.kind === 'skill' ? `${SKILL_KIND[o.type]} skill, rank ${o.rank}` : it.kind === 'relic' ? 'Relic, always on' : 'Coach, once a half', x + 46, y + 29, { c: C.dim, size: 7.5 });
       let yy = y + 48;
       if (it.kind === 'skill') {
         r.text(`x${o.mult}`, x, yy, { size: 16, bold: true }); r.text('power', x, yy + 18, { c: C.dim, size: 7 });
@@ -688,7 +688,8 @@ export const shop = {
       }
       yy = wrapped(r, o.desc, x, yy, 32, C.text) + 6;
       if (it.kind === 'skill') {
-        yy = wrapped(r, SKILL_USE[o.type], x, yy, 32, C.dim) + 6;
+        yy = wrapped(r, riskOf(o) ?? SKILL_USE[o.type], x, yy, 32, C.dim) + 6;
+        r.text(`Who can learn it: ${learners(o).toLowerCase()}`, x, yy, { c: C.dim, max: W2 }); yy += 11;
         const can = skillTargets(run, it.id).length;
         r.text(can ? `${can} of your players can learn it` : 'Nobody in your squad can learn it', x, yy, { c: can ? C.green : C.red, bold: true });
       } else if (it.kind === 'relic') {

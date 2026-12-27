@@ -2,7 +2,8 @@
 // screen; main.js shows the one under the mouse on top of the finished frame. So a new icon explains itself.
 import { W, H } from './renderer.js';
 import { INK, WHITE, D, sent } from './theme.js';
-import { SKILLS, skillOf } from '../data/skills.js';
+import { SKILLS, skillOf, classOf, canLearn } from '../data/skills.js';
+import { PLAYERS, signaturesOf } from '../data/players.js';
 import { RELICS } from '../data/relics.js';
 import { PERKS } from '../data/perks.js';
 import { CURSES } from '../data/curses.js';
@@ -46,6 +47,14 @@ export const SKILL_USE = {
 };
 // what a skill is called where only its type fits
 export const SKILL_KIND = { shoot: 'Shot', pass: 'Pass', dribble: 'Dribble', tackle: 'Tackle', block: 'Block', intercept: 'Intercept', air: 'Air duel', save: 'Save', rush: 'Keeper', high: 'High ball', low: 'Low ball' };
+// what the class of a shot means: how often it goes wide and what a failure costs
+export function riskOf(s) {
+  const c = classOf(s);
+  return c && `${c.name} shot: ${Math.round(c.miss * 100)}% go wide.${c.counter ? ' If the keeper holds it, they counter while he is on the ground.' : c.stun ? ' Blocked, he stays down longer.' : ''}`;
+}
+const RARITIES = ['common', 'rare', 'epic', 'legendary'];
+export const ownerOf = (s) => PLAYERS.find((p) => signaturesOf(p.id).includes(s.id))?.name;
+export const learners = (s) => { const n = RARITIES.findIndex((_, i) => canLearn({ rarity: i + 1 }, s)); return n ? `${RARITIES[n][0].toUpperCase()}${RARITIES[n].slice(1)}${n < 3 ? ' players or better' : ' players only'}` : 'Anybody'; };
 const LESS_IS_BETTER = ['skillCost', 'priceMul', 'actionCost'];
 
 // Does a relic, perk or curse help its owner? 'good', 'bad' or 'mixed' (a bonus with a price), from its numbers.
@@ -71,7 +80,7 @@ export function tipOf(id, run = null) {
   const sk = id.endsWith('+') ? skillOf({ plus: [id.slice(0, -1)] }, id.slice(0, -1)) : SKILLS[id];
   if (sk) {
     const s = sk;
-    return { name: s.name, kind: s.signature ? 'Signature skill' : 'Skill', note: [`x${s.mult} power for ${s.cost} Guts`, D.gold], lines: [s.desc.replace('SIGNATURE. ', ''), SKILL_USE[s.type]] };
+    return { name: s.name, kind: `${s.signature ? 'Signature skill' : 'Skill'}, rank ${s.rank}`, note: [`x${s.mult} power for ${s.cost} Guts`, D.gold], lines: [s.desc.replace('SIGNATURE. ', ''), SKILL_USE[s.type], riskOf(s), s.signature ? `Only ${ownerOf(s)} can learn it.` : null].filter(Boolean) };
   }
   if (RELICS[id]) return owned(RELICS[id], 'Relic');
   if (PERKS[id]) return owned(PERKS[id], 'Perk');

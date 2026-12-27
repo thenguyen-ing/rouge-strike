@@ -8,7 +8,7 @@ import { newDailyRun } from '../src/engine/daily.js';
 import { snapshotRun, restoreRun } from '../src/engine/snapshot.js';
 import { generateStageMap } from '../src/engine/map.js';
 import { autoSkill, step, usableSkills } from '../src/engine/match.js';
-import { SKILLS, SKILL_SLOTS, PLUS, skillOf } from '../src/data/skills.js';
+import { SKILLS, SKILL_SLOTS, plusOf, skillOf } from '../src/data/skills.js';
 import { PLAYERS, PLAYER_BY_ID } from '../src/data/players.js';
 import { applyEdition } from '../src/data/editions.js';
 
@@ -99,15 +99,16 @@ test('nobody ever has more than four skills, whatever the edition, and one can a
 
 test('Skill Coach: raises any skill once, or teaches one of three; either way the visit is over', () => {
   const at = (seed) => { const r = start(seed); r.node = { id: 's0f1n1', kind: 'lab', floor: 1, next: [] }; r.phase = 'lab'; r.lab = generateLab(r); return r; };
-  const r = at(9), star = instantiate(r, PLAYER_BY_ID.fw5);
+  const r = at(9);
+  assert.deepEqual(generateLab(r), r.lab);
+  const star = instantiate(r, PLAYER_BY_ID.fw5);
   r.squad.push(star);
   assert.equal(r.lab.skills.length, 3);
   assert.ok(r.lab.skills.every((id) => !SKILLS[id].signature && skillTargets(r, id).length));
-  assert.deepEqual(generateLab(r), r.lab);
   assert.ok(upgradeSkill(r, star.uid, 'thunderstorm').ok);
   assert.equal(r.phase, 'map');
   assert.equal(canUpgrade(star, 'thunderstorm'), false);
-  assert.ok(Math.abs(skillOf(star, 'thunderstorm').mult - SKILLS.thunderstorm.mult - PLUS) < 1e-9);
+  assert.ok(Math.abs(skillOf(star, 'thunderstorm').mult - SKILLS.thunderstorm.mult - plusOf(SKILLS.thunderstorm)) < 1e-9);
   assert.equal(SKILLS.thunderstorm.name, 'Thunderstorm');
   const b = at(10), id = b.lab.skills[0], p = skillTargets(b, id)[0];
   assert.equal(learnInLab(b, p.uid, 'meteor_strike').ok, false);
@@ -122,7 +123,7 @@ test('raised skills count in a match; defenders and keepers use the strongest sk
   pickNode(r, availableNodes(r)[0].id);
   const m = startMatch(r), fw = m.home.field.find((p) => p.uid === star.uid);
   m.carrier = m.home.field.indexOf(fw);
-  assert.equal(usableSkills(m, 'home').find((u) => u.skill.id === 'thunderstorm').skill.mult, 1.6);
+  assert.equal(usableSkills(m, 'home').find((u) => u.skill.id === 'thunderstorm').skill.mult, 1.48);
   const T = m.home, df = { ...T.field[1], skills: ['iron_wall', 'shoulder_charge', 'wrecking_ball'], plus: [], guts: 100 };
   assert.equal(autoSkill(T, df, 'tackle').id, 'wrecking_ball');
   assert.equal(autoSkill(T, { ...df, guts: 9 }, 'tackle').id, 'shoulder_charge');

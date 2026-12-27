@@ -57,8 +57,9 @@ Choose a player, then one of these. You can also skip the lesson.
 
 Then comes **the duel**: the coach attacks three times and you call Tackle (dribble), Intercept (pass) or Block (shot). What his body says is true 60% of the time, and he never makes the same move twice running, so a tell that repeats his last move is a lie. Win two rounds for the lesson, all three for +0.5 to every stat of the player as well. Win fewer and there is no lesson. For 25 coins you get it without the duel.
 
-- **Make a skill stronger**: +0.15 power, for example x1.40 to x1.55, shown by a **+** after its name. Every skill can be raised once, signature skills too.
+- **Make a skill stronger**: +0.06 power for shots, saves, blocks, air duels and keepers coming out, +0.15 for the other skills, shown by a **+** after its name. Every skill can be raised once, signature skills too.
 - **Learn** one of the three skills he offers today.
+- **Learn a signature**: with an epic or legendary in the squad the coach also knows one of the signatures that star is missing. It takes all three rounds of the duel and cannot be bought. A signature learned this way can be forgotten again.
 
 ### Training
 
@@ -134,7 +135,7 @@ Some players are **made for the box**: a tag such as `High balls +20%` raises ev
 
 ### Rarity and nationality
 
-Players are **Common** (grey), **Rare** (blue), **Epic** (purple) or **Legendary** (gold); the name has the colour of the rarity. Better rarities have better stats and Guts, cost more, and are offered more often in later stages. Every epic and legendary has a **signature skill** of his own. Nobody else can learn it, it is never for sale, and he never forgets it.
+Players are **Common** (grey), **Rare** (blue), **Epic** (purple) or **Legendary** (gold); the name has the colour of the rarity. Better rarities have better stats and Guts, cost more, and are offered more often in later stages. Every epic has **2 signature skills** of his own and every legendary **4**. He comes with one of them, picked at random each time he is offered, and never forgets that one. The others he can learn from a Skill Coach. Nobody else can learn them, and they are never for sale.
 
 The flag shows a player's nationality. Commons and rares get a new nationality and a matching name in every run; epics and legendaries are always the same person. Nationality and rarity matter through perks.
 
@@ -148,13 +149,13 @@ The perk screen shows who benefits right now, and the Squad screen shows stats w
 
 ### Editions
 
-Foil, Holo and Poly players have 8% better stats. Holo adds 1 free skill and Poly adds 2; he never forgets them.
+Foil, Holo and Poly players have 8% better stats. Holo adds 1 free skill and Poly adds 2, of a rank he can learn. He can forget them like any other skill.
 
 You recognise the edition by the effect on the card: Foil is cold blue metal with flowing silver streaks, Holo a grid of diamonds glinting pink to cyan, Poly moving rainbow waves. The player info names the edition and says what it gives, and skills that came with it have the same frame.
 
 ### Skill slots
 
-Every player has **4 slots**, and every skill takes one: his own, those of his edition, and what he learns. When the slots are full you choose which skill he forgets, or cancel and keep your coins. Signature skills and skills of an edition cannot be chosen. In an event, a player with a free slot learns first; if nobody has one, the oldest skill goes.
+Every player has **4 slots**, and every skill takes one: his own, those of his edition, and what he learns. When the slots are full you choose which skill he forgets, or cancel and keep your coins. Only the signature skill he came with cannot be chosen. In an event, a player with a free slot learns first; if nobody has one, the oldest skill goes.
 
 Tackle, block, intercept and keeper skills are used by themselves: always the strongest one the player has the Guts for.
 
@@ -167,6 +168,20 @@ Formations have editions too. They work for the whole team while you play that f
 | Poly | +6% | no penalty | +1 Guts per turn | x2.8 |
 
 The shop can also offer a better edition of a formation you already own.
+
+### Skill ranks
+
+Every skill has a rank, shown on its icon. For shots the rank decides power, Guts and risk:
+
+| Rank | Power | Guts | Class | Goes wide | When it fails |
+|---|---|---|---|---|---|
+| C, B, A | x1.10, x1.17, x1.25 | 13, 15, 18 | Technique | 3% | as any shot |
+| S, SS | x1.33, x1.42 | 22, 28 | Special | 7% | blocked, he stays down longer |
+| SSS, UR | x1.51, x1.60 | 35, 45 | Ultimate | 12% | blocked, he stays down longest; if the keeper holds it, they counter at once |
+
+Saves, blocks, air duels and keepers coming out have the power of their rank at a lower price. Dribbles, passes, tackles and intercepts have numbers of their own; there the rank says how good they are.
+
+Who can learn what: **commons up to A, rares up to S, epics up to SS, legendaries up to UR**. Opponents know up to B in stage 1, then A, S, SS and SSS; elites and bosses one rank more, and a boss his own skill whatever its rank.
 
 ### Synergies
 
@@ -315,6 +330,19 @@ A teammate near the box attacks a ball played into it, so aim crosses into space
 
 The right counter gives ×1.2 power and a wrong one ×0.9. The opponent shows a **tell** of what they plan. It is right 45% of the time (35% from level 7), and some relics, coaches and upgrades improve it. Defensive skills are used automatically with the matching counter.
 
+### They learn your shots
+
+A skill shot loses its surprise when it comes again, whoever takes it. The three dots on its card fill up:
+
+| Time | They | Keeper | Blocks |
+|---|---|---|---|
+| 1st | do not know it | normal | normal |
+| 2nd | the keeper recognises it | +15% | normal |
+| 3rd | the defenders go for it too | +30% | +15%, reach +25% |
+| 4th and later | they have worked it out | +50% | +30%, reach +50% |
+
+At half time every skill goes back one step. Your team learns the shots of the opponents in the same way.
+
 ### They learn your habits
 
 Opponents remember your last 5 commands in open play, once for the shooting zone and once for the rest of the pitch. The more often you repeat a kind of command (dribble, pass or 1-2, shot), the more often they pick its counter. **They expect a shot** at the top right, and *expected* on the card, tell you when they are on to you; an expected shot also finds the keeper 10% stronger. Do something else and they lose the thread, so you can also bait them. The odds on the cards include all of this. The Trickster coach makes them forget for 3 turns.
@@ -382,7 +410,7 @@ Each boss breaks one rule. The pre-match screen describes it, along with the opp
 |---|---|
 | Monsoon Park (rain) | Passes along the ground are weaker and go astray. Lobs do not mind. |
 | Fault Line (earthquake) | A tremor every 13 seconds of play, announced on the scoreboard. Whoever runs falls over: stand still. Every second man of the boss stays up. |
-| Volcano Bowl (lava) | One Guts less back per turn. Running through the lava burns Guts. |
+| Volcano Bowl (lava) | One Guts less back per turn. Running through the lava burns your Guts fast; the other side is not burned. |
 | Frozen Lake (ice) | You skid when you change direction, and your dribbling is weaker. |
 | Ghost Harbour (fog) | You only see opponents near you or the ball. Tells are 15% less reliable, long passes less exact. |
 | Tidal Reef (tide) | High and low tide take turns, 3 turns each. In the water running, dribbling and ground passes suffer. |

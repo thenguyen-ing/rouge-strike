@@ -94,7 +94,7 @@ test('timeline: the ball only goes forward, slows at every man, and ends where t
     m.home.field[4].skills = ['curve_shot'];
     const res = step(m, { cmd: 'shoot', skillId: s % 2 ? 'curve_shot' : undefined }, makeRng(s));
     const tl = shotTimeline(res, res.skillId ? 'curve' : undefined);
-    assert.equal(tl.stops.length, res.duels.length + (res.blocked ? 0 : 1));
+    assert.equal(tl.stops.length, res.duels.length + (res.keeper ? 1 : 0));
     assert.ok(tl.stops.filter((q) => q.full).length <= 2);
     assert.ok(tl.dur < 8, `too long: ${tl.dur}`);
     let u = 0;
@@ -103,6 +103,6 @@ test('timeline: the ball only goes forward, slows at every man, and ends where t
       assert.ok(b.u >= u - 1e-9 && b.u <= 1);
       u = b.u;
     }
-    assert.ok(res.goal ? u === 1 : u < 1);
+    assert.ok(res.goal || res.outcome === 'shot_miss' ? u === 1 : u < 1);
   }
 });

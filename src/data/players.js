@@ -2,7 +2,9 @@
 //
 // Commons and rares are archetypes: `style`, stats, skills and tags are fixed, but nationality and name are
 // rolled once per run (engine/roster.js). Epics and legendaries are stars: always the same name and nation.
-// Every one of these stars has a signature skill that nobody else can learn (skills.js, `signature: true`).
+// Every one of these stars has a signature skill that nobody else can learn (skills.js, `signature: true`), and more of them
+// to roll and learn (`owner`).
+import { SKILLS } from './skills.js';
 import { FIELD_STATS, KEEPER_STATS } from './stats.js';
 
 const RARITIES = {
@@ -110,3 +112,12 @@ export const PLAYERS = [
 ];
 
 export const PLAYER_BY_ID = Object.fromEntries(PLAYERS.map((p) => [p.id, p]));
+
+// All signature skills of a star, the one of his template first: 2 for an epic, 4 for a legendary, none for the others.
+const SIGNATURES = Object.fromEntries(PLAYERS.filter((p) => p.nation).map((p) => [p.id, [...p.skills.filter((id) => SKILLS[id].signature), ...Object.values(SKILLS).filter((s) => s.owner === p.id).map((s) => s.id)]]));
+export const signaturesOf = (id) => SIGNATURES[id] ?? [];
+// the one he came with: `signature` on the instance (runs saved before there was a choice: that of the template)
+export const bornWith = (p) => p.signature ?? signaturesOf(p.id)[0] ?? null;
+// A star who is offered brings one of his signatures; null for everybody else.
+export const rollSignature = (rng, tpl) => (signaturesOf(tpl.id).length ? rng.pick(signaturesOf(tpl.id)) : null);
+export const withSignature = (tpl, sig) => (sig ? tpl.skills.map((id) => (id === signaturesOf(tpl.id)[0] ? sig : id)) : [...tpl.skills]);

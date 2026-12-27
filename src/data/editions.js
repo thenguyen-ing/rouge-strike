@@ -1,7 +1,7 @@
 // Player editions: base < foil < holo < poly.
 // foil: slightly better stats. holo: foil + 1 free skill. poly: foil + holo + 1 more free skill.
-// Free skills take slots like any other skill (SKILL_SLOTS), but are never forgotten.
-import { SKILL_LIST, KEEPER_SKILLS } from './skills.js';
+// Free skills take slots like any other skill (SKILL_SLOTS), and can be forgotten like any other.
+import { SKILL_LIST, KEEPER_SKILLS, canLearn } from './skills.js';
 import { RARITY_PRICE } from './players.js';
 
 export const EDITIONS = {
@@ -36,7 +36,7 @@ export const skillFits = (pos, skill) => (pos === 'GK') === KEEPER_SKILLS.includ
 export function pickFreeSkills(rng, tpl, n, isOpen = () => true) {
   if (!n) return [];
   const have = new Set(tpl.skills);
-  const pool = rng.shuffle(SKILL_LIST.filter((s) => skillFits(tpl.pos, s) && !have.has(s.id) && isOpen(s.id)));
+  const pool = rng.shuffle(SKILL_LIST.filter((s) => skillFits(tpl.pos, s) && canLearn(tpl, s) && !have.has(s.id) && isOpen(s.id)));
   return pool.slice(0, n).map((s) => s.id);
 }
 

@@ -3,6 +3,7 @@
 // timing before that moment depends on who wins it.
 import { dist } from '../engine/field.js';
 import { buildSegs } from './shot_timeline.js';
+import { PASS_LOOKS } from './looks.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const PASS_WIND = 0.35;
@@ -22,7 +23,7 @@ export function passTimeline(res, look) {
   }));
   stops.forEach((s, i) => { if (i) s.u = Math.min(1, Math.max(s.u, stops[i - 1].u + 0.02)); });
   stops.slice(-2).forEach((s) => { s.full = true; }); // two long build-ups at most: the last two men
-  const F = (path.lob ? 0.6 + len / 60 : 0.3 + len / 60) * (PASS_SPEED[look] ?? 1);
+  const F = (path.lob ? 0.6 + len / 60 : 0.3 + len / 60) * (PASS_SPEED[look] ?? PASS_LOOKS[look]?.speed ?? 1);
   const { segs, end } = buildSegs(stops, len, F, { slow: [0.75, 0.2], clash: [0.3, 0.1], finish: !cut });
   const bend = look === 'needle' ? Math.min(3, len * 0.1) : 0; // threads its way through
   const at = (u) => ({ x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u + Math.sin(u * Math.PI * 3) * bend });
