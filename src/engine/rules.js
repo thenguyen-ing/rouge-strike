@@ -21,8 +21,11 @@ export function outfield(m, side, ...prefer) {
   return [...prefer, ...teamOf(m, side).field.keys()].find((i) => i > 0 && !isOff(m, side, i)) ?? 0;
 }
 
+export const STUN_LANE = 2.2; // ... and one who threw himself at a pass and missed it: he is up again a little sooner
+
 export function stun(m, side, i, t = STUN) {
-  if (i > 0) m.f.p[side][i].stun = t; // keepers shrug it off
+  if (i == null || isOff(m, side, i)) return;
+  Object.assign(m.f.p[side][i], { stun: Math.max(m.f.p[side][i].stun ?? 0, t), vx: 0, vy: 0 });
 }
 
 export function parkSentOff(m) {

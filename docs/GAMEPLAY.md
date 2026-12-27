@@ -33,7 +33,7 @@ Your team wears the kit of the level. Every level above 1 adds 15% Fame and scor
 | Node | What happens |
 |---|---|
 | Match | A normal match. |
-| Elite | A stronger opponent. Win and choose 1 of 2 relics. |
+| Elite | A far cleverer opponent with a secret line-up. Win and choose 1 of 2 relics. |
 | Wager | A normal match with an optional bet on how you win it. |
 | Skill Coach | A lesson for one player: a skill gets stronger, or he learns one of three. You earn it in a short duel with the coach, or pay for it. |
 | Training | A drill in timing: one stat of one player gets +1 to +3 (maximum 20). Or you lift one curse. |
@@ -220,7 +220,7 @@ You control the ball carrier or, without the ball, the defender near it. The oth
 - **MF** support the carrier, close passing lanes and press in midfield.
 - **FW** push up, look for space and press high.
 
-Touching an opponent can start a **face-off**. The chance is the big number beside his name, in the strip under the pitch. If it fails, the defender is left behind for a moment. You can also press `V` (by touch: two fingers) to open the action menu at any time, and `V` again to close it and play on (a face-off cannot be closed). Each action uses a turn, and so does running for about 12 seconds without one.
+A defender who stays close to the man on the ball starts a **face-off** after a moment. Defenders reach further than midfielders, midfielders further than strikers, and good tacklers are quicker. Keep running away from him and he has to start again; touching him does nothing by itself, he just runs on beside you. You can also press `V` (by touch: two fingers) to open the action menu at any time, and `V` again to close it and play on (a face-off cannot be closed). Each action uses a turn, and so does running for about 12 seconds without one.
 
 The pitch only shows the action: names, odds and results are in the panels below it and on the scoreboard. In a face-off (and in the action menu) the strip shows the Guts and all stats of both players, with the ones the chosen command uses underlined; the thin line under a name is his Guts. **Hold `F`** to see the weight of each stat in the command, the Guts it costs and the skills of both players.
 
@@ -262,7 +262,7 @@ Short manga-style scenes also mark a foul (the referee blows, then shows the car
 
 Play never restarts by itself after the ball is dead. At kick-off (start of the match, after every goal, second half) and when a shot goes wide or the keeper holds it, both teams and the referee stand still until you press any button or click. Then he blows and play goes on. No turn passes while you wait. A match you load waits in the same way.
 
-After a wide shot or a save the keeper then kicks the ball out to a random teammate. Nobody can cut out this kick and it costs no turn. It can be skipped in the same way.
+After a wide shot or a save everybody first walks back to his place in the formation. The keeper then kicks the ball out to a random teammate. Nobody can cut out this kick and it costs no turn. It can be skipped in the same way.
 
 Passes and dribbles have the same slow motion: a pass slows down in front of every opponent who can reach it, and in a dribble the two players charge at each other. The result stays hidden until the clash is over. Every skill has its own look: Drive Shot burns in a straight line, Curve Shot bends, Knuckle Shot shivers, Rainbow Flick goes over the defender's head, and so on. Looks never change the odds.
 
@@ -327,11 +327,13 @@ At half time you choose 1 of 3 plans for the second half, or none. Each one give
 
 When you lead by 4 goals, the referee ends the match. You win, and get 1 extra coin for every turn that was left.
 
-An opponent with the ball does not wait for you. He looks for an open teammate, plays it over the top when the ground is closed, and shoots when he gets near goal. When he has nowhere left to run he passes or shoots at once.
+An opponent with the ball does not wait for you. He looks for an open teammate, plays it over the top when the ground is closed, and shoots when he gets near goal. When he has nowhere left to run he passes or shoots at once. Strikers wait for a good chance and use their shooting skills, everybody else rather finds a teammate, and a striker who is good with high or low balls runs deep into the box for a cross. Ordinary teams play by habit. Elites, and bosses even more, weigh up what is most likely to work.
 
 ### Losing a duel
 
-Whoever loses a face-off (dribble, 1-2, a contested ball in the box) or has a shot blocked is **stunned** for 3 seconds of field time (about 5 real seconds). A stunned player cannot run, tackle, cut out a pass or receive one. Stars around his head show it. Goalkeepers are not stunned, and a stoppage clears it.
+Whoever loses a face-off (dribble, 1-2, a contested ball in the box) or has a shot blocked is **stunned** for 3 seconds of field time (about 5 real seconds). A stunned player cannot run, tackle, cut out a pass or receive one. Stars around his head show it. The same goes for anybody who throws himself at a pass or a shot and misses (for a pass a little shorter). A stoppage clears it.
+
+**The goalkeeper in a face-off** can stop the dribble, the pass or the shot, and he is stronger there than his numbers say. Beat him and he is stunned as well: until he is up, only a body in the way can stop a shot.
 
 ### Fouls and cards
 
@@ -386,7 +388,9 @@ Each boss breaks one rule. The pre-match screen describes it, along with the opp
 | Tidal Reef (tide) | High and low tide take turns, 3 turns each. In the water running, dribbling and ground passes suffer. |
 | Orbital Dome (low gravity) | Stronger headers and volleys, softer shots, slower runs, wild long passes. |
 
-**Mystery players.** The Phantom's team always wears masks, and one in four of the other bosses' teams does too. You see neither names nor stats nor skills, and every one of them knows a boss skill. The odds are still honest.
+**Mystery players.** Ordinary matches, wagers and elites are played against mystery players: nobody you could buy, made up for that match, with better stats and more skills the further you are. **View opponents** before kick-off shows their stats and skills. An elite hides its line-up: you only see how many they are until the match starts.
+
+**Masked bosses.** The Phantom's team always wears masks, and one in four of the other bosses' teams does too. You see neither names nor stats nor skills, and every one of them knows a boss skill. The odds are still honest.
 
 ## Daily run
 
@@ -397,6 +401,8 @@ Score: 100 per win, 250 per boss, 20 per goal scored, -10 per goal conceded, 150
 Boards keep the 10 best results, and the last 30 days of dailies.
 
 ## The Club
+
+**The tutorial** has 6 lessons. Each pays 5 Fame the first time, and all of them together 20 more.
 
 Fame per run: 5 per win, 15 per boss, 1 per 2 goals, 60 for a clear. **Unlocks** add players, skills, relics, coaches and perks to the pool. **Upgrades** are permanent bonuses, such as more starting coins or a third bench seat.
 

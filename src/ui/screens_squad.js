@@ -412,8 +412,9 @@ export const squad = {
     const { rule } = this.view, t = TENDENCIES[p.tendency] || TENDENCIES.balanced;
     r.text(rule ? 'Special rule' : 'No special rule', 8, 212, { c: C.dim, size: 7.5 });
     if (rule) r.wrap(rule, 56).slice(0, 2).forEach((l, i) => r.text(l, 8, 222 + i * 11, { size: 9, bold: true, max: 290 }));
-    const w = r.text(p.pos === 'GK' ? 'Stays in goal' : t.name, 312, y, { bold: true, measure: true });
-    if (p.pos !== 'GK') r.text(t.desc, 312 + w + 5, y + 0.5, { c: C.dim, size: 7, max: 155 - w });
+    const w = r.text(p.mystery ? p.style : p.pos === 'GK' ? 'Stays in goal' : t.name, 312, y, { bold: true, measure: true });
+    if (p.mystery) r.text(p.pos === 'GK' ? 'Stays in goal' : `${t.name}: ${t.desc}`, 312 + w + 5, y + 0.5, { c: C.dim, size: 7, max: 155 - w });
+    else if (p.pos !== 'GK') r.text(t.desc, 312 + w + 5, y + 0.5, { c: C.dim, size: 7, max: 155 - w });
     if (p.masked) { r.text('A mystery player', 312, y + 14, { bold: true }); r.text('Nobody knows what he can do.', 312, y + 25, { c: C.dim, max: 160 }); return; }
     p.skills.slice(0, 3).forEach((id, i) => {
       const yy = y + 13 + i * 19;

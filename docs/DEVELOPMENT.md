@@ -42,6 +42,7 @@ src/
                                                                             (heads and shirts come from body.js)
     hype_timeline.js hype_fx.js               drama of shots, skills and big saves: when the world stops, and what is seen then
     celebration.js celebration_timeline.js                                  cutscene after your goals
+    gait.js                                                                 run / stand / stride of the players on the pitch, smoothed
     restart.js                                                              dead ball: which stops wait for the player (kick-off, goal kick), timing of the keeper's kick
     tips.js                                                                 hover help: text of every icon, where it is on the screen
     screens.js           screen registry, phase -> screen, music
@@ -71,7 +72,7 @@ The shop is not a node. `run.shop` is stocked by `startStage` and stays until `r
 ### Match
 
 1. `startMatch(run)` builds both teams with `makeTeam` and calls `createMatch`.
-2. The UI sets `m.live = true` and calls `stepField(m, dt, input, rng)` every frame. It moves everyone and returns events: `contact`, `slip`, `think` (the AI wants to act) and `clock` (idle time costs a turn).
+2. The UI sets `m.live = true` and calls `stepField(m, dt, input, rng)` every frame. It moves everyone and returns events: `contact` (somebody closed the carrier down), `think` (the AI wants to act) and `clock` (idle time costs a turn).
 3. A face-off starts with `beginBattle`. The player's choice goes to `step(m, choice, rng)`.
 4. `step` calls `evaluate(ctx, rng)`, which is pure, then applies the outcome and returns `res`. `match_anim.js` animates `res` (shots: `shot_timeline.js` works out the timing, `shot_anim.js` draws it).
 5. `finishMatch(run, m)` pays rewards and sets the next phase.
@@ -251,7 +252,11 @@ The auto-pilot is a simple player that repeats itself and does not lead runners,
 | Prices of formations and bench seats | `FORMATION_PRICE` in `tactics.js` (data), `formations.js` |
 | Strength of an opponent formation | `POWER` in `tactics.js` (data) |
 | Opponent movement and pressing | `ROLES`, `TENDENCIES`, `pressCost` |
-| How often face-offs happen | `contactChance` in `field.js` |
+| How often face-offs happen | `PRESS` in `field.js` (reach and time per role) |
+| How clever opponents are | `IQ` in `run.js`, how they weigh ideas: `MIND` in `match.js` |
+| Types, skills and box bonus of mystery players | `src/data/mystery.js` |
+| Keeper in a face-off | `KEEPER_DUEL` in `match.js` |
+| Fame of the tutorial | `src/data/lessons.js` |
 | Guts costs | `BASE_COST` in `match.js`, `cost` in `skills.js`; the level 6 multiplier is `actionCost` in `levels.js` |
 
 Wager odds are set near break-even for the auto-pilot.

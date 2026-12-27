@@ -6,7 +6,7 @@ const RUN_KEY = 'rogue-strikers-run-v1'; // the run in progress, see engine/snap
 const empty = () => ({
   best: 0, clears: 0, runs: 0, bestGoals: 0,
   fame: 0, totalFame: 0, unlocks: [], upgrades: {},
-  scores: { runs: [], daily: {} }, tutorialDone: false,
+  scores: { runs: [], daily: {} }, tutorialDone: false, lessons: {}, // lessons: { id: 1 }, each paid its Fame
   maxLevel: 1, level: 1, // highest open difficulty level, last one played
   mute: false, volume: 0.6, music: 1, sfx: 1, speed: 1, keys: {}, // settings
   seen: {}, // collection: { id: 1 new | 2 looked at }

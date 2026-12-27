@@ -152,6 +152,7 @@ test('coming out is a real choice: right for a close ball, wrong for a far one, 
   const stop = (cmd, gk, d, fists) => rate(700, (rng) => {
     const m = inTheBox('high', { side: 'away', marked: false }), c = m.f.p.away[m.carrier];
     Object.assign(m.f.p.home[0], { x: c.x - d, y: c.y });
+    Object.assign(m.away.field[m.carrier].stats, { sho: 9.4, blk: 2.6, pow: 8.5 }); // the same striker, whatever the first stage is tuned to
     if (fists) Object.assign(m.home.field[0].stats, { pun: fists });
     m.pending.atk = { cmd };
     return !step(m, { cmd: 'press', gk }, rng).outcome.match(/_ok|goal/);

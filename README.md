@@ -12,7 +12,7 @@ Plain HTML, JavaScript and Canvas: no build step, no dependencies. All names and
 
 Then open <http://localhost:8000>. Another port: `./serve.sh 9000`. ES modules do not load from `file://`, so the folder has to be served; the script needs Python 3.
 
-New here? Pick **Tutorial** on the title screen. If you still see an old version after an update, reload with Ctrl+Shift+R.
+New here? Pick **Tutorial** on the title screen: 6 short lessons that pay 50 Fame the first time. If you still see an old version after an update, reload with Ctrl+Shift+R.
 
 ## Controls
 

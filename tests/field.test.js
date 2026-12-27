@@ -5,7 +5,7 @@ import { newRun, startMatch, chooseStarter } from '../src/engine/run.js';
 import {
   step, beginBattle, wallPartner, passRange, usableSkills, setZone, prepareTurn, passCutters, aiInitiate, lobHeight, FLIGHT,
 } from '../src/engine/match.js';
-import { stepField, FW, FH, dist, contactChance } from '../src/engine/field.js';
+import { stepField, FW, FH, dist, pressRadius, pressTime } from '../src/engine/field.js';
 import { estimateAttack, estimateDefense, estimatePass } from '../src/engine/preview.js';
 import { SKILLS } from '../src/data/skills.js';
 
@@ -44,18 +44,77 @@ test('field: input moves the carrier, the zone follows the position', () => {
   assert.equal(m.zone, 0);
 });
 
-test('field: touching a defender starts a battle or slips past', () => {
+// home carrier with one defender near him, everybody else far away; `run` = what each step does to the defender
+function closing(run, { secs = 3, gap = 3, i = 1 } = {}) {
   const { m } = fresh(3);
   m.live = true;
-  const car = m.f.p.home[m.carrier];
-  const d = m.f.p.away[2];
-  d.x = car.x + 3;
-  d.y = car.y;
+  const car = m.f.p.home[m.carrier], d = m.f.p.away[i], dt = 1 / 60;
+  Object.assign(d, { x: car.x + gap, y: car.y });
   m.f.shield = 0;
-  const evs = stepField(m, 1 / 60, {}, makeRng(9));
-  assert.ok(evs.some((e) => e.type === 'contact' || e.type === 'slip'));
-  const ch = contactChance(m, 'home', m.carrier, 'away', 2);
-  assert.ok(ch >= 0.3 && ch <= 0.85);
+  for (let t = 0; t < secs; t += dt) {
+    m.f.p.away.forEach((p, j) => { if (j !== i) Object.assign(p, { x: 99, y: 1 + j }); });
+    run(d, car, dt, t);
+    const evs = stepField(m, dt, {}, makeRng(9));
+    if (evs.some((e) => e.type === 'contact')) return { t, m, d };
+  }
+  return { t: null, m, d };
+}
+
+test('closing down: a face-off starts after a moment in reach, not at the first touch, and nobody is stunned by it', () => {
+  const { t, m, d } = closing(() => {});
+  assert.ok(t > 0.15 && t < 1, `after ${t}`);
+  assert.equal(d.stun, 0);
+  const all = (T) => T.field.filter((p) => p.pos !== 'GK');
+  for (const p of [...all(m.home), ...all(m.away)]) { const r = pressTime(m.home.field[m.carrier], p); assert.ok(r >= 0.3 && r <= 0.9); }
+  const same = { stats: { ...m.away.field[1].stats } };
+  assert.ok(pressRadius({ ...same, role: 'DF' }) > pressRadius({ ...same, role: 'MF' }) && pressRadius({ ...same, role: 'MF' }) > pressRadius({ ...same, role: 'FW' }));
+});
+
+test('closing down: nothing happens out of reach or while the carrier gets away, and the clock comes back slowly', () => {
+  assert.equal(closing((d, car) => Object.assign(d, { x: car.x + 14, y: car.y })).t, null);
+  assert.equal(closing((d, car, dt, t) => Object.assign(d, { x: car.x + 2.5 + t * 6, y: car.y }), { secs: 0.7 }).t, null);
+  let low = null;
+  const { d } = closing((p, car, dt, t) => { if (t > 0.12) { low ??= p.cd; Object.assign(p, { x: car.x + 30, y: car.y }); } }, { secs: 0.3, gap: 5 });
+  assert.ok(low > 0 && (d.cd === null || d.cd > low), `${low} -> ${d.cd}`);
+});
+
+test('a keeper in a face-off is stronger than on paper; beaten, he lies on the ground and cannot stop a shot', () => {
+  let won = 0, down = 0;
+  for (let s = 0; s < 300; s++) {
+    const { m } = fresh(7);
+    m.live = true;
+    m.noFouls = m.noSet = true;
+    const c = m.f.p.home[4];
+    m.carrier = 4;
+    Object.assign(m.home.field[4].stats, { dri: 8.5, spd: 10 });
+    Object.assign(c, { x: 88, y: 16 });
+    m.f.p.away.forEach((p, i) => Object.assign(p, i ? { x: 40, y: 2 + i } : { x: 92, y: 16 }));
+    beginBattle(m, makeRng(s), 0);
+    assert.equal(m.eng, 0);
+    const res = step(m, { cmd: 'dribble' }, makeRng(s));
+    if (res.outcome !== 'dribble_ok') { won++; assert.equal(m.carrier, 0); continue; }
+    assert.ok(m.f.p.away[0].stun > 0);
+    const shot = step(m, { cmd: 'shoot' }, makeRng(s + 1));
+    assert.ok(shot.gkDown && shot.goal);
+    down++;
+  }
+  assert.ok(won > down && down > 5, `keeper ${won}, striker ${down}`);
+});
+
+test('a man who throws himself at a pass and misses is stunned', () => {
+  let missed = 0;
+  for (let s = 0; s < 200; s++) {
+    const { m } = fresh(100 + s);
+    m.live = true;
+    clearOpp(m);
+    const c = m.f.p.home[m.carrier], t = m.f.p.home[3];
+    Object.assign(m.f.p.away[1], { x: (c.x + t.x) / 2, y: (c.y + t.y) / 2 });
+    const res = step(m, { cmd: 'pass', aim: { x: t.x, y: t.y } }, makeRng(s));
+    const o = res.near.find((n) => n.idx === 1);
+    if (o && !o.caught && res.outcome === 'pass_ok') { missed++; assert.ok(m.f.p.away[1].stun > 0); }
+    assert.equal(m.f.p[m.poss][m.carrier].stun, 0, 'the man on the ball is on his feet');
+  }
+  assert.ok(missed > 5);
 });
 
 test('field: simulated play stays in bounds with no NaN', () => {

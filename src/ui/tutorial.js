@@ -6,6 +6,8 @@ import { keyText } from './keys.js';
 import { modeOf } from './device.js';
 import { audio } from '../audio.js';
 import { writeSave } from '../save.js';
+import { LESSONS } from '../data/lessons.js';
+import { finishLesson } from '../engine/meta.js';
 import { newRun, chooseStarter, makeOpponent } from '../engine/run.js';
 import { makeTeam, createMatch, prepareTurn } from '../engine/match.js';
 import { buildMods } from '../engine/effects.js';
@@ -23,30 +25,36 @@ const nearGoal = (m) => {
 
 const STEPS = [
   {
+    id: 'run',
     text: 'Welcome! You wear RED and attack to the RIGHT. The gold arrow marks who you control. Run with the arrow keys, {up} {left} {down} {right}, or by clicking the pitch.',
     touch: 'Welcome! You wear RED and attack to the RIGHT. The gold arrow marks who you control. Tap the pitch to run there, or keep your finger down and he follows it.',
     pad: 'Welcome! You wear RED and attack to the RIGHT. The gold arrow marks who you control. Run with the left stick.',
     goal: 'Run forward with the ball', setup: kick('home'), side: 'home', move: true,
   },
   {
-    text: 'Touching a defender can start a FACE-OFF. The number next to his name below is the chance that it does. If it does not, you slip past.',
-    goal: 'Run into a blue defender', setup: kick('home'), side: 'home', battle: true,
+    id: 'faceoff',
+    text: 'A defender who stays close to you starts a FACE-OFF. Defenders reach further than strikers. Run away from him in time and he has to start again; touching him does nothing by itself.',
+    goal: 'Let a blue defender catch you', setup: kick('home'), side: 'home', battle: true,
   },
   {
+    id: 'dribble',
     text: 'Pick a command. The percentages are the real odds. The defender guesses too: TACKLE stops dribbles, INTERCEPT stops passes, BLOCK stops shots.',
     goal: 'Face a defender and choose DRIBBLE', setup: kick('home'), side: 'home', keepBattle: true, done: (res) => res.cmd === 'dribble',
   },
   {
+    id: 'pass',
     text: 'You can also act without a face-off. Press {menu} to open the menu ({menu} again closes it), choose SHORT PASS with {ok}, move the cursor ({prev} / {next} jumps to a teammate, hovering a player shows his stats) and press {ok} again.',
     touch: 'You can also act without a face-off. Tap with two fingers to open the menu (and again to close it), then tap SHORT PASS twice: the first tap shows the odds, the second one decides, everywhere in the game. Then tap where the ball should go, and tap there again to kick.',
     goal: 'Open the menu ({menu}) and make a SHORT PASS', setup: kick('home'), side: 'home', done: (res) => res.cmd === 'pass',
   },
   {
+    id: 'skill',
     text: 'Your striker is in the box. Every action costs GUTS, and tired players are weaker. SKILLS cost a lot of Guts but hit much harder.',
     goal: 'Open the menu ({menu}), then SKILL and use Drive Shot', setup: nearGoal, side: 'home', done: (res) => res.skillId === 'drive_shot',
   },
   {
-    text: 'Now defend. Run your player into the ball carrier. The gold line is his TELL: what he seems to be planning. It is only right some of the time. Pick the counter you believe in.',
+    id: 'defend',
+    text: 'Now defend. Stay close to the ball carrier until the face-off starts. The gold line is his TELL: what he seems to be planning. It is only right some of the time. Pick the counter you believe in.',
     goal: 'Meet the carrier and choose a counter', setup: kick('away'), side: 'away', done: () => true,
   },
   {
@@ -55,7 +63,8 @@ const STEPS = [
   },
 ];
 
-export function createTutorial(g) {
+// `lesson`: the id to start with; the ones after it follow.
+export function createTutorial(g, lesson = null) {
   const run = newRun(4242);
   chooseStarter(run, 0);
   run.tutorial = true; // never saved
@@ -74,7 +83,7 @@ export function createTutorial(g) {
   m.noMercy = m.noRecv = m.noSet = m.noFouls = true; // receptions and set pieces would cut across the drills
 
   return {
-    m, i: 0, state: 'read', moved: 0, note: '',
+    m, i: Math.max(0, STEPS.findIndex((s) => s.id === lesson)), state: 'read', moved: 0, note: '',
     get step() { return STEPS[this.i]; },
     get reading() { return this.state === 'read'; },
 
@@ -92,6 +101,9 @@ export function createTutorial(g) {
     },
     next(screen) {
       audio.play('perk');
+      const got = finishLesson(g.save, this.step.id); // the first time it pays
+      if (got.fame) { g.toast(`LESSON DONE: +${got.fame} FAME`, D.gold); writeSave(g.save); }
+      if (got.bonus) g.toast(`ALL LESSONS DONE: +${got.bonus} FAME`, D.green);
       this.i++;
       this.state = 'read';
       this.note = '';
@@ -100,7 +112,7 @@ export function createTutorial(g) {
     quit() {
       g.save.tutorialDone = true;
       writeSave(g.save);
-      g.go('title');
+      g.go('lessons');
     },
     // returns true when the event was used up
     event(ev, screen) {
@@ -130,12 +142,14 @@ export function createTutorial(g) {
       this.setup(screen);
     },
     draw(r) {
-      const n = `${this.i + 1} of ${STEPS.length}`;
+      const n = `${this.i + 1} of ${LESSONS.length}`;
       if (this.reading) {
         slab(r, 70, 44, 350, 104, INK, { l: 10, rt: 10 });
         slab(r, 70, 44, 8, 104, accent(), { l: 10, rt: 10 });
-        r.text(`Lesson ${n}`, 86, 52, { c: WHITE, size: 14, bold: true });
+        r.text(this.step.last ? 'That was all' : `Lesson ${n}`, 86, 52, { c: WHITE, size: 14, bold: true });
         r.wrap(this.step[modeOf()] ?? this.step.text, 74).forEach((l, i) => r.text(l, 85, 74 + i * 11, { c: WHITE, max: 318 }));
+        const pay = LESSONS.find((l) => l.id === this.step.id);
+        if (pay) r.text(g.save.lessons?.[pay.id] ? 'Done before' : `First time: +${pay.fame} Fame`, 402, 55, { c: g.save.lessons?.[pay.id] ? D.dim : D.gold, size: 9, bold: true, align: 'right' });
         r.text(this.step.last ? '{tap}: finish' : '{tap}: try it', 402, 133, { c: D.gold, align: 'right', bold: true });
         r.text('{back}: quit the tutorial', 82, 133, { c: D.dim, size: 7.5 });
       } else {

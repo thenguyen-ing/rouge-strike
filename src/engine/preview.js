@@ -26,7 +26,7 @@ export function statsUsed(cmd, role, { skill = null, p = null } = {}) {
   }
   if (cmd === 'rush') return with_([['pun', 1]]);
   if (cmd === 'save' || cmd === 'stay' || cmd.startsWith('dive_')) return with_([[p && keeper ? saveStat(p) : 'cat', 1]]);
-  return keeper ? with_([[saveStat(p), 0.7]]) : with_([[DEF_STAT[cmd] ?? 'tac', 1]]);
+  return keeper ? with_([[saveStat(p), 1]]) : with_([[DEF_STAT[cmd] ?? 'tac', 1]]);
 }
 
 const WON = ['dribble_ok', 'pass_ok', 'wall_ok', 'trap_ok', 'dummy_ok', 'shot_goal'];
@@ -202,5 +202,3 @@ export function estimateDefense(m, counter, { n = 200, gk = 'stay' } = {}) {
   };
 }
 
-// Odds that a field contact turns into a battle (shown over the nearest opponent)
-export { contactChance } from './field.js';

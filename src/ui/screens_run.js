@@ -7,7 +7,7 @@ import {
   portrait, editionColor, editionFrame, editionTag, editionName, shapeIcon, seatIcon, avatarIcon, fmt, rarityInk,
 } from './common.js';
 import { INK, PAPER, WHITE, SLAB, LINE, FAINT, OPP, accent, onAccent, onColor, inkOf, sent, title as named, slab } from './theme.js';
-import { lookOf } from './look.js';
+import { lookOf, shadowOf } from './look.js';
 import { homeKit, keeperKit, levelBadge } from './kits.js';
 import { ELITE_MODS } from '../data/levels.js';
 import { FORMATIONS, FORMATION_EDITIONS, slotsOf, sizeOf, oppSize, TENDENCIES } from '../data/tactics.js';
@@ -231,13 +231,15 @@ export const map = {
 
 // ---- match intro -----------------------------------------------------------------------------
 
+const UNKNOWN = shadowOf('#0a0d1c');
+
 export const intro = {
   enter(g) {
     const info = currentMatch(g.run);
     this.opp = makeOpponent(g.run, info);
     this.list = new List({
       x: 12, y: 197, w: 122, rows: 5, rowH: 14, size: 10,
-      items: [{ text: 'Kick off' }, { text: 'Squad and tactics' }, { text: 'Shop', right: `${g.run.coins} coins` }, { text: 'View opponents' }, { text: 'Back to the map' }],
+      items: [{ text: 'Kick off' }, { text: 'Squad and tactics' }, { text: 'Shop', right: `${g.run.coins} coins` }, this.opp.hidden ? { text: 'Line-up unknown', disabled: true } : { text: 'View opponents' }, { text: 'Back to the map' }],
     });
   },
   event(g, ev) {
@@ -245,6 +247,7 @@ export const intro = {
     const res = this.list.handle(ev);
     if (res?.cancel) return;
     if (res?.ok === undefined) return;
+    if (this.list.items[res.ok].disabled) { audio.play('error'); g.toast('You only see their line-up on the pitch'); return; }
     audio.play('ok');
     const info = currentMatch(g.run);
     if (res.ok === 0) g.go('match');
@@ -262,13 +265,14 @@ export const intro = {
     slab(r, 268, 0, W - 268, 122, boss ? INK : OPP, { l: 44 });
     slab(r, 0, 74, 235, 48, 'rgba(16,22,19,0.22)', { rt: 17 }); // so that a shirt never melts into its own colour
     slab(r, 241, 74, W - 241, 48, 'rgba(16,22,19,0.3)', { l: 17 });
+    const secret = this.opp.hidden; // an elite shows nothing but how many they are
     const team = (list, home) => list.forEach((p, i) => {
       const gap = Math.min(37, 176 / (list.length - 1)), k = list.length > 6 ? 3.6 : 4;
       r.ctx.save();
       r.ctx.beginPath(); r.ctx.rect(0, 0, W, 122); r.ctx.clip();
       r.ctx.translate(home ? 26 + i * gap : W - 26 - i * gap, 92 + (i % 2) * 5);
       r.ctx.scale(home ? k : -k, k);
-      sprite(r, 0, 0, p.pos === 'GK' ? (home ? keeperKit() : '#9cf07a') : home ? homeKit() : boss ? OPP : INK, { look: lookOf(p), noShadow: true });
+      sprite(r, 0, 0, p.pos === 'GK' ? (home ? keeperKit() : '#9cf07a') : home ? homeKit() : boss ? OPP : INK, { look: !home && secret ? UNKNOWN : lookOf(p), noShadow: true });
       r.ctx.restore();
     });
     const mine = startersOf(run), more = mine.length - this.opp.players.length;
@@ -279,7 +283,7 @@ export const intro = {
     r.text(you.toFixed(1), 12, 35, { c: onAccent(), size: 13, bold: true });
     r.text('team level', 38, 39, { c: onAccent(), size: 7.5 });
     r.text(lvl.toFixed(1), W - 12, 35, { c: WHITE, size: 13, bold: true, align: 'right' });
-    r.text(boss ? `${named(info.stage.boss.team)}, boss` : elite ? 'elite team' : 'local rivals', W - 40, 39, { c: '#d5e2ff', size: 7.5, align: 'right', max: 130 });
+    r.text(boss ? `${named(info.stage.boss.team)}, boss` : elite ? 'elite, line-up unknown' : 'mystery players', W - 40, 39, { c: '#d5e2ff', size: 7.5, align: 'right', max: 130 });
     if (info.arena) { // the ground matters as much as the team
       const { name: ground, desc: rule } = ARENAS[info.arena];
       r.rect(0, 105, W, 17, INK);
@@ -290,11 +294,11 @@ export const intro = {
     const desc = boss ? info.stage.boss.desc : mod ? `${sent(mod.name)}: ${mod.desc} Win for coins and a relic.` : elite ? 'Win to earn coins and choose a relic.' : 'Win to earn coins and move on.';
     r.text(boss || mod ? 'Special rule' : 'At stake', 12, 130, { c: C.dim, size: 7.5 });
     r.wrap(desc, 46).slice(0, 2).forEach((l, i) => r.text(l, 12, 140 + i * 11, { size: 9, bold: true, max: 226 }));
-    r.text(this.opp.formation, 268, 128, { size: 16, bold: true });
-    r.text(`their shape, ${this.opp.players.length} players`, 312, 134, { c: C.dim, size: 7.5 });
+    r.text(secret ? '?' : this.opp.formation, 268, 128, { size: 16, bold: true });
+    r.text(`their shape, ${this.opp.players.length} players`, secret ? 282 : 312, 134, { c: C.dim, size: 7.5 });
     if (more) r.text(more > 0 ? `You have ${more} more: +${Math.min(12, more * 4)}% power` : `They have ${-more} more: +${Math.min(12, -more * 4)}% power for them`, 268, 155.5, { c: more > 0 ? C.green : C.red, bold: true, size: 7.5, max: 200 });
     const styles = [...new Set(this.opp.players.slice(1).filter((p) => p.tendency !== 'balanced').map((p) => `${p.pos} ${TENDENCIES[p.tendency].name.toLowerCase()}`))];
-    r.text(styles.length ? styles.join(', ') : 'No special tactics', 268, 146.5, { c: C.dim, max: 200, size: 7.5 });
+    r.text(secret ? 'You find out when the match starts' : styles.length ? styles.join(', ') : 'No special tactics', 268, 146.5, { c: C.dim, max: 200, size: 7.5 });
     r.rect(12, 166, 456, 1, LINE);
     const slots = slotsOf(run.formation);
     r.text(run.formation, 12, 171, { size: 12, bold: true });

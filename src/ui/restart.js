@@ -5,6 +5,14 @@ export const BLOW = 0.45; // from the whistle to the first step
 
 const STOPS = { shot_goal: 'kickoff', shot_miss: 'goalkick', shot_saved: 'saved' };
 
+// After a goal kick was given everybody walks back to his place while the referee waits; blowing early hurries them up.
+export const WALK = 1.3;
+export function walkAt(from, to, { t, blow }) {
+  const u = Math.max(0, Math.min(1, blow === null ? t / WALK : Math.max(t / WALK, blow / BLOW))), k = u * u * (3 - 2 * u);
+  const dx = to.x - from.x, dy = to.y - from.y, v = u < 0.92 && Math.hypot(dx, dy) > 1 ? 1 : 0;
+  return { x: from.x + dx * k, y: from.y + dy * k, vx: (v * dx * 1.6) / WALK, vy: (v * dy * 1.6) / WALK };
+}
+
 // Why play stands still after an exchange, or null when it runs on.
 export function restartOf(m, res) {
   if (!res || m.phase !== 'play' || m.recv || m.set) return null;

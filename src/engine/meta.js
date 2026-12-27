@@ -1,5 +1,6 @@
 // Pure meta-progression helpers. The engine never touches localStorage: callers pass `save` in.
 import { MAX_LEVEL, rewardMul } from '../data/levels.js';
+import { LESSONS, ALL_LESSONS } from '../data/lessons.js';
 import { UNLOCKS, UPGRADES, LOCKED_IDS } from '../data/meta.js';
 
 export function defaultMeta() {
@@ -72,4 +73,20 @@ export function settleRun(save, run) {
   save.best = Math.max(save.best, run.matchesWon);
   save.bestGoals = Math.max(save.bestGoals, run.goals);
   return fame;
+}
+
+// ---- tutorial: every lesson pays Fame once, and all of them together a bonus ----
+export const lessonDone = (save, id) => !!save.lessons?.[id];
+export const lessonsLeft = (save) => LESSONS.filter((l) => !lessonDone(save, l.id));
+export const lessonFame = (save) => lessonsLeft(save).reduce((n, l) => n + l.fame, 0) + (lessonsLeft(save).length ? ALL_LESSONS : 0);
+
+// Marks a lesson as done. Returns the Fame it paid: { fame, bonus }, both 0 when it had been done before.
+export function finishLesson(save, id) {
+  const l = LESSONS.find((x) => x.id === id);
+  if (!l || lessonDone(save, id)) return { fame: 0, bonus: 0 };
+  save.lessons = { ...(save.lessons || {}), [id]: 1 };
+  const bonus = lessonsLeft(save).length ? 0 : ALL_LESSONS;
+  save.fame += l.fame + bonus;
+  save.totalFame = (save.totalFame || 0) + l.fame + bonus;
+  return { fame: l.fame, bonus };
 }

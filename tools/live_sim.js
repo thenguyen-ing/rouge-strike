@@ -18,6 +18,7 @@ const pos = { with: slots.map(() => [0, 0]), without: slots.map(() => [0, 0]) };
 const won = slots.map(() => 0);
 let W = 0, gf = 0, ga = 0, secs = 0, stuck = 0;
 
+const cnt = { home: 0, away: 0, gk: 0 };
 const ev = { fouls: 0, cards: 0, pens: 0, corners: 0 };
 for (let k = 1; k <= N; k++) {
   const run = newRun(k);
@@ -29,7 +30,7 @@ for (let k = 1; k <= N; k++) {
   const rng = makeRng(k * 31);
   const m = createMatch({
     home: makeTeam({ name: 'H', players: run.squad, mods, formation }),
-    away: makeTeam({ name: 'A', players: opp.players, mods, aiSmart: opp.aiSmart, formation: opp.formation }), rng,
+    away: makeTeam({ name: 'A', players: opp.players, mods, aiSmart: opp.aiSmart, iq: opp.iq, formation: opp.formation }), rng,
   });
   m.live = true;
   let t = 0, hold = 0;
@@ -61,7 +62,7 @@ for (let k = 1; k <= N; k++) {
     const evs = stepField(m, DT, input, rng);
     slots.forEach((_, i) => { const b = (m.poss === 'home' ? pos.with : pos.without)[i]; b[0] += attackP('home', m.f.p.home[i].x); b[1]++; });
     for (const e of evs) {
-      if (e.type === 'contact') { beginBattle(m, rng, e.def); act(); break; }
+      if (e.type === 'contact') { cnt[m.poss]++; if (!e.def) cnt.gk++; beginBattle(m, rng, e.def); act(); break; }
       if (e.type === 'think' && aiInitiate(m, rng, e.must)) { act(); break; }
       if (e.type === 'clock') passTime(m, rng);
     }
@@ -74,3 +75,4 @@ const f = (v) => v.toFixed(1).padStart(5);
 console.log(`${formation} ${tendency} stage ${stage + 1}: win ${((W / N) * 100).toFixed(0)}%  goals ${(gf / N).toFixed(2)}-${(ga / N).toFixed(2)}  field time ${(secs / N).toFixed(0)}s/match  stuck ${stuck}`);
 slots.forEach((s, i) => { if (i) console.log(`  ${s.role}${i}  avg depth with ball ${f(pos.with[i][0] / pos.with[i][1])}  without ${f(pos.without[i][0] / pos.without[i][1])}  regains/match ${f(won[i] / N)}`); });
 console.log(`  per match: fouls ${(ev.fouls / N).toFixed(2)}  cards ${(ev.cards / N).toFixed(2)}  penalties ${(ev.pens / N).toFixed(2)}  corners ${(ev.corners / N).toFixed(2)}`);
+console.log(`  face-offs per match: with the ball ${(cnt.home / N).toFixed(1)}  without ${(cnt.away / N).toFixed(1)}  against a keeper ${(cnt.gk / N).toFixed(1)}`);
