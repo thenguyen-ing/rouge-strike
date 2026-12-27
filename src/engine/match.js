@@ -13,7 +13,7 @@ import { COACHES } from '../data/coaches.js';
 import { DEFAULT_FORMATION, slotsOf, sizeOf, fitOf } from '../data/tactics.js';
 import { swapPlayers, arrange } from './tactics.js';
 import {
-  FW, FH, dist, distToSegment, clampPitch, attackP, fromP, other, initField, placeKickoff, syncZone,
+  GOAL_Y0, GOAL_Y1, FW, FH, dist, distToSegment, clampPitch, attackP, fromP, other, initField, placeKickoff, syncZone,
   snapFormation, speedOf, pressRadius, nearestDefender, placeGoalKick, resetPress, boxSkill, setZone, BOX_P, BOX_Y0, BOX_Y1,
 } from './field.js';
 import { aggOf, isOff, isAble, isStunned, outfield, stun, STUN_LANE, rollFoul, book, forfeits } from './rules.js';
@@ -50,9 +50,11 @@ export const idealFor = (m, cmd) => (m.set?.type === 'corner' && cmd === 'long' 
 // do not see through you (aiSmart) they guess, and each remembered command makes its counter `weight` likelier.
 // A shot they expect also finds the keeper ready.
 // They learn a skill shot that keeps coming, counted per skill for the whole team (`T.reads`); half time takes one off.
-// By how often they have seen it: 0 = a surprise, 1 = the keeper knows it, 2 = the defenders go for it too, 3 = they have trained for it.
-export const READ = { keeper: [1, 1.15, 1.3, 1.5], block: [1, 1, 1.15, 1.3], reach: [1, 1, 1.25, 1.5] };
+// What is left of its bonus by how often they have seen it: 0 = a surprise ... 3 = worked out. Only the bonus goes, so that being read
+// never makes a skill worse than an ordinary shot.
+export const READ = [1, 0.75, 0.5, 0.25];
 export const readLevel = (T, skill) => (skill && isShotSkill(skill) ? Math.min(3, T.reads?.[skill.id] ?? 0) : 0);
+const skillForce = (A, skill) => { const f = skill.mult * A.mods.mul('skillPower'); return f > 1 ? 1 + (f - 1) * READ[readLevel(A, skill)] : f; };
 const markRead = (T, skill) => { if (skill && isShotSkill(skill)) T.reads = { ...T.reads, [skill.id]: Math.min(3, (T.reads?.[skill.id] ?? 0) + 1) }; };
 export const HABIT = { keep: 5, weight: 1, keeper: 1.1 };
 export const MERCY = 4; // the referee ends the match when you lead by this many
@@ -124,7 +126,7 @@ export const STRIKES = {
 // Bodies between the shooter and the goal. Any opponent close enough to the line of the shot throws himself
 // at it: he blocks when his power (x reach, weaker the further he has to stretch) beats shot power x block.
 // Every man the ball goes through takes some pace off it (up to `drain`).
-export const LANE = { reach: 1.6, spd: 0.12, power: 0.8, block: 1.35, drain: 0.1, near: 4, far: 14 }; // `far`: from here on not even the man who called BLOCK gets there
+export const LANE = { reach: 1.6, spd: 0.12, power: 0.8, block: 1.35, drain: 0.1, plain: 0.25, near: 4, far: 14 }; // `far`: from here on not even the man who called BLOCK gets there
 // A pass is only contested by opponents in the path of the ball: ahead of the passer (`ahead` units) and with
 // the line within reach (`reach` + `spd` x Speed; `read` more for the man who called INTERCEPT). A lob climbs to
 // `peak` + `rise` x length and falls again, 1 = as high as a jump gets: nobody touches it above that, and the
@@ -276,11 +278,10 @@ export function skillCost(team, skill) {
   return Math.round(skill.cost * team.mods.mul('skillCost'));
 }
 
-export function shotZoneMult(zone, skill, team = null) {
-  if (zone >= 3 || (zone === 2 && team?.mods.flag('longRange'))) return 1;
-  if (zone === 2) return skill && skill.zoneMin !== undefined ? 0.95 : 0.7;
-  if (zone === 1 && skill && skill.zoneMin !== undefined && skill.zoneMin <= 1) return 0.55;
-  return 0;
+// From where a shot is allowed at all, and what midfield costs; how far and from which angle is `viewOf`.
+export function shotZoneMult(zone, skill) {
+  if (zone >= 2) return 1;
+  return zone === 1 && skill?.zoneMin !== undefined && skill.zoneMin <= 1 ? 0.55 : 0;
 }
 
 export const canShoot = (m) => shotZoneMult(m.zone, null) > 0;
@@ -639,7 +640,7 @@ function attackPower(A, c, cmd, skill, target, rng) {
   if (cmd === 'trap') base *= 1.3; // the safe choice
   let p = base * groundF(A, cmd, !!skill?.lob) * A.mods.mul(MODKEY[cmd]) * gutsF(c) * rng.range(0.8, 1.2) * teamF(A);
   if (cmd === 'dribble' || cmd === 'dummy' || SHOT_CMDS.includes(cmd)) p *= 1 + A.mods.add('passChain') * Math.min(5, A.chain);
-  if (skill) p *= skill.mult * A.mods.mul('skillPower');
+  if (skill) p *= skillForce(A, skill);
   return p;
 }
 
@@ -667,10 +668,20 @@ export function defaultAim(m, side, ti, cmd) {
   return { x: pl.x + dir * (cmd === 'long' ? 6 : 3), y: pl.y };
 }
 
+// What distance and angle leave of a shot. Full power up to `near` units from the goal, then `perUnit` less for each, never under
+// `far`; `angle` = what the byline itself would cost. A skill feels a little less of the angle, a long-range skill little of the distance.
+export const VIEW = { near: 14, perUnit: 0.017, far: 0.55, angle: 0.36, wide: 1.3, skill: 0.85, long: 0.3 };
+export function viewOf(side, from, skill = null, A = null) {
+  const dx = Math.max(1, 100 - attackP(side, from.x)), dy = Math.max(0, Math.abs(from.y - FH / 2) - (GOAL_Y1 - GOAL_Y0) * 0.375);
+  const lost = Math.min(1 - VIEW.far, Math.max(0, Math.hypot(dx, dy) - VIEW.near) * VIEW.perUnit);
+  const far = 1 - lost * (A?.mods.flag('longRange') ? 0 : skill?.zoneMin !== undefined ? VIEW.long : 1);
+  const angle = 1 - VIEW.angle * Math.min(1, (Math.atan2(dy, dx) / (Math.PI / 2)) * VIEW.wide) * (skill ? VIEW.skill : 1);
+  return { dist: far, angle, power: far * angle };
+}
+
 // The line a shot takes: the shooter picks the corner with the fewest bodies in the way. `men` are the
 // opponents who can throw themselves at it, nearest to the shooter first (not the keeper, nor `skip`).
-// `reach`: how far they throw themselves (they know the shot).
-export function shotLane(m, side, skip = null, reach = 1) {
+export function shotLane(m, side, skip = null) {
   const from = m.f.p[side][m.carrier];
   const D = teamOf(m, other(side));
   const lane = (y) => {
@@ -680,7 +691,7 @@ export function shotLane(m, side, skip = null, reach = 1) {
     m.f.p[other(side)].forEach((o, j) => {
       if (j === 0 || j === skip || !isAble(m, other(side), j)) return;
       const { d, t } = distToSegment(o, from, to);
-      const R = (LANE.reach + LANE.spd * D.field[j].stats.spd) * reach;
+      const R = LANE.reach + LANE.spd * D.field[j].stats.spd;
       if (d < R && t * len > 1.5) men.push({ idx: j, t, reach: 1 - 0.45 * (d / R) });
     });
     men.sort((a, b) => a.t - b.t);
@@ -742,7 +753,7 @@ export function makeCtx(m, side, atk, def) {
   const gkSkill = autoSkill(D, gk, 'save');
   return {
     m, side, A, D, c, cmd, skill, from, aim, intended, partner, ti, def: { cmd: def.cmd, who }, dp, dSkill, gk, gkSkill,
-    clear: m.clear, lane: cmd === 'shoot' ? shotLane(m, side, who, READ.reach[readLevel(A, skill)]) : null, read: readLevel(A, skill),
+    clear: m.clear, lane: cmd === 'shoot' ? shotLane(m, side, who) : null, view: cmd === 'shoot' ? viewOf(side, from, skill, A) : null,
     ready: side === 'home' && cmd === 'shoot' && expects(m) === 'block', // the keeper saw it coming
     down: isStunned(m, other(side), 0), face: who === 0 && !m.set, // the keeper is on the ground / is the man in the face-off
   };
@@ -862,19 +873,19 @@ function runLane(ctx, shot, block, rng) {
     let v;
     if (o.eng) v = defensePower(D, dp, ctx.cmd, def.cmd, ctx.dSkill, rng) * boxF(dp, ctx.reception);
     else v = defBase(p, 'blk') * D.mods.mul('def') * gutsF(p) * rng.range(0.8, 1.2) * teamF(D) * LANE.power * o.reach * (D.crowd ?? 1);
-    v *= (skill?.blockResist ?? 1) * READ.block[ctx.read ?? 0];
+    v *= skill?.blockResist ?? 1;
     const ratio = (sp * bossF * (o.eng ? block : LANE.block)) / Math.max(0.1, v);
     const won = ratio >= 1;
     duels.push({ idx: o.idx, t: o.t, eng: !!o.eng, won, ratio, tier: forceTier(won ? ratio : 1 / ratio) });
     if (!won) return { duels, sp, blockIdx: o.idx };
-    sp *= 1 - Math.min(LANE.drain, LANE.drain / ratio);
+    sp *= 1 - Math.min(1, 1 / ratio) * (skill ? LANE.drain : LANE.plain);
   }
   return { duels, sp, blockIdx: null };
 }
 
 function evalShot(ctx, rng) {
   const { m, A, c, skill, def } = ctx;
-  let sp = attackPower(A, c, 'shoot', skill, null, rng) * shotZoneMult(m.zone, skill, A) * ctx.clear;
+  let sp = attackPower(A, c, 'shoot', skill, null, rng) * shotZoneMult(m.zone, skill) * ctx.view.power * ctx.clear;
   if (m.set) sp *= 1.15; // a dead ball: time to pick the spot
   if (def.cmd !== 'block') sp *= 1.1;
   const run = runLane(ctx, sp, def.cmd === 'block' && !ctx.face && (m.set || dist(m.f.p[other(ctx.side)][def.who], ctx.from) < LANE.far) ? 1.35 : 0, rng); // a keeper blocks as a keeper: keeperDuel
@@ -903,7 +914,7 @@ function makeReceptionCtx(m, side, atk, def) {
     // special in the box, and the cross that found him
     boost: boxF(c, m.recv.height) * (m.recv.serve ?? 1), def: { cmd: defCmd, who }, dp, dSkill, gk, gkSkill, down: isStunned(m, other(side), 0),
     ti: null, partner: null, from: m.f.p[side][m.carrier], ...(cmd === 'lay' ? passPlan(m, side, atk, cmd) : {}),
-    clear: m.clear, lane: SHOT_CMDS.includes(cmd) ? shotLane(m, side, who, READ.reach[readLevel(A, skill)]) : null, read: readLevel(A, skill),
+    clear: m.clear, lane: SHOT_CMDS.includes(cmd) ? shotLane(m, side, who) : null, view: SHOT_CMDS.includes(cmd) ? viewOf(side, m.f.p[side][m.carrier], skill, A) : null,
   };
 }
 
@@ -946,7 +957,7 @@ function evalLay(ctx, rng) {
 function evalStrike(ctx, rng) {
   const { A, c, cmd, skill, dp } = ctx;
   const K = STRIKES[cmd];
-  const sp = attackPower(A, c, cmd, skill, null, rng) * K.mult * ctx.clear * ctx.boost;
+  const sp = attackPower(A, c, cmd, skill, null, rng) * K.mult * ctx.view.power * ctx.clear * ctx.boost;
   const rush = ctx.rush ? evalRush(ctx, sp / K.mult, rng) : null;
   if (rush && !rush.won) return { outcome: 'gk_clear', rush };
   const run = { ...runLane(ctx, sp, K.block, rng), rush };
@@ -959,7 +970,7 @@ function evalStrike(ctx, rng) {
 // Defenders and keepers use their skills by themselves: the strongest of this type that they have the Guts for.
 export const autoSkill = (T, p, type) => skillsOf(p).filter((s) => s.type === type && p.guts >= skillCost(T, s)).sort((a, b) => b.mult - a.mult)[0] ?? null;
 
-function keeperDuel({ A, D, skill, gk, gkSkill, ready, reception, down, face, def, read = 0 }, shot, gkF, rng) {
+function keeperDuel({ A, D, skill, gk, gkSkill, ready, reception, down, face, def }, shot, gkF, rng) {
   if (down) return { outcome: 'shot_goal', keeper: null }; // nobody left to stop it
   let sp = shot;
   if (A.boss === 'snipers') sp *= 1.3;
@@ -967,7 +978,7 @@ function keeperDuel({ A, D, skill, gk, gkSkill, ready, reception, down, face, de
   const by = saveStat(gk);
   let gp = eff(gk, by) * SCALE.keeper * D.mods.mul('gk') * gutsF(gk) * rng.range(0.85, 1.15) * teamF(D) * gkF * boxF(gk, reception);
   if (gkSkill) gp *= gkSkill.mult * D.mods.mul('skillPower');
-  gp *= (skill?.gkResist ?? 1) * READ.keeper[read];
+  gp *= skill?.gkResist ?? 1;
   if (ready) gp *= HABIT.keeper;
   if (face) gp *= KEEPER_DUEL.shot * (def.cmd === 'block' ? 1.2 : D.boss === 'phantom' ? 1.1 : 0.9);
   if (D.boss === 'gkWall' && !skill) sp *= 0.8;

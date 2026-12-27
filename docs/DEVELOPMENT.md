@@ -117,7 +117,7 @@ The formation decides it: `sizeOf(id)` is 5 to 8, so never assume five players; 
 
 ### Habits and team talks
 
-`READ` / `readLevel(T, skill)` in `match.js`: how well the other side knows a skill shot. Counted per skill for the whole team in `T.reads`, up after each use, down one at half time; it raises the keeper, the blocks and the reach of the lane inside `evaluate`, so previews are right. `res.counter` = an Ultimate the keeper held: no goal kick, play goes on.
+`READ` / `readLevel(T, skill)` in `match.js`: how well the other side knows a skill shot. Counted per skill for the whole team in `T.reads`, up after each use, down one at half time; it takes away part of the bonus of the skill (`skillForce`), never more, so a skill is not worse than an ordinary shot. `VIEW` / `viewOf`: what distance and angle leave of a shot (`ctx.view`, both sides); `LANE.plain` / `LANE.drain`: what a beaten blocker takes off an ordinary / a skill shot. `res.counter` = an Ultimate the keeper held: no goal kick, play goes on.
 
 `T.habit = { near, far }` holds the counters to the player's last commands. `guessOdds(m)` turns it into the split of the opponent's guesses, used by `aiDefense` and the previews alike, and `expects(m)` names the counter they lean towards. A talk sits in `T.talk` (`undefined` = not chosen yet, `null` = none) and joins the mods through `withTalk` (`engine/talks.js`). It only lasts for the match, so `runMods` does not know it: use `withTalk` whenever you rebuild the mods of a match team.
 

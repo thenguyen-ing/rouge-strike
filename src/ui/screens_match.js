@@ -100,7 +100,9 @@ const RECV_HELP = {
 };
 
 // how well they know a skill shot (readLevel)
-const KNOWN = ['A surprise: they have not seen this shot lately.', 'The keeper has seen this shot and is stronger against it.', 'They know this shot: the defenders go for it too.', 'They have worked this shot out. Try something else.'];
+const KNOWN = ['A surprise: they have not seen this shot lately. It has its full bonus.', 'They have seen it: 75% of its bonus is left.', 'They know it: half of its bonus is left.', 'They have worked it out: 25% of its bonus is left. Try something else.'];
+// why a shot is weaker from here, or null
+const viewNote = (v) => { if (!v || v.power > 0.95) return null; return `${v.angle < v.dist ? 'Narrow angle' : 'Long range'} -${Math.round((1 - v.power) * 100)}%`; };
 const hlOf = (list) => Object.fromEntries(list.filter(([k]) => k !== 'skill'));
 
 // The lower third of the screen: name plate, one line of facts, then the cards.
@@ -1349,6 +1351,8 @@ export const match = {
       for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 150 * v, 5, col); x += 150 * v; }
       x = 170;
       for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 5, 5, col); x += 8 + r.text(`${n} ${pct(v)}`, x + 8, INFO_Y, { size: 8, bold: n === 'Goal', measure: true }) + 10; }
+      const why = viewNote(e.view);
+      if (why && x < W - 80) r.text(why, W - 10, INFO_Y, { c: C.red, size: 8, bold: true, align: 'right', max: W - 16 - x });
     } else if (e) this.info(r, it.skill && this.mode === 'skill' ? it.skill.desc : this.helpText(it, m), e.rush ? `Keeper comes out: ${pct(e.rush)}` : e.engName ? '' : 'Nobody marks him', e.rush ? C.gold : C.green);
     else this.info(r, it?.disabled ? sent(it.why || 'NOT AVAILABLE') : this.helpText(it, m));
     this.drawCards(r);
@@ -1372,7 +1376,7 @@ export const match = {
       pass: 'Pass along the ground. Only opponents in its path can cut it out.',
       long: 'Lob over defenders. Longer range, less accurate, can be cut while the ball is low.',
       wall: this.free ? '1-2: play it off a teammate and run on. In the box the return is a high or a low ball.' : '1-2: give-and-go past the defender. Great against a tackle, weak against an intercept.',
-      shoot: m.zone >= 3 || m.home.mods.flag('longRange') ? 'Full power shot!' : 'Long range: only 70% power.',
+      shoot: 'The closer and the straighter, the harder the shot.',
       skill: 'Special moves cost extra Guts but add big power.',
       coach: m.home.coach ? `${coachText(m.home.coach)} Once per half, takes no turn.` : '',
     };

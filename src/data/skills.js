@@ -30,7 +30,7 @@ export const canLearn = (p, s) => rankNo(s.rank) <= rankNo(LEARN[p.rarity ?? 4])
 export const SHOT_CLASS = {
   technique: { name: 'Technique', miss: 0.03 },
   special:   { name: 'Special',   miss: 0.07, stun: 4.5 },
-  ultimate:  { name: 'Ultimate',  miss: 0.12, stun: 6, counter: true },
+  ultimate:  { name: 'Ultimate',  miss: 0.08, stun: 6, counter: true },
 };
 export const isShotSkill = (s) => s.type === 'shoot' || !!s.cmds?.some((c) => ['header', 'volley', 'first'].includes(c));
 export const classOf = (s) => (!s || !isShotSkill(s) ? null : SHOT_CLASS[rankNo(s.rank) <= 2 ? 'technique' : rankNo(s.rank) <= 4 ? 'special' : 'ultimate']);

@@ -257,7 +257,7 @@ Only the best tier you reach applies.
 | Sticky Gel | 50 | Swift | Dribble power +12%. |
 | Half-Time Orange | 45 | - | Recover +20% extra Guts at half-time. |
 | Hot Streak | 60 | Power | After you score, the whole team gets +20% power for 3 turns. |
-| Sniper Scope | 65 | Power | Shots from the attacking third have full power (normally 70%). |
+| Sniper Scope | 65 | Power | Shots lose no power over distance. |
 | Last Gasp | 55 | Power | Players at 30% Guts or less are not tired: they get +25% power instead. |
 | Ghost Boots | 60 | Swift | Your first dribble of each half always succeeds. |
 | Metronome | 60 | Maestro | Each completed pass in a row adds +8% to your next dribble or shot (max +40%). |
