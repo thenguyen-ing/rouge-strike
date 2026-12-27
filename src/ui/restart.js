@@ -16,6 +16,7 @@ export function walkAt(from, to, { t, blow }) {
 // Why play stands still after an exchange, or null when it runs on.
 export function restartOf(m, res) {
   if (!res || m.phase !== 'play' || m.recv || m.set) return null;
+  if (res.counter) return null; // the keeper plays on at once
   return res.goal ? 'kickoff' : STOPS[res.outcome] ?? null;
 }
 

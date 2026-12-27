@@ -45,13 +45,14 @@ export function stepArena(m, dt, rng) {
       for (const s of ['home', 'away']) F.p[s].forEach((pl, i) => { if (Math.hypot(pl.vx, pl.vy) > 1 && falls(m, s, i, rng)) pl.stun = Math.max(pl.stun, QUAKE.fall); });
       ev.push({ type: 'tremor' });
     }
-  } else if (m.arena === 'lava') { // the man you run with, and their carrier
-    const burn = (s, i, k) => {
-      const pl = F.p[s][i], p = m[s].field[i];
-      if (m.pools.some((q) => Math.hypot(q.x - pl.x, q.y - pl.y) < q.r)) p.guts = Math.max(0, p.guts - LAVA.burn * k * dt);
-    };
-    burn('home', F.ctrl, 1);
-    if (m.poss === 'away') burn('away', m.carrier, HOME_GROUND);
+  } else if (m.arena === 'lava') { // only the man you run with: the boss and his team are used to it
+    const pl = F.p.home[F.ctrl], p = m.home.field[F.ctrl];
+    if (m.pools.some((q) => Math.hypot(q.x - pl.x, q.y - pl.y) < q.r)) {
+      F.burn = (F.burn ?? 0) + LAVA.burn * dt;
+      const whole = Math.floor(F.burn); // Guts stay whole numbers: the rest waits for the next frame
+      F.burn -= whole;
+      if (whole) p.guts = Math.max(0, Math.floor(p.guts) - whole);
+    }
   }
   return ev;
 }

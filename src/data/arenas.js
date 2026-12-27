@@ -9,7 +9,7 @@ export const ARENAS = {
   quake: { id: 'quake', name: 'Fault Line', short: 'Earthquake', env: {},
     desc: 'Tremors. You get a warning: stand still when the ground shakes, whoever runs falls over.' },
   lava: { id: 'lava', name: 'Volcano Bowl', short: 'Lava', env: { regen: -1 },
-    desc: 'Nobody gets his breath back in this heat. Running through the lava cracks burns Guts.' },
+    desc: 'Nobody gets his breath back in this heat. Running through the lava cracks burns your Guts, not theirs.' },
   snow: { id: 'snow', name: 'Frozen Lake', short: 'Ice', env: { dribble: 0.88, slide: true },
     desc: 'You skid on the ice when you turn, and dribbling is harder. Turn early, pass more.' },
   fog: { id: 'fog', name: 'Ghost Harbour', short: 'Fog', env: { tell: -0.15, wildLob: 1.4 },
@@ -23,5 +23,5 @@ export const ARENA_LIST = Object.values(ARENAS);
 export const HOME_GROUND = 0.5;
 export const TIDE = 3; // turns between high and low water
 export const QUAKE = { every: 13, warn: 2.6, fall: 1.6, boss: 0.5 }; // field seconds; `boss`: how often his men stay down
-export const LAVA = { pools: 4, burn: 7 }; // Guts per field second
+export const LAVA = { pools: 4, burn: 14 }; // Guts per field second, the user's players only
 export const SIGHT = 27; // units you can see in the fog

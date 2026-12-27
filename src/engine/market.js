@@ -1,6 +1,6 @@
 // Black Market node: half-price strong goods, each tied to a curse. Deterministic per (seed, node).
 import { makeRng, hashSeed } from '../rng.js';
-import { PLAYERS, RARE } from '../data/players.js';
+import { PLAYERS, RARE, rollSignature } from '../data/players.js';
 import { RELICS, RELIC_LIST } from '../data/relics.js';
 import { CURSES, CURSE_LIST } from '../data/curses.js';
 import { EDITIONS, pickFreeSkills, priceOf } from '../data/editions.js';
@@ -19,7 +19,7 @@ export function generateMarket(run) {
   if (stars.length) {
     const p = drawPlayer(rng, stars, run.stageIdx + 2); // better odds than a shop
     const edition = rng.chance(0.3) ? 'poly' : 'holo';
-    items.push({ kind: 'player', id: p.id, edition, free: pickFreeSkills(rng, p, EDITIONS[edition].free, open), price: half(run, priceOf(p.rarity, edition)) });
+    items.push({ kind: 'player', id: p.id, edition, free: pickFreeSkills(rng, p, EDITIONS[edition].free, open), sig: rollSignature(makeRng(hashSeed('signature', run.seed, run.node.id)), p), price: half(run, priceOf(p.rarity, edition)) });
   }
   const relics = rng.shuffle(RELIC_LIST.filter((r) => !r.market && !run.relics.includes(r.id) && open(r.id)));
   if (!run.relics.includes('cursed_idol')) relics.unshift(RELICS.cursed_idol);
@@ -34,7 +34,7 @@ export function buyMarket(run, idx) {
   if (run.coins < it.price) return { ok: false, msg: 'NOT ENOUGH COINS' };
   if (it.kind === 'player') {
     if (run.squad.length >= maxSquad(run)) return { ok: false, msg: `SQUAD FULL (${maxSquad(run)})` };
-    run.squad.push(instantiate(run, PLAYERS.find((p) => p.id === it.id), it.edition, it.free));
+    run.squad.push(instantiate(run, PLAYERS.find((p) => p.id === it.id), it.edition, it.free, it.sig));
   } else run.relics.push(it.id);
   run.coins -= it.price;
   it.sold = true;

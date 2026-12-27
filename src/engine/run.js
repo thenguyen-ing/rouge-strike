@@ -3,7 +3,7 @@ import { DEFAULT_FORMATION, slotsOf, sizeOf, oppSize, fitOf, opponentTactics } f
 import { bestLineup } from './tactics.js';
 import { startFormations, maxSquad, formationBonus } from './formations.js';
 import { makeRng, hashSeed } from '../rng.js';
-import { PLAYERS } from '../data/players.js';
+import { PLAYERS, withSignature } from '../data/players.js';
 import { STAT_NAME, statKeys } from '../data/stats.js';
 import { SKILL_LIST, SKILLS } from '../data/skills.js';
 import { RELICS, RELIC_LIST } from '../data/relics.js';
@@ -26,7 +26,7 @@ import { defaultMeta, contentOpen } from './meta.js';
 import { pickEvent } from './events.js';
 import { makeRoster } from './roster.js';
 import { arenaOf } from './arena.js';
-import { dressMystery } from './mystery.js';
+import { dressMystery, oppKnows } from './mystery.js';
 import { TRIES, drillGain } from './drill.js';
 import { boosted, squadPerkMods, perkUseful } from './squad_perks.js';
 
@@ -35,8 +35,10 @@ export const MIN_SQUAD = START_SQUAD;
 export const START_COINS = 40;
 export { maxSquad };
 
-export function instantiate(run, tpl, edition = 'base', free = []) {
-  const inst = { ...tpl, ...run.roster[tpl.id], uid: ++run.uidN, stats: { ...tpl.stats }, skills: [...tpl.skills], freeSkills: [], edition: 'base' };
+// `sig`: which of his signatures a star brings.
+export function instantiate(run, tpl, edition = 'base', free = [], sig = null) {
+  const inst = { ...tpl, ...run.roster[tpl.id], uid: ++run.uidN, stats: { ...tpl.stats }, skills: withSignature(tpl, sig), freeSkills: [], edition: 'base' };
+  if (sig) inst.signature = sig;
   applyEdition(inst, edition, free);
   inst.value = priceOf(tpl.rarity ?? 1, edition);
   return inst;
@@ -217,7 +219,7 @@ export const PROFILE = {
 const EARLY = [1.1, 0.55];
 export const OPP_BASE = 6.6;
 export const OPP_STEP = 1.75; // per stage
-export const OPP_KEEPER = 1.02; // keepers from stage 2 on
+export const OPP_KEEPER = [1.12, 1.09, 1.09, 1.09, 1.09]; // keepers, by stage
 
 export function opponentLevel(stageIdx, kind, floor = 0, level = 1) {
   const early = (EARLY[stageIdx] ?? 0) * (kind === 'match' || kind === 'wager' ? 1 : kind === 'boss' ? 0.8 : 0.75);
@@ -262,14 +264,14 @@ export function makeOpponent(run, info) {
     for (const [k, v] of Object.entries(PROFILE[pos])) stats[k] = Math.round(lvl * tactics.power * v * rng.range(0.92, 1.08) * 10) / 10;
     return { id: `opp${i}`, uid: `opp${i}`, name, nation, pos, stats, guts: 70 + info.stageIdx * 5 + (info.isBoss ? 10 : 0), skills: [], tendency: tactics.tendency[pos] ?? 'balanced' };
   });
-  if (info.stageIdx > 0) for (const k of ['cat', 'pun']) players[0].stats[k] = Math.round(players[0].stats[k] * OPP_KEEPER * 10) / 10;
+  for (const k of ['cat', 'pun']) players[0].stats[k] = Math.round(players[0].stats[k] * OPP_KEEPER[info.stageIdx] * 10) / 10;
   const name = info.isBoss ? info.stage.boss.team : info.isElite ? `${info.stage.team} Pros` : info.stage.team;
   if (!info.isBoss) { // nobody anyone knows: made up for this match
     dressMystery(makeRng(hashSeed('mystery', run.seed, info.node.id)), players, { stageIdx: info.stageIdx, elite: info.isElite, level: run.level });
     return { name, players, ...minds(run, info), formation: tactics.formation, hidden: !!info.isElite };
   }
-  const shootS = SKILL_LIST.filter((s) => s.type === 'shoot' && s.zoneMin === undefined);
-  const other = SKILL_LIST.filter((s) => s.type === 'pass' || s.type === 'dribble');
+  const shootS = SKILL_LIST.filter((s) => s.type === 'shoot' && s.zoneMin === undefined && oppKnows(s.id, info.stageIdx, true) && !oppKnows(s.id, info.stageIdx - 3));
+  const other = SKILL_LIST.filter((s) => (s.type === 'pass' || s.type === 'dribble') && oppKnows(s.id, info.stageIdx, true));
   const fw = players.at(-1), mf = players.find((p) => p.pos === 'MF') ?? players[2];
   fw.skills = [rng.pick(shootS).id, rng.pick(shootS).id].filter((v, i, a) => a.indexOf(v) === i);
   mf.skills.push(rng.pick(other).id);
@@ -279,7 +281,7 @@ export function makeOpponent(run, info) {
   fw.box = { [h]: 0.15 };
   if (info.stageIdx >= 1) fw.skills.push(h === 'high' ? 'diving_header' : 'sliding_finish');
   if (info.stageIdx >= 2) mf.skills.push(extra.pick(['rising_cross', 'skimming_cross']));
-  players[0].skills = info.stageIdx >= 3 ? ['super_save', 'flying_punch'] : ['quick_hands'];
+  players[0].skills = [['quick_hands'], ['quick_hands'], ['angle_cut'], ['super_save', 'flying_punch'], ['aurora_save', 'sky_hook']][info.stageIdx];
   if (info.stage.boss.skill) armBoss(run, info, players, fw, mf);
   return { name, players, ...minds(run, info), formation: tactics.formation };
 }

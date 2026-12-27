@@ -1,6 +1,7 @@
 // Timing of a shot, worked out up front from `res`: the ball flies, slows down in front of every man it
 // meets, hangs there for the clash, then goes on (or not). No drawing here, so it can be tested in Node.
 import { FW, dist } from '../engine/field.js';
+import { SHOT_LOOKS } from './looks.js';
 
 export const WIND = 0.45; // wind-up before the ball leaves the boot
 const SPEED = { drive: 0.7, curve: 1.3, volley: 0.8, long: 1.35, knuckle: 1.3, meteor: 0.7, phantom: 1.3, bicycle: 0.75, diving: 0.8, sliding: 0.85, heel: 1.2, howitzer: 0.95, storm: 0.55, ram: 0.9, anvil: 0.65 }; // flight time factor per skill look
@@ -17,7 +18,7 @@ export function bend(anim, u, len) {
   if (anim === 'heel') return Math.sin(u * Math.PI) * Math.min(3, len * 0.12); // a cheeky little curl
   if (anim === 'phantom') return Math.sin(u * Math.PI * 2) * Math.min(5.5, len * 0.22); // an S: one way, then the other
   if (anim === 'storm') return u <= 0 || u >= 1 ? 0 : (Math.floor(u * 7) % 2 ? 1 : -1) * arc * Math.min(2.4, len * 0.1); // forked, like lightning
-  return 0;
+  return SHOT_LOOKS[anim]?.bend?.(u, arc, len) ?? 0;
 }
 
 // Cuts a flight into fly / slow / clash pieces. `stops` = who the ball meets ({u, full}), sorted by u.
@@ -71,7 +72,7 @@ export function shotTimeline(res, anim) {
   big.sort((a, b) => (b === last) - (a === last) || b.tier - a.tier);
   big.slice(0, 2).forEach((s) => { s.full = true; });
 
-  const F = clamp(len / 60, 0.3, 0.8) * (SPEED[anim] ?? 1);
+  const F = clamp(len / 60, 0.3, 0.8) * (SPEED[anim] ?? SHOT_LOOKS[anim]?.speed ?? 1);
   const { segs, end } = buildSegs(stops, len, F, { finish: !!res.goal || miss });
   const wind = anim === 'meteor' ? 1 : WIND; // the meteor is kicked up into the sky first
   const tail = res.goal ? (res.netTorn ? 2.3 : 1.7) : res.outcome === 'shot_saved' ? 1.2 : 1;

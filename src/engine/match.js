@@ -7,7 +7,7 @@
 //                 (tackle / intercept / block). Passes are geometric: the ball flies along a real line and
 //                 can be cut out by any opponent in its path (a lob only where it is low), or land in space for a runner.
 import { makeRng, hashSeed } from '../rng.js';
-import { RECV_SKILLS, skillOf, skillsOf } from '../data/skills.js';
+import { isShotSkill, classOf, RECV_SKILLS, skillOf, skillsOf } from '../data/skills.js';
 import { eff, passing, boxF } from '../data/stats.js';
 import { COACHES } from '../data/coaches.js';
 import { DEFAULT_FORMATION, slotsOf, sizeOf, fitOf } from '../data/tactics.js';
@@ -49,6 +49,11 @@ export const idealFor = (m, cmd) => (m.set?.type === 'corner' && cmd === 'long' 
 // Opponents remember your last commands (`keep`), apart for the shooting zone and the rest of the pitch. When they
 // do not see through you (aiSmart) they guess, and each remembered command makes its counter `weight` likelier.
 // A shot they expect also finds the keeper ready.
+// They learn a skill shot that keeps coming, counted per skill for the whole team (`T.reads`); half time takes one off.
+// By how often they have seen it: 0 = a surprise, 1 = the keeper knows it, 2 = the defenders go for it too, 3 = they have trained for it.
+export const READ = { keeper: [1, 1.15, 1.3, 1.5], block: [1, 1, 1.15, 1.3], reach: [1, 1, 1.25, 1.5] };
+export const readLevel = (T, skill) => (skill && isShotSkill(skill) ? Math.min(3, T.reads?.[skill.id] ?? 0) : 0);
+const markRead = (T, skill) => { if (skill && isShotSkill(skill)) T.reads = { ...T.reads, [skill.id]: Math.min(3, (T.reads?.[skill.id] ?? 0) + 1) }; };
 export const HABIT = { keep: 5, weight: 1, keeper: 1.1 };
 export const MERCY = 4; // the referee ends the match when you lead by this many
 const habitKey = (m) => (m.zone >= 2 ? 'near' : 'far');
@@ -204,6 +209,7 @@ export function makeTeam({ name, players, mods, boss = null, aiSmart = 0.4, iq =
     coachUsed: false, buff: { mul: 1, turns: 0 }, mind: 0, decoy: 0,
     hot: 0, edge: 1, chain: 0, goals: 0, // Hot Streak turns, Twelfth Man factor, passes in a row, goals scored
     dribbled: false, freeSkillUsed: false, skillsUsed: 0,
+    reads: {}, // how often they have seen each skill shot, see READ
     habit: { near: [], far: [] }, // counters to the last commands, see HABIT
   });
 }
@@ -663,7 +669,8 @@ export function defaultAim(m, side, ti, cmd) {
 
 // The line a shot takes: the shooter picks the corner with the fewest bodies in the way. `men` are the
 // opponents who can throw themselves at it, nearest to the shooter first (not the keeper, nor `skip`).
-export function shotLane(m, side, skip = null) {
+// `reach`: how far they throw themselves (they know the shot).
+export function shotLane(m, side, skip = null, reach = 1) {
   const from = m.f.p[side][m.carrier];
   const D = teamOf(m, other(side));
   const lane = (y) => {
@@ -673,7 +680,7 @@ export function shotLane(m, side, skip = null) {
     m.f.p[other(side)].forEach((o, j) => {
       if (j === 0 || j === skip || !isAble(m, other(side), j)) return;
       const { d, t } = distToSegment(o, from, to);
-      const R = LANE.reach + LANE.spd * D.field[j].stats.spd;
+      const R = (LANE.reach + LANE.spd * D.field[j].stats.spd) * reach;
       if (d < R && t * len > 1.5) men.push({ idx: j, t, reach: 1 - 0.45 * (d / R) });
     });
     men.sort((a, b) => a.t - b.t);
@@ -735,7 +742,7 @@ export function makeCtx(m, side, atk, def) {
   const gkSkill = autoSkill(D, gk, 'save');
   return {
     m, side, A, D, c, cmd, skill, from, aim, intended, partner, ti, def: { cmd: def.cmd, who }, dp, dSkill, gk, gkSkill,
-    clear: m.clear, lane: cmd === 'shoot' ? shotLane(m, side, who) : null,
+    clear: m.clear, lane: cmd === 'shoot' ? shotLane(m, side, who, READ.reach[readLevel(A, skill)]) : null, read: readLevel(A, skill),
     ready: side === 'home' && cmd === 'shoot' && expects(m) === 'block', // the keeper saw it coming
     down: isStunned(m, other(side), 0), face: who === 0 && !m.set, // the keeper is on the ground / is the man in the face-off
   };
@@ -855,7 +862,7 @@ function runLane(ctx, shot, block, rng) {
     let v;
     if (o.eng) v = defensePower(D, dp, ctx.cmd, def.cmd, ctx.dSkill, rng) * boxF(dp, ctx.reception);
     else v = defBase(p, 'blk') * D.mods.mul('def') * gutsF(p) * rng.range(0.8, 1.2) * teamF(D) * LANE.power * o.reach * (D.crowd ?? 1);
-    v *= skill?.blockResist ?? 1;
+    v *= (skill?.blockResist ?? 1) * READ.block[ctx.read ?? 0];
     const ratio = (sp * bossF * (o.eng ? block : LANE.block)) / Math.max(0.1, v);
     const won = ratio >= 1;
     duels.push({ idx: o.idx, t: o.t, eng: !!o.eng, won, ratio, tier: forceTier(won ? ratio : 1 / ratio) });
@@ -872,6 +879,7 @@ function evalShot(ctx, rng) {
   if (def.cmd !== 'block') sp *= 1.1;
   const run = runLane(ctx, sp, def.cmd === 'block' && !ctx.face && (m.set || dist(m.f.p[other(ctx.side)][def.who], ctx.from) < LANE.far) ? 1.35 : 0, rng); // a keeper blocks as a keeper: keeperDuel
   if (run.blockIdx !== null) return { outcome: 'shot_blocked', ...run };
+  if (skill && rng.chance(classOf(skill).miss)) return { outcome: 'shot_miss', ...run };
   const first = keeperDuel(ctx, run.sp, 1, rng);
   return { ...run, ...(skill?.twin && first.outcome === 'shot_saved' ? keeperDuel(ctx, run.sp * skill.twin, 1, rng) : first) };
 }
@@ -895,7 +903,7 @@ function makeReceptionCtx(m, side, atk, def) {
     // special in the box, and the cross that found him
     boost: boxF(c, m.recv.height) * (m.recv.serve ?? 1), def: { cmd: defCmd, who }, dp, dSkill, gk, gkSkill, down: isStunned(m, other(side), 0),
     ti: null, partner: null, from: m.f.p[side][m.carrier], ...(cmd === 'lay' ? passPlan(m, side, atk, cmd) : {}),
-    clear: m.clear, lane: SHOT_CMDS.includes(cmd) ? shotLane(m, side, who) : null,
+    clear: m.clear, lane: SHOT_CMDS.includes(cmd) ? shotLane(m, side, who, READ.reach[readLevel(A, skill)]) : null, read: readLevel(A, skill),
   };
 }
 
@@ -943,7 +951,7 @@ function evalStrike(ctx, rng) {
   if (rush && !rush.won) return { outcome: 'gk_clear', rush };
   const run = { ...runLane(ctx, sp, K.block, rng), rush };
   if (run.blockIdx !== null) return { outcome: 'shot_blocked', ...run };
-  if (rng.chance(K.miss * (dp ? 1 : 0.75) * (skill ? 0.5 : 1))) return { outcome: 'shot_miss', ...run };
+  if (rng.chance(Math.max(K.miss * (dp ? 1 : 0.75) * (skill ? 0.5 : 1), classOf(skill)?.miss ?? 0))) return { outcome: 'shot_miss', ...run };
   if (rush) return { outcome: 'shot_goal', ...run }; // nobody left in the goal
   return { ...run, ...keeperDuel(ctx, run.sp, K.gk, rng) };
 }
@@ -951,7 +959,7 @@ function evalStrike(ctx, rng) {
 // Defenders and keepers use their skills by themselves: the strongest of this type that they have the Guts for.
 export const autoSkill = (T, p, type) => skillsOf(p).filter((s) => s.type === type && p.guts >= skillCost(T, s)).sort((a, b) => b.mult - a.mult)[0] ?? null;
 
-function keeperDuel({ A, D, skill, gk, gkSkill, ready, reception, down, face, def }, shot, gkF, rng) {
+function keeperDuel({ A, D, skill, gk, gkSkill, ready, reception, down, face, def, read = 0 }, shot, gkF, rng) {
   if (down) return { outcome: 'shot_goal', keeper: null }; // nobody left to stop it
   let sp = shot;
   if (A.boss === 'snipers') sp *= 1.3;
@@ -959,7 +967,7 @@ function keeperDuel({ A, D, skill, gk, gkSkill, ready, reception, down, face, de
   const by = saveStat(gk);
   let gp = eff(gk, by) * SCALE.keeper * D.mods.mul('gk') * gutsF(gk) * rng.range(0.85, 1.15) * teamF(D) * gkF * boxF(gk, reception);
   if (gkSkill) gp *= gkSkill.mult * D.mods.mul('skillPower');
-  gp *= skill?.gkResist ?? 1;
+  gp *= (skill?.gkResist ?? 1) * READ.keeper[read];
   if (ready) gp *= HABIT.keeper;
   if (face) gp *= KEEPER_DUEL.shot * (def.cmd === 'block' ? 1.2 : D.boss === 'phantom' ? 1.1 : 0.9);
   if (D.boss === 'gkWall' && !skill) sp *= 0.8;
@@ -1089,7 +1097,7 @@ function setUp(m) {
 // Consequences of a shot (normal or first-time): block, miss, goal, rebound or save.
 function applyShot(m, ctx, ev, res, fromY, rng) {
   const { outcome } = ev;
-  const { side, A, D, c, gk, gkSkill } = ctx;
+  const { side, A, D, c, gk, gkSkill } = ctx, risk = classOf(ctx.skill);
   const { lines } = res;
   const goalKick = () => {
     m.poss = other(side);
@@ -1118,7 +1126,7 @@ function applyShot(m, ctx, ev, res, fromY, rng) {
     res.blocked = true;
     lines.push(`${D.field[ev.blockIdx].name} blocks it!`);
     if (cornerFrom(m, side, 'blocked', fromY, res, rng)) return;
-    stun(m, side, m.carrier);
+    stun(m, side, m.carrier, risk?.stun);
     turnover(m, side, ev.blockIdx, res);
     return;
   }
@@ -1154,7 +1162,12 @@ function applyShot(m, ctx, ev, res, fromY, rng) {
   } else {
     res.saved = true;
     lines.push(`${gk.name} saves it!`);
-    if (!cornerFrom(m, side, 'saved', fromY, res, rng)) goalKick();
+    if (cornerFrom(m, side, 'saved', fromY, res, rng)) return;
+    if (!risk?.counter) { goalKick(); return; }
+    res.counter = true; // play goes on: the keeper has the ball, the shooter is still on the ground
+    stun(m, side, m.carrier, risk.stun);
+    turnover(m, side, 0, res);
+    lines.push(`${gk.name} starts the counter!`);
   }
 }
 
@@ -1185,6 +1198,7 @@ function resolveReception(m, side, atk, def, rng) {
   const fouled = !!dp && !cleared && cmd !== 'lay' && (!res.shot || (cmd === 'header' && ev.outcome !== 'shot_goal')) && judge(m, ctx, lost, res, rng);
 
   c.guts = Math.max(0, c.guts - actionCost(A, cmd) - (skill ? skillCost(A, skill) : 0));
+  markRead(A, skill);
   if (skill) { A.freeSkillUsed = true; A.skillsUsed++; lines.push(`${c.name} uses ${skill.name.toUpperCase()}!`); }
   if (ev.outcome === 'pass_ok') A.chain++;
   else if (cmd !== 'trap') A.chain = 0;
@@ -1335,6 +1349,7 @@ function resolveExchange(m, side, atk, def, rng) {
 
   // costs
   c.guts = Math.max(0, c.guts - actionCost(A, cmd) - (skill ? skillCost(A, skill) : 0));
+  markRead(A, skill);
   if (skill) { A.freeSkillUsed = true; A.skillsUsed++; }
   if (cmd === 'dribble') A.dribbled = true;
   if (cmd === 'dribble' || cmd === 'shoot') A.chain = 0;
@@ -1535,6 +1550,7 @@ export function startSecondHalf(m, rng) {
     T.dribbled = false;
     T.freeSkillUsed = false;
     T.chain = 0;
+    T.reads = Object.fromEntries(Object.entries(T.reads ?? {}).map(([id, n]) => [id, n - 1]).filter(([, n]) => n > 0));
   }
   m.half = 2;
   m.kick = null;

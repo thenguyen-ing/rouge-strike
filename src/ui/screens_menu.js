@@ -205,7 +205,7 @@ export const help = {
       ['In the box', 'A pass or one-two arrives high (header, volley) or low (first time, dummy), and can be passed on at once. Some skills and players are made for one of them.'],
       ['Stats and Guts', 'Speed multiplies Dribble and Tackle, Power Shot and Block, Technique Pass and Intercept. Actions cost Guts, skills a lot. Tired players are weak.'],
       ['Your squad', 'Pick a formation and a tendency for each player. Out of position means weaker stats. Two or four of a tag give a team bonus. The shop sells bigger formations and bench seats.'],
-      ['Skills', 'Four slots per player. Epic and legendary players have a signature skill of their own. Holo and Poly players bring 1 or 2 skills they never forget. A Skill Coach makes a skill stronger.'],
+      ['Skills', 'Four slots per player. Epics have 2 signature skills and legendaries 4: they bring one, a Skill Coach teaches the rest. Ranks go from C to UR: commons learn up to A, rares S, epics SS, legendaries UR. Repeat a shot skill and they learn to stop it.'],
       ['Shop', 'Always open, on the map and before a match. The goods stay until you reroll or beat the boss. Choosing a path resets the reroll price.'],
       ['Between runs', 'The run is saved after every step: close the game and Continue later. Runs earn Fame to spend in the Club. Clearing a level opens the next one and its kit.'],
       ['Daily run', 'One seed a day for everyone, with one relic and one curse. Every try is ranked.'],

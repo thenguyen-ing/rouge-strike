@@ -7,7 +7,7 @@ import { ACTIONS, keyOf, bind, canBind, resetBinds, changedBinds, isDefault } fr
 import { isTouch } from './device.js';
 import { shadowOf } from './look.js';
 import { iconTile, KIND_STYLE } from './icons.js';
-import { SKILL_KIND } from './tips.js';
+import { SKILL_KIND, riskOf, ownerOf } from './tips.js';
 import { audio } from '../audio.js';
 import { writeSave } from '../save.js';
 import { UNLOCKS } from '../data/meta.js';
@@ -167,11 +167,11 @@ export const pause = {
 
 // ---- collection ----------------------------------------------------------------------------------
 
-const GRID = { player: { cols: 10, w: 27, h: 25.5, gap: 2 }, other: { cols: 8, w: 34, h: 34, gap: 3.4 }, many: { cols: 10, w: 27, h: 27, gap: 2 } };
+const GRID = { player: { cols: 10, w: 27, h: 25.5, gap: 2 }, other: { cols: 8, w: 34, h: 34, gap: 3.4 }, many: { cols: 10, w: 27, h: 27, gap: 2 }, most: { cols: 15, w: 17.8, h: 17.8, gap: 2.2 } };
 const HOW = {
   player: 'Sign him: the shop, mystery packs, the Black Market or a starting squad.',
   relic: 'Buy it in the shop, or beat an elite team.', perk: 'Beat a boss to choose a perk.',
-  skill: 'Teach it to a player, or sign someone who knows it.', signature: 'The signature of one epic or legendary player. Sign him to see it.', coach: 'Hire him in the shop, or start with him.',
+  skill: 'Teach it to a player, or sign someone who knows it.', signature: 'One of the signatures of an epic or legendary player. He comes with one of his; a Skill Coach can teach him the others.', coach: 'Hire him in the shop, or start with him.',
   curse: 'Take a cursed deal in the Black Market, play a daily run or level 8.',
 };
 const GHOST_KIT = { main: '#aab4a8', alt: '#aab4a8', pattern: 'plain', shorts: '#9ca79b', socks: '#aab4a8' };
@@ -198,7 +198,7 @@ export const collection = {
     this.look(g);
     audio.play('move');
   },
-  get grid() { const c = COLLECTION[this.tab]; return c.id === 'player' ? GRID.player : c.items.length > 40 ? GRID.many : GRID.other; },
+  get grid() { const c = COLLECTION[this.tab]; return c.id === 'player' ? GRID.player : c.items.length > 70 ? GRID.most : c.items.length > 40 ? GRID.many : GRID.other; },
   box(i) { const { cols, w, h, gap } = this.grid; return { x: 12 + (i % cols) * (w + gap), y: 62 + Math.floor(i / cols) * (h + gap), w, h }; },
   tabBox: (i) => ({ x: 12 + i * 49, y: 38, w: 46, h: 17 }),
   touch: () => [['back', 'Back'], ['prev', '<'], ['next', '>']],
@@ -272,14 +272,16 @@ export const collection = {
     iconTile(r, o.id, x, 56, 46, KIND_STYLE[kind].color, { tip: false });
     r.wrap(o.name, 12).slice(0, 2).forEach((l, i) => r.text(l, x + 54, 55 + i * 15, { size: 13, bold: true, max: w - 52 }));
     const tag = o.tag && TAGS[o.tag].name;
-    r.text(kind === 'skill' ? `${SKILL_KIND[o.type]} skill` : tag ? `Relic, ${tag.toLowerCase()}` : sent(kind.toUpperCase()), x + 54, 91, { c: C.dim });
+    r.text(kind === 'skill' ? `${SKILL_KIND[o.type]} skill, rank ${o.rank}` : tag ? `Relic, ${tag.toLowerCase()}` : sent(kind.toUpperCase()), x + 54, 91, { c: C.dim });
     let y = 114;
     if (kind === 'skill') {
       r.text(`x${o.mult}`, x, y, { size: 16, bold: true }); r.text('power', x, y + 18, { c: C.dim, size: 7 });
       r.text(o.cost, x + 56, y, { size: 16, bold: true }); r.text('Guts', x + 56, y + 18, { c: C.dim, size: 7 });
       y += 34;
     }
-    y = wrapped(r, o.desc, x, y, 33, C.text) + 6;
+    y = wrapped(r, o.desc.replace('SIGNATURE. ', ''), x, y, 33, C.text) + 6;
+    if (o.signature) y = wrapped(r, `Signature of ${ownerOf(o)}.`, x, y, 33, C.gold) + 6;
+    if (kind === 'skill' && riskOf(o)) y = wrapped(r, riskOf(o), x, y, 33, C.dim);
     if (o.line) wrapped(r, o.line, x, y, 33, C.dim);
   },
 };

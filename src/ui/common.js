@@ -3,7 +3,7 @@ import { W, H } from './renderer.js';
 import { C, D, INK, PAPER, WHITE, SLAB, LINE, FAINT, accent, onAccent, inkOf, slab } from './theme.js';
 import { RARITY_COLOR, RARITY_NAME } from '../data/players.js';
 import { drawFlag } from './flags.js';
-import { skillOf } from '../data/skills.js';
+import { skillOf, RANKS } from '../data/skills.js';
 import { EDITIONS } from '../data/editions.js';
 import { slotsOf } from '../data/tactics.js';
 import { STAT_NAME, STAT_HELP, PHYSICAL, coef, statKeys, boxText } from '../data/stats.js';
@@ -139,7 +139,8 @@ export function drawCard(r, p, x, y, w, { showSkills = true, note = false } = {}
     const s = skillOf(p, id), sx = x + (i % 2) * cw, sy = yy + Math.floor(i / 2) * 9.5;
     r.rect(sx, sy + 2.5, 3, 4, s.color);
     tip(r, skillTip(p, id), sx, sy, cw - 2, 9.5);
-    r.text(s.name, sx + 6, sy, { c: free.has(id) ? inkOf(editionColor(p.edition)) : C.text, bold: !!s.signature, size: 8, max: cw - 9 });
+    const nw = r.text(s.name, sx + 6, sy, { c: free.has(id) ? inkOf(editionColor(p.edition)) : C.text, bold: !!s.signature, size: 8, max: cw - 25, measure: true });
+    r.text(s.rank, sx + 9 + nw, sy + 1, { c: inkOf(RANKS[s.rank].color), bold: true, size: 6.5 });
   });
   yy += Math.ceil(p.skills.length / 2) * 9.5;
   if (note && ed) { r.text(ED_SHORT[p.edition], x, yy, { c: inkOf(editionColor(p.edition)), size: 7.5, bold: true, max: w }); yy += 9.5; }

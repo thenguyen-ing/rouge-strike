@@ -5,6 +5,7 @@
 //   save    after a big save, smash = after a keeper was blown away: the only two that may follow the result
 // Shots, skills and big saves have holds. Everything else has none and stays as short as it was.
 import { CHARGE } from './duel_timeline.js';
+import { SHOT_LOOKS } from './looks.js';
 
 const EPS = 0.001; // just before it happens, so that nothing of what follows is on the screen yet
 const AIR = ['volley', 'bicycle', 'meteor', 'diving', 'sliding'];
@@ -15,7 +16,7 @@ export function holdsFor(an) {
   const add = (kind, at, dur, more) => H.push({ kind, at, dur, who: [car], frame: false, power: 1, ...more });
   if (res.shot) {
     const { tl } = an, big = !!an.sk, power = big ? 1 : 0.5;
-    const header = res.cmd === 'header', up = AIR.includes(an.look) || header;
+    const header = res.cmd === 'header', up = AIR.includes(an.look) || header || !!SHOT_LOOKS[an.look]?.air || !!SHOT_LOOKS[an.look]?.flat;
     add('coil', tl.wind - (up ? 0.2 : 0.1), big ? 0.42 : tl.pk ? 0.3 : 0.14, { power });
     add('strike', tl.wind - EPS, big ? 0.2 : 0.09, { power, frame: big, swing: !up });
     for (const g of tl.segs) {

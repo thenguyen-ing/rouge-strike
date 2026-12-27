@@ -2,8 +2,8 @@
 // run: the same goods stay on the shelf until they are rerolled or a new stage begins. Deterministic per (seed, stage, stock).
 import { slotsOf, sizeOf, ovr } from '../data/tactics.js';
 import { makeRng, hashSeed } from '../rng.js';
-import { PLAYERS, RARITY_PRICE } from '../data/players.js';
-import { SKILL_LIST, SKILLS, SKILL_SLOTS } from '../data/skills.js';
+import { PLAYERS, RARITY_PRICE, rollSignature, signaturesOf, bornWith } from '../data/players.js';
+import { SKILL_LIST, SKILLS, SKILL_SLOTS, canLearn } from '../data/skills.js';
 import { RELIC_LIST, RELICS } from '../data/relics.js';
 import { COACH_LIST } from '../data/coaches.js';
 import { EDITIONS, rollEdition, pickFreeSkills, priceOf, skillFits } from '../data/editions.js';
@@ -32,13 +32,14 @@ export function generateShop(run) {
     picks.push(p);
     cand.splice(cand.indexOf(p), 1);
   }
-  const items = [];
+  const items = [], sigs = makeRng(hashSeed('signature', run.seed, run.stageIdx, run.stock));
   for (const p of picks) {
     const edition = rollEdition(rng, stage, run.meta.editionBonus || 0);
     const free = pickFreeSkills(rng, p, EDITIONS[edition].free, open);
-    items.push({ kind: 'player', id: p.id, edition, free, price: priceOf(p.rarity, edition), sold: false });
+    items.push({ kind: 'player', id: p.id, edition, free, sig: rollSignature(sigs, p), price: priceOf(p.rarity, edition), sold: false });
   }
-  for (const s of rng.shuffle(SKILL_LIST.filter((s) => open(s.id))).slice(0, 3)) items.push({ kind: 'skill', id: s.id, price: s.price, sold: false });
+  const wares = SKILL_LIST.filter((s) => open(s.id)), useful = wares.filter((s) => skillTargets(run, s.id).length); // nothing that is above everybody's rank
+  for (const s of rng.shuffle(useful.length >= 3 ? useful : wares).slice(0, 3)) items.push({ kind: 'skill', id: s.id, price: s.price, sold: false });
   for (const r of rng.shuffle(RELIC_LIST.filter((r) => !r.market && !run.relics.includes(r.id) && open(r.id))).slice(0, 2)) {
     items.push({ kind: 'relic', id: r.id, price: r.price, sold: false });
   }
@@ -83,22 +84,26 @@ export function reroll(run) {
 export const needsTarget = (item) => item.kind === 'skill';
 export function skillTargets(run, skillId) {
   const sk = SKILLS[skillId];
-  return run.squad.filter((p) => !p.skills.includes(skillId) && skillFits(p.pos, sk));
+  return run.squad.filter((p) => !p.skills.includes(skillId) && skillFits(p.pos, sk) && canLearn(p, sk) && isHis(p, sk));
 }
+// a signature belongs to its star
+const isHis = (p, sk) => !sk.signature || signaturesOf(p.id).includes(sk.id);
 
-export const skillLocked = (p, id) => !!SKILLS[id].signature || !!SKILLS[id].boss || !!p.freeSkills?.includes(id);
+// Only the signature a player came with; what an edition gave him can go.
+export const skillLocked = (p, id) => !!SKILLS[id].boss || (!!SKILLS[id].signature && (bornWith(p) ?? id) === id);
 export const slotsFull = (p) => p.skills.length >= SKILL_SLOTS;
 
-// Learns a skill. A full player forgets `forget`, or his oldest skill when nobody chose; signature skills and those of
-// the edition stay for good. Returns the message, or null when it is impossible.
+// Learns a skill. A full player forgets `forget`, or his oldest skill when nobody chose; only the
+// signature he came with stays for good. Returns the message, or null when it is impossible.
 export function teachSkill(p, id, forget = null) {
-  if (p.skills.includes(id)) return null;
+  if (p.skills.includes(id) || !canLearn(p, SKILLS[id]) || !isHis(p, SKILLS[id])) return null;
   let msg = `${p.name} LEARNED ${SKILLS[id].name.toUpperCase()}`;
   if (slotsFull(p)) {
     const old = forget ?? p.skills.find((s) => !skillLocked(p, s));
     if (!old || !p.skills.includes(old) || skillLocked(p, old)) return null;
     p.skills = p.skills.filter((s) => s !== old);
     if (p.plus) p.plus = p.plus.filter((s) => s !== old);
+    if (p.freeSkills) p.freeSkills = p.freeSkills.filter((s) => s !== old);
     msg += ` (FORGOT ${SKILLS[old].name.toUpperCase()})`;
   }
   p.skills.push(id);
@@ -116,7 +121,7 @@ export function buy(run, idx, targetUid, forget = null) {
     if (run.squad.length >= maxSquad(run)) return { ok: false, msg: `SQUAD FULL (${maxSquad(run)}). SELL SOMEONE FIRST` };
     const tpl = PLAYERS.find((p) => p.id === item.id);
     const most = () => Math.max(...ownedFormations(run).filter((f) => canField(run.squad, f.id)).map((f) => sizeOf(f.id))), before = most();
-    run.squad.push(instantiate(run, tpl, item.edition, item.free));
+    run.squad.push(instantiate(run, tpl, item.edition, item.free, item.sig));
     if (most() > before) msg = `SIGNED. YOU CAN NOW FIELD ${most()} PLAYERS`;
   } else if (item.kind === 'skill') {
     const p = run.squad.find((q) => q.uid === targetUid);

@@ -117,6 +117,8 @@ The formation decides it: `sizeOf(id)` is 5 to 8, so never assume five players; 
 
 ### Habits and team talks
 
+`READ` / `readLevel(T, skill)` in `match.js`: how well the other side knows a skill shot. Counted per skill for the whole team in `T.reads`, up after each use, down one at half time; it raises the keeper, the blocks and the reach of the lane inside `evaluate`, so previews are right. `res.counter` = an Ultimate the keeper held: no goal kick, play goes on.
+
 `T.habit = { near, far }` holds the counters to the player's last commands. `guessOdds(m)` turns it into the split of the opponent's guesses, used by `aiDefense` and the previews alike, and `expects(m)` names the counter they lean towards. A talk sits in `T.talk` (`undefined` = not chosen yet, `null` = none) and joins the mods through `withTalk` (`engine/talks.js`). It only lasts for the match, so `runMods` does not know it: use `withTalk` whenever you rebuild the mods of a match team.
 
 ### Modifiers
@@ -166,10 +168,10 @@ Most content is one entry in `src/data`. Afterwards run the tests and `node tool
 |---|---|
 | Relic, perk, curse | Add an entry with `mods`. A new key must also be read in the engine. Add an icon with the same id in `src/ui/icon_art.js`. |
 | Nationality / rarity perk | In `perks.js`: `matches(p, five)` + `boost` (flat stats per player), or `count(five)` + `unit` + `teamMods(n)`. `scout: region` reserves a shop slot. Logic in `engine/squad_perks.js`. Ids must be unique across skills, relics, perks, curses, coaches and tags: they share the icon table. |
-| Player | Add to `players.js` (nine stats in three groups, keepers five in two; optional `box: { high, low }`) with 1 tag (common) or 2 (others), and a roughness in `discipline.js`. Common and rare: give a `style` only, `engine/roster.js` rolls name and nation per run. Epic and legendary: add a fixed name and nation. Each of them also needs its own `signature: true` skill, first in his list. A look in `look.js` is optional: `MADE` for a hand-made one, `FRAME` to choose only the build; without either it is mixed from the name. |
+| Player | Add to `players.js` (nine stats in three groups, keepers five in two; optional `box: { high, low }`) with 1 tag (common) or 2 (others), and a roughness in `discipline.js`. Common and rare: give a `style` only, `engine/roster.js` rolls name and nation per run. Epic and legendary: add a fixed name and nation. Each of them also needs his own `signature: true` skill, first in his list, and more of them with `owner` in `skills.js` (2 in all for an epic, 4 for a legendary). A look in `look.js` is optional: `MADE` for a hand-made one, `FRAME` to choose only the build; without either it is mixed from the name. |
 | Nation | Add to `nations.js` with a flag and name pools. A new flag `mark` needs code in `ui/flags.js`. |
 | Skill | Add to `skills.js` with a `type` (a `high` / `low` skill also needs `cmds`), `cost`, `mult` and `anim`, plus an icon. Attacking skills each need their own `anim`: a shot needs `bend` / `SPEED` in `shot_timeline.js` and a `TRAIL` in `shot_anim.js`; a dribble or pass needs a branch in `match_anim.js`. Trails and shapes are in `skill_fx.js`. |
-| Skill rules | `SKILL_SLOTS` (4) and `PLUS` in `skills.js`. A player's skill is `skillOf(p, id)`, never `SKILLS[id]`, wherever its power or name counts: `p.plus` lists what the Skill Coach raised. `skillLocked` = signature or from the edition. Automatic skills go through `autoSkill` (strongest affordable). `hold: true` = a save without a rebound. |
+| Skill rules | `SKILL_SLOTS` (4) and `PLUS` in `skills.js`. A player's skill is `skillOf(p, id)`, never `SKILLS[id]`, wherever its power or name counts: `p.plus` lists what the Skill Coach raised. `skillLocked` = the signature he came with (`bornWith`). Signatures: `signaturesOf(playerId)`, `rollSignature` when he is offered (`sig` on shop, market and pack items, `signature` on the instance), `lab.sig` at the Skill Coach. How a newer skill looks is a line in `src/ui/looks.js`, with shapes in `skill_fx.js`; its icon goes into `icon_art.js`. `RANKS`, `LEARN` / `canLearn` (best rank by rarity), `SHOT_CLASS` / `classOf` (risk, follows from the rank), `OPP_RANK` in `mystery.js` (best rank of opponents by stage). Automatic skills go through `autoSkill` (strongest affordable). `hold: true` = a save without a rebound. |
 | Team talk (half-time plan) | Add to `src/data/talks.js`: `mods`, one `good` and one `bad` line, a short `tag`. `when: 'behind'` limits it to losing teams. |
 | Formation | Add to `FORMATIONS`: 5 to 8 slots from back to front, id `DF-MF-FW`. For opponents, also add it to `STYLES` (by size) and `POWER`; measure `POWER` with `tools/formation_check.js`. |
 | Tendency | Add to `TENDENCIES` and a 7×7 `GLYPH` in `screens_squad.js`. The board has room for 5. |
@@ -210,7 +212,9 @@ node --test tests/
 | `run.test.js` | run flow, buying and selling, lineup |
 | `shop.test.js` | the shop that is always open, reroll price, Skill Coach, skill slots, raised skills in a match, runs saved before it |
 | `squad_perks.test.js` | nationality and rarity perks, unique ids |
-| `roster.test.js` | rarity odds, nations and names, signature skills |
+| `roster.test.js` | rarity odds, nations and names, signature skills: rolled, locked, learned from the coach |
+| `rank.test.js` | ranks, who can learn what, risk of big shots, learned shots |
+| `looks.test.js` | every skill plays from the first frame to the last, every effect has a drawing |
 | `arena.test.js` | grounds, boss skills, drill, duel with the coach, events in steps, rhythm of the map |
 | `features.test.js` | editions, map, Club, events, old saves |
 | `levels.test.js` | difficulty rules, elite rules, unlocking, rewards |

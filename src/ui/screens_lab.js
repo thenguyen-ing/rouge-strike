@@ -9,9 +9,9 @@ import { SKILL_KIND, SKILL_USE } from './tips.js';
 import { forgetList, drawForget } from './screens_run.js';
 import { fx } from './fx.js';
 import { audio } from '../audio.js';
-import { SKILLS, SKILL_SLOTS, skillOf } from '../data/skills.js';
+import { SKILLS, SKILL_SLOTS, skillOf, canLearn } from '../data/skills.js';
 import { skillTargets, slotsFull } from '../engine/shop.js';
-import { canUpgrade, DUEL, startDuel, answerDuel, finishDuel, duelOver, duelWins } from '../engine/lab.js';
+import { canUpgrade, DUEL, startDuel, answerDuel, finishDuel, duelOver, duelWins, isSigPlan, duelNeed } from '../engine/lab.js';
 import { completeNode } from '../engine/run.js';
 
 const goesOn = (ev) => ev.type === 'click' || (ev.type === 'key' && ev.action === 'ok' && !ev.repeat);
@@ -43,8 +43,9 @@ export const lab = {
       }),
       ...g.run.lab.skills.map((id) => {
         const ok = skillTargets(g.run, id).some((q) => q.uid === p.uid);
-        return { id, disabled: !ok, icon: icon(id), text: `Learn ${SKILLS[id].name}`, right: ok ? (slotsFull(p) ? 'Forgets one' : 'Free slot') : p.skills.includes(id) ? 'Knows it' : 'Not for him', rightW: 60 };
+        return { id, disabled: !ok, icon: icon(id), text: `Learn ${SKILLS[id].name}`, right: ok ? (slotsFull(p) ? 'Forgets one' : 'Free slot') : p.skills.includes(id) ? 'Knows it' : canLearn(p, SKILLS[id]) ? 'Not for him' : `Rank ${SKILLS[id].rank}: too high`, rightW: 60 };
       }),
+      ...(g.run.lab.sig?.uid === p.uid && !p.skills.includes(g.run.lab.sig.id) ? [{ id: g.run.lab.sig.id, icon: icon(g.run.lab.sig.id), text: `Learn ${SKILLS[g.run.lab.sig.id].name}`, right: slotsFull(p) ? 'His own, forgets one' : 'His own', rightW: 76 }] : []),
     ] });
     this.list.idx = Math.max(0, this.list.items.findIndex((it) => !it.disabled));
   },
@@ -89,8 +90,8 @@ export const lab = {
     this.plan = plan;
     this.mode = 'how';
     this.list = new Cards({ x: 12, y: 176, w: 238, h: 62, gap: 6, items: [
-      { text: 'Beat the coach', desc: `${DUEL.need} of ${DUEL.rounds} rounds. All ${DUEL.rounds}: +${DUEL.bonus} to every stat too.` },
-      { text: `Pay ${DUEL.fee} coins`, desc: 'The lesson without the duel.', pay: true, disabled: g.run.coins < DUEL.fee },
+      { text: 'Beat the coach', desc: isSigPlan(plan) ? `A signature takes all ${DUEL.rounds} rounds.` : `${DUEL.need} of ${DUEL.rounds} rounds. All ${DUEL.rounds}: +${DUEL.bonus} to every stat too.` },
+      { text: `Pay ${DUEL.fee} coins`, desc: isSigPlan(plan) ? 'A signature is not for sale.' : 'The lesson without the duel.', pay: true, disabled: isSigPlan(plan) || g.run.coins < DUEL.fee },
     ] });
   },
   mkDuel(g) {
@@ -139,8 +140,8 @@ export const lab = {
     };
     if (over) {
       const w = duelWins(d);
-      if (w < DUEL.need) say('The coach wins', 'No lesson this time', D.red);
-      else say(w === DUEL.rounds ? 'Perfect!' : 'Lesson earned', w === DUEL.rounds ? `and +${DUEL.bonus} to every stat` : `${w} of ${DUEL.rounds} rounds`, D.green);
+      if (w < duelNeed(d.plan)) say('The coach wins', isSigPlan(d.plan) ? 'His own skill takes all three' : 'No lesson this time', D.red);
+      else say(w === DUEL.rounds ? 'Perfect!' : 'Lesson earned', w === DUEL.rounds && !isSigPlan(d.plan) ? `and +${DUEL.bonus} to every stat` : `${w} of ${DUEL.rounds} rounds`, D.green);
       return;
     }
     if (this.said) { say(this.said.won ? 'You read him!' : 'He got past you', `It was a ${NAME[now.move].toLowerCase()}`, this.said.won ? D.green : D.red); return; }
@@ -185,11 +186,13 @@ export const lab = {
     r.rect(X + 8, 159, 190, 1, SLAB);
     if (this.mode === 'player') { // what he teaches today
       r.text('He can teach', X + 8, 164, { c: C.dim, size: 7.5 });
-      g.run.lab.skills.forEach((id, i) => {
-        const y = 175 + i * 22;
-        iconTile(r, id, X + 8, y, 18, SKILLS[id].color);
-        r.text(SKILLS[id].name, X + 32, y, { bold: true, size: 9.5, max: 160 });
-        r.text(`${SKILL_KIND[SKILLS[id].type]} skill, x${SKILLS[id].mult} for ${SKILLS[id].cost} guts`.replace(/^./, (c) => c.toUpperCase()), X + 32, y + 10, { c: C.dim, size: 7.5, max: 160 });
+      const { skills, sig } = g.run.lab, star = sig && g.run.squad.find((q) => q.uid === sig.uid), step = star ? 18.4 : 22;
+      [...skills, ...(star ? [sig.id] : [])].forEach((id, i) => {
+        const y = (star ? 172.5 : 175) + i * step;
+        iconTile(r, id, X + 8, y, star ? 16 : 18, SKILLS[id].color);
+        r.text(SKILLS[id].name, X + 32, y - (star ? 1.5 : 0), { bold: true, size: star ? 8.5 : 9.5, max: 160 });
+        if (i === skills.length) r.text(`Signature, only for ${star.name}`, X + 32, y + 8.5, { c: C.gold, size: 7.5, bold: true, max: 160 });
+        else r.text(`${SKILL_KIND[SKILLS[id].type]} skill, x${SKILLS[id].mult} for ${SKILLS[id].cost} guts`.replace(/^./, (c) => c.toUpperCase()), X + 32, y + (star ? 8.5 : 10), { c: C.dim, size: 7.5, max: 160 });
       });
     } else {
       const s = skillOf(p, this.mode === 'forget' ? this.learn : it.id);

@@ -5,7 +5,7 @@ import { tip, skillTip } from './tips.js';
 import { editionFrame } from './common.js';
 import { C, FAINT, LINE } from './theme.js';
 import { hasArt, paintIcon } from './icon_art.js';
-import { SKILLS, SKILL_SLOTS, skillOf } from '../data/skills.js';
+import { SKILLS, SKILL_SLOTS, RANKS, skillOf } from '../data/skills.js';
 import { RELICS } from '../data/relics.js';
 import { PERKS } from '../data/perks.js';
 import { CURSES } from '../data/curses.js';
@@ -45,7 +45,17 @@ export function iconTile(r, name, x, y, size, color = '#6ad0ff', { dim = false, 
   r.rect(x, y + size - Math.max(1, size / 12), size, Math.max(1, size / 12), color);
   const pad = size / 16;
   drawIcon(r, name, x + pad, y + pad * 0.6, size - pad * 2);
+  const s = SKILLS[name];
+  if (s) { const h = Math.max(6, size * 0.27); rankChip(r, s.rank, x + size, y + size - h, h); }
   ctx.restore();
+}
+
+// The rank of a skill (C to UR): a small label in the colour of the rank; `x` is its right edge.
+export function rankChip(r, rank, x, y, h = 7) {
+  const w = h * (0.66 + 0.36 * rank.length);
+  r.rect(x - w, y, w, h, RANKS[rank].color);
+  r.text(rank, x - w / 2, y + h / 2 - h * 0.47, { c: '#101613', size: Math.max(6, h * 0.82), bold: true, align: 'center', max: w - 1 });
+  return w;
 }
 
 // Row(s) of relic / perk / curse tiles.
