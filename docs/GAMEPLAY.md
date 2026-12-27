@@ -131,7 +131,7 @@ Goalkeepers have five:
 | Catch | holding a shot; fewer balls come back into play | Speed and Technique |
 | Punch | coming out for a ball in the box; beating shots away | Power and Technique |
 
-Against a shot the keeper uses whichever of Catch and Punch is better.
+Against a shot you choose between Catch and Punch; the opponent's keeper uses whichever is better.
 
 Some players are **made for the box**: a tag such as `High balls +20%` raises everything they do for a high (or low) ball in either box, attacking or defending.
 
@@ -159,7 +159,7 @@ You recognise the edition by the effect on the card: Foil is cold blue metal wit
 
 Every player has **4 slots**, and every skill takes one: his own, those of his edition, and what he learns. When the slots are full you choose which skill he forgets, or cancel and keep your coins. Only the signature skill he came with cannot be chosen. In an event, a player with a free slot learns first; if nobody has one, the oldest skill goes.
 
-Tackle, block, intercept and keeper skills are used by themselves: always the strongest one the player has the Guts for.
+Tackle, block, intercept, air and coming-out skills are used by themselves: always the strongest one the player has the Guts for. Saving skills you choose yourself, when a shot reaches your keeper.
 
 Formations have editions too. They work for the whole team while you play that formation:
 
@@ -237,7 +237,9 @@ You control the ball carrier or, without the ball, the defender near it. The oth
 - **MF** support the carrier, close passing lanes and press in midfield.
 - **FW** push up, look for space and press high.
 
-A defender who stays close to the man on the ball starts a **face-off** after a moment. Defenders reach further than midfielders, midfielders further than strikers, and good tacklers are quicker. Keep running away from him and he has to start again; touching him does nothing by itself, he just runs on beside you. You can also press `V` (by touch: two fingers) to open the action menu at any time, and `V` again to close it and play on (a face-off cannot be closed). Each action uses a turn, and so does running for about 12 seconds without one.
+Everybody keeps his lane: players on the side stay wide, players in the centre stay central, and a ball on the other side is left to those who are closer to it. Strikers on the side come inside near the box. A team without strikers sends its most advanced midfielder forward.
+
+A defender who stays close to the man on the ball starts a **face-off** after a moment. Defenders reach further than midfielders, midfielders further than strikers, and good tacklers are quicker. Keep running away from him and he has to start again; touching him does nothing by itself, he just runs on beside you. You can also press `V` (by touch: two fingers) to open the action menu at any time, and `V` again to close it and play on (a face-off cannot be closed). Each action uses a turn. The small number beside the turns on the scoreboard counts down from 8 seconds: at zero a turn is gone without an action. Every action starts it again, and it stands still while a menu or an animation is open.
 
 The pitch only shows the action: names, odds and results are in the panels below it and on the scoreboard. In a face-off (and in the action menu) the strip shows the Guts and all stats of both players, with the ones the chosen command uses underlined; the thin line under a name is his Guts. **Hold `F`** to see the weight of each stat in the command, the Guts it costs and the skills of both players.
 
@@ -265,7 +267,7 @@ While you aim, green rings mark who can receive the ball and red rings who can c
 
 A shot flies in a straight line to the corner of the goal with the fewest bodies in the way, and it has to get through everybody on that line:
 
-- The defender in the face-off blocks only if he chose **Block**. **Any other opponent close to the line** throws himself at the ball, whatever was chosen. The further he has to stretch, the weaker he is.
+- The defender in the face-off blocks only if he chose **Block**. **Any other opponent close to the line** throws himself at the ball, whatever was chosen, and uses his strongest blocking skill if he has one and the Guts for it. The further he has to stretch, the weaker he is.
 - **Distance**: within 14 units of the goal a shot has its full power, further out it loses 1.7% per unit, 45% at most. Long-range skills lose only a third of that.
 - **Angle**: the further to the side, the weaker, up to 36% on the byline (a little less for skills). When this matters, *Narrow angle* or *Long range* and the loss are shown next to the odds.
 - Every man the ball goes through takes power off it, up to 25% from an ordinary shot and 10% from a skill. Then the keeper has his turn.
@@ -318,7 +320,7 @@ A defender within 8 units of the receiver **marks** him and contests the ball. U
 
 **The goalkeeper** has a choice as well, before the ball is played:
 
-- **Come out** (3 Guts): he tries to clear it with his Punch. Best for a ball close to him; every unit further away makes him weaker. If he is late, the goal behind him is empty, and a trap or dummy leaves you a better shot next turn.
+- **Come out** (3 Guts): he tries to clear it with his Punch. Best for a ball close to him; every unit further away makes him weaker, a quick keeper (Speed) a little less. Next to the ball he wins about 3 times in 4 against an equal opponent, from 9 units less than half of the time. If he is late, the goal behind him is empty, and a trap or dummy leaves you a better shot next turn.
 - **Stay on his line**: he waits for the shot, and your marker has to win the ball.
 
 You choose for your keeper first, then the counter of your marker. The opponent's keeper decides for himself, more often to come out when the ball is close, nobody marks you or his Punch is good. The odds you see include it ("Keeper first").
@@ -332,6 +334,21 @@ A teammate near the box attacks a ball played into it, so aim crosses into space
 | Tackle | 3 | Dribble |
 | Intercept | 2 | Pass and 1-2 |
 | Block | 3 | Shot |
+| Do nothing | - | - |
+
+**Do nothing** keeps your man out of it: no Guts, no stun, no foul. If the opponent dribbles, he simply runs on: no turn is used, the countdown goes on, and that defender cannot challenge him again for a moment. If he passes or shoots, only your other players can stop it, and the turn is used as always. You can also do it as the marker of a receiver in the box. A goalkeeper cannot.
+
+**When nobody is in front of him** the opponent passes or shoots without a menu. Whoever is in the path of the ball goes for it by himself. He uses his strongest Intercept or Block skill if he has one and the Guts for it (only the skill costs Guts), otherwise he makes an ordinary attempt. The same goes for the opponents when you pass or shoot from the action menu, and for everybody else on the line in a face-off.
+
+**A shot that reaches your keeper** stops in front of him until you choose:
+
+| Answer | Guts | Notes |
+|---|---|---|
+| Catch | - | Uses Catch. The ball comes back into play 22% of the time. |
+| Punch | - | Uses Punch, 5% stronger. The ball comes back 40% of the time, and goes behind for a corner more often. |
+| Skill | the skill's | One of his saving skills, with his better hand. |
+
+There is no choice at a penalty (you pick a side), when he is on the ground, or when he was already in the face-off.
 
 The right counter gives ×1.2 power and a wrong one ×0.9. The opponent shows a **tell** of what they plan. It is right 45% of the time (35% from level 7), and some relics, coaches and upgrades improve it. Defensive skills are used automatically with the matching counter.
 
@@ -362,13 +379,13 @@ At half time you choose 1 of 3 plans for the second half, or none. Each one give
 
 When you lead by 4 goals, the referee ends the match. You win, and get 1 extra coin for every turn that was left.
 
-An opponent with the ball does not wait for you. He looks for an open teammate, plays it over the top when the ground is closed, and shoots when he gets near goal. When he has nowhere left to run he passes or shoots at once. Strikers wait for a good chance and use their shooting skills, everybody else rather finds a teammate, and a striker who is good with high or low balls runs deep into the box for a cross. Ordinary teams play by habit. Elites, and bosses even more, weigh up what is most likely to work.
+An opponent with the ball does not wait for you. He looks for an open teammate, plays it over the top when the ground is closed, and shoots when he gets near goal. When he has nowhere left to run he passes or shoots at once. Strikers wait for a good chance and use their shooting skills, everybody else rather finds a teammate, unless the team has no striker or has been passing the ball around in front of goal for a while. A striker who is good with high or low balls runs deep into the box for a cross. Ordinary teams play by habit. Elites, and bosses even more, weigh up what is most likely to work.
 
 ### Losing a duel
 
 Whoever loses a face-off (dribble, 1-2, a contested ball in the box) or has a shot blocked is **stunned** for 3 seconds of field time (about 5 real seconds). A stunned player cannot run, tackle, cut out a pass or receive one. Stars around his head show it. The same goes for anybody who throws himself at a pass or a shot and misses (for a pass a little shorter). A stoppage clears it.
 
-**The goalkeeper in a face-off** can stop the dribble, the pass or the shot, and he is stronger there than his numbers say. Dribble past him and he is stunned as well: until he is up, only a body in the way can stop a shot. A pass or a 1-2 does not stun him, and neither does a first-time pass when he came out for the ball.
+**The goalkeeper in a face-off** can stop the dribble, the pass or the shot, about as well as a good defender. Dribble past him and he is stunned as well: until he is up, only a body in the way can stop a shot. A pass or a 1-2 does not stun him, and neither does a first-time pass when he came out for the ball.
 
 ### Fouls and cards
 
@@ -395,7 +412,7 @@ The taker is chosen by stats. A set piece belongs to the same turn as the foul o
 |---|---|---|---|
 | Free kick | Foul outside the box | Shoot (+15% power, from the attacking half), short or long pass | Set the wall (beats a shot) or Mark runners (beats a pass) |
 | Penalty | Foul inside the box | Top, middle or bottom | The side the keeper covers |
-| Corner | Some blocked (28%) or saved (18%) shots, and passes cut out in the box (20%) | Long ball into the box or a short pass | Pack the box (beats long) or Watch short |
+| Corner | Some blocked (28%), caught (12%) or punched (28%) shots, and passes cut out in the box (20%) | Long ball into the box or a short pass | Pack the box (beats long) or Watch short |
 
 A penalty can only be saved if the keeper picks the right side. A long ball into the box arrives high, so a corner usually ends in a header or a volley.
 

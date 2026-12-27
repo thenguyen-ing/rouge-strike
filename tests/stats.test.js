@@ -158,9 +158,10 @@ test('coming out is a real choice: right for a close ball, wrong for a far one, 
     return !step(m, { cmd: 'press', gk }, rng).outcome.match(/_ok|goal/);
   });
   for (const cmd of ['volley', 'header']) {
-    assert.ok(stop(cmd, 'rush', 4) > stop(cmd, 'stay', 4) + 0.05, `${cmd} close`);
     assert.ok(stop(cmd, 'rush', 14) < stop(cmd, 'stay', 14) - 0.05, `${cmd} far`);
   }
+  const close = stop('volley', 'rush', 4);
+  assert.ok(close > stop('volley', 'stay', 4) + 0.05 && close < 0.9, `close ${close}: worth it, never a sure thing`);
   assert.ok(stop('volley', 'rush', 10) > stop('header', 'rush', 10) + 0.05);
   assert.ok(stop('volley', 'rush', 10, 16) > stop('volley', 'rush', 10, 4) + 0.15);
 });

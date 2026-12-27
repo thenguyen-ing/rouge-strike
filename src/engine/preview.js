@@ -3,8 +3,8 @@
 // Never mutates the match. Uses its own fixed-seed rng so the display is stable between frames.
 import { makeRng } from '../rng.js';
 import {
-  makeCtx, evaluate, teamOf, other, getTell, tellAccuracy, passRange, wallPartner, canShoot, passTargets,
-  skillCost, actionCost, gutsF, receptionCmds, RECEPTION_DEF, SHOT_CMDS, idealFor, guessOdds, setCmds, SET_DEF, PEN_W, DEF_STAT, rushOdds, saveStat, wallFree,
+  makeCtx, evaluate, evalSave, countersFor, teamOf, other, getTell, tellAccuracy, passRange, wallPartner, canShoot, passTargets,
+  skillCost, actionCost, gutsF, receptionCmds, SHOT_CMDS, idealFor, guessOdds, setCmds, PEN_W, DEF_STAT, rushOdds, saveStat, wallFree,
 } from './match.js';
 import { foulChance, CAN_FOUL } from './rules.js';
 import { skillOf } from '../data/skills.js';
@@ -24,7 +24,9 @@ export function statsUsed(cmd, role, { skill = null, p = null } = {}) {
     const t = with_(cmd === 'header' ? [['sho', 0.75], ['blk', 0.35]] : [[main, 1]]);
     return skill ? [...t, ['skill', skill.mult]] : t;
   }
-  if (cmd === 'rush') return with_([['pun', 1]]);
+  if (cmd === 'hold') return [];
+  if (cmd === 'catch') return with_([['cat', 1]]);
+  if (cmd === 'rush' || cmd === 'punch') return with_([['pun', 1]]);
   if (cmd === 'save' || cmd === 'stay' || cmd.startsWith('dive_')) return with_([[p && keeper ? saveStat(p) : 'cat', 1]]);
   return keeper ? with_([[saveStat(p), 1]]) : with_([[DEF_STAT[cmd] ?? 'tac', 1]]);
 }
@@ -39,11 +41,12 @@ export function aiCounterWeights(m) {
   return { tackle: rest('tackle'), intercept: rest('intercept'), block: rest('block'), _smart: smart };
 }
 
-export const countersOf = (m) => (m.recv ? RECEPTION_DEF : m.set ? SET_DEF[m.set.type] : ['tackle', 'intercept', 'block']);
+export const countersOf = countersFor;
 
 function counterProbs(m, cmd) {
   const w = aiCounterWeights(m);
   const list = countersOf(m);
+  if (list[0] === 'auto') return { auto: 1 };
   if (m.set?.type === 'penalty') return Object.fromEntries(list.map((c, i) => [c, PEN_W[i]]));
   const even = m.recv || m.set; // habits only count in open play
   const out = Object.fromEntries(list.map((c) => [c, even ? (1 - w._smart) / list.length : w[c]]));
@@ -70,7 +73,7 @@ const frac = (res, ...keys) => keys.reduce((s, k) => s + (res.outcomes[k] || 0),
 // Human attacking. choice = { cmd, skillId?, aim?, target? }
 export function estimateAttack(m, choice, { n = 260 } = {}) {
   const rng = makeRng(0x51ed);
-  const eng = m.recv ? m.recv.marker : m.set?.marker ?? m.eng ?? nearestDefender(m, 'away', m.f.p.home[m.carrier]);
+  const eng = m.recv ? m.recv.marker : m.set?.marker ?? (m.open ? null : m.eng ?? nearestDefender(m, 'away', m.f.p.home[m.carrier]));
   const counters = countersOf(m);
   const ctxs = {};
   for (const counter of counters) ctxs[counter] = makeCtx(m, 'home', choice, { cmd: counter, who: eng });
@@ -105,7 +108,7 @@ export function estimateAttack(m, choice, { n = 260 } = {}) {
     byCounter: {},
     smart: aiCounterWeights(m)._smart,
     atkStats: statsUsed(cmd, 'atk', { skill: ctx.skill, p: ctx.c }),
-    defStats: eng == null ? [] : statsUsed(idealFor(m, cmd), 'def', { p: ctx.dp }),
+    defStats: !ctx.dp ? [] : statsUsed(idealFor(m, cmd), 'def', { p: ctx.dp }),
     cutBy: Object.entries(cut).map(([j, c]) => ({ idx: Number(j), name: ctx.D.field[j].name, p: c / r.n })).sort((a, b) => b.p - a.p),
     lane: ctx.lane, view: ctx.view ?? null,
     blockBy: Object.entries(block).map(([j, c]) => ({ idx: Number(j), name: ctx.D.field[j].name, p: c / r.n })).sort((a, b) => b.p - a.p),
@@ -138,6 +141,16 @@ export function estimatePass(m, cmd, skillId, aim, { n = 160 } = {}) {
   const range = passRange(cmd, sk);
   const d = dist(from, aim);
   return { ...e, dist: d, range, outOfRange: d > range };
+}
+
+// The keeper in front of a shot that is on its way. choice = { cmd: 'catch' | 'punch', skillId? }.
+export function estimateSave(m, choice, { n = 600 } = {}) {
+  const rng = makeRng(0x5a7e), out = { held: 0, loose: 0, goal: 0 };
+  for (let i = 0; i < n; i++) {
+    const { outcome } = evalSave(m, choice, rng);
+    out[outcome === 'shot_goal' ? 'goal' : outcome === 'shot_rebound' ? 'loose' : 'held'] += 1 / n;
+  }
+  return { ...out, stop: 1 - out.goal };
 }
 
 // Human defending against the AI carrier. counter = 'tackle' | 'intercept' | 'block', or in a reception

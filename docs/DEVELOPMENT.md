@@ -72,7 +72,7 @@ The shop is not a node. `run.shop` is stocked by `startStage` and stays until `r
 ### Match
 
 1. `startMatch(run)` builds both teams with `makeTeam` and calls `createMatch`.
-2. The UI sets `m.live = true` and calls `stepField(m, dt, input, rng)` every frame. It moves everyone and returns events: `contact` (somebody closed the carrier down), `think` (the AI wants to act) and `clock` (idle time costs a turn).
+2. The UI sets `m.live = true` and calls `stepField(m, dt, input, rng)` every frame. It moves everyone and returns events: `contact` (somebody closed the carrier down), `think` (the AI wants to act) and `clock` (`TURN_TIME` seconds without an action cost a turn; `m.f.idle` is the time used up, shown on the scoreboard and only reset by `endTurn`).
 3. A face-off starts with `beginBattle`. The player's choice goes to `step(m, choice, rng)`.
 4. `step` calls `evaluate(ctx, rng)`, which is pure, then applies the outcome and returns `res`. `match_anim.js` animates `res` (shots: `shot_timeline.js` works out the timing, `shot_anim.js` draws it).
 5. `finishMatch(run, m)` pays rewards and sets the next phase.
@@ -87,7 +87,17 @@ Coordinates: x 0-100 (home attacks towards 100), y 0-32. `attackP(side, x)` conv
 
 ### Balls in the box
 
-After a pass or 1-2 into the box `m.recv = { height, marker, serve }` waits for one more `step` in the same turn (`serve` = bonus of the pass skill). `wallHeight` decides how a 1-2 comes back, a skill's `height` overrides everything. `lay` is a pass with the first touch (`evalLay`, numbers in `LAY`, aimed like a pass): in the box it opens a second, low reception with `m.recv.laid`, in which `lay` is not offered, so a turn has at most two. `recvSkills` lists the `high` / `low` skills that fit. The defence answers with a counter for the marker and `gk: 'rush' | 'stay'` for the keeper; `evalRush` resolves a keeper who comes out **before** anything else (`res.rush`, outcome `gk_clear`), with the numbers in `RUSH`. `far` is what makes it a choice: around 10 units coming out stops being better than waiting against a volley, much closer against a header. `rushOdds` is how the AI decides, and the previews use the same function.
+After a pass or 1-2 into the box `m.recv = { height, marker, serve }` waits for one more `step` in the same turn (`serve` = bonus of the pass skill). `wallHeight` decides how a 1-2 comes back, a skill's `height` overrides everything. `lay` is a pass with the first touch (`evalLay`, numbers in `LAY`, aimed like a pass): in the box it opens a second, low reception with `m.recv.laid`, in which `lay` is not offered, so a turn has at most two. `recvSkills` lists the `high` / `low` skills that fit. The defence answers with a counter for the marker and `gk: 'rush' | 'stay'` for the keeper; `evalRush` resolves a keeper who comes out **before** anything else (`res.rush`, outcome `gk_clear`), with the numbers in `RUSH`. `far` is what makes it a choice: around 8 units coming out stops being better than waiting against a volley, much closer against a header. `rushOdds` is how the AI decides, and the previews use the same function.
+
+### Playing without a menu
+
+`beginBattle(m, rng, engIdx)` with a defender is a face-off; without one, and in `aiInitiate`, the man plays the ball of his own accord: `m.open`. Then `step` replaces the defence by `{ cmd: 'auto' }`: no engaged defender (`ctx.dp` null, except the nearest man at a 1-2), and everybody near the line gets there from further away (`AUTO`). In any exchange a man on the line who is not in the face-off uses his own `intercept` / `block` skill (`laneSkill`), recorded as `skillId` in `res.near` / `res.duels` and paid in `payLane`.
+
+`{ cmd: 'hold' }` is "do nothing" (`canHold`). Against a dribble `letGo` returns `{ held: true }` without ending the turn, and `pl.wait` (`LET_GO`) keeps that man from pressing again at once.
+
+### A shot in front of our keeper
+
+With `m.askSave` (set by the match screen, not by tests, tools or the tutorial) a shot at the home goal is resolved in two steps. The first one ends with `res.atGoal` and `m.save` = what is left of the shot; the turn goes on. The next `step(m, { cmd: 'catch' | 'punch', skillId? })` runs `resolveSave`. The odds are in `estimateSave`. The animation of the first result stops at `an.askAt`; the second result builds a new one that continues from the same time, so nothing in `shotTimeline` before the clash with the keeper may depend on how it ends (`res.asked`, tested in `open_play.test.js`).
 
 ### Grounds of the bosses
 
@@ -104,8 +114,9 @@ State lives in the run, so a reload never gives another try: `run.drill` (`engin
 | Function in `field.js` | Decides |
 |---|---|
 | `formationSpot` | slot + shift with the ball (role) + tendency |
-| `roleSpot` | live refinement: space for FW, support and lanes for MF, marking for DF |
-| `pressCost` | who leaves their spot to chase: distance × role × tendency |
+| `inLane` | the band across the pitch a slot may use (`LANE_Y`): wide men stay wide, central men central |
+| `roleSpot` | live refinement: space for FW, support and lanes for MF, marking for DF. `isLead`: the front man of a formation without strikers moves like one |
+| `pressCost` | who leaves their spot to chase: distance × role × lane × tendency |
 
 The numbers are in `ROLES` and `TENDENCIES` in `src/data/tactics.js`. `aiAttack` in `match.js` weights opponent commands by role and tendency.
 
@@ -192,13 +203,14 @@ Run `node tools/sim.js 8000 <level>` for the new level and the one below. The au
 ## Tests
 
 ```bash
-node --test tests/
+node --test tests/*.test.js
 ```
 
 | File | Covers |
 |---|---|
 | `match.test.js` | exchange rules |
 | `field.test.js` | movement, contact, passes and who can cut them, AI that never stands waiting, preview accuracy |
+| `open_play.test.js` | skills of men in the path of the ball, the keeper's answer to a shot, do nothing, the countdown, teams without strikers, lanes |
 | `celebration.test.js` | timing of the goal celebration |
 | `restart.test.js` | which stops wait for the player, and what starts play again |
 | `cutscene.test.js` | which cutscenes follow an exchange, and their timing |
@@ -252,6 +264,12 @@ The auto-pilot is a simple player that repeats itself and does not lead runners,
 | What training adds to a high stat | `trainCap` in `drill.js` |
 | How often epics and legendaries appear | `rarityWeights`, `LEGENDARY_WEIGHT` in `src/data/players.js`; the Club upgrades on top: `epicOdds`, `legendOdds` in `src/data/meta.js` |
 | Keeper coming out | `RUSH`, `rushOdds` in `match.js` |
+| Catch against Punch | `REBOUND`, `PALM`, `CORNER` in `match.js` |
+| Reactions to a ball played without a face-off | `AUTO` in `match.js` |
+| Longest time for a turn | `TURN_TIME` in `field.js` (field seconds: real ones × `PACE`) |
+| How long the AI passes in front of goal before it shoots | `URGE` in `match.js` |
+| Shot of the front man in a team without strikers | `SPEARHEAD` in `run.js` |
+| How strictly players keep their lane | `LANE_Y`, `laneCost` in `field.js` |
 | Corners | `CORNER` in `match.js` |
 | Passes: who can cut them out, height of a lob | `FLIGHT` in `match.js` (used by `passCutters` for the match, the previews, the AI and the autopilot) |
 | How eagerly the AI passes and shoots | weights in `aiAttack` (`match.js`); how soon: `aiT` / `SHOOT_P` in `field.js` |

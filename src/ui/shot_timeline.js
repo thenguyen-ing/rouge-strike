@@ -60,14 +60,15 @@ export function shotTimeline(res, anim) {
   const guessedWrong = pk && pk !== res.defCmd.slice(5);
   if (!miss && res.outcome !== 'shot_blocked' && !guessedWrong && !res.rush && !res.gkDown) {
     // a penalty is a plain roll in the engine: no ratio to show
-    const k = res.keeper ?? { won: !!res.goal, ratio: 1.1, tier: 0 };
+    // (`atGoal`: he has not answered yet, so nothing may depend on it)
+    const k = res.atGoal ? { won: false, ratio: 1, tier: 0 } : res.keeper ?? { won: !!res.goal, ratio: 1.1, tier: 0 };
     stops.push({ ...k, idx: 0, kind: 'gk', u: Math.max(0.5, 1 - KEEPER_GAP / len) });
   }
   // two men may stand on the same spot: keep the clashes apart
   stops.forEach((s, i) => { if (i) s.u = Math.min(0.98, Math.max(s.u, stops[i - 1].u + 0.03)); });
 
   // The long build-up is for the moments that matter: a skill, a close duel, a crushing one. Two at most.
-  const big = stops.filter((s) => res.skillId || res.dSkillId || s.kind === 'gk' && res.gkSkillId || s.tier >= 2 || s.ratio > 0.75 && s.ratio < 1.35);
+  const big = stops.filter((s) => res.asked && s.kind === 'gk' || res.skillId || res.dSkillId || s.kind === 'gk' && res.gkSkillId || s.tier >= 2 || s.ratio > 0.75 && s.ratio < 1.35);
   const last = stops[stops.length - 1];
   big.sort((a, b) => (b === last) - (a === last) || b.tier - a.tier);
   big.slice(0, 2).forEach((s) => { s.full = true; });

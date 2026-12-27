@@ -26,6 +26,7 @@ export const PRESS = {
   near: 1.6, back: 0.4, // how much faster it runs down right next to him; how fast it comes back
 };
 const BODY = 1.7; // two men cannot stand on the same spot
+export const TURN_TIME = 4.8; // field seconds a turn lasts at most when nobody does anything (8 real ones at PACE 0.6)
 export const SHOOT_P = 80; // from here an AI carrier does not wait any longer
 
 export const other = (s) => (s === 'home' ? 'away' : 'home');
@@ -65,7 +66,17 @@ export function formationSpot(m, side, i) {
   const shift = (attackP(side, ball.x) - 50) * (has ? role.followAtk : role.followDef)
     + (has ? role.push + ten.atk : role.drop + ten.def);
   const p = clamp(slot.p + shift, 10, Math.min(92, role.max + Math.max(0, ten.atk)));
-  return { x: fromP(side, p), y: clamp(slot.y + (ball.y - 16) * 0.25, 3, FH - 3) };
+  const wide = Math.abs(slot.y - 16) >= LANE_Y.wide, pull = has ? (wide ? 0.08 : 0.2) : wide ? 0.16 : 0.25; // a winger hardly comes inside for the ball
+  return { x: fromP(side, p), y: inLane(slot, has, slot.y + (ball.y - 16) * pull + (wide && has ? Math.sign(slot.y - 16) * 1.5 : 0)) };
+}
+
+// Every slot has a lane of its own, left, right or centre, and does not leave it off the ball: a man on the side stays at least `atk` / `def`
+// of his distance from the middle away from it, a man in the centre at most `mid` units off it.
+export const LANE_Y = { wide: 8, side: 3, atk: 0.8, def: 0.75, box: 0.45, mid: { atk: 5, def: 6 } };
+export function inLane(slot, has, y, k = has ? LANE_Y.atk : LANE_Y.def) {
+  const off = slot.y - 16;
+  if (Math.abs(off) < LANE_Y.side) { const w = LANE_Y.mid[has ? 'atk' : 'def']; return clamp(y, 16 - w, 16 + w); }
+  return off < 0 ? clamp(y, 2.5, 16 + off * k) : clamp(y, 16 + off * k, FH - 2.5);
 }
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -90,13 +101,19 @@ function boxRun(m, side, i) {
   return me.run;
 }
 
+// The most advanced man of a formation without strikers plays like one when his team has the ball.
+export function isLead(m, side, i) {
+  const sl = slots(m, side);
+  return !sl.some((s) => s.role === 'FW') && sl[i].p === Math.max(...sl.map((s) => s.p)) && sl[i].role !== 'GK';
+}
+
 // Real-time refinement of formationSpot: strikers look for space, midfielders offer support or close
 // passing lanes, defenders stay goal-side of the nearest attacker.
 export function roleSpot(m, side, i) {
   const spot = formationSpot(m, side, i);
   if (i === 0) return spot;
   const F = m.f, has = m.poss === side;
-  const role = slots(m, side)[i].role;
+  const slot = slots(m, side)[i], lead = has && isLead(m, side, i), role = lead ? 'FW' : slot.role;
   const ten = tendencyOf(teamOf(m, side).field[i]);
   const car = F.p[m.poss][m.carrier];
   const bp = attackP(side, F.ball.x);
@@ -122,6 +139,7 @@ export function roleSpot(m, side, i) {
       if (qp < 58 && d < 20 && (!mark || d < mark.d)) mark = { p: qp, y: q.y, d };
     });
     if (mark) { p = mix(p, Math.max(8, mark.p - 3), 0.5); y = mix(y, mark.y, 0.6); }
+    return clampPitch({ x: fromP(side, clamp(p, 8, 93)), y: inLane(slot, false, y, 0.62) }); // the back line may close ranks a little more
   } else if (role === 'MF' && ten.id !== 'attack') {
     let near = null;
     foes.forEach((q, j) => {
@@ -134,7 +152,8 @@ export function roleSpot(m, side, i) {
       y = mix(y, mix(car.y, near.q.y, 0.6), 0.45);
     }
   }
-  return clampPitch({ x: fromP(side, clamp(p, 8, 93)), y: clamp(y, 2.5, FH - 2.5) });
+  // strikers on the side come inside once the ball is near the box
+  return clampPitch({ x: fromP(side, clamp(p, 8, 93)), y: inLane(slot, has, y, has && role === 'FW' && bp > 72 ? LANE_Y.box : undefined) });
 }
 
 // How much a player wants to leave his spot and challenge the carrier (distance scaled by role, tendency
@@ -143,7 +162,13 @@ export function pressCost(m, side, i, d) {
   const q = attackP(side, m.f.ball.x); // 0 = our goal line
   const role = slots(m, side)[i].role;
   const k = role === 'DF' ? (q < 50 ? 0.7 : 1.5) : role === 'MF' ? (q > 22 && q < 78 ? 0.8 : 1.05) : q > 55 ? 0.75 : q > 35 ? 1.3 : 1.9;
-  return d * k * tendencyOf(teamOf(m, side).field[i]).press;
+  // he leaves a ball on the other side to somebody who is nearer to it by his position
+  return d * k * laneCost(m, side, i) * tendencyOf(teamOf(m, side).field[i]).press;
+}
+function laneCost(m, side, i) {
+  const y0 = slots(m, side)[i].y - 16, by = m.f.ball.y - 16;
+  if (Math.abs(y0) < LANE_Y.side) return Math.abs(by) > 8 ? 1.25 : 0.85;
+  return Math.sign(y0) === Math.sign(by) && Math.abs(by) > 3 ? 0.85 : Math.abs(by) > 3 ? 1.6 : 1.25;
 }
 
 export function initField(m, kickoffSide = 'home') {
@@ -325,7 +350,7 @@ export function stepField(m, dt, input, rng) {
   if (m.arena) ev.push(...stepArena(m, dt, rng));
   F.shield = Math.max(0, F.shield - dt);
   F.aiCool = Math.max(0, F.aiCool - dt);
-  for (const s of ['home', 'away']) for (const pl of F.p[s]) pl.stun = Math.max(0, pl.stun - dt);
+  for (const s of ['home', 'away']) for (const pl of F.p[s]) { pl.stun = Math.max(0, pl.stun - dt); if (pl.wait) pl.wait = Math.max(0, pl.wait - dt); }
 
   const poss = m.poss, opp = other(poss);
   const car = F.p[poss][m.carrier];
@@ -347,7 +372,9 @@ export function stepField(m, dt, input, rng) {
   // --- chasers: the two players who most want to press; 'press' players join in when they are close
   const defs = F.p[opp].map((pl, i) => ({ pl, i, d: dist(pl, car) })).filter((o) => o.i !== 0 && isAble(m, opp, o.i)).sort((a, b) => a.d - b.d);
   const keen = defs.map((o) => ({ i: o.i, d: o.d, c: pressCost(m, opp, o.i, o.d) })).sort((a, b) => a.c - b.c);
-  const chase = new Set(keen.slice(0, 2).map((o) => o.i));
+  // (the second one only when the ball is in his lane or close to him: the others keep the shape)
+  const second = keen.slice(1).find((o) => o.d < 8 || laneCost(m, opp, o.i) < 1);
+  const chase = new Set([keen[0], second].filter(Boolean).map((o) => o.i));
   const D = teamOf(m, opp);
   for (const o of keen) if (D.field[o.i].tendency === 'press' && o.d < 26) chase.add(o.i);
   let held = false; // the AI carrier has run as far as he goes
@@ -373,7 +400,9 @@ export function stepField(m, dt, input, rng) {
       if (s === poss && i === m.carrier) {
         // AI carrier: run at goal, swerve around nearby defenders
         const gp = fromP(s, 98);
-        let ty = 16 + (pl.y - 16) * 0.5;
+        const lane = slots(m, s)[i];
+        // a man on the side runs down it and only cuts inside near the box
+        let ty = Math.abs(lane.y - 16) >= LANE_Y.wide && attackP(s, pl.x) < 72 ? lane.y : 16 + (pl.y - 16) * 0.5;
         let push = 0;
         for (const o of defs) {
           const ahead = (o.pl.x - pl.x) * (s === 'home' ? 1 : -1);
@@ -434,7 +463,7 @@ export function stepField(m, dt, input, rng) {
   if (F.shield <= 0) {
     let first = null;
     F.p[opp].forEach((d, j) => {
-      if (!isAble(m, opp, j) || (j === 0 && attackP(poss, car.x) < BOX_P - 6)) { d.cd = d.pd = null; return; }
+      if (!isAble(m, opp, j) || d.wait > 0 || (j === 0 && attackP(poss, car.x) < BOX_P - 6)) { d.cd = d.pd = null; return; }
       if (pressTick(d, D.field[j], carT, dist(d, car), dt) && (!first || d.cd < first.cd)) first = { j, cd: d.cd };
     });
     if (first) { resetPress(m); ev.push({ type: 'contact', def: first.j }); return ev; }
@@ -450,7 +479,7 @@ export function stepField(m, dt, input, rng) {
       if (F.aiT <= 0) { F.aiT = 0.8 + rng.next() * 0.9; ev.push({ type: 'think', must }); }
     }
   }
-  if (F.idle >= 7) { F.idle = 0; ev.push({ type: 'clock' }); }
+  if (F.idle >= TURN_TIME) { F.idle = 0; ev.push({ type: 'clock' }); }
   return ev;
 }
 

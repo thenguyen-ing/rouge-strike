@@ -219,6 +219,7 @@ export const PROFILE = {
 const EARLY = [1.1, 0.55];
 export const OPP_BASE = 6.6;
 export const OPP_STEP = 1.75; // per stage
+export const SPEARHEAD = 0.9; // share of a striker's Shot and Power for the front man of a team that has none
 export const OPP_KEEPER = [1.12, 1.09, 1.09, 1.09, 1.09]; // keepers, by stage
 
 export function opponentLevel(stageIdx, kind, floor = 0, level = 1) {
@@ -264,6 +265,10 @@ export function makeOpponent(run, info) {
     for (const [k, v] of Object.entries(PROFILE[pos])) stats[k] = Math.round(lvl * tactics.power * v * rng.range(0.92, 1.08) * 10) / 10;
     return { id: `opp${i}`, uid: `opp${i}`, name, nation, pos, stats, guts: 70 + info.stageIdx * 5 + (info.isBoss ? 10 : 0), skills: [], tendency: tactics.tendency[pos] ?? 'balanced' };
   });
+  if (!players.some((p) => p.pos === 'FW')) { // a team without strikers: the man in front can shoot like one
+    const front = players[slotsOf(tactics.formation).reduce((b, q, i, all) => (q.p > all[b].p ? i : b), 0)];
+    for (const k of ['sho', 'pow']) front.stats[k] = Math.max(front.stats[k], Math.round(lvl * tactics.power * SPEARHEAD * PROFILE.FW[k] * 10) / 10);
+  }
   for (const k of ['cat', 'pun']) players[0].stats[k] = Math.round(players[0].stats[k] * OPP_KEEPER[info.stageIdx] * 10) / 10;
   const name = info.isBoss ? info.stage.boss.team : info.isElite ? `${info.stage.team} Pros` : info.stage.team;
   if (!info.isBoss) { // nobody anyone knows: made up for this match
