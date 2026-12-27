@@ -11,9 +11,9 @@ const BAND = { green: ['#2fb56a', '#1c7a48'], white: ['#f4f2fa', '#b9b6d2'], gol
 const FIRE = ['#ff8a3a', '#ff7a45', '#ffb53d'], WATER = ['#58b4ff', '#4f8dff', '#58b4ff'];
 // eyes [kind, iris, dark half]; fx [aura and swing, after-image, glint in the eye] for the long versions of the moves
 function man(key, o) {
-  const [skin, shade, deep] = SKIN[o.skin], [boot, bootD] = BOOT[o.boots ?? 'white'];
+  const [skin, shade, deep] = SKIN[o.skin] ?? o.skin, [boot, bootD] = BOOT[o.boots ?? 'white'];
   return { ...BUILDS[o.build], key, skin, shade, deep, boot, bootD, gloves: key.startsWith('gk') || !!o.gk, gk: key.startsWith('gk') || !!o.gk, captain: !!o.captain, move: o.move ?? {}, fx: o.fx ?? WATER,
-    look: { hair: o.hair[0], tone: HAIR[o.hair[1]], jaw: o.jaw ?? 'lean', eyes: o.eyes[0], iris: o.eyes.slice(1), brows: o.brows, nose: o.nose, mouth: o.mouth, beard: o.beard ?? null, extras: o.extras ?? {} } };
+    look: { hair: o.hair[0], tone: HAIR[o.hair[1]] ?? o.hair[1], jaw: o.jaw ?? 'lean', eyes: o.eyes[0], iris: o.eyes.slice(1), brows: o.brows, nose: o.nose, mouth: o.mouth, beard: o.beard ?? null, extras: o.extras ?? {} } };
 }
 
 const MADE = {
@@ -97,9 +97,12 @@ export function lookOf(p) {
   if (!p) return LOOKS.fw5;
   if (p.masked) return MYSTERY; // a mystery player of a boss
   if (LOOKS[p.id]) return LOOKS[p.id];
-  const key = `${p.name}|${p.pos}`;
+  const key = `${p.name}|${p.pos}${p.mystery ? `|${p.style}` : ''}`;
   let l = cache.get(key);
-  if (!l) cache.set(key, l = man(key, mixed(key, dice(key)(FRAMES[p.pos] ?? FRAMES.MF), p.pos === 'GK')));
+  if (!l) {
+    const o = mixed(key, dice(key)(FRAMES[p.pos] ?? FRAMES.MF), p.pos === 'GK');
+    cache.set(key, l = man(key, p.mystery ? { ...o, ...SHADE, hair: [o.hair[0], SHADE.tone] } : o));
+  }
   return l;
 }
 
@@ -107,6 +110,9 @@ export function lookOf(p) {
 export const shadowOf = (color) => ({ ...LOOKS.mf1, key: `flat${color}`, flat: color });
 
 const MYSTERY = shadowOf('#2c2140');
+
+// A mystery player of an ordinary or elite match: he wears his kit, but skin and hair are shadow and only the eyes glow.
+const SHADE = { skin: ['#3a3155', '#2a2342', '#1f1a33'], tone: ['#1d1830', '#120f20', '#5a4d86'], eyes: ['cold', '#ffe27a', '#ff9a3a'], beard: null, extras: {}, boots: 'black', fx: ['#b9a4ff', '#8a7dff', '#ffe27a'] };
 
 // A known player as the outline of one colour (the frames of a hard impact).
 const flats = new Map();

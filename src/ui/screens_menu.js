@@ -22,12 +22,16 @@ import { newDailyRun, recordScore, dateKey } from '../engine/daily.js';
 import { iconTile, ownedTiles } from './icons.js';
 import { CURSES } from '../data/curses.js';
 import { TAG_LIST } from '../data/tags.js';
-import { metaFor, buyUnlock, buyUpgrade, upgradeLevel, settleRun, calcFame } from '../engine/meta.js';
+import { LESSONS, ALL_LESSONS } from '../data/lessons.js';
+import { lessonDone, lessonsLeft, lessonFame, metaFor, buyUnlock, buyUpgrade, upgradeLevel, settleRun, calcFame } from '../engine/meta.js';
 
 // ---- title -----------------------------------------------------------------------------------
 
+const OFFER = { x: 394, y: 150, w: 76, h: 76 }; // the poster for the tutorial, as long as it pays
+
 export const title = {
   enter(g) {
+    this.offer = false;
     g.run = null; // a run in progress is on disk (g.autosave)
     g.m = null;
     this.seedText = '';
@@ -41,18 +45,20 @@ export const title = {
     const today = dateKey(new Date());
     const day = g.save.scores.daily[today], old = this.saved?.run;
     const fresh = COLLECTION.reduce((n, c) => n + newCount(g.save, c.items), 0);
+    const left = lessonFame(g.save);
     const items = this.ask ? [
       { id: 'resume', text: 'Keep it and play on' },
       { id: 'drop', text: 'End it now', right: `+${calcFame(old).total} Fame` },
       { id: 'cancel', text: 'Back' },
     ] : [
       ...(old ? [{ id: 'resume', text: 'Continue', right: this.saved.m ? `Match ${this.saved.m.score.home} - ${this.saved.m.score.away}` : `${old.daily ? 'Daily, stage' : 'Stage'} ${old.stageIdx + 1}`, rightColor: D.green }] : []),
+      ...(left ? [{ id: 'lessons', text: 'Tutorial', right: `+${left} Fame`, rightColor: D.gold }] : []), // first in line while it still pays
       { id: 'run', text: 'New run' },
       { id: 'daily', text: 'Daily run', right: day ? `Best ${day.top[0].score}` : 'New', rightColor: day ? undefined : D.green },
       { id: 'collection', text: 'Collection', right: fresh ? `${fresh} new` : '', rightColor: D.green },
       { id: 'club', text: 'The club', right: `${g.save.fame} Fame` },
       { id: 'scores', text: 'Leaderboard' },
-      { id: 'tutorial', text: 'Tutorial', right: g.save.tutorialDone ? '' : 'Start here', rightColor: D.green },
+      ...(left ? [] : [{ id: 'lessons', text: 'Tutorial', right: 'Done' }]),
       { id: 'help', text: 'How to play' },
       { id: 'settings', text: 'Settings' },
     ];
@@ -76,6 +82,10 @@ export const title = {
       else if (ev.key === 'Backspace') this.seedText = this.seedText.slice(0, -1);
       return;
     }
+    if (!this.ask && lessonFame(g.save) && (ev.type === 'move' || ev.type === 'click')) {
+      this.offer = ev.x >= OFFER.x && ev.x < OFFER.x + OFFER.w && ev.y >= OFFER.y && ev.y < OFFER.y + OFFER.h;
+      if (this.offer && ev.type === 'click') { audio.play('ok'); g.go('lessons'); return; }
+    }
     const res = this.list.handle(ev);
     if (res?.cancel && this.ask) { this.ask = null; this.build(g); return; }
     if (res?.ok === undefined) return;
@@ -89,10 +99,22 @@ export const title = {
       g.run.phase = 'over';
       g.go('end');
     } else if (id === 'cancel') { this.ask = null; this.build(g); }
-    else if (id === 'tutorial') g.go('match', { tutorial: true });
     else g.go(id);
   },
   update(g, dt) { this.t += dt; },
+  // a poster over the striker that breathes a little: what the tutorial still pays
+  drawOffer(g, r) {
+    const fame = lessonFame(g.save);
+    if (!fame) return;
+    const { x, y, w, h } = OFFER, k = this.offer ? 3 : 1.5 + Math.sin(this.t * 3.5) * 1.5, done = LESSONS.length - lessonsLeft(g.save).length;
+    slab(r, x - k, y - k, w + 2 * k, h + 2 * k, D.gold, { l: 6 });
+    slab(r, x + 2, y + 2, w - 4, h - 4, INK, { l: 5 });
+    r.text(done ? 'Not finished' : 'New here?', x + w / 2, y + 7, { c: WHITE, size: 9.5, bold: true, align: 'center', max: w - 14 });
+    r.text(`+${fame}`, x + w / 2, y + 17, { c: D.gold, size: 22, bold: true, align: 'center' });
+    r.text('Fame', x + w / 2, y + 42, { c: D.gold, size: 9, bold: true, align: 'center' });
+    LESSONS.forEach((l, i) => r.rect(x + 10 + i * 9.6, y + 55, 7.5, 3, lessonDone(g.save, l.id) ? D.green : '#3a453f'));
+    r.text('Play the tutorial', x + w / 2, y + 62, { c: D.dim, size: 7, align: 'center', max: w - 12 });
+  },
   draw(g, r) {
     const t = this.t, a = accent(), on = onAccent(), { ctx } = r;
     r.rect(0, 0, W, H, PAPER);
@@ -120,12 +142,53 @@ export const title = {
       r.text(`Level ${o.level}, stage ${o.stageIdx + 1}, ${o.matchesWon} won. Only one run can be saved.`, 12, 129, { c: C.dim, size: 7.5, max: 190 });
     }
     this.list.draw(r);
+    if (!this.ask) this.drawOffer(g, r);
     const l = levelOf(g.save.level || 1), s = g.save;
     r.text(`Level ${l.id}`, W - 10, 8, { c: on, size: 16, bold: true, align: 'right' });
     r.text(sent(l.name), W - 10, 27, { c: on, size: 9, align: 'right' });
     r.text(`Seed ${this.seedText || 'random'}`, 12, 238, { size: 8.5, bold: true });
     if (!isTouch()) r.text('type digits to choose one', 86, 238.5, { c: C.dim, size: 7.5 });
     r.text(s.runs ? `Best run ${s.best} wins, ${s.clears} cups from ${s.runs} runs` : 'Turn-based football roguelike', 12, 252, { c: C.dim, size: 8 });
+  },
+};
+
+// ---- tutorial: the lessons and what they pay ---------------------------------------------------
+
+export const lessons = {
+  enter(g) {
+    g.run = null; // coming back from a lesson
+    g.m = null;
+    this.t = 0;
+    const items = LESSONS.map((l, i) => ({ id: l.id, text: `${i + 1}. ${l.name}`, right: lessonDone(g.save, l.id) ? 'Done' : `+${l.fame} Fame`, rightColor: lessonDone(g.save, l.id) ? D.green : D.gold, rightW: 60 }));
+    this.list = new List({ x: 12, y: 48, w: 230, rows: items.length, rowH: 23, size: 12, items });
+    this.list.idx = Math.max(0, LESSONS.findIndex((l) => !lessonDone(g.save, l.id)));
+  },
+  touch: () => [['back', 'Back']],
+  event(g, ev) {
+    const res = this.list.handle(ev);
+    if (res?.cancel) { g.go('title'); return; }
+    if (res?.ok === undefined) return;
+    audio.play('ok');
+    g.go('match', { tutorial: true, lesson: this.list.items[res.ok].id });
+  },
+  update(g, dt) { this.t += dt; },
+  draw(g, r) {
+    const left = lessonsLeft(g.save).length, done = LESSONS.length - left, l = LESSONS[this.list.idx], paid = lessonDone(g.save, l.id);
+    header(r, 'Tutorial', left ? 'Every lesson pays Fame the first time you finish it.' : 'All lessons done. You can play them again whenever you like.');
+    this.list.draw(r);
+    slab(r, 268, 48, W - 268, 138, INK, { l: 12 });
+    r.text(l.name, 284, 58, { c: WHITE, size: 15, bold: true, max: 184 });
+    r.wrap(l.desc, 40).forEach((t, i) => r.text(t, 284, 80 + i * 11, { c: D.dim, size: 9, max: 184 }));
+    r.text(paid ? 'Done' : `+${l.fame}`, 284, 108, { c: paid ? D.green : D.gold, size: 36, bold: true });
+    if (!paid) r.text('Fame', 284 + (l.fame > 9 ? 62 : 46), 128, { c: D.gold, size: 12, bold: true });
+    r.text('{ok}: start this lesson', 284, 166, { c: WHITE, size: 9, bold: true });
+    // the way to the bonus
+    r.text(left ? `${done} of ${LESSONS.length} lessons` : 'Bonus earned', 12, 199, { size: 11, bold: true });
+    LESSONS.forEach((o, i) => r.rect(12 + i * 39, 215, 36, 6, lessonDone(g.save, o.id) ? accent() : LINE));
+    r.text(`All ${LESSONS.length}: +${ALL_LESSONS} Fame on top`, 268, 199, { size: 11, bold: true, c: left ? C.gold : C.green });
+    r.text('Spend Fame in the club: new players, relics and upgrades.', 268, 214, { c: C.dim, size: 8, max: 204 });
+    r.text(`You have ${g.save.fame} Fame`, 12, 236, { size: 9, bold: true });
+    r.text('{back}: back', W - 12, 256, { c: C.dim, size: 7, align: 'right' });
   },
 };
 
@@ -137,7 +200,7 @@ export const help = {
     header(r, 'How to play', 'Beat the boss of all five stages. Lose one match and the run is over.');
     const blocks = [
       ['On the map', 'Pick a path. Elites are harder and pay a relic. Training gives +2 to a stat or lifts a curse. A wager is a bet on how you win. The Black Market is half price, but cursed.'],
-      ['On the pitch', 'Run with the ball. Touching a defender can start a face-off: dribble, pass, one-two, shoot or a skill. The menu opens with {menu} at any time.'],
+      ['On the pitch', 'Run with the ball. A defender who stays close to you starts a face-off: dribble, pass, one-two, shoot or a skill. The menu opens with {menu} at any time.'],
       ['Without the ball', 'Tackle beats a dribble, intercept beats a pass, block beats a shot. For a ball in your box the keeper comes out or waits.'],
       ['In the box', 'A pass or one-two arrives high (header, volley) or low (first time, dummy), and can be passed on at once. Some skills and players are made for one of them.'],
       ['Stats and Guts', 'Speed multiplies Dribble and Tackle, Power Shot and Block, Technique Pass and Intercept. Actions cost Guts, skills a lot. Tired players are weak.'],

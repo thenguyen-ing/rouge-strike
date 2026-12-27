@@ -66,12 +66,12 @@ test('names fit the nationality, are unique, and depend only on the seed', () =>
   assert.notDeepEqual(makeRoster(1), makeRoster(2));
 });
 
-test('squad and opponents carry a nation and a matching name', () => {
+test('the squad carries a nation and a matching name, opponents are nobody from the player list', () => {
   const run = newRun(9);
   chooseStarter(run, 0);
   for (const p of run.squad) assert.deepEqual({ name: p.name, nation: p.nation }, run.roster[p.id]);
   pickNode(run, availableNodes(run)[0].id);
-  for (const p of makeOpponent(run, currentMatch(run)).players) assert.ok(inPool(p), p.name);
+  for (const p of makeOpponent(run, currentMatch(run)).players) { assert.ok(p.mystery && /^Mystery \d+$/.test(p.name)); assert.ok(!PLAYERS.some((q) => q.id === p.id)); }
 });
 
 test('player offers follow the rarity weights and improve with the stage', () => {

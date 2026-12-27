@@ -15,6 +15,7 @@ import { audio } from '../audio.js';
 import { SKILLS, skillOf } from '../data/skills.js';
 import { COACHES } from '../data/coaches.js';
 import { TALKS } from '../data/talks.js';
+import { newGait, stepGait } from './gait.js';
 import { offerTalks, giveTalk } from '../engine/talks.js';
 import { makeRng, hashSeed } from '../rng.js';
 import { WAGERS } from '../engine/wager.js';
@@ -22,10 +23,10 @@ import { startMatch, finishMatch } from '../engine/run.js';
 import {
   lobHeight, step, startSecondHalf, useCoach, canShoot, usableSkills, getTell, passTime, beginBattle, aiInitiate,
   wallPartner, passTargets, passRange, gutsF, actionCost, BASE_COST, skillCost, INTENT_TEXT, idealFor, receptionCmds, inBox, setCmds, expects, MERCY,
-  cmdOfSkill, isLob, recvSkills, wallEnd, wallHeight,
+  cmdOfSkill, isLob, saveStat, recvSkills, wallEnd, wallHeight,
 } from '../engine/match.js';
 import { isAble, offCount, aggOf } from '../engine/rules.js';
-import { stepField, nearestDefender, contactChance, dist, clampPitch, attackP, CONTACT_R, FW, FH } from '../engine/field.js';
+import { stepField, nearestDefender, dist, clampPitch, attackP, FW, FH } from '../engine/field.js';
 import { estimateAttack, estimateDefense, estimatePass, aiCounterWeights, countersOf, statsUsed, STAT_NAME } from '../engine/preview.js';
 import { PXL, PYT, PWP, PHP, SX, SY, px, py, ux, uy, inPitch, drawGrass, drawPlayer, drawBall } from './pitch.js';
 import { TENDENCIES } from '../data/tactics.js';
@@ -35,7 +36,7 @@ import { withCamera, drawGoal, drawDim, drawSpeedLines, drawCloseUp } from './sh
 import { drawHypeBack, drawHypeFront } from './hype_fx.js';
 import { startScene, updateScene, drawScene, canSkip, refOf, REF_KIT } from './cutscene.js';
 import { sceneList } from './cutscene_timeline.js';
-import { restartOf, atKickoff, refSpot, isTrigger, kickOut, kickAt, KICK_WIND, READY_AFTER, BLOW } from './restart.js';
+import { restartOf, atKickoff, walkAt, WALK, refSpot, isTrigger, kickOut, kickAt, KICK_WIND, READY_AFTER, BLOW } from './restart.js';
 import { iconTile } from './icons.js';
 import { tip, skillTip } from './tips.js';
 import { lowerThird } from './manga.js';
@@ -74,7 +75,9 @@ const SET_NAME = {
   freekick: { block: 'SET THE WALL', intercept: 'MARK RUNNERS' },
   corner: { air: 'PACK THE BOX', intercept: 'WATCH SHORT' },
 };
-const nameOf = (m, cmd) => SET_NAME[m.set?.type]?.[cmd] ?? CMD_NAME[cmd];
+// a keeper in a face-off: his three answers
+const GK_NAME = { tackle: 'STOP THE DRIBBLE', intercept: 'STOP THE PASS', block: 'STOP THE SHOT' };
+const nameOf = (m, cmd) => SET_NAME[m.set?.type]?.[cmd] ?? (m.eng === 0 && !m.recv && !m.set ? GK_NAME[cmd] : null) ?? CMD_NAME[cmd];
 const SET_TITLE = { freekick: 'FREE KICK', corner: 'CORNER', penalty: 'PENALTY' };
 const SET_HELP = {
   shoot: 'Strike it at goal from the dead ball.',
@@ -105,7 +108,7 @@ const DUEL_Y = PLATE_Y - 15; // top of the name plates in a face-off: one more l
 export const match = {
   enter(g, data) {
     if (data?.resume) { this.openHalf(g); return; } // back from the half-time tactics board
-    this.tut = data?.tutorial ? createTutorial(g) : null;
+    this.tut = data?.tutorial ? createTutorial(g, data.lesson) : null;
     if (!data?.restored) g.m = this.tut ? this.tut.m : startMatch(g.run); // restored: a saved match goes on
     g.m.live = true;
     this.mode = 'field';
@@ -113,6 +116,7 @@ export const match = {
     this.scoreT = 0;
     this.t = 0;
     this.poses = {};
+    this.gaits = {};
     this.lag = 0; // seconds the players stood still in a hold: their poses run on this.t - this.lag
     this.an = null;
     this.scene = null;
@@ -123,7 +127,6 @@ export const match = {
     fx.cam = null;
     this.over = null;
     this.cutin = null;
-    this.contact = null;
     this.free = false;
     this.inspect = null;
     this.mouse = { x: -1, y: -1 };
@@ -172,10 +175,9 @@ export const match = {
 
   // ---- battle menus -----------------------------------------------------------------------------
 
-  startBattle(g, { def = null, chance = null, fromAi = false } = {}) {
+  startBattle(g, { def = null, fromAi = false } = {}) {
     const m = g.m;
     if (!fromAi) beginBattle(m, g.run.rng, def);
-    this.contact = { chance };
     this.free = false;
     audio.play('dribble');
     if (m.poss === 'home') this.openAtk(g); else this.openDef(g);
@@ -187,7 +189,6 @@ export const match = {
     if (m.poss !== 'home') return;
     this.idle0 = m.f.idle;
     beginBattle(m, g.run.rng, null);
-    this.contact = null;
     this.free = true;
     this.openAtk(g);
   },
@@ -235,7 +236,6 @@ export const match = {
   // A foul or a ball behind: the menu opens straight away, nobody runs in between.
   announceSet(g) {
     const m = g.m;
-    this.contact = null;
     this.free = m.set.type !== 'penalty'; // no defender to take on
     if (m.poss === 'home') this.openSet(g);
     else { m.f.ctrl = m.set.marker; this.openDef(g); }
@@ -256,7 +256,6 @@ export const match = {
   openRecv(g) {
     const m = g.m;
     const high = m.recv.height === 'high';
-    this.contact = null;
     this.free = false;
     this.gkPick = null;
     if (m.poss === 'away') { // the keeper decides first, then the marker, if there is one
@@ -308,14 +307,15 @@ export const match = {
   // A ball in our box: does the keeper come out for it? The odds count on the marker's best answer.
   openKeeper(g) {
     const m = g.m, marked = m.recv.marker != null, gk = m.home.field[0];
+    if (m.f.p.home[0].stun > 0 && marked) { this.gkPick = 'stay'; this.openDef(g); return; } // he is on the ground: it is up to the marker
     m.f.ctrl = 0;
     const punch = gk.skills.map((id) => SKILLS[id]).find((s) => s.type === 'rush' && gk.guts >= skillCost(m.home, s));
-    this.mk([...['rush', 'stay'].map((id) => {
+    this.mk([...(m.f.p.home[0].stun > 0 ? ['stay'] : ['rush', 'stay']).map((id) => {
       const all = (marked ? countersOf(m) : ['press']).map((c) => estimateDefense(m, c, { gk: id }));
       const e = all.reduce((a, b) => (b.stop > a.stop ? b : a));
       return { id, gk: true, e, text: id === 'rush' && punch ? punch.name : CMD_NAME[id], cost: id === 'rush' ? actionCost(m.home, 'rush') + (punch ? skillCost(m.home, punch) : 0) : 0, right: pct(e.stop), rightColor: pctColor(e.stop) };
     }), coachItem(m)]);
-    if (this.list.items[1].e.stop > this.list.items[0].e.stop) this.list.idx = 1;
+    if (this.list.items[1].e?.stop > this.list.items[0].e.stop) this.list.idx = 1;
   },
 
   openSkill(g) {
@@ -401,7 +401,6 @@ export const match = {
     const res = step(m, choice, g.run.rng);
     if (!res) return;
     g.autosave(); // decided, whatever the player does during the animation
-    this.contact = null;
     this.mode = 'result';
     this.an = makeAnim(m, res);
     this.an.score = scoreBefore;
@@ -470,7 +469,7 @@ export const match = {
     m.f.goto = null;
     this.mode = 'ready';
     this.mk([]);
-    this.wait = { kind, t: 0, blow: null, spot: refSpot(m) };
+    this.wait = { kind, t: 0, blow: null, spot: refSpot(m), from: m.kick?.from ?? null }; // from: they walk back to their places first
   },
 
   eventReady(ev) {
@@ -738,11 +737,8 @@ export const match = {
       if (this.mode !== 'field') break;
       if (e.type === 'rumble') { audio.play('heart'); fx.shake(1.2, 1); } // the warning
       else if (e.type === 'tremor') { audio.play('smash'); fx.shake(7, 0.7); }
-      else if (e.type === 'contact') this.startBattle(g, { def: e.def, chance: e.chance });
-      else if (e.type === 'slip') {
-        const d = m.f.p[m.poss === 'home' ? 'away' : 'home'][e.def]; // he stumbles: dust and stars, no words
-        fx.dust(px(d.x), py(d.y) + 5, d.face);
-      } else if (e.type === 'think') {
+      else if (e.type === 'contact') this.startBattle(g, { def: e.def });
+      else if (e.type === 'think') {
         if (aiInitiate(m, g.run.rng, e.must)) this.startBattle(g, { fromAi: true });
       } else if (e.type === 'clock') {
         passTime(m, g.run.rng);
@@ -894,6 +890,9 @@ export const match = {
     const O = this.over, an = this.an;
     const settle = an ? ease(clamp01((an.t - (an.dur - 0.35)) / 0.35)) : 1;
     const clock = this.t - this.lag, frameN = Math.floor(clock * (an ? 10 : 10 * PACE));
+    // legs move with the game: while a menu is open everybody is frozen in mid-stride
+    const gdt = ['field', 'ready', 'kick'].includes(this.mode) ? Math.max(0, clock - (this.gaitT ?? clock)) * PACE : 0;
+    this.gaitT = clock;
     const drawn = {};
     this.cast = {}; // how everybody was drawn, for the impact frames
     const spots = [];
@@ -905,24 +904,30 @@ export const match = {
         if (side === 'away' && !an && !(m.poss === 'away' && i === m.carrier) && !inSight(m, cur)) return; // lost in the fog
         if (p.off && !(an?.res.foul?.by === i && an.res.side !== side)) return; // gone, unless this is his red card
         let x = cur.x, y = cur.y;
-        if (an) {
-          const pre = an.res.pos0[side][i];
-          x = lerp(pre.x, cur.x, settle);
-          y = lerp(pre.y, cur.y, settle);
+        const gait = this.gaits[key] ??= newGait();
+        let vx = cur.vx, vy = cur.vy;
+        if (an) { // after a goal kick was given they stay where the ball left them, until the walk back
+          const pre = an.res.pos0[side][i], to = m.kick?.from?.[side][i] ?? cur;
+          x = lerp(pre.x, to.x, settle);
+          y = lerp(pre.y, to.y, settle);
+        } else if (this.wait?.from && this.mode === 'ready') {
+          const w = walkAt(this.wait.from[side][i], cur, this.wait);
+          ({ x, y, vx, vy } = w);
         }
+        if (!an) stepGait(gait, vx, vy, gdt, PACE);
         const ov = O?.players[key];
         if (ov?.x !== undefined) x = ov.x;
         if (ov?.y !== undefined) y = ov.y;
-        const moving = !an && (Math.abs(cur.vx) + Math.abs(cur.vy) > 1);
+        const moving = !an && gait.run;
         const pose = ov?.pose || (moving ? 'run' : 'stand');
-        const dir = ov?.dir ?? (moving ? cur.face : (side === 'home' ? 1 : -1));
+        const dir = ov?.dir ?? (moving && gait.dir ? gait.dir : (side === 'home' ? 1 : -1));
         const col = side === 'home' ? (p.pos === 'GK' ? keeperKit() : homeKit()) : (p.pos === 'GK' ? '#9cf07a' : OPP);
         const stunned = cur.stun > 0 && !an;
-        drawn[key] = { x, y, pose, dir, col, p, side, i, h: ov?.h || 0, rot: ov?.rot || 0, alpha: ov?.alpha ?? 1, stunned };
+        drawn[key] = { x, y, pose, dir, col, p, side, i, h: ov?.h || 0, rot: ov?.rot || 0, alpha: ov?.alpha ?? 1, stunned, frame: moving ? Math.floor(gait.phase) + i * 3 : frameN + i };
         spots.push(drawn[key]);
       });
     }
-    if (m.kick && !an) { // the keeper has the ball in his hands, then kicks it
+    if (m.kick && !an && !(this.wait?.from && this.wait.blow === null && this.wait.t < WALK)) { // the keeper has the ball in his hands, then kicks it
       const s = drawn[`${m.kick.side}0`], t = this.kick?.t ?? 0;
       s.dir = m.kick.side === 'home' ? 1 : -1;
       s.pose = !this.kick || t > KICK_WIND + 0.35 ? 'ready' : t < KICK_WIND ? 'wind' : 'kick';
@@ -935,7 +940,7 @@ export const match = {
       const pose = s.stunned ? 'down' : s.pose, id = `${s.side}${s.i}`, was = this.poses[id];
       const since = was?.pose === pose ? was.since : clock; // when he took up this pose: the picture depends on it
       this.poses[id] = { pose, since };
-      const o = { col: s.col, pose, age: clock - since, frame: frameN + s.i, dir: s.dir, h: s.h, look: lookOf(s.p), edition: s.p.edition, rot: s.rot, alpha: s.alpha };
+      const o = { col: s.col, pose, age: clock - since, frame: s.frame, dir: s.dir, h: s.h, look: lookOf(s.p), edition: s.p.edition, rot: s.rot, alpha: s.alpha };
       this.cast[id] = { X, Y, o };
       drawPlayer(r, X, Y, o);
       if (this.over?.dim) continue; // only bodies and the ball in slow motion
@@ -1271,14 +1276,11 @@ export const match = {
   drawFieldPanels(g, r) {
     const m = g.m, home = m.poss === 'home', ctrl = m.home.field[m.f.ctrl];
     const ins = this.inspected(g), p = m[ins.side].field[ins.idx], mate = ins.side === 'home';
-    const chance = home ? contactChance(m, 'home', m.carrier, 'away', ins.idx) : contactChance(m, 'away', m.carrier, 'home', m.f.ctrl);
-    const L = { p: ctrl, tag: ctrl.role }, R = { p, tag: `${p.role}${mate ? ', yours' : ''}` };
+    // the stat that counts when these two meet: dribbling for the man on the ball, tackling (a keeper: his better hand) for the other
+    const key = (q, ball) => (q.stats.cat > 0 ? saveStat(q) : ball ? 'dri' : 'tac'), num = (q, ball) => { const k = key(q, ball); return [STAT_NAME[k], q.masked ? '?' : fmt(q.stats[k])]; };
+    const L = { p: ctrl, tag: ctrl.role, stat: num(ctrl, home) }, R = { p, tag: `${p.role}${mate ? ', yours' : ''}`, stat: num(p, !home && ins.idx === m.carrier) };
     this.pair = { L, R };
     this.plates(r, L, R);
-    if (!mate) { // the one thing worth knowing while you run: how likely he is to stop you
-      r.text(pct(chance), 256, PLATE_Y + 0.5, { c: WHITE, size: 19, bold: true });
-      r.text('face-off', 296, PLATE_Y + 7.5, { c: D.dim, size: 8 });
-    }
     const side = (q, x) => {
       statGrid(r, q, x, 213, 148, { compact: true });
       const t = TENDENCIES[q.tendency] || TENDENCIES.balanced;

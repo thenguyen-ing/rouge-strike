@@ -111,64 +111,64 @@ Brazil, Argentina, United States, Mexico, England, France, Germany, Italy, Spain
 
 | Name | Type | Guts | Power | Price | Effect |
 | --- | --- | --- | --- | --- | --- |
-| Drive Shot | shoot | 15 | x1.35 | 40 | Powerful, fast shot (x1.35 Shot). |
-| Curve Shot | shoot | 12 | x1.2 | 35 | Bends around blockers (blocks are 20% weaker). |
-| Power Volley | shoot | 20 | x1.6 | 55 | Huge power (x1.6), costs a lot of Guts. |
-| Long Shot | shoot | 14 | x1.15 | 40 | Shoot from midfield or the attacking third. |
-| Through Pass | pass | 10 | x1.15 | 40 | Pinpoint pass into space: longer range, runner sprints onto it. |
-| One-Two | pass | 8 | x1.4 | 30 | Boosts your 1-2 wall pass (x1.4). |
-| Step Over | dribble | 8 | x1.4 | 30 | Fake out the defender (x1.4 Dribble). |
-| Rainbow Flick | dribble | 14 | x1.8 | 50 | Nearly unstoppable dribble (x1.8). |
-| Slide Tackle | tackle | 10 | x1.5 | 35 | Auto-used when this player tackles. |
-| Iron Wall | block | 12 | x1.4 | 35 | Auto-used when this player blocks. |
-| Sixth Sense | intercept | 9 | x1.45 | 35 | Auto-used when this player intercepts. |
-| Super Save | save | 15 | x1.5 | 50 | Goalkeeper: auto-used when facing a shot. |
-| Quick Hands | save | 8 | x1.25 | 30 | Goalkeeper: cheap save boost. |
-| Angle Cut | save | 11 | x1.35 | 40 | Goalkeeper: rushes out to close the angle. |
-| Knuckle Shot | shoot | 13 | x1.12 | 40 | Wobbles in the air (the keeper is 15% weaker). |
-| Laser Pass | pass | 7 | x1.3 | 30 | A hard, flat pass (x1.3) that is tough to cut out. |
-| Body Feint | dribble | 4 | x1.2 | 20 | A cheap dribble boost (x1.2). |
-| Shoulder Charge | tackle | 5 | x1.25 | 25 | Auto-used when this player tackles. Cheap. |
-| Lane Reader | intercept | 5 | x1.25 | 25 | Auto-used when this player intercepts. Cheap. |
-| Rising Cross | pass | 9 | x1.35 | 40 | A long ball that always arrives HIGH in the box; the receiver is 15% stronger. |
-| Skimming Cross | pass | 9 | x1.3 | 40 | A long, hard ball along the ground. Always arrives LOW in the box; the receiver is 15% stronger. |
-| Scoop Pass | pass | 6 | x1.15 | 30 | Chips a short pass over the defenders. Always arrives HIGH in the box. |
-| Lofted One-Two | pass | 9 | x1.25 | 35 | A 1-2 (x1.25) whose return ball always comes back HIGH; the runner is 10% stronger in the box. |
-| Diving Header | high | 9 | x1.35 | 35 | High ball: a header (x1.35) with the whole body behind it. |
-| Bicycle Kick | high | 17 | x1.6 | 55 | High ball: an overhead volley (x1.6) the keeper sees late. |
-| Chest and Turn | high | 6 | x1.5 | 25 | High ball: brings it down and turns away from the marker (x1.5). |
-| Sliding Finish | low | 9 | x1.35 | 35 | Low ball: slides in and turns it goalwards (x1.35). |
-| Heel Flick | low | 11 | x1.15 | 45 | Low ball: a backheel nobody expects (marker and keeper are 20% weaker). |
-| Ghost Dummy | low | 7 | x1.55 | 30 | Low ball: lets it run without a touch (x1.55). |
-| Sky Guard | air | 8 | x1.4 | 35 | Auto-used when this player goes up for an air duel. |
-| Flying Punch | rush | 9 | x1.25 | 40 | Goalkeeper: auto-used when he comes out to clear a ball in the box. |
-| Absolute Zero | save | 11 | x1.55 | - | SIGNATURE. Freezes the shot in front of the goal (x1.55). |
-| Sky Somersault | rush | 7 | x1.4 | - | SIGNATURE. Auto-used when he comes out for a ball in the box (x1.4). |
-| Vacuum Grip | save | 9 | x1.4 | - | SIGNATURE. A save (x1.4) that sticks: the ball never comes back into play. |
-| Wrecking Ball | tackle | 12 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). |
-| Checkmate | intercept | 8 | x1.6 | - | SIGNATURE. Auto-used when intercepting: he saw it three moves ago (x1.6). |
-| Touchline Jet | dribble | 8 | x1.65 | - | SIGNATURE. Kicks it past him and outruns him (x1.65). |
-| Telepathy | pass | 9 | x1.65 | - | SIGNATURE. A 1-2 played without looking (x1.65). In the box the runner is 15% stronger. |
+| Drive Shot | shoot | 19 | x1.35 | 40 | Powerful, fast shot (x1.35 Shot). |
+| Curve Shot | shoot | 15 | x1.2 | 35 | Bends around blockers (blocks are 20% weaker). |
+| Power Volley | shoot | 25 | x1.6 | 55 | Huge power (x1.6), costs a lot of Guts. |
+| Long Shot | shoot | 18 | x1.15 | 40 | Shoot from midfield or the attacking third. |
+| Through Pass | pass | 13 | x1.15 | 40 | Pinpoint pass into space: longer range, runner sprints onto it. |
+| One-Two | pass | 10 | x1.4 | 30 | Boosts your 1-2 wall pass (x1.4). |
+| Step Over | dribble | 10 | x1.4 | 30 | Fake out the defender (x1.4 Dribble). |
+| Rainbow Flick | dribble | 18 | x1.8 | 50 | Nearly unstoppable dribble (x1.8). |
+| Slide Tackle | tackle | 13 | x1.5 | 35 | Auto-used when this player tackles. |
+| Iron Wall | block | 15 | x1.4 | 35 | Auto-used when this player blocks. |
+| Sixth Sense | intercept | 11 | x1.45 | 35 | Auto-used when this player intercepts. |
+| Super Save | save | 19 | x1.5 | 50 | Goalkeeper: auto-used when facing a shot. |
+| Quick Hands | save | 10 | x1.25 | 30 | Goalkeeper: cheap save boost. |
+| Angle Cut | save | 14 | x1.35 | 40 | Goalkeeper: rushes out to close the angle. |
+| Knuckle Shot | shoot | 16 | x1.12 | 40 | Wobbles in the air (the keeper is 15% weaker). |
+| Laser Pass | pass | 9 | x1.3 | 30 | A hard, flat pass (x1.3) that is tough to cut out. |
+| Body Feint | dribble | 5 | x1.2 | 20 | A cheap dribble boost (x1.2). |
+| Shoulder Charge | tackle | 6 | x1.25 | 25 | Auto-used when this player tackles. Cheap. |
+| Lane Reader | intercept | 6 | x1.25 | 25 | Auto-used when this player intercepts. Cheap. |
+| Rising Cross | pass | 11 | x1.35 | 40 | A long ball that always arrives HIGH in the box; the receiver is 15% stronger. |
+| Skimming Cross | pass | 11 | x1.3 | 40 | A long, hard ball along the ground. Always arrives LOW in the box; the receiver is 15% stronger. |
+| Scoop Pass | pass | 8 | x1.15 | 30 | Chips a short pass over the defenders. Always arrives HIGH in the box. |
+| Lofted One-Two | pass | 11 | x1.25 | 35 | A 1-2 (x1.25) whose return ball always comes back HIGH; the runner is 10% stronger in the box. |
+| Diving Header | high | 11 | x1.35 | 35 | High ball: a header (x1.35) with the whole body behind it. |
+| Bicycle Kick | high | 21 | x1.6 | 55 | High ball: an overhead volley (x1.6) the keeper sees late. |
+| Chest and Turn | high | 8 | x1.5 | 25 | High ball: brings it down and turns away from the marker (x1.5). |
+| Sliding Finish | low | 11 | x1.35 | 35 | Low ball: slides in and turns it goalwards (x1.35). |
+| Heel Flick | low | 14 | x1.15 | 45 | Low ball: a backheel nobody expects (marker and keeper are 20% weaker). |
+| Ghost Dummy | low | 9 | x1.55 | 30 | Low ball: lets it run without a touch (x1.55). |
+| Sky Guard | air | 10 | x1.4 | 35 | Auto-used when this player goes up for an air duel. |
+| Flying Punch | rush | 11 | x1.25 | 40 | Goalkeeper: auto-used when he comes out to clear a ball in the box. |
+| Absolute Zero | save | 14 | x1.55 | - | SIGNATURE. Freezes the shot in front of the goal (x1.55). |
+| Sky Somersault | rush | 9 | x1.4 | - | SIGNATURE. Auto-used when he comes out for a ball in the box (x1.4). |
+| Vacuum Grip | save | 11 | x1.4 | - | SIGNATURE. A save (x1.4) that sticks: the ball never comes back into play. |
+| Wrecking Ball | tackle | 15 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). |
+| Checkmate | intercept | 10 | x1.6 | - | SIGNATURE. Auto-used when intercepting: he saw it three moves ago (x1.6). |
+| Touchline Jet | dribble | 10 | x1.65 | - | SIGNATURE. Kicks it past him and outruns him (x1.65). |
+| Telepathy | pass | 11 | x1.65 | - | SIGNATURE. A 1-2 played without looking (x1.65). In the box the runner is 15% stronger. |
 | Perpetual Motion | tackle | 0 | x1.35 | - | SIGNATURE. Auto-used when tackling (x1.35). Costs no Guts. |
-| Howitzer | shoot | 16 | x1.45 | - | SIGNATURE. A long shot (x1.45), even from midfield. |
-| Thunderstorm | shoot | 14 | x1.45 | - | SIGNATURE. Strikes like lightning (x1.45): the keeper is 8% weaker. |
-| Vanishing Act | dribble | 9 | x1.7 | - | SIGNATURE. Now you see him, now you do not (x1.7). |
-| Battering Ram | shoot | 14 | x1.35 | - | SIGNATURE. Goes through anybody in the way (blocks are 40% weaker). |
-| Falling Anvil | high | 12 | x1.6 | - | SIGNATURE. High ball: a header from above everybody (x1.6), hard to block. |
-| Titan Hands | save | 14 | x1.7 | - | SIGNATURE. Stops almost anything (x1.7). |
-| Cat Reflex | save | 6 | x1.4 | - | SIGNATURE. A strong save (x1.4) for very little Guts. |
-| Great Wall | block | 10 | x1.65 | - | SIGNATURE. Auto-used when blocking (x1.65). |
-| Clean Sweep | tackle | 8 | x1.65 | - | SIGNATURE. Auto-used when tackling (x1.65). |
-| Eye of the Needle | pass | 8 | x1.4 | - | SIGNATURE. A through pass (x1.4) that finds any gap. |
-| Whirlwind Spin | dribble | 10 | x1.9 | - | SIGNATURE. Spins past anyone (x1.9). |
-| Meteor Strike | shoot | 18 | x1.65 | - | SIGNATURE. Colossal power (x1.65), hard to block. |
-| Iron Palm | save | 14 | x1.45 | boss only | BOSS SKILL. A save (x1.45) that never lets the ball go. |
-| Rising Wall | block | 11 | x1.6 | boss only | BOSS SKILL. A wall grows out of the pitch in front of the shot (x1.6). |
-| Life Drain | tackle | 6 | x1.3 | boss only | BOSS SKILL. A tackle (x1.3) that takes 14 Guts from its victim. |
-| Twin Shot | shoot | 16 | x1.2 | boss only | BOSS SKILL. Two balls (x1.2): save the first and the second is on its way. |
-| Mirror Step | dribble | 9 | x1.6 | boss only | BOSS SKILL. Which one of him is real (x1.6)? |
-| Shadow Swap | pass | 9 | x1.6 | boss only | BOSS SKILL. A 1-2 with his own shadow (x1.6). |
-| Phantom Curl | shoot | 14 | x1.35 | - | SIGNATURE. Bends past blockers and keeper alike. |
+| Howitzer | shoot | 20 | x1.45 | - | SIGNATURE. A long shot (x1.45), even from midfield. |
+| Thunderstorm | shoot | 18 | x1.45 | - | SIGNATURE. Strikes like lightning (x1.45): the keeper is 8% weaker. |
+| Vanishing Act | dribble | 11 | x1.7 | - | SIGNATURE. Now you see him, now you do not (x1.7). |
+| Battering Ram | shoot | 18 | x1.35 | - | SIGNATURE. Goes through anybody in the way (blocks are 40% weaker). |
+| Falling Anvil | high | 15 | x1.6 | - | SIGNATURE. High ball: a header from above everybody (x1.6), hard to block. |
+| Titan Hands | save | 18 | x1.7 | - | SIGNATURE. Stops almost anything (x1.7). |
+| Cat Reflex | save | 8 | x1.4 | - | SIGNATURE. A strong save (x1.4) for very little Guts. |
+| Great Wall | block | 13 | x1.65 | - | SIGNATURE. Auto-used when blocking (x1.65). |
+| Clean Sweep | tackle | 10 | x1.65 | - | SIGNATURE. Auto-used when tackling (x1.65). |
+| Eye of the Needle | pass | 10 | x1.4 | - | SIGNATURE. A through pass (x1.4) that finds any gap. |
+| Whirlwind Spin | dribble | 13 | x1.9 | - | SIGNATURE. Spins past anyone (x1.9). |
+| Meteor Strike | shoot | 23 | x1.65 | - | SIGNATURE. Colossal power (x1.65), hard to block. |
+| Iron Palm | save | 18 | x1.45 | boss only | BOSS SKILL. A save (x1.45) that never lets the ball go. |
+| Rising Wall | block | 14 | x1.6 | boss only | BOSS SKILL. A wall grows out of the pitch in front of the shot (x1.6). |
+| Life Drain | tackle | 8 | x1.3 | boss only | BOSS SKILL. A tackle (x1.3) that takes 14 Guts from its victim. |
+| Twin Shot | shoot | 20 | x1.2 | boss only | BOSS SKILL. Two balls (x1.2): save the first and the second is on its way. |
+| Mirror Step | dribble | 11 | x1.6 | boss only | BOSS SKILL. Which one of him is real (x1.6)? |
+| Shadow Swap | pass | 11 | x1.6 | boss only | BOSS SKILL. A 1-2 with his own shadow (x1.6). |
+| Phantom Curl | shoot | 18 | x1.35 | - | SIGNATURE. Bends past blockers and keeper alike. |
 
 ## Synergy tags (5)
 

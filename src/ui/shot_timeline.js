@@ -57,7 +57,7 @@ export function shotTimeline(res, anim) {
   // the keeper came out and was beaten to it: the ball goes past him first, and the goal behind him is empty
   if (res.rush) stops.unshift({ ...res.rush, idx: 0, kind: 'man', rush: true, tag: 'COMES OUT', u: 0.08 });
   const guessedWrong = pk && pk !== res.defCmd.slice(5);
-  if (!miss && res.outcome !== 'shot_blocked' && !guessedWrong && !res.rush) {
+  if (!miss && res.outcome !== 'shot_blocked' && !guessedWrong && !res.rush && !res.gkDown) {
     // a penalty is a plain roll in the engine: no ratio to show
     const k = res.keeper ?? { won: !!res.goal, ratio: 1.1, tier: 0 };
     stops.push({ ...k, idx: 0, kind: 'gk', u: Math.max(0.5, 1 - KEEPER_GAP / len) });

@@ -5,6 +5,7 @@
 // The turn-based exchange rules live in match.js; this file only moves bodies and detects contact.
 
 import { eff } from '../data/stats.js';
+import { SKILLS } from '../data/skills.js';
 import { stepArena } from './arena.js';
 import { slotsOf, ROLES, tendencyOf } from '../data/tactics.js';
 import { isOff, isAble, outfield, parkSentOff, OFF_SPOT } from './rules.js';
@@ -16,7 +17,15 @@ export const GOAL_Y1 = 20;
 export const BOX_P = 84;
 export const BOX_Y0 = 5;
 export const BOX_Y1 = 27;
-export const CONTACT_R = 5;
+// Closing somebody down. Every defender has a reach (`pressRadius`: wide for a defender, short for a striker). While the carrier
+// is inside it and does not get away, a hidden clock runs down (`pressTime`, faster the closer he is); at zero the face-off
+// starts. While he gets away the clock slowly fills up again. Nobody is stunned by a touch: the defender just runs on with him.
+export const PRESS = {
+  radius: { GK: 6.5, DF: 7.4, MF: 6.2, FW: 5 }, skill: 0.08, // `skill`: per point of Tackle over / under 10
+  time: 0.55, duel: 0.022, min: 0.3, max: 0.9, // seconds, and what a point of Tackle against Dribble is worth
+  near: 1.6, back: 0.4, // how much faster it runs down right next to him; how fast it comes back
+};
+const BODY = 1.7; // two men cannot stand on the same spot
 export const SHOOT_P = 80; // from here an AI carrier does not wait any longer
 
 export const other = (s) => (s === 'home' ? 'away' : 'home');
@@ -61,6 +70,26 @@ export function formationSpot(m, side, i) {
 
 const mix = (a, b, k) => a + (b - a) * k;
 
+// How much a player has to offer for a ball in the box: his box bonus, and the skills for a high or low ball.
+export const boxSkill = (p, height = null) => ['high', 'low'].filter((h) => !height || h === height)
+  .reduce((v, h) => Math.max(v, (p.box?.[h] ?? 0) + (p.skills.some((id) => SKILLS[id].type === h) ? 0.15 : 0)), 0);
+
+// A striker made for the box goes deep into it and waits where he has most room. He looks for a new spot only now and then.
+function boxRun(m, side, i) {
+  const F = m.f, me = F.p[side][i], foes = F.p[other(side)], key = `${m.poss}${m.carrier}`;
+  if (me.run && F.t < me.run.until && me.run.key === key) return me.run;
+  let best = null;
+  for (const p of [BOX_P + 2, BOX_P + 5]) for (let y = BOX_Y0 + 2; y <= BOX_Y1 - 2; y += 3) {
+    const at = { x: fromP(side, p), y };
+    const room = Math.min(9, ...foes.map((q, j) => (j ? dist(q, at) : 99)));
+    const mates = Math.min(7, ...F.p[side].map((q, j) => (j && j !== i && j !== m.carrier ? dist(q.run && q.run.key === key ? q.run : q, at) : 99)));
+    const score = room + 0.6 * mates - 0.22 * dist(me, at) - 0.12 * Math.abs(y - FH / 2);
+    if (!best || score > best.score) best = { ...at, score };
+  }
+  me.run = { x: best.x, y: best.y, key, until: F.t + 1.6 };
+  return me.run;
+}
+
 // Real-time refinement of formationSpot: strikers look for space, midfielders offer support or close
 // passing lanes, defenders stay goal-side of the nearest attacker.
 export function roleSpot(m, side, i) {
@@ -74,6 +103,7 @@ export function roleSpot(m, side, i) {
   let p = attackP(side, spot.x), y = spot.y;
   const foes = F.p[other(side)];
   if (has) {
+    if (role === 'FW' && bp > 48 && boxSkill(teamOf(m, side).field[i]) > 0) return boxRun(m, side, i);
     if (role === 'FW') {
       if (bp > 35 && ten.id !== 'defend') p = clamp(Math.max(p, bp + 8), p, 92);
       let near = null;
@@ -161,6 +191,20 @@ export function placeKickoff(m, side) {
   syncZone(m);
 }
 
+// A goal kick: the ball was out, so everybody has walked back to his place. The side that kicks spreads out, the other one
+// waits in its own half, and nobody stands next to the man who gets the ball (`to`).
+export function placeGoalKick(m, side, to) {
+  for (const s of ['home', 'away']) m.f.p[s].forEach((pl, i) => {
+    const { p, y } = slots(m, s)[i];
+    Object.assign(pl, { x: fromP(s, i ? Math.min(p, s === side ? 64 : 50) : 4), y: i ? y : FH / 2, vx: 0, vy: 0, stun: 0, cd: null, pd: null, face: s === 'home' ? 1 : -1 });
+  });
+  const c = m.f.p[side][to], back = side === 'home' ? 1 : -1; // the way the others give ground
+  m.f.p[other(side)].forEach((pl, i) => { if (i && dist(pl, c) < GOAL_KICK_ROOM) pl.x = clamp(c.x + back * Math.sqrt(GOAL_KICK_ROOM ** 2 - Math.min(GOAL_KICK_ROOM, Math.abs(pl.y - c.y)) ** 2), 6, FW - 6); });
+  m.f.since = 99;
+  parkSentOff(m);
+}
+export const GOAL_KICK_ROOM = 11;
+
 export function carrierPos(m) {
   return m.f.p[m.poss][m.carrier];
 }
@@ -194,10 +238,13 @@ export function snapFormation(m) {
   parkSentOff(m);
 }
 
-function approach(pl, tx, ty, speed, dt, arrive = 0.6) {
+// `ease`: he slows down over the last units instead of stopping dead, and somebody who stands only sets off again when
+// his spot has moved away a little. Without it a spot that drifts with the ball makes him start and stop every frame.
+function approach(pl, tx, ty, speed, dt, arrive = 0.6, ease = false) {
   const dx = tx - pl.x, dy = ty - pl.y;
-  const d = Math.hypot(dx, dy);
-  if (d < arrive) { pl.vx = pl.vy = 0; return; }
+  const d = Math.hypot(dx, dy), still = !pl.vx && !pl.vy;
+  if (d < arrive + (ease && still ? 1.6 : 0)) { pl.vx = pl.vy = 0; return; }
+  if (ease) speed *= clamp(d / 5, 0.35, 1);
   const k = Math.min(speed * dt, d) / d;
   pl.vx = (dx * k) / dt;
   pl.vy = (dy * k) / dt;
@@ -226,12 +273,32 @@ function skid(pl, old, dt) {
   pl.y = old.py + pl.vy * dt;
 }
 
-export function contactChance(m, atkSide, carrierIdx, defSide, defIdx) {
-  const A = atkSide === 'home' ? m.home : m.away;
-  const D = defSide === 'home' ? m.home : m.away;
-  const c = A.field[carrierIdx];
-  const d = D.field[defIdx];
-  return clamp(0.55 + 0.025 * (eff(d, 'tac') - eff(c, 'dri')), 0.3, 0.85);
+const defends = (p) => (p.stats.cat > 0 ? Math.max(eff(p, 'cat'), eff(p, 'pun')) : eff(p, 'tac'));
+
+// How far a defender reaches: the carrier has to stay out of this circle.
+export function pressRadius(p) {
+  return clamp(PRESS.radius[p.role ?? p.pos] + PRESS.skill * (defends(p) - 10), 4, 9);
+}
+
+// How long (field seconds) the carrier `c` can stay in reach of the defender `d` before he is challenged.
+export function pressTime(c, d) {
+  return clamp(PRESS.time - PRESS.duel * (defends(d) - eff(c, 'dri')), PRESS.min, PRESS.max);
+}
+
+// The clock of one defender for this step. Returns true when the face-off starts.
+function pressTick(pl, dp, cp, d, dt) {
+  const R = pressRadius(dp), full = pressTime(cp, dp), was = pl.pd ?? d;
+  pl.pd = d;
+  if (d <= R && d <= was + 0.002) { // closer, or just as close
+    pl.cd = Math.min(pl.cd ?? full, full) - dt * (1 + PRESS.near * (1 - d / R));
+    return pl.cd <= 0;
+  }
+  if (pl.cd != null) pl.cd = pl.cd + dt * PRESS.back >= full ? null : pl.cd + dt * PRESS.back;
+  return false;
+}
+
+export function resetPress(m) {
+  for (const s of ['home', 'away']) for (const pl of m.f.p[s]) pl.cd = pl.pd = null;
 }
 
 export function nearestOpponent(m, side, pt, { skipGk = false } = {}) {
@@ -246,7 +313,7 @@ export function nearestOpponent(m, side, pt, { skipGk = false } = {}) {
 }
 
 // Advance the real-time field by dt. `input` = { dx, dy } (arrow keys) or { goto: {x,y} }.
-// Returns events: { type: 'contact', def, chance } | { type: 'slip', def, chance } | { type: 'think', must } | { type: 'clock' }
+// Returns events: { type: 'contact', def } | { type: 'think', must } | { type: 'clock' }
 export function stepField(m, dt, input, rng) {
   const ev = [];
   if (m.phase !== 'play') return ev;
@@ -325,18 +392,18 @@ export function stepField(m, dt, input, rng) {
         const t = roleSpot(m, s, i);
         const ten = T.field[i].tendency;
         const burst = F.since < 4 && (ten === 'counter' || ten === 'attack' || (slots(m, s)[i].role === 'FW' && ten !== 'defend'));
-        approach(pl, t.x, t.y, sp * (burst ? 1.05 : 0.88), dt, 1);
+        approach(pl, t.x, t.y, sp * (burst ? 1.05 : 0.88), dt, 0.6, true);
         return;
       }
       // defending side
       const aiChase = (chase.has(i) && !(s === 'home' && i === F.ctrl)) || (i === 0 && gkChase && dist(pl, car) < 14);
       if (aiChase) {
         const lead = 0.25;
-        approach(pl, car.x + (car.vx || 0) * lead, car.y + (car.vy || 0) * lead, sp * 0.9, dt, 0.3);
+        approach(pl, car.x + (car.vx || 0) * lead, car.y + (car.vy || 0) * lead, sp * 0.93, dt, BODY);
       } else {
         const t = roleSpot(m, s, i);
         const back = F.since < 4 && (T.field[i].tendency === 'counter' || T.field[i].tendency === 'defend');
-        approach(pl, t.x, t.y, sp * (back ? 1.05 : 0.9), dt, 1);
+        approach(pl, t.x, t.y, sp * (back ? 1.05 : 0.9), dt, 0.6, true);
       }
     });
   }
@@ -345,6 +412,15 @@ export function stepField(m, dt, input, rng) {
     pl.x = clamp(pl.x, 0.5, FW - 0.5);
     pl.y = clamp(pl.y, 0.5, FH - 0.5);
   }
+  // shoulder to shoulder: a defender runs beside the carrier, not through him
+  F.p[opp].forEach((pl, i) => {
+    if (!isAble(m, opp, i)) return;
+    const d = dist(pl, car);
+    if (d >= BODY) return;
+    const ux = d > 0.01 ? (pl.x - car.x) / d : 0, uy = d > 0.01 ? (pl.y - car.y) / d : 1;
+    pl.x = clamp(car.x + ux * BODY, 0.5, FW - 0.5);
+    pl.y = clamp(car.y + uy * BODY, 0.5, FH - 0.5);
+  });
   // goalkeepers carrying the ball stay in their box
   if (m.carrier === 0) {
     const p = attackP(poss, car.x);
@@ -352,20 +428,16 @@ export function stepField(m, dt, input, rng) {
   }
   syncZone(m);
 
-  // --- contact -> battle chance
+  // --- closing him down: the clock of every defender (hidden from the player)
+  const who = `${poss}${m.carrier}`;
+  if (F.shield > 0 || F.pressed !== who) { resetPress(m); F.pressed = who; }
   if (F.shield <= 0) {
-    for (let j = 0; j < F.p[opp].length; j++) {
-      const d = F.p[opp][j];
-      if (!isAble(m, opp, j)) continue;
-      if (dist(d, car) > CONTACT_R) continue;
-      if (j === 0 && !(attackP(poss, car.x) >= BOX_P - 6)) continue;
-      const chance = contactChance(m, poss, m.carrier, opp, j);
-      if (rng.chance(chance)) { ev.push({ type: 'contact', def: j, chance }); return ev; }
-      d.stun = 1.3;
-      F.shield = 0.45;
-      ev.push({ type: 'slip', def: j, chance });
-      break;
-    }
+    let first = null;
+    F.p[opp].forEach((d, j) => {
+      if (!isAble(m, opp, j) || (j === 0 && attackP(poss, car.x) < BOX_P - 6)) { d.cd = d.pd = null; return; }
+      if (pressTick(d, D.field[j], carT, dist(d, car), dt) && (!first || d.cd < first.cd)) first = { j, cd: d.cd };
+    });
+    if (first) { resetPress(m); ev.push({ type: 'contact', def: first.j }); return ev; }
   }
 
   // --- AI possession: now and then it decides to act from range
@@ -373,12 +445,11 @@ export function stepField(m, dt, input, rng) {
   if (poss === 'away') {
     const must = held || attackP('away', car.x) >= SHOOT_P;
     if (must) { F.aiCool = Math.min(F.aiCool, 0.3); F.aiT = Math.min(F.aiT, 0.3); }
-    if (F.aiCool <= 0 && !ev.some((e) => e.type === 'slip')) {
+    if (F.aiCool <= 0) {
       F.aiT -= dt;
       if (F.aiT <= 0) { F.aiT = 0.8 + rng.next() * 0.9; ev.push({ type: 'think', must }); }
     }
   }
-  void carT;
   if (F.idle >= 7) { F.idle = 0; ev.push({ type: 'clock' }); }
   return ev;
 }

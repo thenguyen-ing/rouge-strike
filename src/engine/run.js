@@ -26,6 +26,7 @@ import { defaultMeta, contentOpen } from './meta.js';
 import { pickEvent } from './events.js';
 import { makeRoster } from './roster.js';
 import { arenaOf } from './arena.js';
+import { dressMystery } from './mystery.js';
 import { TRIES, drillGain } from './drill.js';
 import { boosted, squadPerkMods, perkUseful } from './squad_perks.js';
 
@@ -213,15 +214,15 @@ export const PROFILE = {
 
 // Extra strength in the first stages, where the starting squad used to walk over ordinary teams. Elites and
 // bosses get a little less of it.
-const EARLY = [1, 0.5];
-export const OPP_BASE = 7.3;
-export const OPP_STEP = 1.9; // per stage
+const EARLY = [1.1, 0.55];
+export const OPP_BASE = 6.6;
+export const OPP_STEP = 1.75; // per stage
 export const OPP_KEEPER = 1.02; // keepers from stage 2 on
 
 export function opponentLevel(stageIdx, kind, floor = 0, level = 1) {
-  const early = (EARLY[stageIdx] ?? 0) * (kind === 'match' || kind === 'wager' ? 1 : kind === 'boss' ? 0.8 : 0.45);
+  const early = (EARLY[stageIdx] ?? 0) * (kind === 'match' || kind === 'wager' ? 1 : kind === 'boss' ? 0.8 : 0.75);
   const base = (OPP_BASE + OPP_STEP * stageIdx + 0.15 * floor + early) * (stageIdx > 0 ? levelRules(level).oppMul ?? 1 : 1);
-  return base * (kind === 'boss' ? 1.04 : kind === 'elite' ? 1.08 * (levelRules(level).eliteMul ?? 1) : 1);
+  return base * (kind === 'boss' ? 0.94 : kind === 'elite' ? 1.04 * (levelRules(level).eliteMul ?? 1) : 1);
 }
 
 // The squad's strength on the same scale as opponentLevel (each starter's key stat vs the opponent profile).
@@ -232,6 +233,17 @@ export function teamLevel(run) {
     const p = run.squad[i];
     return s + (mean(p.stats, keys[role]) * fitOf(p.pos, role, flex)) / mean(PROFILE[role], keys[role]);
   }, 0) / sizeOf(run.formation);
+}
+
+// How clever they are. `aiSmart`: how often they see through your command and pick the right counter. `iq` (0..1): how well they
+// choose their own move: 0 = by habit, 1 = always what promises most (aiAttack in match.js). Elites and bosses are in another class.
+export const IQ = { base: 0.15, stage: 0.04, elite: 0.5, boss: 0.65, top: 0.03 };
+function minds(run, info) {
+  const s = info.stageIdx, class_ = info.isBoss ? IQ.boss : info.isElite ? IQ.elite : null;
+  return {
+    aiSmart: Math.max(0.35, 0.25 + 0.05 * s) + (info.isBoss ? 0.12 : info.isElite ? 0.08 : 0) + (levelRules(run.level).aiSmart ?? 0),
+    iq: Math.min(1, (class_ === null ? IQ.base + IQ.stage * s : class_ + IQ.top * s) + (levelRules(run.level).aiSmart ?? 0)),
+  };
 }
 
 export function makeOpponent(run, info) {
@@ -251,28 +263,25 @@ export function makeOpponent(run, info) {
     return { id: `opp${i}`, uid: `opp${i}`, name, nation, pos, stats, guts: 70 + info.stageIdx * 5 + (info.isBoss ? 10 : 0), skills: [], tendency: tactics.tendency[pos] ?? 'balanced' };
   });
   if (info.stageIdx > 0) for (const k of ['cat', 'pun']) players[0].stats[k] = Math.round(players[0].stats[k] * OPP_KEEPER * 10) / 10;
+  const name = info.isBoss ? info.stage.boss.team : info.isElite ? `${info.stage.team} Pros` : info.stage.team;
+  if (!info.isBoss) { // nobody anyone knows: made up for this match
+    dressMystery(makeRng(hashSeed('mystery', run.seed, info.node.id)), players, { stageIdx: info.stageIdx, elite: info.isElite, level: run.level });
+    return { name, players, ...minds(run, info), formation: tactics.formation, hidden: !!info.isElite };
+  }
   const shootS = SKILL_LIST.filter((s) => s.type === 'shoot' && s.zoneMin === undefined);
   const other = SKILL_LIST.filter((s) => s.type === 'pass' || s.type === 'dribble');
   const fw = players.at(-1), mf = players.find((p) => p.pos === 'MF') ?? players[2];
-  if (rng.chance(info.stageIdx >= 1 ? 0.6 : 0.35) || (info.isElite && rng.chance(0.7))) fw.skills.push(rng.pick(shootS).id);
-  if (info.isBoss) {
-    fw.skills = [rng.pick(shootS).id, rng.pick(shootS).id].filter((v, i, a) => a.indexOf(v) === i);
-    mf.skills.push(rng.pick(other).id);
-  }
-  // a few of them are special in the box, or know something for it
+  fw.skills = [rng.pick(shootS).id, rng.pick(shootS).id].filter((v, i, a) => a.indexOf(v) === i);
+  mf.skills.push(rng.pick(other).id);
+  // the striker is special in the box, and others know something for it
   const extra = makeRng(hashSeed('box', run.seed, info.node.id));
-  if (info.isBoss || info.isElite || extra.chance(0.12 * info.stageIdx)) {
-    const h = extra.pick(['high', 'low']);
-    fw.box = { [h]: 0.15 };
-    if (info.isBoss && info.stageIdx >= 1) fw.skills.push(h === 'high' ? 'diving_header' : 'sliding_finish');
-  }
-  if (info.stageIdx >= 2 && (info.isBoss || extra.chance(0.3))) mf.skills.push(extra.pick(['rising_cross', 'skimming_cross']));
-  if (info.stageIdx >= 2 || info.isBoss) players[0].skills.push('quick_hands');
-  if (info.stageIdx >= 3 && info.isBoss) players[0].skills = ['super_save', 'flying_punch'];
-  if (info.isBoss && info.stage.boss.skill) armBoss(run, info, players, fw, mf);
-  const smart = Math.max(0.35, 0.25 + 0.05 * info.stageIdx) + (info.isBoss ? 0.1 : info.isElite ? 0.05 : 0) + (levelRules(run.level).aiSmart ?? 0);
-  const name = info.isBoss ? info.stage.boss.team : info.isElite ? `${info.stage.team} Pros` : info.stage.team;
-  return { name, players, aiSmart: smart, formation: tactics.formation };
+  const h = extra.pick(['high', 'low']);
+  fw.box = { [h]: 0.15 };
+  if (info.stageIdx >= 1) fw.skills.push(h === 'high' ? 'diving_header' : 'sliding_finish');
+  if (info.stageIdx >= 2) mf.skills.push(extra.pick(['rising_cross', 'skimming_cross']));
+  players[0].skills = info.stageIdx >= 3 ? ['super_save', 'flying_punch'] : ['quick_hands'];
+  if (info.stage.boss.skill) armBoss(run, info, players, fw, mf);
+  return { name, players, ...minds(run, info), formation: tactics.formation };
 }
 
 // The skill only this boss has, for the man it fits. A masked team hides names, faces and stats, and all of them know something odd.
@@ -297,7 +306,7 @@ export function startMatch(run) {
   const opp = makeOpponent(run, info);
   const away = makeTeam({
     name: opp.name, players: opp.players, mods: buildMods([]), formation: opp.formation,
-    boss: info.mod, aiSmart: opp.aiSmart,
+    boss: info.mod, aiSmart: opp.aiSmart, iq: opp.iq,
   });
   if (run.tired) for (const p of [...home.field, ...home.bench]) p.guts = Math.round(p.maxGuts * TIRED);
   return createMatch({ home, away, rng: run.rng, arena: info.arena });

@@ -81,7 +81,7 @@ test('a foul outside the box is a free kick, inside it a penalty, in the same tu
 });
 
 test('the loser of a duel is stunned: he cannot move, press or receive', () => {
-  const plain = (k) => Object.assign(k.home.field[1], { skills: [], stats: { dri: 4, sho: 3, pas: 5, tac: 9, blk: 9, int: 9, spd: 6, pow: 9, tec: 6 } }); // a plain defender: either side can win
+  const plain = (k) => Object.assign(k.home.field[1], { skills: [], stats: { dri: 4, sho: 3, pas: 5, tac: 7.5, blk: 9, int: 9, spd: 6, pow: 9, tec: 6 } }); // a plain defender: either side can win
   const { m } = duel(40, (r) => r.outcome === 'dribble_ok', plain);
   const pl = m.f.p.home[1];
   assert.equal(pl.stun, STUN);

@@ -1,9 +1,9 @@
 // A dead ball waits for the player: which stops count and which input starts play again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { restartOf, atKickoff, refSpot, isTrigger, kickOut, kickAt, KICK_WIND } from '../src/ui/restart.js';
+import { restartOf, atKickoff, refSpot, isTrigger, kickOut, kickAt, KICK_WIND, walkAt, WALK, BLOW } from '../src/ui/restart.js';
 import { newRun, chooseStarter, startMatch } from '../src/engine/run.js';
-import { placeKickoff, attackP } from '../src/engine/field.js';
+import { placeKickoff, attackP, dist, GOAL_KICK_ROOM } from '../src/engine/field.js';
 import { step, setZone } from '../src/engine/match.js';
 import { makeRng } from '../src/rng.js';
 
@@ -56,11 +56,13 @@ test('after a save or a wide shot the keeper kicks the ball to a random teammate
     const before = m.f.p.away.map((p) => ({ x: p.x, y: p.y }));
     const res = step(m, { cmd: 'shoot' }, makeRng(s));
     if (res.outcome !== 'shot_saved') { assert.equal(m.kick, null); continue; }
-    assert.deepEqual(m.kick, { side: 'away', to: m.carrier });
+    assert.deepEqual({ side: m.kick.side, to: m.kick.to }, { side: 'away', to: m.carrier });
+    assert.deepEqual(m.kick.from.away[1], before[1], 'where they were, for the walk back');
     assert.equal(m.poss, 'away');
     assert.ok([1, 2, 4].includes(m.carrier));
     const to = m.f.p.away[m.carrier];
-    assert.deepEqual({ x: to.x, y: to.y }, before[m.carrier], 'he gets it where he stands');
+    m.f.p.away.forEach((p, i) => { if (i && !m.away.field[i].off) assert.equal(p.stun, 0); });
+    m.f.p.home.forEach((p, i) => { if (i) { assert.ok(p.x <= 56, 'the others are back in their half'); assert.ok(dist(p, to) >= GOAL_KICK_ROOM - 0.1, 'and give him room'); } });
     assert.ok(attackP('away', m.f.p.away[0].x) < 6, 'the keeper is in his goal');
     got.add(m.carrier);
     step(m, { cmd: 'tackle' }, makeRng(s));
@@ -77,4 +79,10 @@ test('the kick: he swings first, then the ball flies all the way and never back'
   const end = kickAt(k, k.dur);
   assert.ok(Math.abs(end.x - 40) < 1e-9 && Math.abs(end.y - 5) < 1e-9);
   assert.ok(k.dur < 2.5);
+});
+
+test('the walk back to the places ends where it should, and the whistle hurries it up', () => {
+  const a = { x: 90, y: 5 }, b = { x: 40, y: 16 };
+  assert.deepEqual({ x: walkAt(a, b, { t: 0, blow: null }).x, vx: Math.sign(walkAt(a, b, { t: 0.1, blow: null }).vx) }, { x: 90, vx: -1 });
+  for (const w of [{ t: WALK, blow: null }, { t: 0.4, blow: BLOW }]) { const p = walkAt(a, b, w); assert.deepEqual({ x: p.x, y: p.y, still: !p.vx }, { x: 40, y: 16, still: true }); }
 });

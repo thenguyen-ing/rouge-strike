@@ -68,4 +68,4 @@ export function uniqueName(rng, nationId, used) {
 }
 
 // The short name printed on small cards.
-export const shortName = (p) => p.name.split(' ').pop();
+export const shortName = (p) => (p.name.startsWith('Mystery ') ? `No ${p.name.slice(8)}` : p.name.split(' ').pop());

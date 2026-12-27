@@ -141,8 +141,9 @@ export function shotFrame(an, O, te, dt, set) {
       });
     } else beaten(s, hit, after);
   }
-  // nobody to beat: the keeper went the other way, or watches it go wide
-  if (!tl.stops.some((s) => s.kind === 'gk' || s.rush) && res.outcome !== 'shot_blocked' && ts > 0) {
+  // nobody to beat: the keeper is on the ground, went the other way, or watches it go wide
+  if (res.gkDown) set(d, 0, { x: res.pos0[d][0].x, y: res.pos0[d][0].y, pose: 'down', dir: -dir });
+  else if (!tl.stops.some((s) => s.kind === 'gk' || s.rush) && res.outcome !== 'shot_blocked' && ts > 0) {
     const g = res.pos0[d][0];
     const gy = tl.pkDive ?? lerp(g.y, tl.to.y, 0.5);
     set(d, 0, { x: g.x, y: lerp(g.y, gy, ease(clamp01(ts / 0.3))), pose: 'dive', dir: -dir });
