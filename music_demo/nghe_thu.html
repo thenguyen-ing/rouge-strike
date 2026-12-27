@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rogue Strikers: nghe thử nhạc</title>
+<style>
+:root{--ink:#101613;--paper:#f1f3ee;--slab:#dfe4db;--line:#cfd5cd;--dim:#59645d;--kit:#c8321f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}
+h2{font-size:19px;margin:32px 0 4px}
+p{margin:0 0 14px;color:var(--dim)}
+button{font:inherit;color:inherit;background:#fff;border:2px solid var(--ink);border-radius:4px;padding:9px 14px;cursor:pointer}
+button:hover{background:var(--slab)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--kit);outline-offset:2px}
+button.on{background:var(--ink);color:#fff}
+button.wait{border-style:dashed}
+.bar{position:sticky;top:0;z-index:1;background:var(--ink);color:#fff;border-radius:4px;padding:12px 16px;margin:18px 0;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+#now{flex:1 1 220px;min-width:0}
+#now b{display:block}
+#now span{font-size:14px;color:#b9c4bc}
+.bar button{background:transparent;border-color:#fff;color:#fff}
+.bar button:hover{background:#2b352f}
+#meter{height:4px;background:#39443d;flex:1 0 100%}
+#meter i{display:block;height:100%;width:0;background:#f0b429}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.track{display:flex;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.track button{flex:0 0 86px}
+.track b{display:block}
+.track span{font-size:14px;color:var(--dim)}
+label{display:flex;align-items:center;gap:8px;font-size:14px}
+</style></head><body><main>
+<h1>Nghe thử nhạc Rogue Strikers</h1>
+<p>Chất NES 8-bit, giai điệu viết mới.</p>
+<div class="bar"><div id="now" aria-live="polite"><b>Chưa phát</b><span>Chọn một bản bên dưới</span></div>
+<label>Âm lượng <input id="vol" type="range" min="0" max="100" value="70"></label>
+<button id="stop">Dừng</button><div id="meter"><i></i></div></div>
+<h2>Thử như trong trận</h2>
+<p>Bấm để đổi tình huống. Nhạc chờ hết ô nhịp rồi mới chuyển (tối đa 1,6 giây) nên không bị cắt ngang.</p>
+<div class="row" id="states"></div>
+<div class="row" id="events"></div>
+<h2>Nghe từng bản</h2>
+<div id="list"></div>
+</main><script>
+// NES-flavoured renderer: 3 pulse voices, a triangle bass, noise + sampled-style drums.
+// Pure: renderSong(song, rate) -> { L, R, bars, barLen }. Runs in Node and in the browser.
+const NAMES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function noteNum(s) {
+  const m = /^([A-G])(#|b)?(\d)$/.exec(s);
+  if (!m) throw new Error('bad note ' + s);
+  return 12 * (+m[3] + 1) + NAMES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+}
+const KINDS = { '': [0, 4, 7], m: [0, 3, 7], 5: [0, 7, 12], 7: [0, 4, 10], sus4: [0, 5, 7], dim: [0, 3, 6] };
+function chordOf(s) {
+  const m = /^([A-G][#b]?)(.*)$/.exec(s);
+  return { pc: noteNum(m[1] + '4') % 12, iv: KINDS[m[2]] };
+}
+// "A4:3 r:1 ..." = note:length in sixteenths, one string per bar
+function parseBar(str) {
+  let at = 0;
+  const out = [];
+  for (const tok of str.trim().split(/\s+/)) {
+    const [n, l] = tok.split(':');
+    if (n !== 'r') out.push({ at, len: +l, m: noteNum(n) });
+    at += +l;
+  }
+  if (at !== 16) throw new Error(`bar has ${at} steps: ${str}`);
+  return out;
+}
+const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+const blep = (t, dt) => {
+  if (t < dt) { t /= dt; return t + t - t * t - 1; }
+  if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; }
+  return 0;
+};
+
+function renderSong(song, rate = 44100) {
+  const step = 60 / song.bpm / 4;
+  const barLen = step * 16;
+  const bars = song.bars.length;
+  const loopN = Math.round(bars * barLen * rate);
+  const N = loopN + Math.round((song.loop ? 1 : 1.6) * rate);
+  const L = new Float32Array(N), R = new Float32Array(N);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x3fffffff) - 1;
+
+  const pulse = (m, t, dur, { duty = 0.5, vol = 0.2, pan = 0, vib = 0, sustain = 0.65, decay = 0.25, slide = 0 }) => {
+    const a = Math.round(t * rate), n = Math.min(N - a, Math.round(dur * rate));
+    const gl = vol * Math.min(1, 1 - pan), gr = vol * Math.min(1, 1 + pan), f0 = hz(m);
+    let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const s = i / rate;
+      let f = f0;
+      if (slide && s < 0.045) f *= 2 ** ((slide * (1 - s / 0.045)) / 12);
+      if (vib && s > 0.18) f *= 2 ** ((vib * Math.min(1, (s - 0.18) * 5) * Math.sin((s - 0.18) * 38)) / 12);
+      const dt = f / rate;
+      ph += dt; if (ph >= 1) ph -= 1;
+      let y = (ph < duty ? 1 : -1) + blep(ph, dt) - blep((ph + 1 - duty) % 1, dt) - (2 * duty - 1);
+      let e = s < decay ? 1 - (1 - sustain) * (s / decay) : sustain;
+      e = Math.round(e * 15) / 15;                       // 4-bit volume steps, as on the chip
+      e *= Math.min(1, i / 60, (n - i) / 160);
+      y *= e;
+      L[a + i] += y * gl; R[a + i] += y * gr;
+    }
+  };
+  const tri = (m, t, dur, vol, drop = 0) => {
+    const a = Math.round(t * rate), n = Math.min(N - a, Math.round(dur * rate));
+    let ph = 0.25;
+    for (let i = 0; i < n; i++) {
+      const s = i / rate;
+      ph = (ph + (hz(m) * (drop ? 2 ** (-drop * Math.min(1, s / dur)) : 1)) / rate) % 1;
+      let y = 1 - 4 * Math.abs(ph - 0.5);
+      y = Math.round(y * 7.5) / 7.5;                     // stepped triangle gives the bass its buzz
+      const e = Math.min(1, i / 40, (n - i) / 200) * (drop ? 1 - s / dur : 1);
+      L[a + i] += y * e * vol; R[a + i] += y * e * vol;
+    }
+  };
+  const noise = (t, dur, vol, hold, pan = 0, bright = false) => {
+    const a = Math.round(t * rate), n = Math.min(N - a, Math.round(dur * rate));
+    let v = 0, last = 0;
+    for (let i = 0; i < n; i++) {
+      if (i % hold === 0) v = rnd();
+      const y = bright ? (v - last) * 0.7 : v;
+      last = v;
+      const e = (1 - i / n) ** 2 * Math.min(1, i / 20) * vol;
+      L[a + i] += y * e * (1 - pan); R[a + i] += y * e * (1 + pan);
+    }
+  };
+  const drum = {
+    k: (t, v) => { tri(57, t, 0.13, 0.62 * v, 2.6); noise(t, 0.012, 0.2 * v, 4); },
+    s: (t, v) => { noise(t, 0.15, 0.36 * v, 3); tri(55, t, 0.09, 0.34 * v, 0.8); },
+    h: (t, v) => noise(t, 0.035, 0.15 * v, 1, 0.2, true),
+    o: (t, v) => noise(t, 0.16, 0.13 * v, 1, 0.2, true),
+    c: (t, v) => noise(t, 0.9, 0.2 * v, 2, -0.15, true),
+    1: (t, v) => tri(60, t, 0.15, 0.55 * v, 1.1),        // toms, high to low
+    2: (t, v) => tri(55, t, 0.16, 0.55 * v, 1.1),
+    3: (t, v) => tri(50, t, 0.18, 0.6 * v, 1.1),
+  };
+
+  song.bars.forEach((b, bi) => {
+    const t0 = bi * barLen;
+    const at = (s) => t0 + s * step;
+    const chords = b.chord.split(' ').map(chordOf);
+    const chordAt = (s) => chords[Math.min(chords.length - 1, Math.floor((s * chords.length) / 16))];
+    const L1 = { duty: 0.25, vol: 0.2, ...b.lead };
+    const mel = b.mel ? parseBar(b.mel) : [];
+    for (const n of mel) {
+      const m = n.m + (L1.oct || 0) * 12;
+      const dur = n.len * step * (n.len <= 2 ? 0.86 : 0.95);
+      pulse(m, at(n.at), dur, { duty: L1.duty, vol: L1.vol, pan: -0.1, vib: n.len >= 4 ? 0.28 : 0, slide: n.len >= 4 ? -1 : 0 });
+      if (b.harm) {                                      // nearest chord tone at least a minor third below
+        const { pc, iv } = chordAt(n.at);
+        let h = m - 3;
+        while (!iv.some((x) => (pc + x) % 12 === h % 12)) h--;
+        pulse(h, at(n.at), dur, { duty: 0.5, vol: L1.vol * 0.55, pan: 0.25, vib: n.len >= 4 ? 0.2 : 0 });
+      } else if (b.echo !== 0) {
+        pulse(m, at(n.at + 3), dur * 0.8, { duty: 0.125, vol: L1.vol * 0.38, pan: 0.4 });
+      }
+    }
+    if (b.arp) for (let s = 0; s < 16; s++) {
+      const c = b.arp[s % b.arp.length];
+      if (c === '.') continue;
+      const { pc, iv } = chordAt(s);
+      const base = 60 + ((pc + 3) % 12) - 3;
+      const i = +c;
+      pulse(base + iv[i % 3] + 12 * Math.floor(i / 3), at(s), step * 0.85, { duty: 0.125, vol: b.arpVol || 0.085, pan: 0.45, sustain: 0.3, decay: 0.09 });
+    }
+    if (b.stab) for (let s = 0; s < 16; s++) {
+      if (b.stab[s] !== 'x') continue;
+      const { pc, iv } = chordAt(s);
+      const base = 57 + ((pc + 3) % 12);
+      for (const x of iv) pulse(base + x, at(s), step * 1.3, { duty: 0.5, vol: 0.055, pan: -0.4, sustain: 0.4, decay: 0.12 });
+    }
+    if (b.bass) for (let s = 0; s < 16; s++) {
+      const c = b.bass[s];
+      if (c === '.' || c === '-') continue;
+      let len = 1;
+      while (b.bass[s + len] === '-') len++;
+      const { pc } = chordAt(s);
+      const m = 40 + ((pc + 8) % 12) + { r: 0, o: 12, f: 7, s: 10, n: 1 }[c]; // E2 and up: audible on laptop speakers
+      const dur = len * step * 0.9;
+      tri(m, at(s), dur, 0.34);
+      pulse(m, at(s), dur, { duty: 0.25, vol: 0.09, sustain: 0.4, decay: 0.12 }); // lets small speakers hear it
+    }
+    for (const line of b.drums || []) {
+      for (let s = 0; s < 16; s++) {
+        const c = line[s];
+        if (c === '.') continue;
+        const k = c.toLowerCase();
+        drum[k](at(s), c === k ? 1 : 1.25);
+      }
+    }
+    if (b.roll) for (let s = 8; s < 16; s += 0.5) noise(at(s), 0.06, 0.08 + (s - 8) * 0.03, 3);
+    if (b.riser) for (let i = 0; i < 32; i++) pulse(57 + i, at(i / 2), step * 0.5, { duty: 0.125, vol: 0.04 + i * 0.003, pan: 0 });
+  });
+
+  if (song.loop) for (let i = loopN; i < N; i++) { L[i - loopN] += L[i]; R[i - loopN] += R[i]; } // tail wraps round
+  const n = song.loop ? loopN : N;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += L[i] * L[i] + R[i] * R[i];
+  const gain = (song.level || 0.15) / Math.sqrt(sum / (2 * n));
+  const lim = (x) => (Math.abs(x) < 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((Math.abs(x) - 0.7) / 0.28)));
+  const l = L.slice(0, n), r = R.slice(0, n);
+  for (let i = 0; i < n; i++) { l[i] = lim(l[i] * gain); r[i] = lim(r[i] * gain); }
+  return { L: l, R: r, bars, barLen, gain };
+}
+
+// Original compositions. The shared motif ("the Call") is a leap of a fifth that falls back by step:
+// A E . D C D. It opens the menu theme, hides in the match, turns major in victory, slows down in defeat.
+const sec = (chords, mels, base, over = {}) => chords.split('|').map((c, i) => ({
+  ...base, chord: c.trim(), mel: mels?.[i] || null, ...(over[i] || {}),
+}));
+const FILL = ['s.s.s.ss1.1.2.33', 'k...k...k...k...'];
+const CALL_A = [
+  'A4:3 E5:5 D5:2 C5:2 D5:4', 'C5:6 A4:2 F4:4 A4:4', 'B4:3 D5:5 C5:2 B4:2 D5:4', 'E5:12 B4:2 D5:2',
+  'A4:3 E5:5 D5:2 C5:2 E5:4', 'A5:6 G5:2 F5:4 C5:4', 'G5:3 F5:3 D5:2 B4:4 D5:4', 'E5:8 G#4:4 B4:4'];
+
+// ---------- main menu ----------
+const mA = { lead: { duty: 0.25 }, bass: 'r-rrr-o-r-rrr-f-', arp: '0121', drums: ['k.....k.k.......', '....s.......s...', 'h.h.h.h.h.h.h.h.'] };
+const mB = { lead: { duty: 0.5, vol: 0.17 }, bass: 'r---r-o-r---f-o-', arp: '0123', drums: ['k.......k.k.....', '....s.......s..s', 'h.hhh.hhh.hhh.o.'] };
+const mC = { lead: { duty: 0.25, vol: 0.21 }, harm: 1, bass: 'r.rrr.rro.rrf.oo', stab: '..x...x...x...x.', drums: ['k..k..k.k..k..k.', '....S.......S...', 'hhhhhhhhhhhhhhhh'] };
+const menu = { title: 'Tiếng Gọi Sân Cỏ', bpm: 136, loop: true, bars: [
+  ...sec('Am|F|G|Em|Am|F|G|E', CALL_A, mA, { 0: { drums: [...mA.drums, 'c...............'] }, 7: { drums: FILL } }),
+  ...sec('C|G|Am|F|C|G|F|G', [
+    'G5:6 E5:2 C5:4 E5:4', 'D5:6 E5:2 D5:4 B4:4', 'C5:4 D5:2 E5:6 A5:4', 'A5:6 G5:2 F5:8',
+    'G5:6 A5:2 G5:4 E5:4', 'D5:4 G5:4 B5:6 A5:2', 'A5:4 C6:6 B5:2 A5:4', 'B5:12 G5:2 B5:2'], mB, { 7: { drums: FILL } }),
+  ...sec('F|G|Em|Am|F|G|E|E', [
+    'C6:3 C6:3 B5:2 A5:4 F5:4', 'B5:3 B5:3 A5:2 G5:4 D5:4', 'G5:3 G5:3 A5:2 B5:4 G5:4', 'A5:8 E5:4 A5:4',
+    'C6:3 C6:3 D6:2 C6:4 A5:4', 'B5:3 C6:3 D6:2 B5:4 G5:4', 'G#5:6 B5:2 E6:8', 'D6:4 C6:2 B5:6 G#5:4'], mC,
+  { 0: { drums: [...mC.drums, 'c...............'] }, 4: { drums: [...mC.drums, 'c...............'] }, 7: { drums: FILL } }),
+] };
+
+// ---------- the match family: all 150 BPM, A minor, whole numbers of bars ----------
+const nA = { lead: { duty: 0.25, vol: 0.14 }, bass: 'r.rro.r.r.rrf.o.', arp: '0.12', arpVol: 0.06, drums: ['k.....k...k.....', '....s.......s...', 'h.h.h.h.h.h.h.h.'] };
+const nB = { ...nA, lead: { duty: 0.5, vol: 0.12 }, bass: 'r---r-r-o---f-r-', arp: '0121', drums: ['k.......k.......', '....s.......s...', 'h.hhh.h.h.hhh.o.'] };
+const nC = { ...nA, lead: { duty: 0.125, vol: 0.17 }, bass: 'r.r.r.r.r.r.o.f.', arp: '0213', arpVol: 0.075, drums: ['k.......k.......', '............s...', 'h...h...h...h...'] };
+const matchA = [
+  'A4:3 E5:5 r:4 D5:2 C5:2', 'D5:3 C5:3 A4:6 r:4', 'A4:3 C5:5 r:4 D5:2 C5:2', 'B4:6 D5:4 B4:2 G4:4',
+  'A4:3 E5:5 r:4 G5:2 E5:2', 'D5:3 E5:3 C5:6 r:4', 'F5:3 E5:3 D5:2 A4:4 D5:4', 'E5:8 r:4 B4:4'];
+const match = { title: 'Trung Tuyến', bpm: 150, loop: true, level: 0.125, bars: [
+  ...sec('Am|Am|F|G|Am|Am|Dm|E', matchA, nA, { 7: { drums: ['k.....k.k.......', '....s.......s.ss', 'h.h.h.h.h.h.h...'] } }),
+  ...sec('F|G|Em|Am|F|G|Dm|E', [
+    'C5:6 D5:2 C5:4 A4:4', 'B4:6 C5:2 D5:8', 'G5:6 E5:2 D5:4 B4:4', 'C5:4 B4:2 A4:6 r:4',
+    'C5:6 D5:2 F5:4 A5:4', 'G5:6 F5:2 D5:8', 'F5:4 E5:4 D5:4 F5:4', 'E5:4 G#5:4 B5:6 r:2'], nB, { 7: { drums: ['k.......k.......', '....s.......1.23', 'h.hhh.h.h.h.....'] } }),
+  ...sec('Am|Am|Dm|Dm|F|G|Am|E', [
+    null, 'r:8 A5:2 r:2 G5:2 E5:2', null, 'r:8 F5:2 r:2 E5:2 D5:2', null, 'r:8 G5:2 r:2 D5:2 B4:2', 'C5:8 E5:8', 'D5:6 C5:2 B4:8'], nC, { 7: { drums: ['k...k...k.k.k.k.', '........s...s.ss', 'h...h...h...h...'] } }),
+  ...sec('F|G|Am|C|F|G|Am|E', [
+    'A4:3 F5:5 E5:2 D5:2 C5:4', 'B4:3 G5:5 F5:2 E5:2 D5:4', 'C5:3 E5:5 D5:2 C5:2 A4:4', 'G4:4 C5:4 E5:6 r:2',
+    'A4:3 F5:5 E5:2 F5:2 A5:4', 'G5:3 D5:5 E5:2 D5:2 B4:4', 'C5:6 B4:2 A4:8', 'r:4 G#4:4 B4:4 E5:4'], { ...nA, echo: 1 }, { 7: { drums: FILL } }),
+] };
+
+const aA = { lead: { duty: 0.25, vol: 0.19 }, harm: 1, bass: 'rrorrrorrrorrfoo', stab: '..x..x....x..x..', drums: ['k..kk..kk..kk.k.', '....S.......S...', 'hhhhhhhhhhhhhhoh'] };
+const attack = { title: 'Đường Chuyền Xé Gió', bpm: 150, loop: true, bars: [
+  ...sec('F|G|Am|Am|F|G|C|E', [
+    'A5:3 C6:5 B5:2 A5:2 C6:4', 'B5:3 D6:5 C6:2 B5:2 G5:4', 'C6:3 A5:3 E5:2 A5:4 C6:4', 'B5:2 A5:6 E5:4 A5:4',
+    'A5:3 C6:5 B5:2 A5:2 C6:4', 'B5:3 D6:5 E6:2 D6:2 B5:4', 'E6:6 D6:2 C6:4 G5:4', 'B5:8 G#5:4 B5:4'], aA,
+  { 0: { drums: [...aA.drums, 'c...............'] }, 7: { drums: FILL } }),
+  ...sec('Dm|Em|F|G|Am|F|E|E', [
+    'D6:3 D6:3 C6:2 A5:4 F5:4', 'B5:3 B5:3 C6:2 B5:4 G5:4', 'C6:3 C6:3 D6:2 C6:4 A5:4', 'D6:3 D6:3 E6:2 D6:4 B5:4',
+    'E6:6 D6:2 C6:4 A5:4', 'C6:6 B5:2 A5:8', 'G#5:2 B5:2 E6:4 D6:2 B5:2 G#5:4', 'B5:2 C6:2 D6:2 B5:2 E6:8'], aA,
+  { 0: { drums: [...aA.drums, 'c...............'] }, 7: { drums: FILL, roll: 1 } }),
+] };
+
+const dA = { lead: { duty: 0.125, vol: 0.21 }, echo: 0, bass: 'rrrrrrrrrrrrrrrr', arp: '0.0.1.0.', arpVol: 0.07, drums: ['k...k...k...k...', '..........s...s.', 'h.h.h.h.h.h.h.h.'] };
+const dB = { ...dA, lead: { duty: 0.25, vol: 0.17 }, echo: 1, arp: '0101', drums: ['k..k..k.k..k..k.', '....s.......s...', 'h.h.h.h.h.h.h.h.'] };
+const defense = { title: 'Chốt Chặn Cuối Cùng', bpm: 150, loop: true, level: 0.14, bars: [
+  ...sec('Am|Bb|Am|E|Am|Bb|Dm|E', [
+    'A4:2 r:2 A4:2 C5:2 r:4 B4:2 A4:2', 'Bb4:2 r:2 Bb4:2 D5:2 r:4 C5:2 Bb4:2', 'A4:2 r:2 E5:2 D5:2 r:2 C5:2 B4:2 A4:2', 'G#4:4 B4:4 E5:8',
+    'A4:2 r:2 A4:2 C5:2 r:4 E5:2 C5:2', 'D5:2 r:2 D5:2 F5:2 r:4 D5:2 Bb4:2', 'A4:2 r:2 D5:2 F5:2 r:2 E5:2 D5:2 F5:2', 'E5:4 D5:4 B4:4 G#4:4'], dA, { 7: { drums: ['k...k...k.k.k.k.', '....s...s...s.ss', 'h.h.h.h.h.h.....'] } }),
+  ...sec('F|E|Dm|E|F|E|Bb|E', [
+    'C5:6 B4:2 A4:8', 'B4:6 A4:2 G#4:8', 'F5:6 E5:2 D5:4 A4:4', 'E5:8 r:4 B4:4',
+    'C5:6 D5:2 F5:8', 'E5:6 D5:2 B4:8', 'D5:4 F5:4 Bb5:6 A5:2', 'G#5:8 E5:4 B4:4'], dB, { 7: { drums: FILL } }),
+] };
+
+// plays on top of match / attack / defense when time is short or the score is tight
+const pressure = { title: 'Lớp Áp Lực', bpm: 150, loop: true, level: 0.07, bars:
+  sec('Am|Am|Am|Am', null, { drums: ['1..1..1.1..1..1.', '3.......3.......', 'hhhhhhhhhhhhhhhh'] }, { 3: { drums: ['1.1.1.1.11112233', '3.......3.......', 'hhhhhhhhhhhhhhhh'], roll: 1 } }) };
+
+// ---------- boss ----------
+const bA = { lead: { duty: 0.5, vol: 0.18 }, bass: 'r.rrr.rrr.rrn.r.', arp: '0212', arpVol: 0.07, drums: ['k.kkk.kkk.kkk.kk', '....S.......S...', 'h.h.h.h.h.h.h.h.'] };
+const bB = { ...bA, lead: { duty: 0.25, vol: 0.2 }, harm: 1, arp: null, stab: 'x.....x.....x...', bass: 'rrorrrorrrorrfoo' };
+const boss = { title: 'Kẻ Mang Số 10', bpm: 168, loop: true, bars: [
+  ...sec('Em|Em|C|B|Em|Em|Am|B', [
+    'B5:6 A#5:2 B5:4 G5:4', 'E5:4 F#5:2 G5:2 F#5:4 D#5:4', 'E5:6 G5:2 C6:4 B5:4', 'A5:4 F#5:4 D#5:8',
+    'B5:6 A#5:2 B5:4 E6:4', 'D6:4 B5:2 A5:2 G5:4 E5:4', 'C6:6 B5:2 A5:4 E5:4', 'F#5:4 A5:4 B5:8'], bA,
+  { 0: { drums: [...bA.drums, 'c...............'] }, 7: { drums: FILL } }),
+  ...sec('C|D|Em|Em|C|D|B|B', [
+    'E5:2 G5:2 C6:8 B5:4', 'A5:2 F#5:2 D6:8 C6:4', 'B5:3 B5:3 G5:2 E5:8', 'G5:3 A5:3 B5:2 E6:8',
+    'E6:3 D6:3 C6:2 G5:8', 'F#6:3 E6:3 D6:2 A5:8', 'B5:4 D#6:4 F#6:8', 'A5:2 F#5:2 D#5:4 B5:8'], bB,
+  { 0: { drums: [...bA.drums, 'c...............'] }, 7: { drums: FILL } }),
+  ...sec('Em|F|Em|F|Am|Em|F#dim|B', [
+    'E5:2 r:2 E5:2 r:2 E5:2 F5:2 E5:4', 'F5:2 r:2 F5:2 r:2 A5:2 C6:2 A5:4', 'G5:2 r:2 G5:2 r:2 B5:2 E6:2 B5:4', 'C6:4 A5:4 F5:8',
+    'E6:6 C6:2 A5:4 C6:4', 'B5:6 G5:2 E5:4 G5:4', 'A5:4 C6:4 F#6:8', 'D#6:4 B5:4 F#5:4 B5:4'], { ...bA, bass: 'r-r-r-rrr-r-r-rr', drums: ['k...k...k...k...', '....S.......S..s', '1..1..1.1..1..1.'] },
+  { 7: { drums: FILL, roll: 1 } }),
+] };
+
+// ---------- endings and stingers (no loop) ----------
+const vA = { lead: { duty: 0.25, vol: 0.21 }, harm: 1, bass: 'r-rrr-o-r-rrf-o-', stab: 'x.....x...x.....', drums: ['k.....k.k.....k.', '....S.......S...', 'h.h.h.h.h.h.h.h.'] };
+const END = { bass: 'r---------------', stab: 'x...............', drums: ['k...............', 'C...............'] };
+const victory = { title: 'Nâng Cúp', bpm: 150, loop: false, bars: sec('C|G|Am|F|C|G|F G|C', [
+  'C5:3 G5:5 F5:2 E5:2 F5:4', 'G5:3 D6:5 C6:2 B5:2 G5:4', 'A5:3 E6:5 D6:2 C6:2 E6:4', 'D6:3 C6:3 A5:2 C6:8',
+  'C6:3 G5:3 C6:2 E6:8', 'D6:3 B5:3 D6:2 G6:8', 'F6:3 E6:3 C6:2 D6:3 B5:3 D6:2', 'C6:16'], vA,
+{ 0: { drums: [...vA.drums, 'c...............'] }, 6: { drums: FILL }, 7: END }) };
+const lA = { lead: { duty: 0.5, vol: 0.17 }, bass: 'r-------f-------', arp: '0.1.2.1.', arpVol: 0.07, drums: [] };
+const defeat = { title: 'Ngày Mai Đá Tiếp', bpm: 92, loop: false, level: 0.12, bars: sec('Am|F|C|G|F|G|C', [
+  'A4:3 E5:5 D5:2 C5:2 D5:4', 'C5:6 A4:2 F4:8', 'E5:6 D5:2 C5:4 E5:4', 'D5:8 B4:8',
+  'A4:3 C5:5 D5:2 C5:2 F5:4', 'E5:3 D5:5 G4:4 B4:4', 'C5:16'], lA, { 6: { arp: '01234543........'.slice(0, 16), bass: 'r---------------' } }) };
+const goal = { title: 'VÀO!!!', bpm: 150, loop: false, level: 0.17, bars: sec('F G|Am|F G|A', [
+  'C6:2 C6:2 C6:2 A5:2 D6:2 D6:2 D6:2 B5:2', 'E6:3 E6:3 C6:2 E6:8', 'F6:4 E6:2 C6:2 G6:4 F6:2 D6:2', 'E6:4 C#6:4 A6:8'], vA,
+{ 0: { drums: [...vA.drums, 'c...............'] }, 3: END }) };
+const skill = { title: 'Tung Tuyệt Kỹ', bpm: 150, loop: false, level: 0.16, bars: [
+  { chord: 'E', riser: 1, roll: 1, bass: 'rrrrrrrrrrrrrrrr', drums: ['k...k...k.k.kkkk'] },
+  { chord: 'A5', mel: 'A5:2 E6:2 A6:12', lead: { duty: 0.25, vol: 0.2 }, harm: 1, ...END },
+] };
+
+// ---------- the map, one song per stage: faster, denser and darker each time; all of them know the Call ----------
+const CRASH = 'c...............';
+const crash = (b) => ({ drums: [...b.drums, CRASH] });
+
+// stage 1, Park Cup: C major, the first step out of the gate
+const s1A = { lead: { duty: 0.25, vol: 0.17 }, bass: 'r---r-r-r---f-r-', arp: '0.1.2.1.', arpVol: 0.07, drums: ['k.......k.......', '....s.......s...', 'h...h...h...h.h.'] };
+const s1B = { ...s1A, bass: 'r--rr-r-r--rf-o-', arp: '0121', arpVol: 0.055, drums: ['k.....k.k.......', '....s.......s.ss', 'h.h.h.h.h.h.h.h.'] };
+const s1C = { ...s1B, lead: { duty: 0.25, vol: 0.19 }, harm: 1, drums: ['k.....k.k.k.....', '....s..s....s.ss', 'h.h.h.h.h.h.h.o.'] };
+const map1 = { title: 'Bước Ra Sân Lớn', bpm: 116, loop: true, level: 0.12, bars: [
+  ...sec('C|G|Am|F|C|Am|F|G', [
+    'C5:4 G5:6 F5:2 E5:4', 'D5:6 E5:2 D5:4 B4:4', 'C5:4 E5:4 A5:6 G5:2', 'F5:6 E5:2 C5:8',
+    'C5:4 G5:6 F5:2 G5:4', 'A5:6 G5:2 E5:4 C5:4', 'F5:4 A5:4 G5:4 F5:4', 'G5:8 B4:4 D5:4'], s1A,
+  { 7: { drums: ['k.......k.......', '....s...s.s.s.ss', 'h...h...........'] } }),
+  ...sec('F|G|Em|Am|F|G|C|G', [
+    'A5:6 G5:2 F5:4 A5:4', 'B5:6 A5:2 G5:8', 'G5:4 B5:4 E5:4 G5:4', 'A5:6 B5:2 C6:8',
+    'C6:6 B5:2 A5:4 F5:4', 'B5:4 D6:4 B5:4 G5:4', 'C6:6 G5:2 E5:4 G5:4', 'D5:4 G5:4 B5:6 r:2'], s1B,
+  { 7: { drums: ['k.....k.k.......', '....s...1.1.2.33', 'h.h.h...........'] } }),
+  ...sec('C|F|Am|G|F|C|Dm|G', [
+    'E5:4 C6:6 B5:2 G5:4', 'A5:6 B5:2 C6:8', 'E5:4 C6:6 B5:2 A5:4', 'B5:6 A5:2 G5:4 D5:4',
+    'F5:4 C6:6 D6:2 C6:4', 'G5:6 A5:2 G5:4 E5:4', 'F5:4 A5:4 D6:6 C6:2', 'B5:8 G5:4 r:4'], s1C,
+  { 0: crash(s1C), 7: { drums: ['k...k...k.......', '....s...s.s.s.ss', 'h.h.h...........'] } }),
+] };
+
+// stage 2, Harbor League: D minor, a rolling 3-3-2 like waves against the quay
+const s2A = { lead: { duty: 0.5, vol: 0.15 }, bass: 'r--r--r-r--r--o-', arp: '0.12.12.', arpVol: 0.065, drums: ['k..k....k..k....', '......s.......s.', 'h..h..h.h..h..h.'] };
+const s2B = { ...s2A, lead: { duty: 0.25, vol: 0.17 }, harm: 1, drums: ['k..k....k..k..k.', '....s..s....s...', 'h.h.h.h.h.h.h.h.'] };
+const s2C = { ...s2B, lead: { duty: 0.25, vol: 0.19 }, bass: 'r.rr.rr.r.rr.ro.', stab: 'x..x..x.........', drums: ['k..k..k.k..k..k.', '....S..s....S..s', 'h.h.h.h.h.h.h.o.'] };
+const map2 = { title: 'Sóng Vỗ Bến Cảng', bpm: 120, loop: true, level: 0.127, bars: [
+  ...sec('Dm|C|Dm|Am|Bb|C|Dm|A', [
+    'D5:3 A5:3 G5:2 F5:4 D5:4', 'E5:3 G5:3 E5:2 C5:8', 'D5:3 A5:3 G5:2 A5:4 D6:4', 'C6:3 A5:3 G5:2 E5:8',
+    'D5:3 F5:3 Bb5:2 A5:4 F5:4', 'G5:3 E5:3 C5:2 E5:4 G5:4', 'F5:3 E5:3 D5:2 A4:8', 'C#5:4 E5:4 A5:8'], s2A,
+  { 7: { drums: ['k..k....k..k....', '......s.s.s.s.ss', 'h..h..h.........'] } }),
+  ...sec('Bb|F|C|Dm|Gm|Dm|A|A', [
+    'D6:6 C6:2 Bb5:4 F5:4', 'C6:6 A5:2 F5:8', 'G5:4 C6:4 E6:4 C6:4', 'D6:6 C6:2 A5:8',
+    'Bb5:3 Bb5:3 A5:2 G5:4 D5:4', 'A5:3 A5:3 G5:2 F5:4 A5:4', 'E5:4 A5:4 C#6:4 E6:4', 'C#6:8 A5:4 r:4'], s2B,
+  { 7: { drums: ['k..k..k.k.k.k.k.', '....s...1.1.2.33', 'h.h.h...........'] } }),
+  ...sec('Dm|Bb|F|C|Dm|Bb|A|A', [
+    'D5:4 A5:4 D6:6 E6:2', 'F6:6 E6:2 D6:8', 'C6:4 A5:4 C6:6 D6:2', 'E6:6 D6:2 C6:4 G5:4',
+    'F6:3 F6:3 E6:2 D6:4 A5:4', 'D6:3 D6:3 C6:2 Bb5:4 D6:4', 'C#6:6 D6:2 E6:8', 'A5:4 C#6:4 E6:4 r:4'], s2C,
+  { 0: crash(s2C), 4: crash(s2C), 7: { drums: ['k...k...k...k...', '....s...s.s.ssss', 'h.h.h...........'] } }),
+] };
+
+// stage 3, Steel City: E minor, hammers and machines
+const s3A = { lead: { duty: 0.25, vol: 0.17 }, bass: 'rrr.rrr.rrr.rro.', stab: 'x.......x.......', drums: ['k...k...k...k...', '....s.......s..s', '1.....1.1.....1.', 'hhhhhhhhhhhhhhhh'] };
+const s3B = { ...s3A, lead: { duty: 0.5, vol: 0.15 }, harm: 1, bass: 'r.rrr.rrr.rrf.o.', stab: '..x...x...x...x.', drums: ['k.k...k.k.k...k.', '....S.......S...', '3.......3.......', 'h.h.h.h.h.h.h.h.'] };
+const s3C = { ...s3A, lead: { duty: 0.25, vol: 0.2 }, harm: 1, bass: 'rrrorrrorrrorroo', stab: 'x..x....x..x....', drums: ['k..kk...k..kk.k.', '....S..s....S..s', 'hhhhhhhhhhhhhhoh'] };
+const map3 = { title: 'Lò Luyện Thép', bpm: 126, loop: true, level: 0.134, bars: [
+  ...sec('Em|Em|C|D|Em|G|Am|B', [
+    'E5:4 B5:6 A5:2 G5:4', 'A5:3 G5:3 E5:10', 'E5:4 G5:4 C6:6 B5:2', 'A5:6 F#5:2 D5:8',
+    'E5:4 B5:6 A5:2 B5:4', 'D6:6 B5:2 G5:8', 'C6:4 B5:4 A5:4 E5:4', 'F#5:8 B5:8'], s3A,
+  { 0: crash(s3A), 7: { drums: ['k...k...k...k...', '....s...s.s.s.ss', '1.....1.........'] } }),
+  ...sec('C|D|Am|Em|C|D|B|B', [
+    'G5:2 r:2 G5:2 E5:2 C6:4 G5:4', 'A5:2 r:2 A5:2 F#5:2 D6:4 A5:4', 'A5:2 r:2 A5:2 C6:2 E6:4 C6:4', 'B5:6 G5:2 E5:8',
+    'G5:2 r:2 G5:2 C6:2 E6:4 D6:4', 'D6:2 r:2 D6:2 C6:2 A5:4 F#5:4', 'D#5:4 F#5:4 B5:6 A5:2', 'B5:8 r:4 B5:4'], s3B,
+  { 7: { drums: ['k...k...k...k...', '....S...ssssssss', '3.......1.1.2.33'] } }),
+  ...sec('Em|C|G|D|Am|Em|F#dim|B', [
+    'E6:6 D6:2 B5:4 G5:4', 'C6:6 D6:2 E6:8', 'D6:6 B5:2 G5:4 B5:4', 'A5:6 B5:2 D6:8',
+    'C6:3 C6:3 D6:2 E6:4 C6:4', 'B5:3 B5:3 C6:2 B5:4 G5:4', 'A5:4 C6:4 F#6:6 E6:2', 'D#6:8 B5:8'], s3C,
+  { 0: crash(s3C), 4: crash(s3C), 7: { drums: ['k...k...k...k...', '....S...s.ssssss', '1...1...2.2.3.33'], roll: 1 } }),
+] };
+
+// stage 4, Glacier Open: A minor march. Low and grim, then a climb, then the Call as a hymn
+const pA = { lead: { duty: 0.5, vol: 0.17 }, echo: 0, harm: 1, bass: 'r--rr-r-r--rr-rr', drums: ['k.......k.......', '....s..s....s.ss', '3.......3.....33'] };
+const pB = { ...pA, lead: { duty: 0.25, vol: 0.18 }, bass: 'r-rrr-rrr-rro-f-', arp: '0121', arpVol: 0.06, drums: ['k..k....k..k....', '....s..s....s.ss', 'h.h.h.h.h.h.h.h.'] };
+const pC = { ...pA, lead: { duty: 0.25, vol: 0.2 }, bass: 'r-rrr-rrr-rro-oo', arp: '0123', arpVol: 0.06, stab: 'x..x....x..x....', drums: ['k..kk...k..kk.k.', '....S..s....S.ss', 'h.h.h.h.h.h.h.o.', '3.......2.......'] };
+const LIFT = { drums: ['k...k...k...k...', 's..ss..ss.s.ssss', '1...1...2.2.3.33'] };
+const map4 = { title: 'Đường Đến Chung Kết', bpm: 130, loop: true, level: 0.14, bars: [
+  ...sec('Am|Am|F|G|Am|C|F|E', [
+    'A4:6 E5:2 E5:4 D5:2 C5:2', 'D5:3 C5:1 A4:8 E4:4', 'F4:4 A4:4 C5:6 D5:2', 'B4:6 C5:2 D5:8',
+    'A4:6 E5:2 E5:4 G5:4', 'G5:3 F5:1 E5:8 C5:4', 'F5:4 E5:4 D5:4 C5:4', 'B4:8 E5:8'], pA,
+  { 0: { drums: [...pA.drums, CRASH] }, 7: LIFT }),
+  ...sec('Dm|Am|Bb|F|Dm|Am|E|E', [
+    'D5:6 F5:2 A5:6 G5:2', 'E5:6 C5:2 A4:8', 'D5:6 F5:2 Bb5:6 A5:2', 'A5:4 F5:4 C5:8',
+    'D5:4 F5:4 A5:4 D6:4', 'C6:6 B5:2 A5:4 E5:4', 'G#5:6 A5:2 B5:8', 'E5:4 G#5:4 B5:4 D6:4'], pB,
+  { 0: { drums: [...pB.drums, CRASH] }, 7: { ...LIFT, roll: 1 } }),
+  ...sec('Am|F|C|G|F|G|Am|E', [
+    'A5:4 E6:8 D6:2 C6:2', 'C6:6 D6:2 A5:8', 'G5:4 E6:8 D6:2 C6:2', 'D6:6 C6:2 B5:8',
+    'A5:4 F6:8 E6:2 D6:2', 'D6:3 E6:1 D6:4 B5:4 G5:4', 'C6:6 B5:2 C6:4 E6:4', 'E6:8 D6:4 B5:4'], pC,
+  { 0: { drums: [...pC.drums, CRASH] }, 4: { drums: [...pC.drums, CRASH] }, 7: LIFT }),
+  ...sec('F|G|Am|Am|Dm|F|E|E', [
+    'A5:3 A5:1 C6:4 F6:8', 'B5:3 B5:1 D6:4 G6:8', 'E6:12 C6:2 D6:2', 'E6:6 D6:2 C6:4 A5:4',
+    'F6:6 E6:2 D6:4 A5:4', 'C6:6 B5:2 A5:8', 'G#5:4 B5:4 E6:8', 'E5:16'], pC,
+  { 0: { drums: [...pC.drums, CRASH] }, 2: { drums: [...pC.drums, CRASH] }, 7: { ...LIFT, roll: 1, stab: null } }),
+] };
+
+// stage 5, Crown Final: E minor, the key of the boss, who can already be heard (B A# B G). It ends on the
+// chord that leads into his song.
+const s5A = { lead: { duty: 0.5, vol: 0.17 }, echo: 0, bass: 'r.r...r.r.r...n.', arp: '0...2...0...2...', arpVol: 0.06, drums: ['k.k.....k.k.....', '3.3.....3.3.....', 'h.......h.....h.'] };
+const s5B = { lead: { duty: 0.25, vol: 0.18 }, harm: 1, bass: 'r.rrr.rrr.rrr.rn', arp: '0121', arpVol: 0.055, drums: ['k...k...k...k...', '..s.s.ss..s.s.ss', '3.......3.....33', 'h.h.h.h.h.h.h.h.'] };
+const s5C = { lead: { duty: 0.25, vol: 0.2 }, harm: 1, bass: 'rrorrrorrrorrfoo', stab: 'x..x..x.x..x..x.', drums: ['k.kkk.k.k.kkk.k.', '....S..s....S.ss', 'hhhhhhhhhhhhhhoh', '3.......2.......'] };
+const s5D = { ...s5A, lead: { duty: 0.125, vol: 0.2 }, echo: 1, bass: 'r.r.r.r.r.r.r.r.', drums: ['k.k.....k.k.....', '3.3.....3.3.....', 'h.h.h.h.h.h.h.h.'] };
+const map5 = { title: 'Trước Ngai Vàng', bpm: 140, loop: true, level: 0.145, bars: [
+  ...sec('Em|Em|F|F|Em|Em|C|B', [
+    'B4:6 A#4:2 B4:4 G4:4', 'E4:12 r:4', 'C5:6 B4:2 C5:4 A4:4', 'F4:12 r:4',
+    'B4:6 A#4:2 B4:4 E5:4', 'G5:6 F#5:2 E5:8', 'E5:4 C5:4 G4:8', 'F#4:4 A4:4 D#5:8'], s5A,
+  { 0: crash(s5A), 4: crash(s5A), 7: { drums: ['k.k.....k.k.k.k.', '3.3.....1.1.2.33', '........s.s.ssss'] } }),
+  ...sec('Em|C|Am|B|Em|C|F#dim|B', [
+    'E5:4 B5:6 A5:2 G5:4', 'E5:6 G5:2 C6:8', 'C6:6 B5:2 A5:4 E5:4', 'D#5:4 F#5:4 B5:8',
+    'E5:4 B5:6 A5:2 B5:4', 'C6:6 D6:2 E6:8', 'C6:4 A5:4 F#5:4 A5:4', 'B5:8 D#6:8'], s5B,
+  { 0: crash(s5B), 7: { drums: ['k...k...k.k.k.k.', 's.s.s.s.ssssssss', '1...1...2.2.3.33'], roll: 1 } }),
+  ...sec('Em|D|C|B|Em|D|C|B', [
+    'E6:6 F#6:2 G6:4 E6:4', 'F#6:6 E6:2 D6:4 A5:4', 'E6:6 D6:2 C6:4 G5:4', 'D#6:6 C6:2 B5:8',
+    'B5:3 E6:3 G6:2 F#6:4 E6:4', 'A5:3 D6:3 F#6:2 E6:4 D6:4', 'G5:3 C6:3 E6:2 D6:4 C6:4', 'B5:4 D#6:4 F#6:8'], s5C,
+  { 0: crash(s5C), 4: crash(s5C), 7: { drums: ['k...k...k...k...', 's..ss..ss.s.ssss', '1...1...2.2.3.33'] } }),
+  ...sec('Em|Em|F|F|G|Am|B|B', [
+    'r:8 E5:2 r:2 E5:2 r:2', 'r:8 G5:2 r:2 F#5:2 E5:2', 'r:8 F5:2 r:2 F5:2 r:2', 'r:8 A5:2 r:2 G5:2 F5:2',
+    'G5:4 B5:4 D6:8', 'A5:4 C6:4 E6:8', 'B5:4 D#6:4 F#6:4 A6:4', 'B5:16'], s5D,
+  { 0: crash(s5D), 4: s5B, 5: s5B, 6: s5C, 7: { roll: 1, riser: 1, arp: null, bass: 'rrrrrrrrrrrrrrrr', drums: ['k...k...k.k.kkkk', '1...1...2.2.3333'] } }),
+] };
+
+// ---------- shop: bright and bouncy, off-beat chords ----------
+const hA = { lead: { duty: 0.25, vol: 0.15 }, echo: 0, bass: 'r...f...r...f.o.', stab: '..x...x...x...x.', drums: ['k.......k.......', '....s.......s...', 'h.hhh.hhh.hhh.hh'] };
+const hB = { ...hA, lead: { duty: 0.5, vol: 0.13 }, harm: 1, bass: 'r.r.o.r.r.r.o.f.', drums: ['k.....k.k.....k.', '....s.......s...', 'h.h.h.o.h.h.h.o.'] };
+const hC = { ...hA, lead: { duty: 0.125, vol: 0.19 }, echo: 1, bass: 'r...r.o.r...f...', stab: null, arp: '0.2.1.2.', arpVol: 0.07, drums: ['k.......k.......', '..............s.', 'h..hh..hh..hh..h'] };
+const shop = { title: 'Phiên Chợ Cầu Thủ', bpm: 124, loop: true, level: 0.12, bars: [
+  ...sec('C|Am|Dm|G|C|Am|Dm G|C', [
+    'G5:2 r:2 E5:2 G5:2 C6:4 G5:4', 'A5:2 r:2 E5:2 A5:2 C6:4 A5:4', 'F5:2 r:2 D5:2 F5:2 A5:4 F5:4', 'G5:2 F5:2 E5:2 D5:2 B4:4 r:4',
+    'E5:2 r:2 C5:2 E5:2 G5:4 E5:4', 'C5:2 D5:2 E5:4 A5:6 r:2', 'D5:2 E5:2 F5:4 B4:2 D5:2 G5:4', 'E5:4 C5:4 C5:4 r:4'], hA,
+  { 7: { drums: ['k.......k.......', '....s.......s.ss', 'h.hhh.hhh.h.....'] } }),
+  ...sec('F|G|Em|Am|F|D|G|G', [
+    'A5:6 F5:2 C5:4 F5:4', 'B5:6 G5:2 D5:4 G5:4', 'G5:4 B5:4 E5:6 r:2', 'A5:3 B5:3 C6:2 A5:8',
+    'A5:6 F5:2 C5:4 A4:4', 'F#5:4 A5:4 D5:6 r:2', 'G5:2 r:2 G5:2 r:2 B5:2 A5:2 G5:2 F5:2', 'D5:4 F5:4 B5:6 r:2'], hB,
+  { 7: { drums: ['k.....k.k.......', '....s...1.1.2.3.', 'h.h.h.o.........'] } }),
+  ...sec('Am|Em|F|C|Am|Em|Dm|G', [
+    'A4:2 r:2 C5:2 E5:2 r:4 D5:2 C5:2', 'B4:2 r:2 E5:2 G5:2 r:4 E5:2 D5:2', 'C5:2 r:2 F5:2 A5:2 r:4 G5:2 F5:2', 'E5:6 D5:2 C5:6 r:2',
+    'A4:2 r:2 C5:2 E5:2 r:4 A5:2 G5:2', 'G5:2 r:2 E5:2 B4:2 r:4 D5:2 E5:2', 'F5:4 D5:4 A5:4 F5:4', 'G5:2 A5:2 B5:4 D6:4 B5:4'], hC,
+  { 7: { drums: ['k...k...k.k.k.k.', '....s...s...s.ss', 'h...h...h.......'] } }),
+] };
+
+// ---------- elite match: D minor, a duel between equals. Syncopated riff, question and answer in the middle ----------
+const eA = { lead: { duty: 0.25, vol: 0.18 }, bass: 'r..r..r.r..r..o.', arp: '0.1.2.1.', arpVol: 0.06, stab: 'x..x..x.........', drums: ['k..k..k.k..k....', '....S.......S..s', 'h.h.h.h.h.h.h.h.'] };
+const eB = { ...eA, lead: { duty: 0.5, vol: 0.16 }, harm: 1, arp: null, bass: 'r.rro.rrr.rrf.o.', stab: '..x...x...x...x.', drums: ['k.k...k.k.k...k.', '....S.......S...', 'h.hhh.hhh.hhh.o.'] };
+const eLow = { ...eA, lead: { duty: 0.5, vol: 0.19 }, echo: 0, arp: null, stab: null, bass: 'r.r.r.r.r.r.r.r.', drums: ['k...k...k...k...', '............s...', '1..1..1.........'] };
+const eHigh = { ...eLow, lead: { duty: 0.125, vol: 0.21 }, echo: 1, drums: ['k...k...k...k...', '....s.......s.ss', '........2..2..3.'] };
+const eC = { ...eA, lead: { duty: 0.25, vol: 0.2 }, harm: 1, arp: null, bass: 'rrorrrorrrorrfoo', stab: 'x..x..x...x..x..', drums: ['k..kk.k.k..kk.k.', '....S..s....S..s', 'hhhhhhhhhhhhhhoh'] };
+const elite = { title: 'Kỳ Phùng Địch Thủ', bpm: 158, loop: true, level: 0.145, bars: [
+  ...sec('Dm|Dm|Bb|C|Dm|F|Gm|A', [
+    'D5:3 D5:3 F5:2 A5:6 G5:2', 'F5:2 E5:2 D5:4 r:4 A4:2 C5:2', 'D5:3 D5:3 F5:2 Bb5:6 A5:2', 'G5:2 F5:2 E5:4 r:4 C5:2 E5:2',
+    'D5:3 D5:3 F5:2 A5:6 C6:2', 'C6:2 Bb5:2 A5:4 F5:8', 'G5:3 Bb5:3 D6:2 C6:4 Bb5:4', 'A5:6 G5:2 E5:4 C#5:4'], eA,
+  { 0: crash(eA), 7: { drums: ['k..k..k.k...k...', '....S...s.s.s.ss', 'h.h.h.h.........'] } }),
+  ...sec('Gm|C|F|Bb|Gm|A|Dm|A', [
+    'Bb5:6 A5:2 G5:4 D5:4', 'C6:6 Bb5:2 G5:4 E5:4', 'A5:4 C6:4 F6:6 E6:2', 'D6:6 C6:2 Bb5:8',
+    'Bb5:4 D6:4 G6:6 F6:2', 'E6:6 D6:2 C#6:4 A5:4', 'D6:12 r:4', 'r:4 C#6:2 D6:2 E6:8'], eB,
+  { 7: { drums: ['k...k...k...k...', '....S...1.1.2.33', 'h.hhh...........'] } }),
+  ...sec('Dm|Dm|C|C|Bb|Bb|A|A', [
+    'A4:2 D5:2 F5:4 r:8', 'r:8 D6:2 C6:2 A5:4', 'G4:2 C5:2 E5:4 r:8', 'r:8 C6:2 Bb5:2 G5:4',
+    'F4:2 Bb4:2 D5:4 r:8', 'r:8 Bb5:2 A5:2 F5:4', 'E5:4 A5:4 C#6:4 E6:4', 'A5:4 C#6:4 E6:8'], eLow,
+  { 0: crash(eLow), 1: eHigh, 3: eHigh, 5: eHigh, 6: { ...eB, harm: 0 }, 7: { drums: ['k...k...k.k.k.k.', 's.s.s.s.ssssssss', '1...1...2.2.3.33'], roll: 1 } }),
+  ...sec('Dm|Bb|F|C|Dm|Bb|Gm|A', [
+    'F6:6 E6:2 D6:4 A5:4', 'D6:3 D6:3 E6:2 F6:8', 'C6:6 D6:2 C6:4 A5:4', 'E6:6 F6:2 E6:4 C6:4',
+    'F6:6 E6:2 D6:4 F6:4', 'D6:3 C6:3 Bb5:2 F5:8', 'G5:4 Bb5:4 D6:4 G6:4', 'E6:8 C#6:4 A5:4'], eC,
+  { 0: crash(eC), 4: crash(eC), 7: { drums: ['k...k...k...k...', '....S...s.s.ssss', '1...1...2.2.3.33'] } }),
+] };
+
+const SONGS = { menu, match, attack, defense, pressure, elite, boss, victory, defeat, goal, skill, map1, map2, map3, map4, map5, shop };
+
+const INFO = {
+  menu: 'Menu chính. Hào hứng, phiêu lưu', match: 'Trận thường. Thoáng, để còn suy nghĩ', attack: 'Đội mình tấn công. Dồn lên khung thành',
+  defense: 'Đối thủ tấn công. Căng, bị ép', boss: 'Trận boss. Nặng, đe dọa', victory: 'Thắng trận', defeat: 'Thua trận. Buồn nhưng còn hy vọng',
+  elite: 'Trận elite. Ngang tài ngang sức',
+  map1: 'Stage 1, Park Cup. Tươi sáng, đầy hy vọng', map2: 'Stage 2, Harbor League. Cuộn sóng, gai góc hơn',
+  map3: 'Stage 3, Steel City. Nặng, dồn như máy móc', map4: 'Stage 4, Glacier Open. Hành khúc hào hùng',
+  map5: 'Stage 5, Crown Final. Boss đang chờ phía trước', shop: 'Shop. Tươi vui, nhún nhảy',
+  goal: 'Ghi bàn', skill: 'Tung chiêu', pressure: 'Lớp trống chồng thêm khi sắp hết giờ' };
+const $ = (s) => document.querySelector(s);
+let ac, master, cur = null, press = null, pressOn = false, pending = null, shots = [], queue = [], job = 0;
+const cache = {}, pos = {};
+const FAMILY = ['match', 'attack', 'defense'];
+function boot() {
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination); master.gain.value = $('#vol').value / 100; }
+  ac.resume();
+}
+function buf(id) {
+  if (!cache[id]) {
+    const r = renderSong(SONGS[id], 44100), b = ac.createBuffer(2, r.L.length, 44100);
+    b.copyToChannel(r.L, 0); b.copyToChannel(r.R, 1);
+    cache[id] = { b, barLen: r.barLen };
+  }
+  return cache[id];
+}
+function start(id, when, offset = 0, vol = 1) {
+  const { b, barLen } = buf(id), src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = b; src.loop = SONGS[id].loop; src.connect(g); g.connect(master); g.gain.value = vol;
+  src.start(when, offset);
+  return { id, src, g, t0: when - offset, when, barLen, dur: b.duration };
+}
+function end(v, when, fade = 0.06) {
+  if (!v) return;
+  v.g.gain.setValueAtTime(1, when); v.g.gain.linearRampToValueAtTime(0, when + fade); v.src.stop(when + fade + 0.05);
+}
+const next = (v, unit) => { const t = ac.currentTime + 0.06; return v.t0 + Math.ceil((t - v.t0) / unit) * unit; };
+function silence() {
+  job++; queue.forEach(clearTimeout); queue = [];
+  for (const v of [cur, press, ...shots]) if (v) try { v.src.stop(); } catch {}
+  cur = press = pending = null; shots = [];
+}
+const later = (when, fn) => queue.push(setTimeout(fn, Math.max(0, (when - ac.currentTime) * 1000)));
+function ready(ids, fn) {
+  boot(); const my = ++job, need = ids.filter((i) => !cache[i]);
+  const go = () => { if (my !== job) return; const id = need.shift(); if (!id) return fn(); say('Đang dựng nhạc…', SONGS[id].title); setTimeout(() => { buf(id); go(); }, 30); };
+  go();
+}
+function solo(id) { silence(); ready([id], () => { cur = start(id, ac.currentTime + 0.05); draw(); }); }
+function state(id) {
+  ready([...FAMILY, 'pressure', 'goal', 'skill', 'victory', 'defeat'], () => {
+    queue.forEach(clearTimeout); queue = [];
+    if (pending) { try { pending.src.stop(); } catch {} pending = null; }
+    if (!cur || !FAMILY.includes(cur.id)) { silence(); cur = start(id, ac.currentTime + 0.05); syncPress(cur.when); return draw(); }
+    cur.g.gain.cancelScheduledValues(0); cur.g.gain.setValueAtTime(1, ac.currentTime);
+    if (cur.id === id) return draw();
+    swap(id, next(cur, cur.barLen));
+  });
+}
+function swap(id, when) {            // the match theme picks up where it stopped, the others start from the top
+  const old = cur, off = id === 'match' ? pos.match || 0 : 0;
+  if (old.id === 'match') pos.match = Math.round((when - old.t0) / old.barLen) * old.barLen % old.dur;
+  // committed at the bar line, so a new click before it can still change the choice
+  const lead = Math.max(ac.currentTime, when - 0.05);
+  pending = { id, src: { stop() {} } }; draw();
+  later(lead, () => { end(old, when); cur = start(id, when, off); pending = null; draw(); });
+}
+function syncPress(when) {
+  if (pressOn && !press) press = start('pressure', when);
+  if (!pressOn && press) { end(press, when); press = null; }
+}
+function togglePress() {
+  pressOn = !pressOn;
+  if (!cur || !FAMILY.includes(cur.id)) return pressOn ? state('match') : draw();
+  syncPress(next(cur, cur.barLen)); draw();
+}
+function event(id) {
+  if (!cur || !FAMILY.includes(cur.id)) { silence(); return ready([id, ...FAMILY, 'pressure'], () => { cur = start(id, ac.currentTime + 0.05); draw(); }); }
+  queue.forEach(clearTimeout); queue = []; pending = null;
+  if (id === 'skill') {
+    const w = next(cur, cur.barLen), v = start(id, w), g = cur.g.gain, back = w + cur.barLen * 2;
+    shots.push(v);
+    g.setValueAtTime(1, w); g.linearRampToValueAtTime(0.12, w + 0.05); g.setValueAtTime(0.12, back - 0.2); g.linearRampToValueAtTime(1, back);
+    return draw();
+  }
+  const w = next(cur, cur.barLen / 4), old = cur;
+  cur.g.gain.cancelScheduledValues(0); end(old, w); if (press) { end(press, w); press = null; }
+  cur = start(id, w);
+  if (id === 'goal') { const back = w + cur.barLen * 4; later(back - 0.1, () => { shots.push(cur); pos.match = 0; cur = start('match', back); syncPress(back); draw(); }); }
+  draw();
+}
+function say(a, b) { $('#now b').textContent = a; $('#now span').textContent = b; }
+const btn = (id, text, fn, box) => { const e = document.createElement('button'); e.textContent = text; e.dataset.id = id; e.onclick = fn; $(box).append(e); return e; };
+btn('match', 'Bình thường', () => state('match'), '#states'); btn('attack', 'Mình tấn công', () => state('attack'), '#states');
+btn('defense', 'Bị tấn công', () => state('defense'), '#states'); btn('pressure', 'Sắp hết giờ', togglePress, '#states');
+btn('skill', 'Tung chiêu', () => event('skill'), '#events'); btn('goal', 'Ghi bàn', () => event('goal'), '#events');
+btn('victory', 'Thắng trận', () => event('victory'), '#events'); btn('defeat', 'Thua trận', () => event('defeat'), '#events');
+for (const [id, s] of Object.entries(SONGS)) {
+  const d = document.createElement('div'); d.className = 'track';
+  const secs = Math.round(s.bars.length * 240 / s.bpm), b = document.createElement('button');
+  b.textContent = 'Phát'; b.dataset.solo = id; b.setAttribute('aria-label', 'Phát ' + s.title); b.onclick = () => solo(id);
+  const t = document.createElement('div'); t.innerHTML = `<b>${s.title}</b><span>${INFO[id]} · ${s.bpm} BPM · ${secs} giây${s.loop ? ', lặp' : ''}</span>`;
+  d.append(b, t); $('#list').append(d);
+}
+function draw() {
+  document.querySelectorAll('[data-id]').forEach((e) => {
+    const id = e.dataset.id, on = id === 'pressure' ? pressOn : cur?.id === id;
+    e.classList.toggle('on', !!on); e.classList.toggle('wait', pending?.id === id);
+    if (FAMILY.includes(id) || id === 'pressure') e.setAttribute('aria-pressed', !!on);
+  });
+  if (cur) say(SONGS[cur.id].title, INFO[cur.id]); else say('Đã dừng', 'Chọn một bản để nghe');
+}
+$('#stop').onclick = () => { silence(); pressOn = false; draw(); };
+$('#vol').oninput = (e) => { if (master) master.gain.value = e.target.value / 100; };
+(function tick() {
+  let w = 0;
+  if (cur && ac) { const t = ac.currentTime - cur.t0; w = SONGS[cur.id].loop ? (t % cur.dur) / cur.dur : t / cur.dur; if (w > 1) { cur = null; w = 0; draw(); } }
+  $('#meter i').style.width = Math.max(0, w * 100) + '%';
+  requestAnimationFrame(tick);
+})();
+</script></body></html>

@@ -18,9 +18,9 @@ export const PHASE_SCREEN = {
 // Screens of a run in progress: the pause menu opens here and the run is saved.
 export const IN_RUN = new Set(['map', 'intro', 'squad', 'shop', 'lab', 'rest', 'event', 'reward', 'match', 'wager', 'market']);
 
-// Background music per screen.
+// Background music per screen. 'map' stands for the song of the stage (mapTrack).
 export const MUSIC = {
-  title: 'menu', help: 'menu', lessons: 'menu', club: 'menu', level: 'menu', starter: 'menu', end: 'menu', scores: 'menu', settings: 'menu', collection: 'menu',
+  title: 'menu', help: 'menu', lessons: 'menu', club: 'menu', level: 'menu', starter: 'menu', scores: 'menu', settings: 'menu', collection: 'menu',
   map: 'map', squad: 'map', lab: 'map', rest: 'map', event: 'map', reward: 'map', wager: 'map', market: 'shop',
-  shop: 'shop', intro: 'map', match: 'match',
+  shop: 'shop', intro: 'map', // the match and the end of a run choose their own (main.js)
 };

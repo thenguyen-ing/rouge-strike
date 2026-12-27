@@ -16,6 +16,7 @@ docs/                    GAMEPLAY, CONTENT (generated), DEVELOPMENT
 src/
   main.js                game loop, `g` object, music per screen
   rng.js  save.js  audio.js
+  music/     the songs, their synth and the player
   data/                  plain content tables
   engine/
     field.js             positions, real-time movement, pressing, contact
