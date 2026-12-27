@@ -1,6 +1,6 @@
 // Black Market node: half-price strong goods, each tied to a curse. Deterministic per (seed, node).
 import { makeRng, hashSeed } from '../rng.js';
-import { PLAYERS, RARE, rollSignature } from '../data/players.js';
+import { PLAYERS, RARE, LEGENDARY, rollSignature } from '../data/players.js';
 import { RELICS, RELIC_LIST } from '../data/relics.js';
 import { CURSES, CURSE_LIST } from '../data/curses.js';
 import { EDITIONS, pickFreeSkills, priceOf } from '../data/editions.js';
@@ -15,9 +15,9 @@ export function generateMarket(run) {
   const open = (id) => contentOpen(run.meta, id);
   const curses = rng.shuffle(CURSE_LIST.filter((c) => !run.curses.includes(c.id))).map((c) => c.id);
   const items = [];
-  const stars = availablePlayers(run, RARE);
+  const stars = availablePlayers(run, RARE).filter((p) => run.stageIdx || p.rarity < LEGENDARY); // no legendaries in stage 1
   if (stars.length) {
-    const p = drawPlayer(rng, stars, run.stageIdx + 2); // better odds than a shop
+    const p = drawPlayer(rng, stars, run.stageIdx + 2, run.meta); // better odds than a shop
     const edition = rng.chance(0.3) ? 'poly' : 'holo';
     items.push({ kind: 'player', id: p.id, edition, free: pickFreeSkills(rng, p, EDITIONS[edition].free, open), sig: rollSignature(makeRng(hashSeed('signature', run.seed, run.node.id)), p), price: half(run, priceOf(p.rarity, edition)) });
   }

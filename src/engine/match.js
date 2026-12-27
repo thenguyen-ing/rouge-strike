@@ -146,8 +146,12 @@ export const lobHeight = (t, len) => Math.sin(Math.PI * t) * (FLIGHT.peak + FLIG
 export const FORCE = [1.3, 1.7, 2.3];
 export const TEAR = 2.1; // keeper ratio at which a shot skill rips the net
 export const KEEPER_EDGE = 0.88; // the keeper needs a little more than the shot's power
+// A shot that beats the keeper can still be saved: `just` when it barely beat him, `each` less per point of ratio, never below `least`.
+export const MIRACLE = { just: 0.35, each: 0.15, least: 0.08 };
+export const miracleOdds = (ratio) => Math.max(MIRACLE.least, MIRACLE.just - MIRACLE.each * (ratio - 1));
 // A keeper in a face-off is more than a match for the man in front of him (`power`, on his better hand), whether he goes for the
-// ball at his feet, the pass or the shot. Beaten, he is on the ground: until he is up, only a body in the way stops a shot.
+// ball at his feet, the pass or the shot. Beaten by a dribble he is on the ground: until he is up, only a body in the way stops
+// a shot. A pass or 1-2 never puts him there (user's choice).
 export const KEEPER_DUEL = { power: 1.18, shot: 1.15 };
 export const forceTier = (ratio) => FORCE.filter((f) => ratio >= f).length;
 export const inBox = (side, pt) => attackP(side, pt.x) >= BOX_P && pt.y >= BOX_Y0 && pt.y <= BOX_Y1;
@@ -982,8 +986,10 @@ function keeperDuel({ A, D, skill, gk, gkSkill, ready, reception, down, face, de
   if (ready) gp *= HABIT.keeper;
   if (face) gp *= KEEPER_DUEL.shot * (def.cmd === 'block' ? 1.2 : D.boss === 'phantom' ? 1.1 : 0.9);
   if (D.boss === 'gkWall' && !skill) sp *= 0.8;
-  const ratio = sp / Math.max(0.1, gp * KEEPER_EDGE);
-  const keeper = { by, won: ratio > 1, ratio, tier: forceTier(ratio > 1 ? ratio : 1 / ratio) };
+  let ratio = sp / Math.max(0.1, gp * KEEPER_EDGE);
+  const miracle = ratio > 1 && rng.chance(miracleOdds(ratio));
+  if (miracle) ratio = 0.95; // looks like the closest of saves
+  const keeper = { by, won: ratio > 1, ratio, tier: forceTier(ratio > 1 ? ratio : 1 / ratio), miracle };
   if (keeper.won) return { outcome: 'shot_goal', keeper };
   if (!gkSkill?.hold && rng.chance(REBOUND[by] + A.mods.add('rebound'))) return { outcome: 'shot_rebound', keeper };
   return { outcome: 'shot_saved', keeper };
@@ -1172,7 +1178,7 @@ function applyShot(m, ctx, ev, res, fromY, rng) {
     m.f.shield = 0.3;
   } else {
     res.saved = true;
-    lines.push(`${gk.name} saves it!`);
+    lines.push(ev.keeper?.miracle ? `${gk.name} with a MIRACLE save!` : `${gk.name} saves it!`);
     if (cornerFrom(m, side, 'saved', fromY, res, rng)) return;
     if (!risk?.counter) { goalKick(); return; }
     res.counter = true; // play goes on: the keeper has the ball, the shooter is still on the ground
@@ -1217,7 +1223,10 @@ function resolveReception(m, side, atk, def, rng) {
     ctx.gk.guts = Math.max(0, ctx.gk.guts - actionCost(D, 'rush') - (ctx.gkSkill ? skillCost(D, ctx.gkSkill) : 0));
     lines.push(`${ctx.gk.name} comes out!`);
     if (ctx.gkSkill) { res.gkSkill = true; res.gkSkillId = ctx.gkSkill.id; lines.push(`${ctx.gk.name} uses ${ctx.gkSkill.name.toUpperCase()}!`); }
-    if (!cleared && !fouled) Object.assign(Q[0], { x: P[m.carrier].x, y: P[m.carrier].y + (P[m.carrier].y > FH / 2 ? -3 : 3) }), stun(m, other(side), 0); // left behind, on the ground
+    if (!cleared && !fouled) {
+      Object.assign(Q[0], { x: P[m.carrier].x, y: P[m.carrier].y + (P[m.carrier].y > FH / 2 ? -3 : 3) }); // left behind
+      if (cmd !== 'lay') stun(m, other(side), 0); // and on the ground, unless it was only passed on
+    }
   }
   if (dp) dp.guts = Math.max(0, dp.guts - actionCost(D, ctx.def.cmd) - (dSkill ? skillCost(D, dSkill) : 0));
   if (dSkill) lines.push(`${dp.name} uses ${dSkill.name.toUpperCase()}!`);
@@ -1317,9 +1326,9 @@ function applyPass(m, { side, A, D, c, ti }, ev, res, rng) {
   res.cutIdx = ev.cutIdx ?? null;
   res.cutAt = ev.cutAt ?? null;
   res.why = ev.why ?? null;
-  // whoever went for it and missed is on the ground, except next to the receiver in the box: there the duel is still on
+  // whoever went for it and missed is on the ground, except next to the receiver in the box: there the duel is still on. A keeper never is
   const goesOn = ev.outcome === 'pass_ok' && !m.noRecv && inBox(side, ev.land);
-  for (const o of ev.near) if (!o.caught && !o.over && o.idx !== res.cutIdx && !(goesOn && dist(Q[o.idx], ev.land) <= MARK_R)) stun(m, other(side), o.idx, STUN_LANE);
+  for (const o of ev.near) if (o.idx && !o.caught && !o.over && o.idx !== res.cutIdx && !(goesOn && dist(Q[o.idx], ev.land) <= MARK_R)) stun(m, other(side), o.idx, STUN_LANE);
   if (ev.outcome === 'pass_ok') {
     const wasBox = m.zone >= 3;
     m.carrier = ev.recvIdx;
@@ -1379,7 +1388,7 @@ function resolveExchange(m, side, atk, def, rng) {
   let height = skill?.height ?? (isLob(cmd, skill) ? 'high' : 'low');
   const slipPast = (extra) => {
     Object.assign(carPos, pastMan(m, side, ctx.def.who, extra));
-    stun(m, other(side), ctx.def.who);
+    if (ctx.def.who || cmd === 'dribble') stun(m, other(side), ctx.def.who); // a 1-2 is a pass: it does not put a keeper on the ground
     m.f.shield = 0.6;
   };
 
@@ -1414,7 +1423,7 @@ function resolveExchange(m, side, atk, def, rng) {
   } else if (cmd === 'pass' || cmd === 'long') {
     const face = !setPiece && !wallFree(m, side, ctx.def.who);
     applyPass(m, ctx, ev, res, rng);
-    if (face && ev.outcome === 'pass_ok' && !(inBox(side, ev.land) && dist(Q[ctx.def.who], ev.land) <= MARK_R)) stun(m, other(side), ctx.def.who); // the face-off is lost
+    if (face && ctx.def.who && ev.outcome === 'pass_ok' && !(inBox(side, ev.land) && dist(Q[ctx.def.who], ev.land) <= MARK_R)) stun(m, other(side), ctx.def.who); // the face-off is lost
   } else {
     res.shot = true;
     lines.push(ctx.penalty ? `${c.name} takes the penalty...` : `${c.name} shoots!`);

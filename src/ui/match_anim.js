@@ -460,7 +460,7 @@ function play(an, m, dt, te) {
       effect(own.both, car0, te / pl.wind);
     } else {
       set(a, res.carrierIdx, { pose: ts < 0.3 ? (down ? 'jump' : 'kick') : 'stand', dir, h: down ? 5 * Math.max(0, 1 - ts / 0.3) : 0 });
-      if (res.rush) set(d, 0, { x: lerp(P0(d, 0).x, car0.x + dir, clamp01(ts / 0.3)), y: lerp(P0(d, 0).y, car0.y + (car0.y > 16 ? -3 : 3), clamp01(ts / 0.3)), pose: ts < 0.3 ? 'dive' : 'down', dir: -dir }); // too late
+      if (res.rush) set(d, 0, { x: lerp(P0(d, 0).x, car0.x + dir, clamp01(ts / 0.3)), y: lerp(P0(d, 0).y, car0.y + (car0.y > 16 ? -3 : 3), clamp01(ts / 0.3)), pose: ts < 0.5 ? 'dive' : 'stand', dir: -dir }); // too late, but a pass does not put him on the ground
       O.ball = { x: p.x, y: p.y, h, trail: [color], style: PASS_TRAIL[an.look] ?? own.trail ?? 'plain', spin: lob };
       effect(own.fly, O.ball, 1);
       once(an, 'snd', () => { audio.play('pass'); if (sk) fx.burst(px(car0.x), py(car0.y), { n: 14, colors: [color, '#fff'], speed: 90, life: 0.3, gravity: 0 }); });

@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
+import { metaFor } from '../src/engine/meta.js';
+import { generateMarket } from '../src/engine/market.js';
 import { PLAYERS, PLAYER_BY_ID, signaturesOf, rollSignature, RARITY_NAME, RARITY_PRICE, RARITY_COLOR, RARITY_BG, rarityWeights } from '../src/data/players.js';
 import { NATIONS, NATION_LIST, genName } from '../src/data/nations.js';
 import { SKILLS, SKILL_LIST, canLearn } from '../src/data/skills.js';
@@ -121,6 +123,28 @@ test('the squad carries a nation and a matching name, opponents are nobody from 
   for (const p of makeOpponent(run, currentMatch(run)).players) { assert.ok(p.mystery && /^Mystery \d+$/.test(p.name)); assert.ok(!PLAYERS.some((q) => q.id === p.id)); }
 });
 
+test('the Club makes epics and legendaries likelier, each on its own, and they stay rare', () => {
+  const share = (stage, meta) => { const w = rarityWeights(stage, meta), t = w[1] + w[2] + w[3] + w[4]; return [w[3] / t, w[4] / t]; };
+  const max = (id) => metaFor({ unlocks: [], upgrades: { [id]: 3 } }), full = metaFor({ unlocks: [], upgrades: { up_epic: 3, up_legend: 3 } });
+  for (let s = 0; s < 5; s++) {
+    const base = rarityWeights(s), e = rarityWeights(s, max('up_epic')), l = rarityWeights(s, max('up_legend'));
+    assert.ok(e[3] > base[3] && e[4] === base[4]);
+    assert.ok(l[3] === base[3] && (s ? l[4] > base[4] : l[4] === 0));
+    const [epic, legend] = share(s, full);
+    assert.ok(epic < 0.3 && legend < 0.075, `stage ${s + 1}: ${epic}, ${legend}`);
+  }
+  assert.deepEqual(rarityWeights(2, { unlocked: null }), rarityWeights(2), 'runs saved before these upgrades');
+});
+
+test('no legendaries in stage 1, on the Black Market either', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const run = newRun(seed, metaFor({ unlocks: ['u_legends_a', 'u_legends_b'], upgrades: { up_legend: 3 } }));
+    chooseStarter(run, 0);
+    run.node = { id: 's0f1n0', kind: 'market', floor: 1 };
+    for (const it of [...run.shop.items, ...generateMarket(run).items]) if (it.kind === 'player') assert.ok(PLAYER_BY_ID[it.id].rarity < 4);
+  }
+});
+
 test('player offers follow the rarity weights and improve with the stage', () => {
   const run = newRun(3), pool = availablePlayers(run), n = 8000;
   const share = (stage) => {
@@ -133,5 +157,6 @@ test('player offers follow the rarity weights and improve with the stage', () =>
     for (const r of [1, 2, 3, 4]) assert.ok(Math.abs(c[r] / n - w[r] / total) < 0.02, `stage ${stage} rarity ${r}`);
   }
   assert.ok(share(4)[4] > share(0)[4]);
+  assert.equal(share(0)[4], 0, 'no legendaries in stage 1');
   assert.equal(drawPlayer(makeRng(1), [], 0), null);
 });

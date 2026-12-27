@@ -25,7 +25,8 @@ const skills = (ids) => ids.map((id) => SKILLS[id].name).join(', ') || '-';
 const playerTable = (keys, list) => table(['Id', 'Style', 'Name', 'Nation', 'Pos', 'Rarity', ...keys.map((k) => STAT_NAME[k]), 'Guts', 'Skills', 'In the box', 'Tags'],
   list.map((p) => [p.id, p.style, p.nation ? p.name : '(per run)', p.nation ? NATIONS[p.nation].name : '-', p.pos, RARITY[p.rarity], ...keys.map((k) => p.stats[k]), p.guts, skills(p.skills), boxText(p).join(', ') || '-', p.tags.map(tag).join(', ')]));
 const RARITY = ['', ...Object.values(RARITY_NAME).map((n) => n[0] + n.slice(1).toLowerCase())];
-const odds = (stage) => { const w = rarityWeights(stage), t = w[1] + w[2] + w[3] + w[4]; return [1, 2, 3, 4].map((r) => `${Math.round((w[r] / t) * 100)}%`); };
+const odds = (stage, meta) => { const w = rarityWeights(stage, meta), t = w[1] + w[2] + w[3] + w[4]; return [1, 2, 3, 4].map((r) => `${((w[r] / t) * 100).toFixed(1)}%`); };
+const fullClub = Object.fromEntries(UPGRADES.flatMap((u) => Object.entries(u.effect).map(([k, v]) => [k, v * u.max])));
 
 const out = `# Content reference
 
@@ -50,6 +51,10 @@ ${playerTable(KEEPER_STATS, PLAYERS.filter((p) => p.pos === 'GK'))}
 ### Rarity odds in the shop
 
 ${table(['Stage', ...RARITY.slice(1)], [0, 1, 2, 3, 4].map((s) => [s + 1, ...odds(s)]))}
+
+With Talent Scouts and Star Agents (Club upgrades) at their highest level:
+
+${table(['Stage', ...RARITY.slice(1)], [0, 1, 2, 3, 4].map((s) => [s + 1, ...odds(s, fullClub)]))}
 
 ## Nations (${NATION_LIST.length})
 

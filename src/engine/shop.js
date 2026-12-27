@@ -28,7 +28,7 @@ export function generateShop(run) {
   while (picks.length < 3 && cand.length) {
     const region = regions[picks.length]; // region perks reserve the first slots
     const local = region ? cand.filter((p) => inRegion(run.roster[p.id].nation, region)) : [];
-    const p = drawPlayer(rng, local.length ? local : cand, stage);
+    const p = drawPlayer(rng, local.length ? local : cand, stage, run.meta);
     picks.push(p);
     cand.splice(cand.indexOf(p), 1);
   }

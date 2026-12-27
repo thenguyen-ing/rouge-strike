@@ -83,7 +83,7 @@ Coordinates: x 0-100 (home attacks towards 100), y 0-32. `attackP(side, x)` conv
 
 ### Stats
 
-`src/data/stats.js` owns the keys: outfield `dri sho pas tac blk int spd pow tec`, keepers `cat pun spd pow tec` (`statKeys(p)`). Duels never read a number directly but through `eff(p, key)` = stat x coefficient (`COEF`: 10 is neutral, 2.5% per point). `boxF(p, height)` adds the `box` trait of a player. The mod keys did not grow: `def` covers Tackle, Block and Intercept, `gk` covers Catch and Punch.
+`src/data/stats.js` owns the keys: outfield `dri sho pas tac blk int spd pow tec`, keepers `cat pun spd pow tec` (`statKeys(p)`). Duels never read a number directly but through `eff(p, key)` = stat x coefficient (`COEF`: 10 is neutral, 2.5% per point), where points of the stat above 14 count half (`SOFT`, `worthOf`). `boxF(p, height)` adds the `box` trait of a player. The mod keys did not grow: `def` covers Tackle, Block and Intercept, `gk` covers Catch and Punch.
 
 ### Balls in the box
 
@@ -247,6 +247,10 @@ The auto-pilot is a simple player that repeats itself and does not lead runners,
 | Length of the slow motion | `buildSegs` in `shot_timeline.js`, `passTimeline` / `CHARGE` in `duel_timeline.js` |
 | Fouls and cards | `src/data/discipline.js` |
 | What a point of Speed / Power / Technique is worth | `COEF` in `src/data/stats.js` |
+| How much points above 14 are worth | `SOFT` in `src/data/stats.js` |
+| Miracle saves | `MIRACLE` in `match.js` |
+| What training adds to a high stat | `trainCap` in `drill.js` |
+| How often epics and legendaries appear | `rarityWeights`, `LEGENDARY_WEIGHT` in `src/data/players.js`; the Club upgrades on top: `epicOdds`, `legendOdds` in `src/data/meta.js` |
 | Keeper coming out | `RUSH`, `rushOdds` in `match.js` |
 | Corners | `CORNER` in `match.js` |
 | Passes: who can cut them out, height of a lob | `FLIGHT` in `match.js` (used by `passCutters` for the match, the previews, the AI and the autopilot) |

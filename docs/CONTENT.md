@@ -88,11 +88,21 @@ Base price: common 30, rare 60, epic 110, legendary 180 coins, times the edition
 
 | Stage | Common | Rare | Epic | Legendary |
 | --- | --- | --- | --- | --- |
-| 1 | 25% | 63% | 10% | 2% |
-| 2 | 19% | 60% | 16% | 4% |
-| 3 | 13% | 58% | 22% | 7% |
-| 4 | 7% | 56% | 28% | 9% |
-| 5 | 6% | 52% | 31% | 11% |
+| 1 | 26.5% | 66.3% | 7.2% | 0.0% |
+| 2 | 20.9% | 67.5% | 11.0% | 0.6% |
+| 3 | 14.9% | 68.3% | 14.9% | 1.9% |
+| 4 | 8.8% | 68.8% | 18.8% | 3.8% |
+| 5 | 7.2% | 66.3% | 21.7% | 4.8% |
+
+With Talent Scouts and Star Agents (Club upgrades) at their highest level:
+
+| Stage | Common | Rare | Epic | Legendary |
+| --- | --- | --- | --- | --- |
+| 1 | 25.7% | 64.2% | 10.2% | 0.0% |
+| 2 | 19.8% | 64.1% | 15.2% | 0.9% |
+| 3 | 13.8% | 63.4% | 20.0% | 2.8% |
+| 4 | 7.9% | 62.1% | 24.6% | 5.4% |
+| 5 | 6.4% | 58.8% | 27.9% | 6.8% |
 
 ## Nations (17)
 
@@ -459,5 +469,7 @@ Stakes: 20, 40, 80 coins. The payout includes your stake.
 | SPONSOR | 30, 50, 80 | +10 starting coins per level. |
 | SHOP CONTACTS | 30, 50, 80 | Rerolls cost 3 less per level. |
 | SCOUT NETWORK | 40, 70, 110 | +3 edition chance per level. |
+| TALENT SCOUTS | 40, 70, 110 | Epics turn up 15% more often per level (an 11% chance becomes 13%). |
+| STAR AGENTS | 60, 100, 150 | Legendaries turn up 20% more often per level (a 5% chance becomes 6%), but never in stage 1. |
 | EXTRA BENCH SEAT | 80 | Start with a third bench seat. |
 | ANALYST | 40, 80 | Enemy tells +10% accurate per level. |

@@ -34,6 +34,11 @@ export const STAT_HELP = {
 export const COEF = { mid: 10, each: 0.025, min: 0.7, max: 1.5 };
 export const coef = (v) => Math.max(COEF.min, Math.min(COEF.max, 1 + COEF.each * ((v ?? 0) - COEF.mid)));
 
+// Points of a stat above `from` count for `each` in a duel, for both teams: 18 is worth 16, 20 is worth 17. The coefficients
+// are not touched. Without it a legendary striker is out of reach of every keeper.
+export const SOFT = { from: 14, each: 0.5 };
+export const worthOf = (v) => (v > SOFT.from ? SOFT.from + (v - SOFT.from) * SOFT.each : v);
+
 export const isKeeper = (p) => p.pos === 'GK';
 export const statKeys = (p) => (p.stats.cat > 0 ? KEEPER_STATS : FIELD_STATS);
 
@@ -41,11 +46,11 @@ export const statKeys = (p) => (p.stats.cat > 0 ? KEEPER_STATS : FIELD_STATS);
 export function eff(p, k) {
   const s = p.stats;
   if (s.cat > 0) {
-    if (k === 'cat' || k === 'pun') return s[k] * coef(s[COEF_OF[k]]) * coef(s.tec);
-    if (k === 'pas') return s.tec * coef(s.tec);
+    if (k === 'cat' || k === 'pun') return worthOf(s[k]) * coef(s[COEF_OF[k]]) * coef(s.tec);
+    if (k === 'pas') return worthOf(s.tec) * coef(s.tec);
     return 0.7 * Math.max(eff(p, 'cat'), eff(p, 'pun')); // anything an outfield player would do
   }
-  return (s[k] ?? 0) * coef(s[COEF_OF[k]]);
+  return worthOf(s[k] ?? 0) * coef(s[COEF_OF[k]]);
 }
 export const passing = (p) => p.stats.pas ?? p.stats.tec;
 

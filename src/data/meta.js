@@ -21,6 +21,8 @@ export const UPGRADES = [
   { id: 'up_coins',  name: 'SPONSOR',         desc: '+10 starting coins per level.',        max: 3, costs: [30, 50, 80],  effect: { coinsBonus: 10 } },
   { id: 'up_reroll', name: 'SHOP CONTACTS',   desc: 'Rerolls cost 3 less per level.',       max: 3, costs: [30, 50, 80],  effect: { rerollDiscount: 3 } },
   { id: 'up_scout',  name: 'SCOUT NETWORK',   desc: '+3 edition chance per level.',         max: 3, costs: [40, 70, 110], effect: { editionBonus: 3 } },
+  { id: 'up_epic',   name: 'TALENT SCOUTS',   desc: 'Epics turn up 15% more often per level (an 11% chance becomes 13%).', max: 3, costs: [40, 70, 110], effect: { epicOdds: 0.15 } },
+  { id: 'up_legend', name: 'STAR AGENTS',     desc: 'Legendaries turn up 20% more often per level (a 5% chance becomes 6%), but never in stage 1.', max: 3, costs: [60, 100, 150], effect: { legendOdds: 0.2 } },
   { id: 'up_bench',  name: 'EXTRA BENCH SEAT', desc: 'Start with a third bench seat.',           max: 1, costs: [80],          effect: { benchBonus: 1 } },
   { id: 'up_tell',   name: 'ANALYST',         desc: 'Enemy tells +10% accurate per level.', max: 2, costs: [40, 80],      effect: { tellBonus: 0.1 } },
 ];

@@ -27,7 +27,7 @@ import { pickEvent } from './events.js';
 import { makeRoster } from './roster.js';
 import { arenaOf } from './arena.js';
 import { dressMystery, oppKnows } from './mystery.js';
-import { TRIES, drillGain } from './drill.js';
+import { TRIES, drillGain, trainCap } from './drill.js';
 import { boosted, squadPerkMods, perkUseful } from './squad_perks.js';
 
 export const START_SQUAD = 5;
@@ -387,7 +387,7 @@ export function leaveShop(run) {
 
 // ---- training camp ---------------------------------------------------------------------------
 
-export const TRAIN = TRIES; // the most one training is worth (engine/drill.js)
+export const TRAIN = TRIES; // the most one training is worth; less for a high stat (trainCap in engine/drill.js)
 export function trainOptions(p) {
   return statKeys(p);
 }
@@ -395,6 +395,7 @@ export function trainOptions(p) {
 export function train(run, uid, stat, gain = drillGain(run.drill?.hits ?? [])) {
   const p = run.squad.find((q) => q.uid === uid);
   if (!p || !(p.stats[stat] > 0)) return { ok: false, msg: 'INVALID' };
+  gain = Math.min(gain, trainCap(p.stats[stat]));
   p.stats[stat] = Math.min(20, Math.round((p.stats[stat] + gain) * 10) / 10);
   p.value = (p.value ?? 30) + 5;
   completeNode(run);

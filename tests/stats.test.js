@@ -183,3 +183,9 @@ test('keepers with good fists come out more often', () => {
   assert.ok(rushOdds(m) > low);
   assert.ok(Object.keys(STRIKES).length === 3);
 });
+
+test('points above 14 count half in a duel, the coefficient does not change', () => {
+  const p = (sho) => ({ stats: { sho, pow: 10 } });
+  assert.deepEqual([10, 14, 18, 20].map((v) => eff(p(v), 'sho')), [10, 14, 16, 17]);
+  assert.ok(Math.abs(eff({ stats: { sho: 18, pow: 18 } }, 'sho') - 16 * 1.2) < 1e-9);
+});
