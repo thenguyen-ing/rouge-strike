@@ -10,11 +10,12 @@ export class Fx {
     this.floaters = [];
     this.shakeT = 0;
     this.shakeMag = 0;
+    this.shakeAge = 0;
     this.flashT = 0;
     this.flashColor = '#fff';
     this.fadeT = 0; // screen change (a wipe)
     this.fadeDur = 0.3;
-    this.cam = null; // {x,y,z,cx,cy}: the match camera, so particles stay on what they belong to
+    this.cam = null; // {x,y,z,cx,cy}: the match camera, so particles stay on what they belong to; set for one frame
   }
 
   burst(x, y, { n = 12, colors = ['#fff'], speed = 60, life = 0.5, gravity = 120, size = 2, spread = Math.PI * 2, angle = 0 } = {}) {
@@ -78,7 +79,7 @@ export class Fx {
       f.vy *= 0.96;
     }
     this.floaters = this.floaters.filter((f) => f.life > 0);
-    if (this.shakeT > 0) this.shakeT -= dt;
+    if (this.shakeT > 0) { this.shakeT -= dt; this.shakeAge += dt; }
     if (this.flashT > 0) this.flashT -= dt;
     if (this.fadeT > 0) this.fadeT -= dt;
   }
@@ -86,8 +87,9 @@ export class Fx {
   begin(r) {
     r.ctx.save();
     if (this.shakeT > 0) {
-      const m = this.shakeMag * Math.min(1, this.shakeT / 0.15);
-      r.ctx.translate(rnd(-m, m), rnd(-m, m));
+      // a swing that dies away, not noise: the same strength, but the eye can follow the picture
+      const m = this.shakeMag * Math.min(1, this.shakeT / 0.22), a = this.shakeAge;
+      r.ctx.translate(m * (Math.sin(a * 97) * 0.65 + Math.sin(a * 61 + 1) * 0.35), m * (Math.sin(a * 83 + 2) * 0.55 + Math.sin(a * 53) * 0.3));
     } else this.shakeMag = 0;
   }
 
@@ -97,7 +99,7 @@ export class Fx {
 
   draw(r) {
     r.ctx.save();
-    if (this.cam && this.cam.z > 1.005) {
+    if (this.cam) {
       const { x, y, z, cx, cy } = this.cam;
       r.ctx.translate(cx, cy);
       r.ctx.scale(z, z);
@@ -118,6 +120,7 @@ export class Fx {
     }
     r.ctx.globalAlpha = 1;
     r.ctx.restore();
+    this.cam = null; // the next screen has none
   }
 
   drawOverlay(r) {

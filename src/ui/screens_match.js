@@ -44,6 +44,9 @@ import { SKIN, drawGround, drawWeather } from './arena_fx.js';
 import { ARENAS } from '../data/arenas.js';
 import { highTide, tideLeft, tremorIn, inSight } from '../engine/arena.js';
 import { pushTrail, drawTrail, drawSkillFx } from './skill_fx.js';
+import { MatchCamera } from './match_camera.js';
+import { Stadium } from './stadium.js';
+import { BallFx, embers } from './ball_fx.js';
 
 // Speed of the running game: field seconds per real second. Everything on the pitch (runs, AI decisions,
 // stun, the idle clock) slows down together, so it changes the pace but not the balance.
@@ -137,7 +140,9 @@ export const match = {
     this.res = null;
     this.wait = null;
     this.kick = null;
-    fx.cam = null;
+    this.camera = new MatchCamera({ calm: !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches });
+    this.stadium = new Stadium();
+    this.ballFx = new BallFx();
     this.over = null;
     this.cutin = null;
     this.free = false;
@@ -194,6 +199,7 @@ export const match = {
     this.free = false;
     if (fromAi) { this.submit(g, { cmd: 'auto' }); return; }
     beginBattle(m, g.run.rng, def);
+    this.camera.bump(0.018);
     audio.play('dribble');
     if (m.poss === 'home') this.openAtk(g); else this.openDef(g);
     this.tut?.onBattle(this);
@@ -413,8 +419,8 @@ export const match = {
     } else if (ev.type === 'char') {
       const k = ev.key.toLowerCase();
       if (k === 'q') turn(-1); else if (k === 'e') turn(1);
-    } else if ((ev.type === 'click' || ev.type === 'move') && inPitch(ev.x, ev.y)) {
-      const on = this.playerAt(g, ev.x, ev.y);
+    } else if ((ev.type === 'click' || ev.type === 'move') && this.onPitch(ev)) {
+      const at = this.sceneAt(ev), on = this.playerAt(g, at.x, at.y);
       const hit = on?.side === 'home' ? W_.cands.indexOf(on.idx) : -1;
       if (hit >= 0 && ev.type === 'move') { if (hit !== W_.i) turn(hit - W_.i); } // hovering shows his card
       else if (hit >= 0 && !confirms(W_, hit, ev)) turn(hit - W_.i); // first tap: his odds
@@ -450,6 +456,7 @@ export const match = {
     }
     this.mode = 'result';
     this.an = makeAnim(m, res);
+    this.an.cam = { x: this.camera.x, y: this.camera.y, z: this.camera.z }; // it moves on from where it is
     this.an.score = scoreBefore;
     this.over = null;
     audio.play(res.shot ? 'shoot' : res.cmd === 'long' || res.cmd === 'wall' || res.path ? 'pass' : res.height ? 'dribble' : res.cmd);
@@ -464,7 +471,6 @@ export const match = {
     const ask = an.askAt != null && an.t + dt >= an.askAt;
     this.over = animFrame(an, this._g.m, ask ? Math.max(0, an.askAt - an.t) : dt);
     if (this.over.held) this.lag += dt;
-    fx.cam = this.over.cam ?? null;
     if (ask) this.openSave(this._g);
     else if (an.t >= an.dur) this.endAnim(this._g);
   },
@@ -475,7 +481,6 @@ export const match = {
     if (hadGoal) this.scoreT = 3; // the score lights up
     this.an = null;
     this.over = null;
-    fx.cam = null;
     if (hadGoal) fx.fade(0.35);
     this.playScenes(g, res, before);
     if (res) this.tut?.onResult(res, this);
@@ -629,8 +634,8 @@ export const match = {
       if (m.poss === 'away') this.switchDefender(g);
     } else if (ev.type === 'click' && ev.touch && m.poss === 'away' && this.takeOver(g, ev)) {
       m.f.goto = null; // tapped a teammate: he is the one to defend with now
-    } else if (ev.type === 'drag' ? inPitch(ev.x0, ev.y0) : ev.type === 'click' && inPitch(ev.x, ev.y)) { // he follows a finger
-      m.f.goto = clampPitch({ x: ux(ev.x), y: uy(ev.y) });
+    } else if (ev.type === 'drag' ? this.onPitch({ x: ev.x0, y: ev.y0 }) : ev.type === 'click' && this.onPitch(ev)) { // he follows a finger
+      m.f.goto = clampPitch(this.unitsAt(ev));
     } else if (ev.type === 'char') {
       const k = ev.key.toLowerCase();
       if (k === 'v') { if (m.poss === 'home') { audio.play('ok'); this.openFree(g); } }
@@ -639,8 +644,13 @@ export const match = {
     }
   },
 
+  // A point of the screen (mouse, finger) seen through the camera: in the scene, and in field units.
+  sceneAt(ev) { return this.camera.toWorld(ev.x, ev.y); },
+  unitsAt(ev) { const p = this.sceneAt(ev); return { x: ux(p.x), y: uy(p.y) }; },
+  onPitch(ev) { const p = this.sceneAt(ev); return inPitch(p.x, p.y); },
+
   takeOver(g, ev) {
-    const m = g.m, on = this.playerAt(g, ev.x, ev.y);
+    const m = g.m, at = this.sceneAt(ev), on = this.playerAt(g, at.x, at.y);
     if (on?.side !== 'home' || !on.idx || on.idx === m.f.ctrl || !isAble(m, 'home', on.idx)) return false;
     m.f.ctrl = on.idx;
     audio.play('move');
@@ -725,19 +735,20 @@ export const match = {
     const A = this.aim;
     if (ev.type === 'move') {
       const lm = this.aimMouse || { x: -99, y: -99 };
-      if (Math.hypot(ev.x - lm.x, ev.y - lm.y) > 2 && inPitch(ev.x, ev.y)) { A.x = ux(ev.x); A.y = uy(ev.y); A.snap = -1; this.aimMouse = { x: ev.x, y: ev.y }; }
+      if (Math.hypot(ev.x - lm.x, ev.y - lm.y) > 2 && this.onPitch(ev)) { Object.assign(A, this.unitsAt(ev), { snap: -1 }); this.aimMouse = { x: ev.x, y: ev.y }; }
     }
     else if (ev.type === 'drag') { // pull the cursor, then tap it
-      if (!inPitch(ev.x0, ev.y0)) return;
-      const p = clampPitch({ x: ux(ev.x), y: uy(ev.y) });
+      if (!this.onPitch({ x: ev.x0, y: ev.y0 })) return;
+      const p = clampPitch(this.unitsAt(ev));
       Object.assign(A, { x: p.x, y: p.y, snap: -1, armed: 'here' });
     } else if (ev.type === 'click' && ev.touch) { // the first tap aims and shows the odds, a second one there kicks
-      if (!inPitch(ev.x, ev.y)) return;
-      if (A.armed && Math.hypot(px(A.x) - ev.x, py(A.y) - ev.y) < 18) { this.confirmAim(g); return; }
-      Object.assign(A, { x: ux(ev.x), y: uy(ev.y), snap: -1, armed: 'here' });
+      if (!this.onPitch(ev)) return;
+      const at = this.sceneAt(ev);
+      if (A.armed && Math.hypot(px(A.x) - at.x, py(A.y) - at.y) < 18) { this.confirmAim(g); return; }
+      Object.assign(A, this.unitsAt(ev), { snap: -1, armed: 'here' });
       audio.play('move');
     } else if (ev.type === 'click') {
-      if (inPitch(ev.x, ev.y)) { A.x = ux(ev.x); A.y = uy(ev.y); this.confirmAim(g); }
+      if (this.onPitch(ev)) { Object.assign(A, this.unitsAt(ev)); this.confirmAim(g); }
     } else if (ev.type === 'key') {
       if (ev.action === 'ok') this.confirmAim(g);
       else if (ev.action === 'cancel') { audio.play('cancel'); if (m.recv) this.openRecv(g); else this.openAtk(g); }
@@ -778,6 +789,7 @@ export const match = {
     else if (this.mode === 'scene') { if (updateScene(this.scene, dt)) this.nextScene(g); }
     if (this.mode === 'save') this.lag += dt; // everybody hangs in the air
     else this.tick(dt);
+    this.stadium.update(dt, m, this.an, this.suspense);
   },
 
   updateField(g, dt) {
@@ -824,20 +836,28 @@ export const match = {
   draw(g, r, dt) {
     const m = g.m;
     if (this.mode === 'scene') { drawScene(r, this.scene); this.drawSkip(r); return; }
-    withCamera(r, this.over?.cam, () => {
-      drawGrass(r, this.suspense ? { poss: this.an.res.side } : m, SKIN[m.arena]); // the bands must not give away who won it
+    const view = this.camera.update(dt, this.over?.cam, this.ballFx.at, this.mode === 'ready' && this.wait?.blow === null), skin = SKIN[m.arena];
+    fx.cam = view;
+    withCamera(r, view, () => {
+      // everything up to drawActors lies under the players
+      drawGrass(r, this.suspense ? { poss: this.an.res.side } : m, skin, this.t); // the bands must not give away who won it
       if (m.arena) drawGround(r, m, this.t);
+      this.stadium.draw(r, view, skin);
+      this.stadium.atmosphere(r, !m.arena);
       if (this.an?.tl) drawGoal(r, this.an, this.over);
       drawDim(r, this.over);
       drawHypeBack(r, this.over, this.t);
+      this.ballFx.drawUnder(r, this.t);
       this.drawActors(g, r, dt);
       if (m.arena && !this.over?.dim) drawWeather(r, m, this.t);
       drawHypeFront(r, this.over, this.t, this.an?.res.side === 'away' ? -1 : 1, (id, color) => { const p = this.cast[id]; if (p) drawPlayer(r, p.X, p.Y, { ...p.o, look: flatOf(p.o.look, color), edition: 'base' }); });
       drawSpeedLines(r, this.over, this.t);
+    }, ['ready', 'kick'].includes(this.mode) ? H : undefined); // these two have a low panel: the picture goes on behind it
+    withCamera(r, view, () => { // what points at places on the pitch moves with it
+      if (this.mode === 'atk' || this.mode === 'skill') this.drawLane(g, r);
+      if (this.mode === 'aim') this.drawAim(g, r);
+      if (this.mode === 'wallpick') this.drawWallOverlay(g, r);
     });
-    if (this.mode === 'atk' || this.mode === 'skill') this.drawLane(g, r);
-    if (this.mode === 'aim') this.drawAim(g, r);
-    if (this.mode === 'wallpick') this.drawWallOverlay(g, r);
     this.drawScoreboard(g, r);
     drawCutIn(r, this.an);
     this.drawBottom(g, r);
@@ -947,7 +967,7 @@ export const match = {
   },
 
   // players + ball, with the animation overrides applied
-  drawActors(g, r) {
+  drawActors(g, r, dt) {
     const m = g.m, F = m.f;
     const O = this.over, an = this.an;
     const settle = an ? ease(clamp01((an.t - (an.dur - 0.35)) / 0.35)) : 1;
@@ -1046,16 +1066,37 @@ export const match = {
       ball = { x: s.x + 1.1 * s.dir, y: s.y + 0.6, h: this.kick ? 3 * (1 - this.kick.t / KICK_WIND) : 5 };
     } else if (holder) ball = { x: holder.x + 1.1 * (holder.dir || 1), y: holder.y + 0.6, h: m.recv?.height === 'high' ? 16 + Math.sin(this.t * 6) * 2 : holder.h * 0.5 };
     if (ball) {
-      if (an && ball.trail) {
-        const style = ball.style ?? 'plain';
-        pushTrail(an.trail, px(ball.x), py(ball.y) - (ball.h || 0), style);
-        drawTrail(r, an.trail, style, ball.trail[0], this.t);
-      } else if (an) an.trail.length = 0;
-      if (an?.look === 'twin' && ball.trail) drawBall(r, px(ball.x) - 6, py(ball.y) + 7, { h: ball.h || 0, spin: true, t: this.t + 0.3, glow: an.sk.color });
-      drawBall(r, px(ball.x), py(ball.y), { h: ball.h || 0, spin: ball.spin, t: this.t, glow: an?.sk && ball.trail ? an.sk.color : null });
+      this.drawBallAt(r, ball, dt);
     }
     // who you control
     if (this.mode === 'field' || this.mode === 'ready' || this.mode === 'atk' || this.mode === 'def') this.drawMarkers(g, r, drawn);
+  },
+
+  // `ball` = where the match or the choreography has it, in field units
+  drawBallAt(r, ball, dt) {
+    const an = this.an, B = this.ballFx, special = an?.sk && ball.trail ? an.sk.color : null;
+    const { X, Y, h, hit } = B.move(px(ball.x), py(ball.y), ball.h || 0, dt, !!an || !!this.kick);
+    B.glow = an?.res.shot ? special : null;
+    if (hit && !an?.skipped) { B.struck(hit, special); this.camera.kick(hit.dx, hit.dy, special ? 1 : hit.force); }
+    if (special && an.res.shot && B.speed > 200) embers(X, Y, special);
+    if (an && !this.suspense && B.told !== an.res) { // it is decided
+      B.told = an.res;
+      if (!an.skipped) this.decided(an.res);
+    }
+    if (an && ball.trail) {
+      const style = ball.style ?? 'plain';
+      pushTrail(an.trail, X, Y - h, style);
+      drawTrail(r, an.trail, style, ball.trail[0], this.t);
+    } else if (an) an.trail.length = 0;
+    B.drawOver(r, !special);
+    if (an?.look === 'twin' && ball.trail) drawBall(r, X - 6, Y + 7, { h, spin: true, t: this.t + 0.3, glow: an.sk.color });
+    drawBall(r, X, Y, { h, spin: ball.spin, t: this.t, glow: special });
+  },
+
+  // what the ball and the camera do at the moment an exchange is decided (the fans: stadium.js)
+  decided(res) {
+    if (res.goal) this.camera.bump(0.03);
+    else if (['shot_saved', 'shot_rebound', 'shot_blocked'].includes(res.outcome)) { this.ballFx.stopped(SKILLS[res.gkSkillId]?.color ?? '#ffe9a0'); this.camera.bump(0.015); }
   },
 
   drawRef(g, r, X, Y) {
@@ -1328,9 +1369,8 @@ export const match = {
   inspected(g) {
     const m = g.m, F = m.f;
     if (this.inspect) return { ...this.inspect, locked: true };
-    const mx = this.mouse.x, my = this.mouse.y;
-    if (inPitch(mx, my)) {
-      const best = this.playerAt(g, mx, my);
+    if (this.onPitch(this.mouse)) {
+      const at = this.sceneAt(this.mouse), best = this.playerAt(g, at.x, at.y);
       if (best) return best;
     }
     if (m.poss === 'home') {

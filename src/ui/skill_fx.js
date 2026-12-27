@@ -60,7 +60,7 @@ export function drawTrail(r, pts, style, color, t) {
   else if (style === 'needle') {
     line(color, 1.6, 1);
     pts.forEach((p, i) => { if (i % 6) return; ctx.globalAlpha = i / n; const s = 2 + Math.sin(t * 12 + i); r.rect(p.X - s, p.Y, s * 2, 0.8, '#ffffff'); r.rect(p.X, p.Y - s, 0.8, s * 2, '#ffffff'); });
-  } else line(color, 2.5, 0.5);
+  } else { line(color, 3.4, 0.28); line('#ffffff', 1.5, 0.6); }
   ctx.restore();
 }
 
