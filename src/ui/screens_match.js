@@ -46,7 +46,7 @@ import { highTide, tideLeft, tremorIn, inSight } from '../engine/arena.js';
 import { pushTrail, drawTrail, drawSkillFx } from './skill_fx.js';
 import { MatchCamera } from './match_camera.js';
 import { Stadium } from './stadium.js';
-import { matchMusic } from './match_music.js';
+import { matchMusic, mapTrack } from './match_music.js';
 import { BallFx, embers } from './ball_fx.js';
 
 // Speed of the running game: field seconds per real second. Everything on the pitch (runs, AI decisions,
@@ -800,13 +800,13 @@ export const match = {
   music(g) {
     const m = g.m;
     if (!m) return;
-    const boss = !!m.away?.boss && g.run?.node?.kind === 'boss';
-    const now = matchMusic(m, { mode: this.mode, scene: this.scene, tutorial: !!this.tut, boss }, this.tune);
+    const kind = g.run?.node?.kind, special = kind === 'boss' || kind === 'elite' ? kind : null;
+    const now = matchMusic(m, { mode: this.mode, scene: this.scene, tutorial: !!this.tut, special }, this.tune);
     if (audio.wanted === now.track && this.tune?.pressure === now.pressure) return;
     if (this.jingle && this.tune?.track === now.track) return; // it has played, the map music is on
     this.jingle = m.phase === 'ended' && !!now.track && now.track !== this.tune?.track;
     this.tune = now;
-    audio.setMusic(now.track, { pressure: now.pressure, then: this.jingle ? 'map' : null, ring: !now.track });
+    audio.setMusic(now.track, { pressure: now.pressure, then: this.jingle ? mapTrack(g.run) : null, ring: !now.track });
   },
 
   updateField(g, dt) {

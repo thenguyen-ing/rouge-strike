@@ -1,14 +1,7 @@
-// Synthesised audio (WebAudio, no asset files): SFX, the written songs (src/music) and a small procedural
-// player for the map and the shop.
+// Synthesised audio (WebAudio, no asset files): SFX and the written songs (src/music).
 // Browsers only allow audio after a user gesture, so everything is lazy and wrapped in try/catch.
 import { MusicPlayer } from './music/player.js';
 import { SONGS } from './music/songs.js';
-
-const TRACKS = {
-  // root = MIDI note, prog = chord offsets per bar, arp = indexes into the chord per eighth-note step
-  map:   { bpm: 100, root: 55, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], arp: [0, 2, 1, 2, 0, 2, 1, 2], lead: 'square', bassSteps: [0, 4], drums: 0, vol: 0.4 },
-  shop:  { bpm: 112, root: 60, prog: [[0, 4, 7], [-3, 0, 4], [-5, -1, 2], [-3, 0, 4]], arp: [0, 1, 2, 1, 0, 1, 2, 1], lead: 'square', bassSteps: [0, 2, 4, 6], drums: 1, vol: 0.38 },
-};
 
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -22,13 +15,9 @@ class Audio {
     this.volume = 0.6;
     this.musicLevel = 1;
     this.sfxLevel = 1;
-    this.track = null;
     this.wanted = null;
     this.opts = {};      // of the song that plays: what follows, the extra drums
     this.songs = null;   // MusicPlayer
-    this.timer = null;
-    this.step = 0;
-    this.nextTime = 0;
     this.noiseBuf = null;
     this.played = {};
     this.errors = 0;
@@ -164,8 +153,6 @@ class Audio {
     try {
       const name = this.wanted;
       this.songs.set(SONGS[name] ? name : null, this.opts);
-      if (SONGS[name]) this.stopMusic();
-      else if (this.ctx.state === 'running' && (name !== this.track || !this.timer)) this.startMusic(name);
     } catch {
       this.errors++;
     }
@@ -178,105 +165,6 @@ class Audio {
   // are the songs to be heard? then sounds with a tune of their own keep to their noise
   get singing() {
     return !!this.songs?.cur && this.musicLevel > 0;
-  }
-
-  startMusic(name) {
-    this.stopMusic();
-    this.track = name;
-    if (!name || !TRACKS[name]) return;
-    this.step = 0;
-    this.nextTime = this.ctx.currentTime + 0.08;
-    const tick = () => {
-      try {
-        const T = TRACKS[this.track];
-        if (!T || this.ctx.state !== 'running') return;
-        const stepLen = 60 / T.bpm / 2;
-        while (this.nextTime < this.ctx.currentTime + 0.35) {
-          this.scheduleStep(T, this.step, this.nextTime);
-          this.step++;
-          this.nextTime += stepLen;
-        }
-      } catch {
-        this.errors++;
-      }
-    };
-    tick();
-    this.timer = setInterval(tick, 120);
-  }
-
-  stopMusic() {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-    this.track = null;
-  }
-
-  scheduleStep(T, step, t) {
-    const c = this.ctx;
-    const bar = Math.floor(step / 8);
-    const s = step % 8;
-    const chord = T.prog[bar % T.prog.length];
-    const stepLen = 60 / T.bpm / 2;
-    const note = (m, dur, type, vol) => {
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.type = type;
-      o.frequency.value = midi(m);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol * T.vol, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g);
-      g.connect(this.music);
-      o.start(t);
-      o.stop(t + dur + 0.02);
-    };
-    note(T.root + 12 + chord[T.arp[s]], stepLen * 0.9, T.lead, 0.18);
-    if (T.bassSteps.includes(s)) note(T.root - 12 + chord[0], stepLen * 1.8, 'triangle', 0.4);
-    if (T.drums >= 1 && s % 2 === 1) this.hat(t, 0.05 * T.vol);
-    if (T.drums >= 2 && (s === 0 || s === 4)) this.kick(t, 0.6 * T.vol);
-    if (T.drums >= 3 && (s === 2 || s === 6)) this.snare(t, 0.35 * T.vol);
-  }
-
-  hat(t, vol) {
-    const c = this.ctx;
-    const s = c.createBufferSource();
-    s.buffer = this.noiseBuf;
-    const f = c.createBiquadFilter();
-    f.type = 'highpass';
-    f.frequency.value = 7000;
-    const g = c.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
-    s.connect(f); f.connect(g); g.connect(this.music);
-    s.start(t, Math.random() * 0.5);
-    s.stop(t + 0.06);
-  }
-
-  kick(t, vol) {
-    const c = this.ctx;
-    const o = c.createOscillator();
-    const g = c.createGain();
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(45, t + 0.1);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-    o.connect(g); g.connect(this.music);
-    o.start(t);
-    o.stop(t + 0.16);
-  }
-
-  snare(t, vol) {
-    const c = this.ctx;
-    const s = c.createBufferSource();
-    s.buffer = this.noiseBuf;
-    const f = c.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 1800;
-    const g = c.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-    s.connect(f); f.connect(g); g.connect(this.music);
-    s.start(t, Math.random() * 0.5);
-    s.stop(t + 0.11);
   }
 }
 

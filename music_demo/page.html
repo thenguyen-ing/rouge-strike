@@ -44,7 +44,11 @@ label{display:flex;align-items:center;gap:8px;font-size:14px}
 /*BUNDLE*/
 const INFO = {
   menu: 'Menu chính. Hào hứng, phiêu lưu', match: 'Trận thường. Thoáng, để còn suy nghĩ', attack: 'Đội mình tấn công. Dồn lên khung thành',
-  defense: 'Đối thủ tấn công. Căng, bị ép', boss: 'Trận boss. Nặng, giai điệu riêng', victory: 'Thắng trận', defeat: 'Thua trận. Buồn nhưng còn hy vọng',
+  defense: 'Đối thủ tấn công. Căng, bị ép', boss: 'Trận boss. Nặng, đe dọa', victory: 'Thắng trận', defeat: 'Thua trận. Buồn nhưng còn hy vọng',
+  elite: 'Trận elite. Ngang tài ngang sức',
+  map1: 'Stage 1, Park Cup. Tươi sáng, đầy hy vọng', map2: 'Stage 2, Harbor League. Cuộn sóng, gai góc hơn',
+  map3: 'Stage 3, Steel City. Nặng, dồn như máy móc', map4: 'Stage 4, Glacier Open. Hành khúc hào hùng',
+  map5: 'Stage 5, Crown Final. Boss đang chờ phía trước', shop: 'Shop. Tươi vui, nhún nhảy',
   goal: 'Ghi bàn', skill: 'Tung chiêu', pressure: 'Lớp trống chồng thêm khi sắp hết giờ' };
 const $ = (s) => document.querySelector(s);
 let ac, master, cur = null, press = null, pressOn = false, pending = null, shots = [], queue = [], job = 0;

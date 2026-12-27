@@ -12,7 +12,10 @@ const AHEAD = 0.3;        // seconds before a change that it is handed to WebAud
 const HOLD = 2;           // bars a match track plays at least before it gives way to another one
 const SKILL_REST = 20;    // seconds between two skill stingers
 export const FAMILY = ['match', 'attack', 'defense']; // same tempo and key: they change on the bar line
-const WITH = { match: ['match', 'attack', 'defense', 'pressure', 'goal', 'skill', 'victory', 'defeat'], boss: ['boss', 'goal', 'skill', 'victory', 'defeat'] };
+const WITH = { match: ['match', 'attack', 'defense', 'pressure', 'goal', 'skill', 'victory', 'defeat'], elite: ['elite', 'goal', 'skill', 'victory', 'defeat'], boss: ['boss', 'goal', 'skill', 'victory', 'defeat'] };
+// long songs of which a run needs one at a time: loading one lets go of the others (about 20 MB each)
+const ONE_OF = [['map1', 'map2', 'map3', 'map4', 'map5'], ['elite', 'boss']];
+const inMatch = (id) => FAMILY.includes(id) || id === 'elite' || id === 'boss';
 const inFamily = (v) => !!v && FAMILY.includes(v.id);
 
 // the first line of the grid that starts at t0 and is not before t
@@ -55,6 +58,7 @@ export class MusicPlayer {
   load(id) {
     if (this.asked.has(id)) return;
     this.asked.add(id);
+    for (const x of ONE_OF.find((l) => l.includes(id)) ?? []) if (x !== id) { this.asked.delete(x); delete this.bufs[x]; }
     if (this.worker) this.worker.postMessage({ id, rate: RATE });
     else this.renderHere(id);
   }
@@ -64,6 +68,7 @@ export class MusicPlayer {
   }
 
   store(id, { L, R, barLen }) {
+    if (!this.asked.has(id)) return; // no longer needed
     const b = this.ctx.createBuffer(2, L.length, RATE);
     b.copyToChannel(L, 0);
     b.copyToChannel(R, 1);
@@ -72,7 +77,7 @@ export class MusicPlayer {
 
   set(id, { pressure = false, ring = false } = {}) {
     this.pressure = pressure;
-    if (!FAMILY.includes(id) && id !== 'boss' && !ring) { this.over = null; this.resume = 0; }
+    if (!inMatch(id) && !ring) { this.over = null; this.resume = 0; }
     if (id === this.want) return this.tick();
     this.want = id;
     if (id) for (const x of WITH[FAMILY.includes(id) ? 'match' : id] ?? [id]) this.load(x);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { SONGS } from '../src/music/songs.js';
 import { parseBar, chordOf, renderSong } from '../src/music/synth.js';
 import { MusicPlayer, FAMILY, nextLine } from '../src/music/player.js';
-import { matchMusic } from '../src/ui/match_music.js';
+import { matchMusic, mapTrack } from '../src/ui/match_music.js';
 
 test('every bar is full and every chord is known', () => {
   for (const [id, s] of Object.entries(SONGS)) s.bars.forEach((b, i) => {
@@ -35,8 +35,30 @@ test('the music follows the ball, without flicker at the edge', () => {
   assert.equal(matchMusic(game({ x: 30 }), field).track, 'match');
   assert.equal(matchMusic(game({ x: 55 }), field, { track: 'attack', pressure: false }).track, 'attack');
   assert.equal(matchMusic(game({ x: 55 }), field, { track: 'match', pressure: false }).track, 'match');
-  assert.equal(matchMusic(game({ x: 70 }), { mode: 'field', boss: true }).track, 'boss');
+  assert.equal(matchMusic(game({ x: 70 }), { mode: 'field', special: 'boss' }).track, 'boss');
+  assert.equal(matchMusic(game({ x: 70, half: 2, turn: 9 }), { mode: 'field', special: 'elite' }).track, 'elite');
   assert.equal(matchMusic(game({ x: 70 }), { mode: 'field', tutorial: true }).track, 'match');
+});
+
+test('every stage has its own song, and no kind of match shares one', () => {
+  const maps = [0, 1, 2, 3, 4].map((stageIdx) => mapTrack({ stageIdx }));
+  assert.equal(new Set(maps).size, 5);
+  for (const id of [...maps, 'shop', 'elite', 'boss', 'match']) assert.ok(SONGS[id]?.loop, id);
+  assert.equal(mapTrack(null), 'map1');
+  assert.equal(mapTrack({ stageIdx: 5 }), 'map5');
+  const tune = (id) => SONGS[id].bars.map((b) => b.mel).join();
+  assert.equal(new Set(Object.keys(SONGS).map(tune)).size, Object.keys(SONGS).length);
+});
+
+test('the player keeps one map song at a time', () => {
+  const { p } = rig();
+  delete p.load; // the real one, with a stand-in for the renderer
+  p.renderHere = (id) => p.store(id, { L: [], R: [], barLen: 2 });
+  p.ctx.createBuffer = () => ({ copyToChannel() {} });
+  p.set('map1'); p.set('shop'); p.set('map2');
+  assert.deepEqual(Object.keys(p.bufs).sort(), ['map2', 'shop']);
+  p.set('map1');
+  assert.ok(p.bufs.map1);
 });
 
 test('extra drums only at the end of a close match', () => {

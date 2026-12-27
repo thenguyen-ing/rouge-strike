@@ -10,6 +10,7 @@ import { fx } from './ui/fx.js';
 import { D, INK, sent } from './ui/theme.js';
 import { clearTips, drawTip } from './ui/tips.js';
 import { audio } from './audio.js';
+import { mapTrack } from './ui/match_music.js';
 import { loadSave, writeSave, writeRun } from './save.js';
 import { snapshotRun } from './engine/snapshot.js';
 import { discover } from './engine/collection.js';
@@ -31,7 +32,7 @@ const g = {
     this.screen.enter?.(this, data);
     if (name === 'match') this.screen.music(this); // follows the play from here on
     else if (name === 'end') audio.setMusic(this.run?.phase === 'won' ? 'victory' : 'defeat', { then: 'menu' });
-    else audio.setMusic(MUSIC[name]);
+    else audio.setMusic(MUSIC[name] === 'map' ? mapTrack(this.run) : MUSIC[name]);
     this.autosave();
   },
   // Keeps the run (and the match) on disk, and the collection up to date. Called after every input and by
