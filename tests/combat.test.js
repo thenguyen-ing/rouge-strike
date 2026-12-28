@@ -45,7 +45,7 @@ function play(seed, choice, counter, setup = {}) {
 }
 // the AI guesses its counter: roll until it is the one the test is about
 function forced(m, atk, counter, rng) {
-  m.away.aiSmart = 0;
+  m.away.aiSmart = m.away.iq = 0; // no thinking: one third each
   let k = 0;
   const loaded = { ...rng, next: rng.next, chance: rng.chance, int: rng.int, range: rng.range };
   loaded.next = () => (k++ === 0 ? { tackle: 0.1, intercept: 0.5, block: 0.9 }[counter] : rng.next());
@@ -169,7 +169,8 @@ test('a defender whose action could not reach the ball is not stunned: it says s
     beginBattle(d.m, makeRng(s), 1);
     d.m.pending = { atk: { ...choice, aim: { x: d.X(choice.aim.x), y: choice.aim.y } }, fake: 'long', roll: 0 };
     const guts = d.m.home.field[1].guts, res = step(d.m, { cmd: counter }, makeRng(s));
-    assert.deepEqual(res.short, { who: 1, cmd: counter });
+    assert.deepEqual([res.short.who, res.short.cmd], [1, counter]);
+    if (res.outcome === 'pass_ok') assert.deepEqual([d.m.f.p.home[1].x, d.m.f.p.home[1].y], [res.short.to.x, res.short.to.y], 'and he stays where that took him');
     assert.ok(res.lines.some((l) => l.includes('cannot get to it')));
     assert.equal(res.dSkillId, null);
     assert.ok(guts - d.m.home.field[1].guts <= 3);

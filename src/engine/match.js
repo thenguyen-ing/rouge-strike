@@ -7,7 +7,7 @@
 //                 (tackle / intercept / block). Passes are geometric: the ball flies along a real line and
 //                 can be cut out by any opponent in its path (a lob only where it is low), or land in space for a runner.
 import { makeRng, hashSeed } from '../rng.js';
-import { isShotSkill, classOf, RECV_SKILLS, skillOf, skillsOf } from '../data/skills.js';
+import { SKILLS, isShotSkill, classOf, RECV_SKILLS, skillOf, skillsOf } from '../data/skills.js';
 import { eff, coef, worthOf, passing, boxF } from '../data/stats.js';
 import { COACHES } from '../data/coaches.js';
 import { DEFAULT_FORMATION, slotsOf, sizeOf, fitOf } from '../data/tactics.js';
@@ -60,19 +60,55 @@ export const HABIT = { keep: 5, weight: 1, keeper: 1.1 };
 export const MERCY = 4; // the referee ends the match when you lead by this many
 const habitKey = (m) => (m.zone >= 2 ? 'near' : 'far');
 
-// How they split their guesses: { tackle, intercept, block }, adding up to 1.
-export function guessOdds(m) {
+// What your last commands tell them: { tackle, intercept, block }, adding up to 1.
+function habitOdds(m) {
   const w = { tackle: 1, intercept: 1, block: 1 }, T = m.home;
   if (!T.mods.flag('unread') && !(T.decoy > 0)) for (const k of T.habit?.[habitKey(m)] ?? []) w[k] += HABIT.weight;
-  const sum = w.tackle + w.intercept + w.block;
-  for (const k of Object.keys(w)) w[k] /= sum;
-  return w;
+  return norm(w);
+}
+const norm = (w) => { const sum = Object.values(w).reduce((a, b) => a + b, 0); for (const k of Object.keys(w)) w[k] /= sum; return w; };
+
+// How they split their guesses when they do not see through you: an answer for every counter they have, adding up to 1. In a face-off or
+// next to the receiver of a ball in the box they weigh up, like Auto Mode does for you, what you are likely to do there and which counter
+// would stop most of it (`SENSE`), the more strictly the cleverer they are (`T.iq`). Your habits make a command likelier in their eyes.
+// It only uses what they can see, and the odds on your cards include it.
+export const SENSE = { tries: 10, sharp: 18, goal: 0.6, plan: { dribble: 0.25, pass: 0.32, long: 0.1, wall: 0.13, shoot: 0.3, near: 0.6 }, box: { header: 0.4, volley: 0.35, first: 0.6, dummy: 0.12, trap: 0.2, lay: 0.12 } };
+const sensed = new WeakMap(); // the last answer per match: the menus and the AI ask for the same moment again and again
+export function guessOdds(m) {
+  const habit = habitOdds(m), man = m.recv ? m.recv.marker : m.eng;
+  if (m.poss !== 'home' || m.set || m.open || man == null) return m.recv ? { air: 1 / 3, block: 1 / 3, press: 1 / 3 } : habit;
+  const c = m.home.field[m.carrier], at = m.f.p.home[m.carrier];
+  const key = [thought(m), man, m.recv?.height, m.recv?.laid, c.guts, m.away.field[man].guts, Math.round(at.x * 10), Math.round(at.y * 10), ...Object.values(habit).map((v) => v.toFixed(3)), m.away.iq].join();
+  if (sensed.get(m)?.key !== key) sensed.set(m, { key, w: sense(m, habit, man) });
+  return { ...sensed.get(m).w };
+}
+
+function sense(m, habit, who) {
+  const plan = {}, c = m.home.field[m.carrier], rng = makeRng(thought(m) ^ 0x5e45e);
+  if (m.recv) for (const cmd of receptionCmds(m)) plan[cmd] = SENSE.box[cmd];
+  else for (const cmd of ATK_CMDS) {
+    if ((c.pos === 'GK' && cmd !== 'pass' && cmd !== 'long') || (cmd === 'shoot' && !canShoot(m)) || (cmd === 'wall' && wallPartner(m, 'home') === null)) continue;
+    plan[cmd] = (cmd === 'shoot' && m.zone >= 3 ? SENSE.plan.near : SENSE.plan[cmd]) * habit[IDEAL[cmd]] * 3;
+  }
+  norm(plan);
+  const choices = Object.keys(plan).map((cmd) => ({ cmd, target: ['pass', 'long', 'lay'].includes(cmd) ? passOptions(m, 'home', cmd).reduce((a, b) => (b.w > a.w ? b : a)).i : undefined }));
+  const v = Object.fromEntries(countersFor(m).map((counter) => [counter, choices.reduce((sum, choice) => {
+    const ctx = makeCtx(m, 'home', choice, { cmd: counter, who });
+    let worth_ = 0;
+    for (let i = 0; i < SENSE.tries; i++) {
+      const { outcome } = evaluate(ctx, rng);
+      worth_ += outcome === 'shot_goal' ? -SENSE.goal : outcome.endsWith('_ok') || outcome === 'shot_rebound' ? 0 : 1;
+    }
+    return sum + (plan[choice.cmd] * worth_) / SENSE.tries;
+  }, 0)]));
+  const best = Math.max(...Object.values(v));
+  return norm(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Math.exp((x - best) * SENSE.sharp * m.away.iq)])));
 }
 
 // The counter they lean towards because of your habits, or null.
 export function expects(m) {
   if (m.recv || m.set) return null;
-  const top = Object.entries(guessOdds(m)).sort((a, b) => b[1] - a[1])[0];
+  const top = Object.entries(habitOdds(m)).sort((a, b) => b[1] - a[1])[0];
   if (m.open && top[0] !== 'block') return null; // nobody is in front of him to guess; only the keeper gets ready
   return top[1] >= 0.5 ? top[0] : null;
 }
@@ -463,7 +499,7 @@ const loss = (side, pt) => MIND.lose + MIND.own * (1 - attackP(side, pt.x) / 100
 // The average worth of a choice. Uses dice of its own (`seed`), so thinking never changes what happens next.
 function worth(m, side, choice, seed) {
   const rng = makeRng(seed), P = m.f.p[side], from = P[m.carrier];
-  const counters = countersFor(m), lean = side === 'home' && !m.recv && !m.set && !m.open ? guessOdds(m) : null; // the player's odds count on his habits, so do these
+  const counters = countersFor(m), lean = side === 'home' && !m.set && !m.open ? guessOdds(m) : null; // the player's odds count on his habits, so do these
   const rush = m.recv ? rushOdds(m) : 0;
   let sum = 0, n = 0;
   for (const cmd of counters) {
@@ -615,7 +651,7 @@ function aiDefense(m, atk, rng) {
   const A = teamOf(m, m.poss);
   const smart = clamp(D.aiSmart - (A.decoy > 0 ? 0.3 : 0), 0, 1);
   if (m.recv) {
-    return { cmd: rng.chance(smart) ? IDEAL[atk.cmd] : RECEPTION_DEF[rng.int(3)], who: m.recv.marker, gk: rng.chance(rushOdds(m)) ? 'rush' : 'stay' };
+    return { cmd: rng.chance(smart) ? IDEAL[atk.cmd] : weighted(rng, guessOdds(m)), who: m.recv.marker, gk: rng.chance(rushOdds(m)) ? 'rush' : 'stay' };
   }
   if (m.set) {
     if (m.set.type === 'penalty') return { cmd: penSide(rng, 'dive_'), who: 0 };
@@ -1262,6 +1298,20 @@ function letGo(m, rng) {
   return res;
 }
 
+// Where a man is after a shot has met him: thrown back by its force, or with the ball at his feet (a hard one drives him back first).
+function shotLanding(side, { from, to }, { t, won, tier }) {
+  const dir = side === 'home' ? 1 : -1, x = from.x + (to.x - from.x) * t, y = from.y + (to.y - from.y) * t;
+  const back = won ? 0.9 + THROW[tier] : tier ? 1.7 : 4.7, p = clamp(attackP(side, x + dir * back), 1, 98.5); // on the pitch, never in the net
+  return { x: fromP(side, p), y: clamp(y + (won ? (y >= 16 ? 1 : -1) * tier * 1.2 : 0), 0.5, FH - 0.5) };
+}
+
+// ... and the keeper who has stopped it, in front of his line
+const keeperAt = (side, lane) => {
+  if (!lane) return { x: fromP(side, 99), y: FH / 2 };
+  const u = Math.max(0.5, 1 - 5 / Math.max(2, dist(lane.from, lane.to) - 1.2)); // he meets it 5 units off his line (shot_timeline.js)
+  return { x: fromP(side, 99), y: lane.from.y + (lane.to.y - lane.from.y) * u };
+};
+
 // Consequences of a shot (normal or first-time): block, miss, goal, rebound or save.
 function applyShot(m, ctx, ev, res, fromY, rng) {
   const { outcome } = ev;
@@ -1288,6 +1338,8 @@ function applyShot(m, ctx, ev, res, fromY, rng) {
     res.lane = ctx.lane && { from: ctx.lane.from, to: ctx.lane.to };
     payLane(D, res.duels, lines);
     for (const d of res.duels) {
+      d.to = shotLanding(side, res.lane, d);
+      Object.assign(m.f.p[other(side)][d.idx], d.to);
       if (!d.won) continue;
       stun(m, other(side), d.idx); // he went for it and lost
       if (d.tier >= 2) lines.push(`${D.field[d.idx].name} is blown away by the shot!`);
@@ -1328,12 +1380,16 @@ function applyShot(m, ctx, ev, res, fromY, rng) {
     updateEdge(m);
   } else if (outcome === 'shot_rebound') {
     res.saved = true;
-    m.carrier = outfield(m, side, teamOf(m, side).field.length - 1);
+    // whoever is closest to it runs onto the loose ball
+    const spot = { x: fromP(side, 82), y: 16 + (fromY > 16 ? -5 : 5) };
+    m.carrier = m.f.p[side].map((p, i) => ({ i, d: dist(p, spot) })).filter((o) => o.i && isAble(m, side, o.i)).sort((a, b) => a.d - b.d)[0]?.i ?? outfield(m, side, teamOf(m, side).field.length - 1);
+    res.loose = spot;
     lines.push(`${gk.name} parries... the rebound falls to ${A.field[m.carrier].name}!`);
+    res.keeper.to = keeperAt(side, res.lane);
+    Object.assign(m.f.p[other(side)][0], res.keeper.to); // he is still down there where he dived
     const p4 = m.f.p[side][m.carrier];
     p4.stun = 0;
-    p4.x = fromP(side, 82);
-    p4.y = 16 + (fromY > 16 ? -5 : 5);
+    Object.assign(p4, spot);
     m.clear = 1.1;
     m.f.shield = 0.3;
   } else {
@@ -1343,6 +1399,8 @@ function applyShot(m, ctx, ev, res, fromY, rng) {
     if (!risk?.counter) { goalKick(); return; }
     res.counter = true; // play goes on: the keeper has the ball, the shooter is still on the ground
     stun(m, side, m.carrier, risk.stun);
+    res.keeper.to = keeperAt(side, res.lane);
+    Object.assign(m.f.p[other(side)][0], res.keeper.to);
     turnover(m, side, 0, res);
     lines.push(`${gk.name} starts the counter!`);
   }
@@ -1385,14 +1443,15 @@ function resolveReception(m, side, atk, def, rng) {
     lines.push(`${ctx.gk.name} comes out!`);
     if (ctx.gkSkill) { res.gkSkill = true; res.gkSkillId = ctx.gkSkill.id; lines.push(`${ctx.gk.name} uses ${ctx.gkSkill.name.toUpperCase()}!`); }
     if (!cleared && !fouled) {
-      Object.assign(Q[0], { x: P[m.carrier].x, y: P[m.carrier].y + (P[m.carrier].y > FH / 2 ? -3 : 3) }); // left behind
+      Object.assign(Q[0], { x: P[m.carrier].x + dir * 0.6, y: P[m.carrier].y + (P[m.carrier].y > FH / 2 ? -3 : 3) }); // left behind
+      res.rush.to = { x: Q[0].x, y: Q[0].y };
       if (cmd !== 'lay') stun(m, other(side), 0); // and on the ground, unless it was only passed on
     }
   }
   if (dp) dp.guts = Math.max(0, dp.guts - actionCost(D, ctx.def.cmd) - (dSkill ? skillCost(D, dSkill) : 0));
   if (dSkill) lines.push(`${dp.name} uses ${dSkill.name.toUpperCase()}!`);
 
-  const carPos = P[m.carrier];
+  const carPos = P[m.carrier], beside = { x: carPos.x + dir * 1.5, y: carPos.y }; // where a marker gets to who goes for a ball in the box
   if (fouled) {
     res.shot = false;
   } else if (cleared) {
@@ -1411,17 +1470,19 @@ function resolveReception(m, side, atk, def, rng) {
     }
   } else if (ev.outcome === 'trap_ok') {
     lines.push(`${c.name} brings the ball down${dp && !hold ? ` and holds off ${dp.name}` : ''}.`);
-    if (dp && !hold) stun(m, other(side), who);
+    if (dp && !hold) { Object.assign(Q[who], clampPitch(beside)); stun(m, other(side), who); }
     m.clear = ctx.clear * (ctx.rush ? RUSH.open : 1);
     m.f.shield = 0.8;
   } else if (ev.outcome === 'dummy_ok') {
     lines.push(`${c.name} lets it run and leaves ${dp.name} standing!`);
+    if (!hold) Object.assign(Q[who], clampPitch({ x: Q[who].x - dir * 2, y: carPos.y }));
     carPos.x = clamp(carPos.x + dir * 4, 1, FW - 1);
     if (!hold) stun(m, other(side), who);
     m.clear = 1.25 * (ctx.rush ? RUSH.open / 1.15 : 1);
     m.f.shield = 0.8;
   } else {
     lines.push(`${dp.name} takes it off ${c.name}!`);
+    Object.assign(Q[who], clampPitch(beside));
     stun(m, side, m.carrier);
     turnover(m, side, who, res);
   }
@@ -1432,7 +1493,12 @@ function resolveReception(m, side, atk, def, rng) {
 function clearBall(m, side, ctx, res, rng) {
   const P = m.f.p[side], Q = m.f.p[other(side)], c = P[m.carrier];
   res.lines.push(`${ctx.gk.name} ${ctx.reception === 'high' ? 'punches it clear' : 'kicks it clear'} before ${ctx.c.name} can play it!`);
-  Object.assign(Q[0], { x: c.x, y: c.y });
+  const { who: marker } = ctx.def, dir = side === 'home' ? 1 : -1;
+  Object.assign(Q[0], clampPitch({ x: c.x + dir * 1.6, y: c.y }));
+  if (marker != null) { // he was on his way, too
+    const o = Q[marker], y = c.y + (o.y >= c.y ? 2 : -2);
+    Object.assign(o, clampPitch({ x: o.x + (c.x - dir * 1.5 - o.x) * 0.7, y: o.y + (y - o.y) * 0.7 }));
+  }
   if (!m.noSet && rng.chance(RUSH.corner)) {
     res.corner = true;
     res.lines.push('Behind for a CORNER!');
@@ -1485,6 +1551,23 @@ export function stretch(from, at) {
   const d = Math.max(0.01, dist(from, at)), k = Math.min(STRETCH, d) / d;
   return clampPitch({ x: at.x + (from.x - at.x) * k, y: at.y + (from.y - at.y) * k });
 }
+// Where everybody ends up is decided here, and the animation takes them there: nobody walks back to where he stood before (user's wish).
+export const THROW = [0, 2.5, 7, 12]; // how far a man flies whom a shot beats, by force tier
+export const FELLED = { charge: 6, sweep: 4, slide: 3 }; // ... and one who is tackled in a dribble, by the look of the skill (1.5 without one)
+export const HOP = { lunge: 2.2, wall: 6 }; // how far a man goes after a ball he cannot get to; at most after a 1-2
+const toward = (a, b, d) => { const l = Math.max(0.01, dist(a, b)), k = d / l; return clampPitch({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }); };
+// The two men of a face-off after they have charged at each other (or after a tackle on a man who stood still, `still`).
+export function clashSpots(car, def, { still = false, look = null } = {}) {
+  const away = (p, from, d) => { const l = Math.max(0.01, dist(p, from)); return { x: p.x + ((p.x - from.x) / l) * d, y: p.y + ((p.y - from.y) / l) * d }; };
+  const mid = { x: (car.x + def.x) / 2, y: (car.y + def.y) / 2 }, d = Math.max(0.01, dist(car, def));
+  const C = still ? car : away(mid, def, 1.5), D = still ? toward(def, car, Math.max(0, d - 1.6)) : away(mid, car, 1.5);
+  return { car: clampPitch(still ? away(C, def, 2) : away(C, def, FELLED[look] ?? 1.5)), def: clampPitch(!still && (look === 'slide' || look === 'sweep') ? toward(D, C, 3) : D), beaten: clampPitch({ x: D.x, y: D.y - (car.y >= def.y ? 1 : -1) }) };
+}
+// The first ball of a 1-2 goes past the defender here; how far he gets to it, and whether he had it.
+export function wallSpots(car, mate, def) {
+  const at = { x: car.x + (mate.x - car.x) * 0.6, y: car.y + (mate.y - car.y) * 0.6 };
+  return { at, reach: toward(def, at, Math.min(HOP.wall, dist(def, at) * 0.8)) };
+}
 // ... and a tackler who was held off: past the man he went for, on the ground.
 function slidePast(from, man) {
   const d = Math.max(0.01, dist(from, man));
@@ -1502,12 +1585,13 @@ function applyPass(m, { side, A, D, c, ti }, ev, res, rng) {
   res.cutIdx = ev.cutIdx ?? null;
   res.cutAt = ev.cutAt ?? null;
   res.why = ev.why ?? null;
-  // whoever went for it and missed is on the ground where he threw himself, except next to the receiver in the box: there the duel is still on. A keeper never is
+  // whoever went for it and missed stays where he threw himself, on the ground, except next to the receiver in the box: there the duel is still on. A keeper never is
   const goesOn = ev.outcome === 'pass_ok' && !m.noRecv && inBox(side, ev.land), start = { x: from.x, y: from.y };
   for (const o of ev.near) {
-    if (!o.idx || o.caught || o.over || o.idx === res.cutIdx || (goesOn && dist(Q[o.idx], ev.land) <= MARK_R)) continue;
+    if (o.caught || o.over || o.idx === res.cutIdx) continue;
+    const near = dist(Q[o.idx], ev.land) <= MARK_R;
     Object.assign(Q[o.idx], stretch(Q[o.idx], { x: start.x + (ev.land.x - start.x) * o.t, y: start.y + (ev.land.y - start.y) * o.t }));
-    stun(m, other(side), o.idx, STUN_LANE);
+    if (o.idx && !(goesOn && near)) stun(m, other(side), o.idx, STUN_LANE);
   }
   if (ev.outcome === 'pass_ok') {
     const wasBox = m.zone >= 3;
@@ -1560,7 +1644,12 @@ function resolveExchange(m, side, atk, def, rng) {
   // he called INTERCEPT or BLOCK and the ball never came his way (somebody who cut it out first is no fault of his, and a loose ball he may still win)
   const waited = ctx.faced && ['intercept', 'block'].includes(def.cmd) && (cmd === 'pass' || cmd === 'long' ? !ev.near.some((o) => o.idx === who && !o.over) && ev.why !== 'cut' && ev.cutIdx !== who
     : cmd === 'shoot' && who !== 0 && !(ev.duels ?? []).some((d) => d.idx === who) && ev.blockIdx == null);
-  if (waited) { res.short = { who, cmd: def.cmd }; res.dSkill = res.dSkillId = null; }
+  if (waited) {
+    const a = P[m.carrier], land = ev.land ?? ctx.lane.to, { t } = distToSegment(Q[who], a, land);
+    const at = { x: a.x + (land.x - a.x) * t, y: a.y + (land.y - a.y) * t };
+    res.short = { who, cmd: def.cmd, to: toward(Q[who], at, def.cmd === 'block' ? 0 : Math.min(HOP.lunge, Math.max(0, dist(Q[who], at) - 1.6))) };
+    res.dSkill = res.dSkillId = null;
+  }
   const used = waited ? null : dSkill; // a skill he had no chance to use costs nothing
   if (!tackled) markRead(A, skill); // they never saw the shot
   if (skill) { A.freeSkillUsed = true; A.skillsUsed++; }
@@ -1580,9 +1669,14 @@ function resolveExchange(m, side, atk, def, rng) {
   if (waited) lines.push(`${dp.name} cannot get to it.`);
 
   const carPos = P[m.carrier];
+  // where the two of a face-off are when it is over (somebody named from across the pitch, only without a real-time field, stays there)
+  const spots = who != null && dist(Q[who], carPos) < 12 ? clashSpots(carPos, Q[who], { still: tackled, look: SKILLS[used?.id]?.anim }) : null;
+  const wallAt = cmd === 'wall' ? wallSpots({ x: carPos.x, y: carPos.y }, P[ctx.ti], Q[who]) : null;
   // a tackler who was held off is on the ground behind his man (never a keeper), one who waited in vain needs a moment (`wait`)
+  const fall = () => { if (spots) { Object.assign(carPos, spots.car); Object.assign(Q[who], spots.def); } };
   const settleRival = () => {
     if (beaten && who) { Object.assign(Q[who], res.tackle.to); stun(m, other(side), who); }
+    if (waited) Object.assign(Q[who], res.short.to);
     if (waited || (beaten && !who)) Q[who].wait = LET_GO;
   };
   let height = skill?.height ?? (isLob(cmd, skill) ? 'high' : 'low');
@@ -1598,15 +1692,18 @@ function resolveExchange(m, side, atk, def, rng) {
   } else if (tackled) {
     lines.push(`${dp.name} tackles ${c.name} before he can ${{ wall: 'play the 1-2', shoot: 'shoot' }[cmd] ?? 'pass'}!`);
     stun(m, side, m.carrier);
+    fall();
     turnover(m, side, who, res);
   } else if (cmd === 'dribble') {
     if (ev.outcome === 'dribble_ok') {
       if (attackP(side, carPos.x) >= 75 && m.zone >= 3) { m.clear = 1.25; lines.push(`${c.name} beats ${dp.name}! Wide open!`); }
       else lines.push(`${c.name} dribbles past ${dp.name}!`);
       slipPast(10);
+      if (spots) Object.assign(Q[who], spots.beaten);
     } else {
       lines.push(`${dp.name} wins the ball off ${c.name}!`);
       stun(m, side, m.carrier);
+      fall();
       turnover(m, side, ctx.def.who, res);
     }
   } else if (cmd === 'wall') {
@@ -1619,10 +1716,13 @@ function resolveExchange(m, side, atk, def, rng) {
         Object.assign(carPos, wallEnd(m, side, ctx.def.who));
         m.f.shield = 0.6;
       } else slipPast(12);
+      if (!beaten && !hold) Object.assign(Q[who], wallAt.reach);
       settleRival();
     } else {
       lines.push(`${dp.name} cuts out the 1-2!`);
       stun(m, side, m.carrier);
+      Object.assign(carPos, clampPitch({ x: carPos.x + dir * 1.8, y: carPos.y }));
+      Object.assign(Q[who], wallAt.at);
       turnover(m, side, ctx.def.who, res);
     }
   } else if (cmd === 'pass' || cmd === 'long') {

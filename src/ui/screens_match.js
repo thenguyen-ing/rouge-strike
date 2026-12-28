@@ -59,8 +59,9 @@ const coachItem = (m) => ({ id: 'coach', text: 'COACH', right: COACHES[m.home.co
 const coachText = (id) => `${COACHES[id].name}: ${COACHES[id].desc.replace('Active: ', '')}`;
 
 const SKIP_HOLD = 0.6; // seconds to hold before an animation or a cutscene is skipped
-// Auto Mode: seconds a decision stays on the screen before it is made, so that you can follow it, or take over
-const AUTO_WAIT = { ready: 0.6, atk: 0.75, skill: 0.75, aim: 0.75, wallpick: 0.75, def: 0.75, save: 0.6, talk: 1.4, half: 1.4 };
+// Auto Mode is for watching: seconds until the AI answers. Just a beat, there is no menu to read.
+const AUTO_WAIT = { ready: 0.6, atk: 0.25, skill: 0.25, aim: 0.25, wallpick: 0.25, def: 0.25, save: 0.2, talk: 1.2, half: 1.4 };
+const WATCH_Y = 32; // ... and the pitch moves down to the middle of the screen, which it has for itself
 const AUTO_BOX = { x: 8, y: 18, w: 62, h: 12 }; // the switch, under the scoreboard
 const STRIP_HOLD = 0.35; // seconds a finger rests on the names until all stats show
 
@@ -133,6 +134,7 @@ export const match = {
     g.m.live = true;
     g.m.askSave = !this.tut; // you decide what your keeper does with a shot
     if (!data?.restored) g.m.auto = !this.tut && !!g.run.auto; // as you left it in the last match
+    this.down = 0; // how far the picture has moved down, see WATCH_Y
     this.autoT = 0;
     this.autoOf = null;
     this.mode = 'field';
@@ -206,7 +208,7 @@ export const match = {
   // open: the AI answers it a moment later, or it is yours at once.
   toggleAuto(g) {
     const m = g.m;
-    if (!m || this.tut || m.phase === 'ended') return;
+    if (!m || this.tut || this.mode === 'end') return;
     m.auto = g.run.auto = !m.auto;
     m.f.goto = null;
     this.autoT = 0;
@@ -214,6 +216,9 @@ export const match = {
     audio.play(m.auto ? 'coach' : 'ok');
     g.toast(m.auto ? 'Auto Mode on: the AI plays' : 'Auto Mode off: you play', m.auto ? D.green : D.gold);
   },
+
+  // You are a spectator: no cards, no names and numbers, no arrows. Only the play, the score and the switch.
+  get watching() { const m = this._g?.m; return !!m?.auto && !this.tut && this.mode !== 'end'; },
 
   updateAuto(g, dt) {
     const m = g.m, { mode } = this, wait = AUTO_WAIT[mode];
@@ -227,7 +232,7 @@ export const match = {
     if (mode === 'talk') { giveTalk(m.home, pickTalk(m, this.list.items.map((it) => it.talk.id))); this.openHalf(g); return; }
     if (mode === 'half') { startSecondHalf(m, rng); this.openReady(g, 'kickoff'); return; }
     if (mode === 'save') { this.submitSave(g, autoSave(m)); return; }
-    if (autoCoach(m)) { audio.play('coach'); this.coachToast(g); }
+    if (autoCoach(m)) audio.play('coach');
     if (mode === 'def') { this.submit(g, autoDefend(m, rng)); return; }
     if (this.closable) { // the action menu you had opened yourself: he may also just run on
       const choice = autoInitiate(m, rng);
@@ -524,6 +529,8 @@ export const match = {
     const res = this.an?.res;
     const hadGoal = res?.goal, before = this.an?.score;
     if (hadGoal) this.scoreT = 3; // the score lights up
+    // a goal kick: they walk back from where the picture has left them
+    if (g.m.kick?.from && this.over) for (const s of ['home', 'away']) g.m.kick.from[s].forEach((p, i) => { const o = this.over.players[`${s}${i}`]; if (o?.x !== undefined) Object.assign(p, { x: o.x, y: o.y ?? p.y }); });
     this.an = null;
     this.over = null;
     if (hadGoal) fx.fade(0.35);
@@ -683,10 +690,8 @@ export const match = {
 
   eventField(g, ev) {
     const m = g.m;
-    if (m.auto) { // only looking around
-      const k = ev.type === 'char' ? ev.key.toLowerCase() : null;
-      if (k === 'q' || k === 'e') this.cycleInspect(g, k === 'e' ? 1 : -1);
-    } else if (ev.type === 'key' && ev.action === 'ok' && ev.main) { // with the ball it does nothing here: the menu key opens the menu
+    if (m.auto) return; // a spectator
+    if (ev.type === 'key' && ev.action === 'ok' && ev.main) { // with the ball it does nothing here: the menu key opens the menu
       if (m.poss === 'away') this.switchDefender(g);
     } else if (ev.type === 'click' && ev.touch && m.poss === 'away' && this.takeOver(g, ev)) {
       m.f.goto = null; // tapped a teammate: he is the one to defend with now
@@ -910,8 +915,12 @@ export const match = {
   draw(g, r, dt) {
     const m = g.m;
     if (this.mode === 'scene') { drawScene(r, this.scene); this.drawSkip(r); return; }
-    const view = this.camera.update(dt, this.over?.cam, this.ballFx.at, this.mode === 'ready' && this.wait?.blow === null), skin = SKIN[m.arena];
+    const { watching } = this, rest = this.camera.update(dt, this.over?.cam, this.ballFx.at, this.mode === 'ready' && this.wait?.blow === null && !watching), skin = SKIN[m.arena];
+    this.down += ((watching ? WATCH_Y : 0) - this.down) * (1 - Math.exp(-dt * 10));
+    if (Math.abs(this.down - (watching ? WATCH_Y : 0)) < 0.3) this.down = watching ? WATCH_Y : 0;
+    const view = this.down ? { ...rest, cy: rest.cy + this.down } : rest;
     fx.cam = view;
+    if (this.down) r.rect(0, 0, W, H, '#0b120f'); // the dark above the stand and below the pitch
     withCamera(r, view, () => {
       // everything up to drawActors lies under the players
       drawGrass(r, this.suspense ? { poss: this.an.res.side } : m, skin, this.t); // the bands must not give away who won it
@@ -926,16 +935,16 @@ export const match = {
       if (m.arena && !this.over?.dim) drawWeather(r, m, this.t);
       drawHypeFront(r, this.over, this.t, this.an?.res.side === 'away' ? -1 : 1, (id, color) => { const p = this.cast[id]; if (p) drawPlayer(r, p.X, p.Y, { ...p.o, look: flatOf(p.o.look, color), edition: 'base' }); });
       drawSpeedLines(r, this.over, this.t);
-    }, ['ready', 'kick'].includes(this.mode) ? H : undefined); // these two have a low panel: the picture goes on behind it
-    withCamera(r, view, () => { // what points at places on the pitch moves with it
+    }, watching || ['ready', 'kick'].includes(this.mode) ? H : undefined); // these two have a low panel: the picture goes on behind it
+    if (!watching) withCamera(r, view, () => { // what points at places on the pitch moves with it
       if (this.mode === 'atk' || this.mode === 'skill') this.drawLane(g, r);
       if (this.mode === 'aim') this.drawAim(g, r);
       if (this.mode === 'wallpick') this.drawWallOverlay(g, r);
     });
     this.drawScoreboard(g, r);
     drawCutIn(r, this.an);
-    this.drawBottom(g, r);
-    this.drawFullStats(g, r);
+    if (!watching || ['talk', 'half'].includes(this.mode)) this.drawBottom(g, r);
+    if (!watching) this.drawFullStats(g, r);
     this.drawSkip(r);
     this.tut?.draw(r);
   },
@@ -1014,7 +1023,7 @@ export const match = {
     r.text(away, 76 + aw / 2, y + 2.5, { c: WHITE, size: 9, bold: true, align: 'center', max: aw - 8 });
     let x = 76 + aw;
     if (this.tut) return;
-    if (m.phase !== 'ended') { // the switch of Auto Mode
+    if (this.mode !== 'end') { // the switch of Auto Mode
       const b = AUTO_BOX, on = !!m.auto;
       r.rect(b.x, b.y, b.w, b.h, on ? accent() : INK);
       r.text(`Auto ${on ? 'on' : 'off'}${isTouch() ? '' : ' ({auto})'}`, b.x + b.w / 2, b.y + 2, { c: on ? onAccent() : D.dim, size: 7.5, bold: on, align: 'center', max: b.w - 4 });
@@ -1025,6 +1034,7 @@ export const match = {
     r.text(clock, x + 22, y + 3, { c: WHITE, size: 8, align: 'center' });
     r.rect(x, y + h - 1.5, 44 * (m.turn / m.tph), 1.5, accent());
     x += 45;
+    if (this.watching) return;
     if (m.phase === 'play') { // the countdown of this turn: at zero it is gone
       const k = clamp01(1 - m.f.idle / TURN_TIME), left = Math.ceil((k * TURN_TIME) / PACE - 0.01), soon = k < 0.4;
       r.rect(x, y, 18, h, INK);
@@ -1050,7 +1060,9 @@ export const match = {
   drawActors(g, r, dt) {
     const m = g.m, F = m.f;
     const O = this.over, an = this.an;
-    const settle = an ? ease(clamp01((an.t - (an.dur - 0.35)) / 0.35)) : 1;
+    // (a goal, a foul or a ball behind: the scene that follows puts them in their places, until then everybody stays where he is)
+    const stays = an && (an.res.goal || an.res.foul || an.res.corner);
+    const settle = stays ? 0 : an ? ease(clamp01((an.t - (an.dur - 0.35)) / 0.35)) : 1;
     const clock = this.t - this.lag, frameN = Math.floor(clock * (an ? 10 : 10 * PACE));
     // legs move with the game: while a menu is open everybody is frozen in mid-stride
     const gdt = ['field', 'ready', 'kick'].includes(this.mode) ? Math.max(0, clock - (this.gaitT ?? clock)) * PACE : 0;
@@ -1077,16 +1089,24 @@ export const match = {
           ({ x, y, vx, vy } = w);
         }
         if (!an) stepGait(gait, vx, vy, gdt, PACE);
-        const ov = O?.players[key];
+        let ov = O?.players[key];
         if (ov?.x !== undefined) x = ov.x;
         if (ov?.y !== undefined) y = ov.y;
+        const after = an && m.poss === side && m.carrier === i && an.res.outcome === 'shot_rebound' ? clamp01((an.t - an.reveal) / Math.max(0.1, an.dur - an.reveal - 0.1)) : 0;
+        if (after > 0) { // the rebound: he runs onto it
+          const pre = an.res.pos0[side][i];
+          x = lerp(pre.x, cur.x, ease(after)); y = lerp(pre.y, cur.y, ease(after));
+          ov = { ...ov, h: 0, pose: after < 1 && dist(pre, cur) > 2 ? 'run' : 'stand', dir: cur.x > pre.x ? 1 : -1 };
+        }
         const moving = !an && gait.run;
         const pose = ov?.pose || (moving ? 'run' : 'stand');
         const dir = ov?.dir ?? (moving && gait.dir ? gait.dir : (side === 'home' ? 1 : -1));
         const col = side === 'home' ? (p.pos === 'GK' ? keeperKit() : homeKit()) : (p.pos === 'GK' ? '#9cf07a' : OPP);
         // Whoever is stunned lies on the ground, whatever the player is choosing and whatever the ball does meanwhile: an exchange only gets
         // him up when it says so (`ov.pose`), or when the engine has him on his feet afterwards (a kick-off, a goal kick).
-        const stunned = an ? an.res.pos0[side][i].stun > 0 && !ov?.pose && (cur.stun > 0 || settle === 0) : cur.stun > 0;
+        // Who has lost this exchange goes down a moment after it is decided, and stays there.
+        const lost = an && cur.stun > 0 && an.t > an.reveal + 0.3 && ov?.pose === 'stand';
+        const stunned = an ? lost || (an.res.pos0[side][i].stun > 0 && !ov?.pose && (cur.stun > 0 || settle === 0)) : cur.stun > 0;
         drawn[key] = { x, y, pose, dir, col, p, side, i, h: ov?.h || 0, rot: ov?.rot || 0, alpha: ov?.alpha ?? 1, stunned, frame: moving ? Math.floor(gait.phase) + i * 3 : frameN + i };
         spots.push(drawn[key]);
       });
@@ -1109,8 +1129,10 @@ export const match = {
       drawPlayer(r, X, Y, o);
       if (this.over?.dim) continue; // only bodies and the ball in slow motion
       const frac = s.p.guts / s.p.maxGuts;
-      r.rect(X - 5, Y - 21 - s.h, 10, 1.5, '#0c2e1c');
-      r.rect(X - 5, Y - 21 - s.h, 10 * frac, 1.5, frac < 0.3 ? '#ff4a4a' : D.green);
+      if (!this.watching) {
+        r.rect(X - 5, Y - 21 - s.h, 10, 1.5, '#0c2e1c');
+        r.rect(X - 5, Y - 21 - s.h, 10 * frac, 1.5, frac < 0.3 ? '#ff4a4a' : D.green);
+      }
       if (s.p.yellow && !(an?.res.foul?.by === s.i && an.res.side !== s.side)) r.rect(X + 6, Y - 23 - s.h, 3, 4, '#ffd800');
       if (s.stunned) { // stars circle his head: he lies on his back
         for (let k = 0; k < 3; k++) {
@@ -1151,7 +1173,7 @@ export const match = {
       this.drawBallAt(r, ball, dt);
     }
     // who you control
-    if (this.mode === 'field' || this.mode === 'ready' || this.mode === 'atk' || this.mode === 'def') this.drawMarkers(g, r, drawn);
+    if (!this.watching && (this.mode === 'field' || this.mode === 'ready' || this.mode === 'atk' || this.mode === 'def')) this.drawMarkers(g, r, drawn);
   },
 
   // `ball` = where the match or the choreography has it, in field units
@@ -1431,7 +1453,7 @@ export const match = {
     // half time and full time: the score takes over
     const talk = mode === 'talk', theirs = TALKS[m.away.talk];
     const win = m.winner === 'home', end = mode === 'end';
-    r.rect(0, PLATE_Y, W, H - PLATE_Y, PAPER);
+    if (!this.watching) r.rect(0, PLATE_Y, W, H - PLATE_Y, PAPER);
     slab(r, 0, 74, W, 92, INK, {});
     slab(r, 0, 74, 190, 92, accent(), { rt: 40 });
     slab(r, 290, 74, 190, 92, OPP, { l: 40 });
@@ -1439,6 +1461,7 @@ export const match = {
     r.text(m.away.name, W - 12, 108, { c: WHITE, size: 20, bold: true, align: 'right', max: 126 });
     r.text(`${m.score.home} - ${m.score.away}`, 222, 92, { c: WHITE, size: 42, bold: true, align: 'center' });
     r.text(end ? (m.forfeit ? 'Abandoned' : m.mercy !== undefined ? 'Match stopped' : m.pens ? `Penalties ${m.pens.home} - ${m.pens.away}` : 'Full time') : 'Half time', 232, 80, { c: D.dim, size: 9, align: 'center' });
+    if (this.watching) return null; // a spectator sees the score, and the AI goes on by itself
     r.text(end ? (win ? 'You win' : 'Out of the cup') : talk ? 'Choose a plan' : 'Second half to come', 12, 192, { size: 18, bold: true, c: end ? (win ? C.green : C.red) : INK });
     const note = end ? (m.forfeit ? `${m.forfeit === 'home' ? 'You have' : 'They have'} too few players left: more than half were sent off.` : m.mercy ? `${MERCY} goals ahead: the referee has seen enough. +${m.mercy} coins for the turns left.` : win ? 'On to the next round.' : 'The run ends here.')
       : talk ? (theirs ? `They play: ${theirs.name}. ${theirs.good}. ${theirs.bad}.` : 'For the second half only.')
@@ -1496,7 +1519,7 @@ export const match = {
     side(p, 328);
     r.rect(166, 215, 1, 48, LINE);
     r.rect(318, 215, 1, 48, LINE);
-    const tips = m.auto ? [[isTouch() ? 'Auto' : '{auto}', 'Take over'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']].filter((_, i) => !isTouch() || !i) : isTouch() ? [['2 fingers', home ? 'Pass, shoot, skill' : 'Next defender'], ['Tap', home ? 'Run there' : 'Run, or take a man'], ['Drag', 'He follows'], ['Score', 'Tap it to pause'], ['Names', 'Hold for all stats']] : home ? [['{menu}', 'Pass, shoot, skill'], ['Arrows', 'Run with the ball'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']]
+    const tips = isTouch() ? [['2 fingers', home ? 'Pass, shoot, skill' : 'Next defender'], ['Tap', home ? 'Run there' : 'Run, or take a man'], ['Drag', 'He follows'], ['Score', 'Tap it to pause'], ['Names', 'Hold for all stats']] : home ? [['{menu}', 'Pass, shoot, skill'], ['Arrows', 'Run with the ball'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']]
       : [['{ok}', 'Switch defender'], ['Arrows', 'Close him down'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']];
     tips.forEach(([key, t], i) => {
       const k = key === 'Arrows' && modeOf() === 'pad' ? 'Stick' : keyText(key), y = 212 + i * 11, w = k.length * 4.3 + 7;

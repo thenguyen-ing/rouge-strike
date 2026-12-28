@@ -37,8 +37,7 @@ const WON = ['dribble_ok', 'pass_ok', 'wall_ok', 'trap_ok', 'dummy_ok', 'shot_go
 export function aiCounterWeights(m) {
   const A = m.home, D = m.away;
   const smart = Math.max(0, Math.min(1, D.aiSmart - (A.decoy > 0 ? 0.3 : 0)));
-  const g = guessOdds(m), rest = (k) => (1 - smart) * g[k];
-  return { tackle: rest('tackle'), intercept: rest('intercept'), block: rest('block'), _smart: smart };
+  return { ...Object.fromEntries(Object.entries(guessOdds(m)).map(([k, p]) => [k, (1 - smart) * p])), _smart: smart };
 }
 
 export const countersOf = countersFor;
@@ -48,7 +47,7 @@ function counterProbs(m, cmd) {
   const list = countersOf(m);
   if (list[0] === 'auto') return { auto: 1 };
   if (m.set?.type === 'penalty') return Object.fromEntries(list.map((c, i) => [c, PEN_W[i]]));
-  const even = m.recv || m.set; // habits only count in open play
+  const even = m.set; // they only think about it in a face-off or next to a receiver in the box
   const out = Object.fromEntries(list.map((c) => [c, even ? (1 - w._smart) / list.length : w[c]]));
   out[idealFor(m, cmd)] += w._smart;
   return out;

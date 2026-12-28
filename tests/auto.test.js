@@ -247,3 +247,62 @@ test('a new key does not cost anybody the keys he has chosen before', () => {
   resetBinds();
   assert.equal(keyOf('auto'), 'T');
 });
+
+test('a spectator sees the play, the score and the switch, nothing else; switched off, everything is back', () => {
+  const q = withStunned(2), { screen, g } = q, texts = [], rects = [];
+  const { text, rect } = g.r;
+  g.r.text = (s, ...a) => { texts.push(String(s)); return text.call(g.r, s, ...a); };
+  g.r.rect = (...a) => { rects.push(a[4]); return rect.apply(g.r, a); };
+  const show = () => { texts.length = rects.length = 0; q.frame(); assert.ok(rects.every((c) => typeof c === 'string'), 'every box has a colour'); return texts.join(' | '); };
+  const names = [...g.m.home.field, ...g.m.away.field].map((p) => p.name);
+  assert.ok(names.some((n) => show().includes(n)), 'the panel of the running game');
+  q.key('t');
+  q.frame(40);
+  const modes = new Set();
+  for (let i = 0; i < 12000 && screen.mode !== 'end'; i++) {
+    const s = show();
+    modes.add(screen.mode);
+    if (['scene', 'end'].includes(screen.mode)) continue; // the manga scenes are part of the show
+    assert.ok(!names.some((n) => s.includes(n)), `${screen.mode}: ${s}`);
+    assert.ok(!/%|guts|Tackle|Short pass|Your ball|VS|START 2ND/i.test(s), `${screen.mode}: ${s}`);
+    assert.ok(s.includes('Auto on') && s.includes(`${screen.suspense ? screen.an.score.home : g.m.score.home} - `), s);
+  }
+  for (const mode of ['field', 'result', 'atk', 'def', 'ready', 'half', 'talk']) assert.ok(modes.has(mode), mode);
+  const p = withStunned(4);
+  p.screen.startBattle(p.g, { def: 3 });
+  p.key('t'); p.frame(2); p.key('t');
+  const seen = [], was = p.g.r.text;
+  p.g.r.text = (s, ...a) => { seen.push(String(s)); return was.call(p.g.r, s, ...a); };
+  p.frame(20);
+  assert.ok(seen.some((s) => /%$/.test(s)) && seen.some((s) => /Tackle|Dribble/i.test(s)), 'cards and odds are back');
+});
+
+test('nobody goes back to where he stood before: everybody stays where the play has left him', () => {
+  const kinds = new Set();
+  for (let seed = 1; seed <= 9; seed++) {
+    const q = openMatch(seed);
+    q.key('t');
+    let prev = null, res = null;
+    for (let i = 0; i < 12000 && q.screen.mode !== 'end'; i++) {
+      q.frame();
+      const { mode, cast } = q.screen;
+      if (mode === 'result') { res = q.screen.an.res; prev = Object.fromEntries(Object.entries(cast).map(([k, v]) => [k, { ...v }])); continue; }
+      if (!prev || mode === 'save') continue;
+      if (mode !== 'scene' && !res.goal) { // (after a goal it is kick-off)
+        for (const [k, was] of Object.entries(prev)) {
+          const now = cast[k];
+          if (!now) continue;
+          const jump = Math.hypot((now.X - was.X) / 4.6, (now.Y - was.Y) / 4.94);
+          assert.ok(jump < 1.6, `${res.outcome} ${k} jumps ${jump.toFixed(1)}`);
+        }
+        for (const d of res.duels ?? []) if (d.won && !q.m.kick) { // beaten by a shot: down where it threw him
+          const p = q.m.f.p[res.side === 'home' ? 'away' : 'home'][d.idx];
+          if (p.stun > 0) assert.ok(Math.hypot(d.to.x - p.x, d.to.y - p.y) < 0.6);
+        }
+        kinds.add(res.outcome);
+      }
+      prev = null;
+    }
+  }
+  for (const k of ['pass_ok', 'pass_fail', 'dribble_ok', 'dribble_fail', 'tackled', 'wall_ok', 'shot_saved', 'shot_blocked', 'shot_rebound']) assert.ok(kinds.has(k), k);
+});
