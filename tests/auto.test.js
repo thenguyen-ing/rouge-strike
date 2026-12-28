@@ -252,6 +252,7 @@ test('a spectator sees the play, the score and the switch, nothing else; switche
   const q = withStunned(2), { screen, g } = q, texts = [], rects = [];
   const { text, rect } = g.r;
   g.r.text = (s, ...a) => { texts.push(String(s)); return text.call(g.r, s, ...a); };
+  g.r.ctx.fillText = (s) => { texts.push(String(s)); }; // the big slanted letters go past `text`
   g.r.rect = (...a) => { rects.push(a[4]); return rect.apply(g.r, a); };
   const show = () => { texts.length = rects.length = 0; q.frame(); assert.ok(rects.every((c) => typeof c === 'string'), 'every box has a colour'); return texts.join(' | '); };
   const names = [...g.m.home.field, ...g.m.away.field].map((p) => p.name);
@@ -265,7 +266,7 @@ test('a spectator sees the play, the score and the switch, nothing else; switche
     if (['scene', 'end'].includes(screen.mode)) continue; // the manga scenes are part of the show
     assert.ok(!names.some((n) => s.includes(n)), `${screen.mode}: ${s}`);
     assert.ok(!/%|guts|Tackle|Short pass|Your ball|VS|START 2ND/i.test(s), `${screen.mode}: ${s}`);
-    assert.ok(s.includes('Auto on') && s.includes(`${screen.suspense ? screen.an.score.home : g.m.score.home} - `), s);
+    assert.ok(s.includes('Auto on') && ['home', 'away'].every((k) => texts.includes(String((screen.suspense ? screen.an.score : g.m.score)[k]))), s);
   }
   for (const mode of ['field', 'result', 'atk', 'def', 'ready', 'half', 'talk']) assert.ok(modes.has(mode), mode);
   const p = withStunned(4);

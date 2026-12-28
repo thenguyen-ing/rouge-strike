@@ -2,7 +2,8 @@
 import { settings, collection } from './screens_system.js';
 import { title, help, lessons, level, starter, club, end } from './screens_menu.js';
 import { squad } from './screens_squad.js';
-import { map, intro, shop, rest, event, reward } from './screens_run.js';
+import { map } from './screens_map.js';
+import { intro, shop, rest, event, reward } from './screens_run.js';
 import { match } from './screens_match.js';
 import { lab } from './screens_lab.js';
 import { wager, market, scores } from './screens_extra.js';

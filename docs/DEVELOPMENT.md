@@ -28,7 +28,7 @@ src/
     run.js               run state machine, opponents, rewards
     map.js shop.js lab.js market.js wager.js events.js daily.js meta.js
     snapshot.js          run + match <-> plain data (saving)
-    collection.js        what the player has found
+    collection.js        what the player has found, and how the pages are laid out
     synergy.js effects.js   bonuses -> one lookup object
     ai.js                auto-pilot for tests and simulations
     auto.js              Auto Mode: the AI plays the user's team in a real match
@@ -51,7 +51,11 @@ src/
     tips.js                                                                 hover help: text of every icon, where it is on the screen
     screens.js           screen registry, phase -> screen, music
     screens_menu.js      title, help, starter, club, end
-    screens_run.js       map, intro, shop, training, event, reward
+    screens_run.js       match intro, shop, training, event, reward
+    screens_map.js       the stage map (scroll.js: its window)
+    chrome.js motion.js  panels, buttons, chips... and how they move
+    cards.js             collectible cards; kind_icons.js one sign per type of skill
+    scoreboard.js match_hud.js notices.js   scoreboard, news, half time, full time
     screens_squad.js     tactics board
     screens_extra.js     wager, black market, leaderboard
     screens_system.js    settings, pause overlay, collection
@@ -181,17 +185,18 @@ Drawing uses 480×270 logical units, while the canvas matches the real screen pi
 - Icons are vector drawings too: one function per id in `ART` (`icon_art.js`), in a 48×48 box. Keep the shape simple, it is also shown at 10 units. `tests/icons.test.js` fails when new content has no icon.
 - Draw small flat blocks with `r.rect`, which snaps to whole pixels. A direct `ctx.fillRect` can leave seams.
 
-### Look: "Matchday"
+### Look: "Night match"
 
-Sports broadcast graphics: paper, ink, grass and one accent, the colour of the current level's kit (`accent()` in `theme.js`; `accent` in a kit overrides its main colour).
+A stadium after dark. All colours, sizes and durations are tokens in `ui/theme.js`; the shapes are in `ui/chrome.js`, the movement in `ui/motion.js`. A screen puts these together and does not draw boxes of its own.
 
-- No frames. Separate things with flat blocks (`r.rect`, `r.panel`) and diagonal cuts (`slab`).
-- `C` holds text colours for paper, `D` for ink and the pitch. Content colours (rarity, tags, skills) are bright: use `inkOf(color)` for text on paper, or put them on an ink tile (`iconTile`). Text on an unknown colour: `onColor(color)`.
-- The number is the hero: large and bold, with a small quiet label. `statGrid` draws stats this way.
-- Sentence case. Engine messages are upper case; `sent()` and `title()` convert them.
-- A player in the kit colour disappears on an accent block, so darken the area behind him first.
-- Vertical choices use `List`, side by side choices use `Cards` (same `handle`). `button`, `header`, `hints` and `coinsBar` are in `common.js`.
-- Opponents are always `OPP` blue. Changing screens plays the diagonal wipe in `fx.js`.
+- Meaning of colours: gold = chosen, or the main action; green = open or good; red = bad or too dear; the kit colour (`accent()`) = you; `OPP` blue = them. `sideTone(home)` is dark enough for white text with every kit.
+- One shape: a box with its top right and bottom left corner cut (`cutPath`). Surfaces are `panel`; things you choose are `plate`, `Cards` or `List`; things you press are `button` with one `primary` per screen, `danger` for what cannot be undone.
+- A pressable thing rises when chosen, sinks while held and springs back (`feel(name, …)`; the name must be unique on the screen). Durations are in `MOTION`. With `prefers-reduced-motion` springs jump and rays stand still.
+- `C` holds the text colours. Content colours (rarity, tags) go through `inkOf(color)` as text. Text on an unknown colour: `onColor(color)`.
+- `display` (slanted, outlined) is for titles, results and events. Sentence case everywhere else; engine messages are upper case, `sent()` and `title()` convert them.
+- Rarity is the rim of a card (`RARITY_EDGE`) plus stars; the rank of a skill is the rim of its sign plus the chip.
+- `INK`, `PAPER` and `WHITE` belong to the drawings: manga scenes, icons, players.
+- News of a match goes to the lower third, never on the pitch, and never before `an.reveal`. A spectator (Auto Mode) gets none.
 
 ### Saves
 
@@ -209,6 +214,7 @@ Most content is one entry in `src/data`. Afterwards run the tests and `node tool
 | Nationality / rarity perk | In `perks.js`: `matches(p, five)` + `boost` (flat stats per player), or `count(five)` + `unit` + `teamMods(n)`. `scout: region` reserves a shop slot. Logic in `engine/squad_perks.js`. Ids must be unique across skills, relics, perks, curses, coaches and tags: they share the icon table. |
 | Player | Add to `players.js` (nine stats in three groups, keepers five in two; optional `box: { high, low }`) with 1 tag (common) or 2 (others), and a roughness in `discipline.js`. Common and rare: give a `style` only, `engine/roster.js` rolls name and nation per run. Epic and legendary: add a fixed name and nation. Each of them also needs his own `signature: true` skill, first in his list, and more of them with `owner` in `skills.js` (2 in all for an epic, 4 for a legendary). A look in `look.js` is optional: `MADE` for a hand-made one, `FRAME` to choose only the build; without either it is mixed from the name. |
 | Nation | Add to `nations.js` with a flag and name pools. A new flag `mark` needs code in `ui/flags.js`. |
+| Skill type | Add to `SKILL_KINDS` (`data/skill_kinds.js`) and a sign in `GLYPH` (`ui/kind_icons.js`). |
 | Skill | Add to `skills.js` with a `type` (a `high` / `low` skill also needs `cmds`), `cost`, `mult` and `anim`, plus an icon. Attacking skills each need their own `anim`: a shot needs `bend` / `SPEED` in `shot_timeline.js` and a `TRAIL` in `shot_anim.js`; a dribble or pass needs a branch in `match_anim.js`. Trails and shapes are in `skill_fx.js`. |
 | Skill rules | `SKILL_SLOTS` (4) and `PLUS` in `skills.js`. A player's skill is `skillOf(p, id)`, never `SKILLS[id]`, wherever its power or name counts: `p.plus` lists what the Skill Coach raised. `skillLocked` = the signature he came with (`bornWith`). Signatures: `signaturesOf(playerId)`, `rollSignature` when he is offered (`sig` on shop, market and pack items, `signature` on the instance), `lab.sig` at the Skill Coach. How a newer skill looks is a line in `src/ui/looks.js`, with shapes in `skill_fx.js`; its icon goes into `icon_art.js`. `RANKS`, `LEARN` / `canLearn` (best rank by rarity), `SHOT_CLASS` / `classOf` (risk, follows from the rank), `OPP_RANK` in `mystery.js` (best rank of opponents by stage). Automatic skills go through `autoSkill` (strongest affordable). `hold: true` = a save without a rebound. |
 | Team talk (half-time plan) | Add to `src/data/talks.js`: `mods`, one `good` and one `bad` line, a short `tag`. `when: 'behind'` limits it to losing teams. |

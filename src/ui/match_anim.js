@@ -4,7 +4,8 @@
 // the ball, outcome) in field units. Nothing is written on the pitch: `an.label` goes to the bottom panel.
 import { SKILLS } from '../data/skills.js';
 import { face } from './common.js';
-import { D as C, INK, OPP, accent, slab } from './theme.js';
+import { D, D as C, OPP, slab } from './theme.js';
+import { rays, shade, sideTone } from './chrome.js';
 import { lookOf } from './look.js';
 import { homeKit, keeperKit } from './kits.js';
 import { iconTile } from './icons.js';
@@ -580,13 +581,21 @@ export function drawCutIn(r, an) {
   const { p, side } = an.star;
   const k = an.t / an.intro;
   const slide = k < 0.18 ? 1 - k / 0.18 : k > 0.85 ? (k - 0.85) / 0.15 : 0;
-  const x = slide * (k < 0.5 ? -W : W), y = 66, h = 60, base = side === 'home' ? accent() : OPP;
-  slab(r, x - 20, y, W + 60, h, INK, { l: 0 });
-  slab(r, x + 60, y, 250, h, base, { l: 34, rt: 34 });
-  slab(r, x + 118, y, 110, h, 'rgba(16,22,19,0.35)', { l: 34, rt: 34 }); // the shirt has the colour of the slab
+  const x = slide * (k < 0.5 ? -W : W), y = 66, h = 60;
+  const { ctx } = r, tone = sideTone(side === 'home');
+  r.rect(x - 20, y + 3, W + 60, h, 'rgba(3,6,14,0.5)');
+  ctx.fillStyle = shade(ctx, y, h, ['#1c2850', '#070b1a']); ctx.fillRect(x - 20, y, W + 60, h);
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 20, y, W + 60, h); ctx.clip();
+  rays(r, x + 350, y + h / 2, an.t * 6, sk.color, { alpha: 0.3, n: 16 });
+  ctx.restore();
+  slab(r, x + 60, y, 250, h, shade(ctx, y, h, tone), { l: 34, rt: 34 });
+  for (const dx of [57, 310]) slab(r, x + dx, y, 3, h, D.gold, { l: 34, rt: 34 });
+  slab(r, x + 118, y, 110, h, 'rgba(5,9,20,0.35)', { l: 34, rt: 34 }); // the shirt has the colour of the slab
+  r.rect(x - 20, y, W + 60, 1.4, sk.color); r.rect(x - 20, y + h - 1.4, W + 60, 1.4, sk.color);
   for (let i = 0; i < 16; i++) r.rect(x + ((i * 53 + an.t * 700) % W), y + 4 + ((i * 11) % 52), 30 + (i % 3) * 20, 1, i % 2 ? sk.color : '#ffffff55');
   const kit = side === 'home' ? (p.pos === 'GK' ? keeperKit() : homeKit()) : p.pos === 'GK' ? '#9cf07a' : OPP;
   // his face fills the band, the hair breaks out of it
   face(r, lookOf(p), kit, x + 90, y - 30, 170, h + 30, { s: 0.68, cy: 0.68, mood: 'shout', flip: side !== 'home' });
-  iconTile(r, sk.id, x + 330, y + 10, 40, sk.color, { tip: false });
+  const z = 44 * (0.8 + 0.2 * Math.min(1, k * 6)); // his skill: the portrait of it with the badge of its kind
+  iconTile(r, sk.id, x + 352 - z / 2, y + h / 2 - z / 2, z, sk.color, { tip: false, art: true });
 }

@@ -1,6 +1,8 @@
 // Shared UI helpers and drawing routines used by every screen.
-import { W, H } from './renderer.js';
-import { C, D, INK, PAPER, WHITE, SLAB, LINE, FAINT, accent, onAccent, inkOf, slab } from './theme.js';
+import { W } from './renderer.js';
+import { C, D, UI, INK, WHITE, SLAB, LINE, FAINT, inkOf, slab } from './theme.js';
+import { header, button, night, panel, shade, cutPath, gauge } from './chrome.js';
+import { spring } from './motion.js';
 import { RARITY_COLOR, RARITY_NAME } from '../data/players.js';
 import { drawFlag } from './flags.js';
 import { skillOf, RANKS } from '../data/skills.js';
@@ -12,10 +14,12 @@ import { homeKit, keeperKit } from './kits.js';
 import { figure } from './figure.js';
 import { ball } from './manga.js';
 import { bust } from './manga_people.js';
+import { kindBadge } from './kind_icons.js';
+import { kindOf } from '../data/skill_kinds.js';
 import { tagChips } from './synergy_ui.js';
 import { tip, skillTip, ED_NOTE, ED_SHORT } from './tips.js';
 
-export { C, D };
+export { C, D, header, button, night, panel };
 // for the strips where nine numbers share a line
 export const STAT_TINY = { ...STAT_NAME, int: 'Interc.', tec: 'Tech.' };
 // the stat a player is best at, coefficients aside: what a shop card shows
@@ -26,32 +30,25 @@ export const KIND_COLOR = {
 
 export const now = () => performance.now() / 1000;
 
-// Every menu screen starts with this: paper, a headline, a quiet line under it.
-export function header(r, title, sub = '') {
-  r.rect(0, 0, W, H, PAPER);
-  r.text(title, 12, 7, { size: 19, bold: true });
-  if (sub) r.text(sub, 12, 28, { c: C.dim, size: 7.5 });
+// What you have to spend, in the top right corner of every screen of a run. The number swells for a moment when it changes.
+export function coinsBar(g, r) {
+  const shown = Math.round(g.coinsShown ?? g.run.coins), k = spring('coins', shown === g.run.coins ? 0 : 1, { settle: 0.2 }), { ctx } = r;
+  slab(r, W - 76, 0, 80, 23, '#050914', { l: 7 });
+  ctx.fillStyle = shade(ctx, 0, 22, UI.panel); ctx.beginPath(); ctx.moveTo(W - 74, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 21.6); ctx.lineTo(W - 80.5, 21.6); ctx.fill();
+  r.rect(W - 80, 21.4, 80, 1.2, C.gold);
+  coin(r, W - 63, 10.8, 6);
+  r.text(shown, W - 9, 3 - k, { c: C.gold, align: 'right', size: 16 + k * 1.5, bold: true });
 }
 
-export function coinsBar(g, r) {
-  const shown = Math.round(g.coinsShown ?? g.run.coins);
-  slab(r, W - 74, 0, 74, 24, INK, { l: 7 });
-  r.text('Coins', W - 70, 9, { c: D.dim, size: 7 });
-  r.text(shown, W - 8, 4, { c: WHITE, align: 'right', size: 16, bold: true });
+export function coin(r, x, y, rad) {
+  r.circle(x, y, rad, '#6b430b');
+  r.circle(x, y - rad * 0.08, rad * 0.9, '#f0ad2c');
+  r.circle(x, y - rad * 0.08, rad * 0.66, '#ffd968');
+  r.rect(x - rad * 0.14, y - rad * 0.48, rad * 0.28, rad * 0.8, '#a86c12');
 }
 
 // Key help along the bottom edge.
 export const hints = (r, text, c = C.dim) => r.text(text, 12, 258, { c, size: 7 });
-
-// Flat button. Focus turns it to ink with an accent edge; `primary` is the one main action of a screen.
-export function button(r, { x, y, w, h }, label, { focus = false, primary = false, disabled = false, sub = '' } = {}) {
-  r.rect(x, y, w, h, focus ? INK : primary ? accent() : SLAB);
-  if (focus) r.rect(x, y, 3, h, accent());
-  const c = disabled ? FAINT : focus ? WHITE : primary ? onAccent() : INK;
-  const ty = y + h / 2 - 4.5;
-  r.text(label, sub ? x + 9 : x + w / 2, ty, { c, bold: true, size: 9, align: sub ? 'left' : 'center', max: w - (sub ? 40 : 8) });
-  if (sub) r.text(sub, x + w - 7, ty, { c: disabled ? C.red : focus ? D.dim : primary ? c : C.dim, align: 'right', size: 8 });
-}
 
 export const fmt = (v) => String(Math.round(v * 10) / 10);
 
@@ -66,7 +63,7 @@ export function statGrid(r, p, x, y, w, { rowH, size, dark = false, hl = null, s
   const top = p.masked ? NaN : Math.max(...rows.slice(0, last).flat().map((k) => stats[k]));
   rows.forEach((row, j) => row.forEach((k, i) => {
     const X = x + i * cw, Y = y + j * h, phys = j === last, on = hl ? hl[k] !== undefined : stats[k] === top && !phys;
-    const c = on ? (dark ? D.gold : INK) : dark ? D.dim : C.dim, q = dark ? D.dim : C.dim;
+    const c = on ? (dark ? D.gold : C.text) : dark ? D.dim : C.dim, q = dark ? D.dim : C.dim;
     if (phys) r.rect(X, Y - 1, cw - 5, 0.7, dark ? '#ffffff44' : LINE);
     statTip(r, k, stats[k], X, Y, cw - 4, h, p.masked);
     if (compact) {
@@ -86,8 +83,8 @@ export function boxTag(r, p, x, y, { max = 200 } = {}) {
   const list = boxText(p);
   if (!list.length) return 0;
   const t = list.length > 1 && p.box.high === p.box.low ? list[0].replace('High', 'High and low') : list.join(', '), w = Math.min(max, t.length * 3.9 + 9);
-  r.rect(x, y, w, 9.5, INK);
-  r.rect(x, y, 2, 9.5, D.gold);
+  cutPath(r.ctx, x, y, w, 9.5, 2.4); r.ctx.fillStyle = '#3a2a08'; r.ctx.fill();
+  r.rect(x, y, 2, 7.2, D.gold);
   r.text(t, x + 5, y + 0.8, { c: D.gold, size: 7.2, bold: true, max: w - 7 });
   tip(r, { name: 'Strong in the box', kind: 'Special', desc: `${list.join(', ')} to everything he does for such a ball in the penalty box, attacking or defending.` }, x, y, w, 9.5);
   return w;
@@ -134,15 +131,15 @@ export function drawCard(r, p, x, y, w, { showSkills = true, note = false } = {}
   if (boxTag(r, p, x, yy, { max: w })) yy += 11;
   const free = new Set(p.freeSkills || []);
   if (!p.skills.length) { r.text('No skills yet', x, yy, { c: FAINT, size: 7.5 }); yy += 9.5; }
-  const cw = w / 2; // two by two: four slots take two lines
+  const cols = w < 110 && p.skills.length < 3 ? 1 : 2, cw = w / cols; // two by two: four slots take two lines
   p.skills.forEach((id, i) => {
-    const s = skillOf(p, id), sx = x + (i % 2) * cw, sy = yy + Math.floor(i / 2) * 9.5;
-    r.rect(sx, sy + 2.5, 3, 4, s.color);
+    const s = skillOf(p, id), sx = x + (i % cols) * cw, sy = yy + Math.floor(i / cols) * 9.5;
+    kindBadge(r, kindOf(s), sx, sy + 0.5, 8.6, { rim: RANKS[s.rank].color });
     tip(r, skillTip(p, id), sx, sy, cw - 2, 9.5);
-    const nw = r.text(s.name, sx + 6, sy, { c: free.has(id) ? inkOf(editionColor(p.edition)) : C.text, bold: !!s.signature, size: 8, max: cw - 25, measure: true });
-    r.text(s.rank, sx + 9 + nw, sy + 1, { c: inkOf(RANKS[s.rank].color), bold: true, size: 6.5 });
+    const nw = r.text(s.name, sx + 11, sy, { c: free.has(id) ? inkOf(editionColor(p.edition)) : C.text, bold: !!s.signature, size: 8, max: cw - 28, measure: true });
+    r.text(s.rank, sx + 13 + nw, sy + 1, { c: inkOf(RANKS[s.rank].color), bold: true, size: 6.5 });
   });
-  yy += Math.ceil(p.skills.length / 2) * 9.5;
+  yy += Math.ceil(p.skills.length / cols) * 9.5;
   if (note && ed) { r.text(ED_SHORT[p.edition], x, yy, { c: inkOf(editionColor(p.edition)), size: 7.5, bold: true, max: w }); yy += 9.5; }
   return yy;
 }
@@ -228,7 +225,7 @@ export function sprite(r, x, y, col, { frame = 0, age = null, dir = 1, pose = 's
 // A round ball, turned by `rot`.
 export const football = (r, x, y, rad, rot) => ball(r.ctx, x, y, rad, rot);
 
-const CARD_BG = { 1: ['#d3dacf', '#bcc6b9'], 2: ['#3f7bff', '#2560e0'], 3: ['#9a4df5', '#7a30d6'], 4: ['#ffc22e', '#f0a400'] };
+const CARD_BG = { 1: ['#8796b3', '#5c6b8a'], 2: ['#3f9bff', '#1d56cf'], 3: ['#b05cff', '#6426c4'], 4: ['#ffd04a', '#e8890c'] };
 // The colour behind a player. The moving effect of an edition is `editionSheen`, drawn over the figure.
 export function backdrop(r, x, y, w, h, { edition = 'base', rarity = 1 } = {}) {
   const ctx = r.ctx;
@@ -243,12 +240,12 @@ export function backdrop(r, x, y, w, h, { edition = 'base', rarity = 1 } = {}) {
   else if (edition === 'poly') {
     const h0 = Math.floor((t * 50) % 360);
     g.addColorStop(0, `hsl(${h0},70%,42%)`); g.addColorStop(0.5, `hsl(${(h0 + 70) % 360},70%,35%)`); g.addColorStop(1, `hsl(${(h0 + 150) % 360},70%,25%)`);
-  } else { g.addColorStop(0, CARD_BG[rarity][0]); g.addColorStop(1, CARD_BG[rarity][0]); }
+  } else { g.addColorStop(0, CARD_BG[rarity][0]); g.addColorStop(1, CARD_BG[rarity][1]); }
   ctx.fillStyle = g;
   ctx.fillRect(x, y, w, h);
   if (edition === 'base') { // a second tone, cut on the diagonal
-    ctx.fillStyle = CARD_BG[rarity][1];
-    ctx.beginPath(); ctx.moveTo(x, y + h * 0.72); ctx.lineTo(x + w, y + h * 0.34); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    for (const [a, b] of [[0.05, 0.3], [0.42, 0.5], [0.62, 0.98]]) { ctx.beginPath(); ctx.moveTo(x + w * a, y); ctx.lineTo(x + w * b, y); ctx.lineTo(x + w * b - h * 0.55, y + h); ctx.lineTo(x + w * a - h * 0.55, y + h); ctx.fill(); }
   }
   if (edition === 'base' && rarity >= 3) {
     ctx.globalAlpha = 0.14;
@@ -369,7 +366,7 @@ export function shapeIcon(r, id, x, y, size, edition = 'base') {
 // a seat of the bench
 export function seatIcon(r, x, y, size) {
   const k = size / 24, b = (...a) => r.rect(x + a[0] * k, y + a[1] * k, a[2] * k, a[3] * k, a[4]);
-  r.rect(x, y, size, size, INK);
+  r.rect(x, y, size, size, UI.deep);
   b(3, 6, 18, 6, '#e0a45a'); b(3, 14, 18, 3, '#c98a40'); b(5, 17, 2, 4, '#dfe4db'); b(17, 17, 2, 4, '#dfe4db'); b(5, 12, 2, 2, '#dfe4db'); b(17, 12, 2, 2, '#dfe4db');
 }
 
@@ -405,21 +402,20 @@ export function portrait(r, p, x, y, w, h) {
 
 // Every stat with its name, used ones marked with their weight or, for a physical one, the coefficient it gives; then
 // Guts (form, cost of the command) and skills. The full view behind F in a match.
-export function statCard(r, p, x, y, w, { hl = {}, form = 1, cost = 0, head = p.name, color = INK } = {}) {
+export function statCard(r, p, x, y, w, { hl = {}, form = 1, cost = 0, head = p.name, color = C.text } = {}) {
   r.text(head, x, y, { c: color, bold: true, size: 11, max: w });
   const keys = statKeys(p);
   keys.forEach((k, i) => {
     const yy = y + 15 + i * 8.7, used = hl[k] !== undefined, v = p.masked ? 0 : p.stats[k], phys = PHYSICAL.includes(k);
     if (used) r.rect(x - 3, yy - 0.5, w + 6, 8.7, SLAB);
     r.text(STAT_NAME[k], x, yy, { c: C.text, bold: used, size: 7.6 });
-    r.rect(x + 42, yy + 3, w - 88, 3, LINE);
-    r.rect(x + 42, yy + 3, (w - 88) * Math.min(1, v / 20), 3, used ? accent() : C.dim);
+    gauge(r, x + 42, yy + 3, w - 88, 3, v / 20, used ? C.gold : '#7d90b8');
     r.text(p.masked ? '?' : fmt(v), x + w - 22, yy, { align: 'right', bold: true });
     if (phys || used) r.text(phys ? `x${coef(v).toFixed(2)}` : hl[k] === 1 ? 'used' : `x${hl[k]}`, x + w, yy, { c: C.dim, align: 'right', size: 7.2 });
   });
   const gy = y + 17 + keys.length * 8.7;
   r.text('Guts', x, gy);
-  r.bar(x + 42, gy + 3, w - 88, 3, p.maxGuts ? p.guts / p.maxGuts : 1, p.guts < p.maxGuts * 0.3 ? C.red : C.green, LINE);
+  gauge(r, x + 42, gy + 3, w - 88, 3, p.maxGuts ? p.guts / p.maxGuts : 1, p.guts < p.maxGuts * 0.3 ? C.red : C.green);
   r.text(`${p.guts}/${p.maxGuts}`, x + w - 14, gy, { align: 'right', bold: true });
   if (cost) r.text(`-${cost}`, x + w, gy, { c: cost > p.guts ? C.red : C.dim, align: 'right' });
   const names = [...boxText(p), ...p.skills.map((id) => skillOf(p, id).name)];

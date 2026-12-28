@@ -28,7 +28,7 @@ export class Renderer {
     this.ctx.imageSmoothingEnabled = false;
   }
 
-  clear(c = '#f1f3ee') {
+  clear(c = '#070b18') {
     this.ctx.fillStyle = c;
     this.ctx.fillRect(0, 0, W, H);
   }
@@ -56,14 +56,8 @@ export class Renderer {
     this.rect(x + w - t, y, t, h, c);
   }
 
-  // A flat white sheet; `title` is a quiet label in its top left corner.
-  panel(x, y, w, h, { fill = '#ffffff', title = null } = {}) {
-    this.rect(x, y, w, h, fill);
-    if (title) this.text(title, x + 8, y + 5, { c: '#56605a', size: 7 });
-  }
-
   // Draws one line of text and returns its width.
-  text(s, x, y, { c = '#101613', size = 8, align = 'left', bold = false, max, measure = false } = {}) {
+  text(s, x, y, { c = '#eef3ff', size = 8, align = 'left', bold = false, max, measure = false } = {}) {
     const ctx = this.ctx;
     const str = keyText(String(s));
     // Letters are drawn about 25% taller than `size`; a condensed face keeps the width of the layout
@@ -77,7 +71,7 @@ export class Renderer {
     return align === 'right' || measure ? Math.min(room, ctx.measureText(str).width) : 0;
   }
 
-  bar(x, y, w, h, frac, c = '#0f7340', bg = '#dfe4db') {
+  bar(x, y, w, h, frac, c = '#5fe0a0', bg = '#0d1530') {
     this.rect(x, y, w, h, bg);
     this.rect(x, y, Math.max(0, Math.min(1, frac)) * w, h, c);
   }
