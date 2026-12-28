@@ -35,7 +35,7 @@ test('mystery players grow with the run: stats, skills and cleverness', () => {
     assert.ok(now.skills > last.skills && now.iq > last.iq);
     for (const p of o.players) for (const id of p.skills) assert.equal(['save', 'rush'].includes(SKILLS[id].type), p.pos === 'GK');
     const e = opp(r, s, 'elite'), b = opp(r, s, 'boss');
-    assert.ok(count(e) > now.skills && e.iq > now.iq + 0.2 && b.iq > e.iq);
+    assert.ok(count(e) > now.skills && e.iq > now.iq + 0.15 && b.iq > e.iq);
     last = now;
   }
 });

@@ -362,7 +362,7 @@ The right counter gives ×1.2 power and a wrong one ×0.9. The opponent shows a 
 
 ### Auto Mode
 
-`T`, the **Auto** switch under the scoreboard (tap it on a phone, Share on a controller) or the pause menu hands your team to the AI, at any moment of a match, and back again. What has been decided is always played to its end; only the next decision changes hands. An open menu stays open: the AI answers it after a moment, or it is yours at once. It runs, passes, shoots, defends, picks the team talk and calls the coach by the same rules and the same odds that you see, and it does not know what the opponent has planned. It plays decently, not perfectly. The setting is kept for the next match. There is no Auto Mode in the tutorial.
+`T`, the **Auto** switch under the scoreboard (tap it on a phone, Share on a controller) or the pause menu hands your team to the AI, at any moment of a match, and back again. What has been decided is always played to its end; only the next decision changes hands. While it is on you are a spectator: no cards, names, odds or arrows, only the play, the score and the switch, and the pitch has the whole screen. Switch it off and the menu of that moment is yours at once. It runs, passes, shoots, defends, picks the team talk and calls the coach by the same rules and the same odds that you see, and it does not know what the opponent has planned. It is about as good as an ordinary opponent: with equal players each side wins half of the matches. The setting is kept for the next match. There is no Auto Mode in the tutorial.
 
 ### They learn your shots
 
@@ -381,7 +381,7 @@ At half time every skill goes back one step. Your team learns the shots of the o
 
 ### They learn your habits
 
-Opponents remember your last 5 commands in open play, once for the shooting zone and once for the rest of the pitch. The more often you repeat a kind of command (dribble, pass or 1-2, shot), the more often they pick its counter. **They expect a shot** at the top right, and *expected* on the card, tell you when they are on to you; an expected shot also finds the keeper 10% stronger. Do something else and they lose the thread, so you can also bait them. The odds on the cards include all of this. The Trickster coach makes them forget for 3 turns.
+Opponents remember your last 5 commands in open play, once for the shooting zone and once for the rest of the pitch. The more often you repeat a kind of command (dribble, pass or 1-2, shot), the more often they pick its counter. They also look at who has the ball, where, and with what stats: nobody blocks a shot that cannot come. **They expect a shot** at the top right, and *expected* on the card, tell you when they are on to you; an expected shot also finds the keeper 10% stronger. Do something else and they lose the thread, so you can also bait them. The odds on the cards include all of this. The Trickster coach makes them forget for 3 turns.
 
 ### Half time: choose a plan
 
@@ -391,13 +391,15 @@ At half time you choose 1 of 3 plans for the second half, or none. Each one give
 
 When you lead by 4 goals, the referee ends the match. You win, and get 1 extra coin for every turn that was left.
 
-An opponent with the ball does not wait for you. He looks for an open teammate, plays it over the top when the ground is closed, and shoots when he gets near goal. When he has nowhere left to run he passes or shoots at once. Strikers wait for a good chance and use their shooting skills, everybody else rather finds a teammate, unless the team has no striker or has been passing the ball around in front of goal for a while. A striker who is good with high or low balls runs deep into the box for a cross. Ordinary teams play by habit. Elites, and bosses even more, weigh up what is most likely to work.
+An opponent with the ball does not wait for you. He looks for an open teammate, plays it over the top when the ground is closed, and shoots when he gets near goal. When he has nowhere left to run he passes or shoots at once. Strikers wait for a good chance and use their shooting skills, everybody else rather finds a teammate, unless the team has no striker or has been passing the ball around in front of goal for a while. A striker who is good with high or low balls runs deep into the box for a cross. All of them weigh up what is most likely to work, with the ball and against it; ordinary teams with a good deal of habit, elites and bosses more strictly.
 
 ### Losing a duel
 
 Whoever loses a face-off (dribble, 1-2, a contested ball in the box) or has a shot blocked is **stunned** for 3 seconds of field time (about 5 real seconds). A stunned player cannot run, tackle, cut out a pass or receive one. Stars around his head show it. The same goes for a tackler who was held off, and for anybody who throws himself at a pass or a shot and misses (for a pass a little shorter): he stays down where he landed. A stoppage clears it.
 
 **The goalkeeper in a face-off** can stop the dribble, the pass or the shot, about as well as a good defender. Dribble past him and he is stunned as well: until he is up, only a body in the way can stop a shot. A pass or a 1-2 does not stun him, and neither does a first-time pass when he came out for the ball.
+
+**Nobody walks back.** Whoever went for the ball, was beaten or was thrown about stays where the play has left him, and goes on from there. Only a goal, a foul, a corner or a goal kick puts everybody back into place.
 
 ### Fouls and cards
 

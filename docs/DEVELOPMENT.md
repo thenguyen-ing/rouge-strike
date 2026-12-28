@@ -107,7 +107,15 @@ After a pass or 1-2 into the box `m.recv = { height, marker, serve }` waits for 
 
 ### Auto Mode
 
-`m.auto` (kept in `run.auto` for the next match) only changes who chooses. `stepField` then runs the home team like the other one and sends `think` for its carrier too. `engine/auto.js` makes one choice at a time for the ordinary `step`: `autoAttack` / `autoInitiate` (= `aiChoose`, the brain of the opponents), `autoDefend` (`estimateDefense`: tell and odds of the cards, never `m.pending`), `autoSave`, `autoCoach`. `updateAuto` in `screens_match.js` opens the ordinary menus and answers them after `AUTO_WAIT`, so switching is safe in every mode: an exchange is resolved in `submit`, and nothing the switch does touches a result that is being shown. Reference with a starting squad, 150 matches each: 87% of ordinary matches in stage 1, 63% of elites, 83% of bosses, 39% in stage 2 without buying anything.
+`m.auto` (kept in `run.auto` for the next match) only changes who chooses. `stepField` then runs the home team like the other one and sends `think` for its carrier too. `engine/auto.js` makes one choice at a time for the ordinary `step`: `autoAttack` / `autoInitiate` (= `aiChoose`, the brain of the opponents), `autoDefend` (`estimateDefense`: tell and odds of the cards, never `m.pending`), `autoSave`, `autoCoach`. `updateAuto` in `screens_match.js` opens the ordinary menus (not drawn: `watching`) and answers them after `AUTO_WAIT`, so switching is safe in every mode: an exchange is resolved in `submit`, and nothing the switch does touches a result that is being shown. `watching` also hides panels, markers and Guts bars and moves the pitch down by `WATCH_Y`. `node tools/auto_check.js 400` on 2026-12-28: equal teams 50%, stage 1 matches 85%, elites 61%, bosses 81%, stage 2 27% with a starting squad.
+
+### How opponents choose a counter
+
+When they do not see through you (`aiSmart`), `guessOdds(m)` decides: in a face-off and next to a receiver `sense` plays your likely commands (`SENSE.plan` / `box`, shifted by your habits) against each counter with the real `evaluate`, and the better counters get more of the share, the more the higher `T.iq`. The previews use the same numbers, so the odds stay honest. `expects` (the *expected* hint, the ready keeper) still reads only the habits.
+
+### Where everybody ends up
+
+The engine decides it at the end of the exchange and the choreography takes the players there: `shotLanding` (`to` in `res.duels`), `keeperAt` (`res.keeper.to`), `clashSpots`, `wallSpots`, `stretch`, `slidePast`, `res.short.to`, `res.rush.to`. An animation must never lead somebody back to `res.pos0`; `auto.test.js` compares the last picture with the first one after it. After a goal, foul or corner everybody waits where he is until the scene (`stays` in `drawActors`).
 
 ### Playing without a menu
 
@@ -265,6 +273,7 @@ node --test tests/*.test.js
 | `node tools/live_sim.js 200 1-2-1 counter 0` | matches through the real-time field (matches, formation, tendency, stage from 0): results, average depth and regains per slot |
 | `node tools/content_check.js 600 [wagers\|relics\|curses\|perks]` | wager hit rates, win-rate effect of each relic, curse and perk |
 | `node tools/formation_check.js 2-3-1 [matches] [home formation] [power]` | equal teams against an opponent formation, headless and in real time |
+| `node tools/auto_check.js 400` | Auto Mode against the opponents: equal teams, then a starting squad in stages 1 and 2 |
 | `node tools/gen_content_doc.js` | rewrites `docs/CONTENT.md` |
 
 ## Balance
@@ -289,7 +298,9 @@ The auto-pilot is a simple player that repeats itself and does not lead runners,
 | Catch against Punch | `REBOUND`, `PALM`, `CORNER` in `match.js` |
 | Tackling a man who passes or shoots | `TACKLE` in `match.js` |
 | Block in a face-off, power a shot loses | `LANE.face`, `called`, `plain`, `drain` in `match.js` |
-| How well Auto Mode plays | `AUTO_MODE` in `auto.js` |
+| How well Auto Mode plays | `AUTO_MODE` in `auto.js` (keep it level with `IQ.base`: `tools/auto_check.js`) |
+| How well opponents choose a counter | `SENSE` in `match.js`, `IQ` in `run.js` |
+| How far beaten men fly | `THROW`, `FELLED`, `HOP` in `match.js` |
 | Reactions to a ball played without a face-off | `AUTO` in `match.js` |
 | Longest time for a turn | `TURN_TIME` in `field.js` (field seconds: real ones × `PACE`) |
 | How long the AI passes in front of goal before it shoots | `URGE` in `match.js` |

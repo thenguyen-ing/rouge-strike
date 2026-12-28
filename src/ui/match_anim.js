@@ -13,7 +13,7 @@ import { audio } from '../audio.js';
 import { px, py } from './pitch.js';
 import { startShot, shotFrame, moveCamera } from './shot_anim.js';
 import { ballAt } from './shot_timeline.js';
-import { lobHeight, stretch } from '../engine/match.js';
+import { lobHeight, stretch, wallSpots, FELLED } from '../engine/match.js';
 import { DRIBBLE_LOOKS, PASS_LOOKS, CONTROL_LOOKS, DEFENCE_LOOKS } from './looks.js';
 import { passTimeline, chargeAt, CHARGE_END, slowInto, lungeAt, LUNGE_END } from './duel_timeline.js';
 import { dist, other } from '../engine/field.js';
@@ -141,12 +141,12 @@ function play(an, m, dt, te) {
 
   // He got there first: the pass or shot never happens.
   function robbed() {
-    const k = clamp01(te / 0.45), out = 1 - (1 - k) * (1 - k), home = ease(clamp01((te - (an.body - 0.3)) / 0.3));
+    const k = clamp01(te / 0.45), out = 1 - (1 - k) * (1 - k), settle = ease(k);
     const way = Math.max(0.01, dist(def0, car0)), n = { x: (car0.x - def0.x) / way, y: (car0.y - def0.y) / way };
     const near = Math.max(0, way - 1.6), L = { x: car0.x + n.x * 2 * out, y: car0.y + n.y * 2 * out }, H = { x: def0.x + n.x * near, y: def0.y + n.y * near };
     const carEnd = m.f.p[a][res.carrierIdx], defEnd = m.f.p[d][res.defIdx];
-    set(a, res.carrierIdx, { x: lerp(L.x, carEnd.x, home), y: lerp(L.y, carEnd.y, home), pose: k < 1 ? 'hit' : 'down', dir, h: Math.sin(k * Math.PI) * 5 });
-    const w = { x: lerp(H.x, defEnd.x, home), y: lerp(H.y, defEnd.y, home) };
+    set(a, res.carrierIdx, { x: lerp(L.x, carEnd.x, settle), y: lerp(L.y, carEnd.y, settle), pose: k < 1 ? 'hit' : 'down', dir, h: Math.sin(k * Math.PI) * 5 });
+    const w = { x: lerp(H.x, defEnd.x, settle), y: lerp(H.y, defEnd.y, settle) };
     set(d, res.defIdx, { ...w, pose: te < 0.3 ? 'slide' : 'stand', dir: -dir });
     O.ball = { x: w.x - dir * 1.1, y: w.y + 0.6, h: Math.sin(k * Math.PI) * 4 };
     focus.x = w.x; focus.y = w.y; focus.z = te < 0.5 ? 1.8 : 1;
@@ -164,10 +164,9 @@ function play(an, m, dt, te) {
       const at = { x: lerp(def0.x, car0.x, near), y: lerp(def0.y, car0.y, near) };
       set(d, res.defIdx, { x: lerp(at.x, tackle.to.x, k), y: lerp(at.y, tackle.to.y, k), h: 0, rot: 0, dir: at.x > def0.x ? 1 : -1, pose: keeper ? (k < 1 ? 'dive' : 'stand') : k < 1 ? 'slide' : 'down' });
       once(an, 'held', () => fx.dust(px(car0.x), py(car0.y) + 4, dir));
-    } else if (res.short) { // he tries, and pulls up
-      const t = te - (an.pl?.wind ?? an.tl?.wind ?? 0), k = Math.sin(clamp01(t / 0.6) * Math.PI), to = O.ball ?? car0, way = Math.max(0.01, dist(def0, to));
-      const block = res.short.cmd === 'block', go = block ? 0.6 : 2.2;
-      set(d, res.short.who, { x: def0.x + ((to.x - def0.x) / way) * go * k, y: def0.y + ((to.y - def0.y) / way) * go * k, h: block ? k * 6 : 0, rot: 0, dir: to.x > def0.x ? 1 : -1, pose: t <= 0 || t >= 0.6 ? 'stand' : block ? 'jump' : 'slide' });
+    } else if (res.short) { // he tries, and pulls up where it takes him
+      const t = te - (an.pl?.wind ?? an.tl?.wind ?? 0), k = ease(clamp01(t / 0.45)), { to, cmd } = res.short, block = cmd === 'block';
+      set(d, res.short.who, { x: lerp(def0.x, to.x, k), y: lerp(def0.y, to.y, k), h: block ? Math.sin(clamp01(t / 0.6) * Math.PI) * 6 : 0, rot: 0, dir: car0.x > def0.x ? 1 : -1, pose: t <= 0 || t >= 0.6 ? 'stand' : block ? 'jump' : 'slide' });
     }
   }
 
@@ -257,7 +256,7 @@ function play(an, m, dt, te) {
     const len = an.body - CHARGE_END;
     focus.z = t < 0.5 ? 1.8 : 1;
     const defEnd = m.f.p[d][res.defIdx], carEnd = m.f.p[a][res.carrierIdx];
-    const home = ease(clamp01((t - (len - 0.3)) / 0.3)); // whoever was thrown about ends up where the engine has him
+    const settle = ease(clamp01(t / 0.45)); // while they fall they come to where the engine has them, and there they stay
     if (res.outcome === 'dribble_ok') {
       const side = car0.y >= def0.y ? 1 : -1;
       const u = clamp01(t / (len - 0.15));
@@ -308,7 +307,7 @@ function play(an, m, dt, te) {
       effect(own.run, p, 1.3 - u);
       if (t < 0.45) effect(own.hit, B, 1 - t / 0.45, { r: (own.hit?.r ?? 10) * (0.3 + t * 1.6) });
       set(a, res.carrierIdx, o);
-      set(d, res.defIdx, { ...fall, x: lerp(fall.x, defEnd.x, home), y: lerp(fall.y, defEnd.y, home) });
+      set(d, res.defIdx, { ...fall, x: lerp(fall.x, defEnd.x, settle), y: lerp(fall.y, defEnd.y, settle) });
       focus.x = p.x; focus.y = p.y;
       once(an, 'dk', () => {
         audio.play('dribble');
@@ -321,13 +320,13 @@ function play(an, m, dt, te) {
     // he loses it: how he goes down depends on the tackle
     const k = clamp01(t / 0.45), out = 1 - (1 - k) * (1 - k);
     const look = dSkill?.anim;
-    const far = look === 'charge' ? 6 : look === 'sweep' ? 4 : look === 'slide' ? 3 : 1.5;
+    const far = FELLED[look] ?? 1.5;
     const high = look === 'charge' ? 7 : look === 'sweep' ? 16 : look === 'slide' ? 9 : 3;
     const spin = look === 'sweep' ? 1 : look === 'slide' ? 0.5 : 0;
     const thru = look === 'slide' || look === 'sweep' ? out * 3 : 0; // a slide goes on through him
     const L = { x: A.x - n.x * far * out, y: A.y - n.y * far * out }, H = { x: B.x - n.x * thru, y: B.y - n.y * thru };
-    set(a, res.carrierIdx, { x: lerp(L.x, carEnd.x, home), y: lerp(L.y, carEnd.y, home), pose: k < 1 ? 'hit' : 'down', dir, h: Math.sin(k * Math.PI) * high, rot: k < 1 ? -dir * spin * k * Math.PI * 2 : 0 });
-    const w = { x: lerp(H.x, defEnd.x, home), y: lerp(H.y, defEnd.y, home) };
+    set(a, res.carrierIdx, { x: lerp(L.x, carEnd.x, settle), y: lerp(L.y, carEnd.y, settle), pose: k < 1 ? 'hit' : 'down', dir, h: Math.sin(k * Math.PI) * high, rot: k < 1 ? -dir * spin * k * Math.PI * 2 : 0 });
+    const w = { x: lerp(H.x, defEnd.x, settle), y: lerp(H.y, defEnd.y, settle) };
     set(d, res.defIdx, { ...w, pose: thru && t < 0.4 ? 'slide' : 'stand', dir: -dir, rot: 0 });
     O.ball = { x: w.x - dir * 1.1, y: w.y + 0.6, h: Math.sin(k * Math.PI) * 4, trail: null };
     if (['wrecking_ball', 'drawbridge', 'bear_trap'].includes(dSkill?.id) && t < 0.5) O.fxs.push({ type: 'shock', x: mid.x, y: mid.y, r: 6 + t * 90, color: dSkill.color, a: 1 - t * 2 });
@@ -348,12 +347,11 @@ function play(an, m, dt, te) {
     const mate0 = P0(a, res.targetIdx);
     const post = m.f.p[a][res.carrierIdx];
     const kick = 0.12, L1 = 0.5; // the first ball takes L1 seconds
-    const cu = (WALL_AT - kick) / L1; // where on its way he can reach it
-    const cutAt = { x: lerp(car0.x, mate0.x, cu), y: lerp(car0.y, mate0.y, cu) };
+    const { at: cutAt, reach: goal } = wallSpots(car0, mate0, def0), idle = res.defCmd === 'hold'; // where on its way he can reach it
     const deciding = !tackle && te > WALL_AT - 0.16 && te < an.hit;
     const color = sk?.color ?? '#ffffff';
     const lunge = ease(clamp01((t - 0.12) / (WALL_AT - 0.12)));
-    const reach = { x: lerp(def0.x, cutAt.x, lunge * 0.8), y: lerp(def0.y, cutAt.y, lunge * 0.8) };
+    const reach = idle ? def0 : { x: lerp(def0.x, goal.x, lunge), y: lerp(def0.y, goal.y, lunge) };
     const trail = { trail: [color], style: own.trail ?? (sk ? 'ribbon' : 'plain') };
     if (own.both) for (const q of [car0, mate0]) effect(own.both, q, 1.5 - t);
     if (an.look === 'mind' || an.look === 'swap') for (const q of [P0(a, res.carrierIdx), mate0]) O.fxs.push({ type: 'eye', x: q.x, y: q.y, color, a: clamp01(1.4 - t) }); // one mind, two men
@@ -361,7 +359,7 @@ function play(an, m, dt, te) {
     if (t < WALL_AT) { // up to here nobody can tell
       const u = clamp01((t - kick) / L1);
       set(a, res.carrierIdx, { x: car0.x + dir * Math.max(0, t - kick) * 6, y: car0.y, pose: t < kick ? 'kick' : 'run', dir });
-      set(d, res.defIdx, { ...reach, pose: deciding ? 'dive' : 'run', dir: -dir });
+      set(d, res.defIdx, { x: reach.x, y: reach.y, pose: idle ? 'stand' : deciding ? 'dive' : 'run', dir: -dir });
       O.ball = t < kick ? ballOn(car0) : { x: lerp(car0.x, mate0.x, u), y: lerp(car0.y, mate0.y, u), h: Math.sin(u * Math.PI) * 3, ...trail };
       if (deciding) {
         focus.x = O.ball.x; focus.y = O.ball.y; focus.z = 2;
@@ -385,8 +383,7 @@ function play(an, m, dt, te) {
     const at = (v) => ({ x: lerp(r0.x, post.x, v), y: lerp(r0.y, post.y, v) + Math.sin(v * Math.PI) * (car0.y >= def0.y ? 1 : -1) * 3 });
     set(a, res.carrierIdx, { ...at(u), pose: 'run', dir });
     if (sk) for (const g of [0.08, 0.16]) O.ghosts.push({ side: a, idx: res.carrierIdx, ...at(Math.max(0, u - g)), pose: 'run', dir, alpha: 0.5 - g * 2 });
-    const back = ease(clamp01((te - (an.body - 0.3)) / 0.3)), defEnd = m.f.p[d][res.defIdx];
-    set(d, res.defIdx, { x: lerp(reach.x, defEnd.x, back), y: lerp(reach.y, defEnd.y, back), pose: 'dive', dir: -dir });
+    set(d, res.defIdx, { x: reach.x, y: reach.y, pose: idle ? 'stand' : s < 0.35 ? 'dive' : m.f.p[d][res.defIdx].stun > 0 ? 'down' : 'stand', dir: -dir }); // and there he stays
     const u1 = clamp01((t - kick) / L1), leg2 = clamp01((t - kick - L1 - 0.05) / 0.4);
     const end = { x: post.x + 1.1 * dir, y: post.y + 0.6 };
     O.ball = u1 < 1 ? { x: lerp(car0.x, mate0.x, u1), y: lerp(car0.y, mate0.y, u1), h: Math.sin(u1 * Math.PI) * 3, ...trail }
@@ -444,17 +441,17 @@ function play(an, m, dt, te) {
     set(a, res.carrierIdx, { x: c.x, y: c.y, pose: ok ? (dummy && u < 1 ? 'run' : 'stand') : u >= 1 ? 'dive' : 'stand', dir });
     let holder = c;
     if (res.rush) { // the keeper comes out and slides past him
-      const g0 = P0(d, 0), k2 = ease(clamp01(te / 0.42));
-      set(d, 0, { x: lerp(g0.x, car0.x + dir * 0.6, k2), y: lerp(g0.y, car0.y + (car0.y > 16 ? -3 : 3), k2), pose: te > 0.3 ? (te > 0.8 ? 'down' : 'dive') : 'run', dir: -dir });
+      const g0 = P0(d, 0), k2 = ease(clamp01(te / 0.42)), g1 = res.rush.to ?? { x: car0.x + dir * 0.6, y: car0.y + (car0.y > 16 ? -3 : 3) };
+      set(d, 0, { x: lerp(g0.x, g1.x, k2), y: lerp(g0.y, g1.y, k2), pose: te > 0.3 ? (te > 0.8 ? 'down' : 'dive') : 'run', dir: -dir });
     }
     if (sk) O.auras.push({ x: c.x, y: c.y, color: sk.color, r: 5 + u * 9, a: 0.6 * (1 - u) + 0.1 });
     effect(own.both, c, 1.4 - u);
     if (own.spin && u < 1) O.players[key(a, res.carrierIdx)].dir = Math.floor(te * 12) % 2 ? 1 : -1;
     if (sk && (own.like ?? an.look) === 'ghost') for (const g of [-1, 1]) O.ghosts.push({ side: a, idx: res.carrierIdx, x: c.x - dir * u * 2, y: c.y + g * 3 * u, pose: 'run', dir, alpha: 0.5 * (1 - u) + 0.1 });
-    if (res.defIdx != null) {
+    if (res.defIdx != null && !(ok && res.defCmd === 'hold')) {
       const near = { x: car0.x + dir * 1.5, y: car0.y };
       const x = lerp(def0.x, ok && dummy ? def0.x - dir * 2 : near.x, u), y = lerp(def0.y, near.y, u);
-      set(d, res.defIdx, { x, y, pose: ok && dummy && te > 0.3 ? 'dive' : u < 1 ? 'run' : 'stand', dir: -dir });
+      set(d, res.defIdx, { x, y, pose: ok && dummy && te > 0.3 && te < 0.7 ? 'dive' : u < 1 ? 'run' : 'stand', dir: -dir });
       if (!ok && te > 0.45) holder = near;
     }
     O.ball = ballOn(holder, lerp(from, 0, u));
@@ -519,7 +516,7 @@ function play(an, m, dt, te) {
       effect(own.both, car0, te / pl.wind);
     } else {
       set(a, res.carrierIdx, { pose: ts < 0.3 ? (down ? 'jump' : 'kick') : 'stand', dir, h: down ? 5 * Math.max(0, 1 - ts / 0.3) : 0 });
-      if (res.rush) set(d, 0, { x: lerp(P0(d, 0).x, car0.x + dir, clamp01(ts / 0.3)), y: lerp(P0(d, 0).y, car0.y + (car0.y > 16 ? -3 : 3), clamp01(ts / 0.3)), pose: ts < 0.5 ? 'dive' : 'stand', dir: -dir }); // too late, but a pass does not put him on the ground
+      if (res.rush) set(d, 0, { x: lerp(P0(d, 0).x, (res.rush.to ?? car0).x, clamp01(ts / 0.3)), y: lerp(P0(d, 0).y, (res.rush.to ?? car0).y, clamp01(ts / 0.3)), pose: ts < 0.5 ? 'dive' : 'stand', dir: -dir }); // too late, but a pass does not put him on the ground
       O.ball = { x: p.x, y: p.y, h, trail: [color], style: PASS_TRAIL[an.look] ?? own.trail ?? 'plain', spin: lob };
       effect(own.fly, O.ball, 1);
       once(an, 'snd', () => { audio.play('pass'); if (sk) fx.burst(px(car0.x), py(car0.y), { n: 14, colors: [color, '#fff'], speed: 90, life: 0.3, gravity: 0 }); });
@@ -535,7 +532,7 @@ function play(an, m, dt, te) {
       const up = lob && (close || (after >= 0 && after < 0.3)) ? 2 + h * 0.35 : 0;
       const o = { x: lerp(from.x, hand.x, ts < 0 ? 0 : k), y: lerp(from.y, hand.y, ts < 0 ? 0 : k), h: up, dir: from.x > at.x ? -1 : 1, pose: ts > 0 && k > 0.02 ? (close ? (lob ? 'jump' : 'dive') : 'run') : 'stand' };
       if (after >= 0) {
-        if (s.won) { // it squeezed through: he stays down if he is stunned, else he gets up again and walks back
+        if (s.won) { // it squeezed through: he stays where he landed, on the ground if he is stunned
           const home = ease(clamp01((te - (an.body - 0.35)) / 0.35)), end = m.f.p[d][s.idx], down = end.stun > 0;
           Object.assign(o, { x: lerp(hand.x, end.x, home), y: lerp(hand.y, end.y, home), pose: after < 0.3 ? 'dive' : down ? 'down' : home > 0 ? 'stand' : 'dive', h: 0 });
           once(an, `ms${s.idx}`, () => { fx.dust(px(hand.x), py(hand.y) + 4, dir); audio.play('block'); });

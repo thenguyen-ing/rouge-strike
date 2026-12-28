@@ -9,6 +9,7 @@ import { audio } from '../audio.js';
 import { SKILLS } from '../data/skills.js';
 import { px, py, PXL, PWP } from './pitch.js';
 import { GOAL_Y0, GOAL_Y1 } from '../engine/field.js';
+import { THROW } from '../engine/match.js';
 import { shotTimeline, ballAt } from './shot_timeline.js';
 import { SHOT_LOOKS, DEFENCE_LOOKS } from './looks.js';
 import { MID, REST, restAt } from './match_camera.js';
@@ -17,7 +18,6 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
 const ease = (k) => k * k * (3 - 2 * k);
 const VIEW = { y0: 0, y1: 186 }; // the band of the screen the camera fills
-const THROW = [0, 2.5, 7, 12]; // how far a beaten man flies, by force tier (field units)
 const REACH = 3.9, GLOVE = 5.5; // a diving keeper's gloves: field units in front of him, pixels above the grass
 const HIGH = [0, 5, 15, 24];
 const TURNS = [0, 0.25, 1, 2];
@@ -193,10 +193,12 @@ export function shotFrame(an, O, te, dt, set) {
     if (!s.won) { // he stopped it; a close one drives him back first
       const slide = s.tier === 0 ? ease(clamp01(t / 0.45)) : 0;
       // the keeper never slides over his own line
-      const gk = s.kind === 'gk', x = gk ? lerp(hit.x + dir * (REACH + 0.2), tl.goalX - dir * 0.5, slide) : hit.x + dir * (1.7 + slide * 3);
-      set(d, s.idx, { x, y: hit.y, pose: gk && t < 0.8 ? 'dive' : 'stand', dir: -dir, h: gk ? Math.max(0, ballHeight(an, s.u) - GLOVE) * (1 - ease(clamp01(t / 0.3))) : 0 });
+      const gk = s.kind === 'gk', stay = ease(clamp01(t / 0.5)); // play goes on: he stays where the engine has him (`to`)
+      const x = gk ? lerp(hit.x + dir * (REACH + 0.2), s.to?.x ?? tl.goalX - dir * 0.5, s.to ? stay : slide) : lerp(hit.x + dir * 1.7, s.to?.x ?? hit.x + dir * 4.7, slide || clamp01(t / 0.3));
+      const y = gk ? lerp(hit.y, s.to?.y ?? hit.y, stay) : lerp(hit.y, s.to?.y ?? hit.y, clamp01(t / 0.3));
+      set(d, s.idx, { x, y, pose: gk && t < 0.8 ? 'dive' : 'stand', dir: -dir, h: gk ? Math.max(0, ballHeight(an, s.u) - GLOVE) * (1 - ease(clamp01(t / 0.3))) : 0 });
       const arms = gk ? lerp(REACH, 1.2, res.outcome === 'shot_saved' && !res.corner ? clamp01((t - 0.7) / 0.15) : 0) : 1.2; // up again, the ball against his chest
-      s.end = { x: x - dir * arms, y: hit.y };
+      s.end = { x: x - dir * arms, y };
       if (slide > 0 && slide < 1) fx.dust(px(x), py(hit.y) + 4, -dir);
       return;
     }
@@ -208,13 +210,12 @@ export function shotFrame(an, O, te, dt, set) {
     const near = s.kind === 'gk' ? REACH + 0.2 : 0.9;
     const far = inNet ? Math.max(1, Math.abs(tl.goalX - hit.x) + 2.5 - near) : THROW[tier];
     const side = hit.y >= 16 ? 1 : -1;
-    const back = inNet || s.kind === 'gk' ? 0 : ease(clamp01((te - (tl.dur - 0.35)) / 0.35)); // slides back to his place
-    const cur = m0(s);
     let x = hit.x + dir * (near + far * (1 - (1 - k) * (1 - k)));
     if (s.kind === 'man') x = dir > 0 ? Math.min(x, tl.goalX - 2) : Math.max(x, tl.goalX + 2); // he lands on the pitch
-    const y = hit.y + (inNet ? 0 : side * tier * 1.2 * k);
+    let y = hit.y + (inNet ? 0 : side * tier * 1.2 * k);
+    if (s.to) { const u = 1 - (1 - k) * (1 - k); x = lerp(hit.x + dir * near, s.to.x, u); y = lerp(hit.y, s.to.y, u); } // where the engine has him, and there he stays
     set(d, s.idx, {
-      x: lerp(x, cur.x, back), y: lerp(y, cur.y, back), pose: k < 1 ? 'hit' : 'down', dir: -dir,
+      x, y, pose: k < 1 ? 'hit' : 'down', dir: -dir,
       h: Math.sin(k * Math.PI) * (inNet ? 5 : HIGH[tier]), rot: k < 1 && !inNet ? dir * TURNS[tier] * k * Math.PI * 2 : 0,
     });
     if (tier >= 2 && k < 1) O.ghosts.push({ side: d, idx: s.idx, x: x - dir * 1.8, y, pose: 'hit', dir: -dir, alpha: 0.3 });
@@ -245,8 +246,6 @@ export function shotFrame(an, O, te, dt, set) {
       O.auras.push({ x: o.x, y: o.y, color: g.color, r: 9 + k * 5, a: 0.6 * k });
     }
   }
-
-  function m0(s) { return res.pos0[d][s.idx]; }
 
   function ending(t) {
     const e = tl.at(1);
@@ -289,7 +288,8 @@ export function shotFrame(an, O, te, dt, set) {
       const k = clamp01(t / 0.7);
       O.ball = { x: lerp(hx.x, tl.goalX + dir, k), y: lerp(hx.y, hx.y >= 16 ? 27 : 5, k), h: Math.sin(k * Math.PI) * 22, spin: true };
     } else if (res.outcome === 'shot_rebound') {
-      O.ball = { x: hold.x - dir * t * 12, y: hold.y + (hold.y > 16 ? -1 : 1) * t * 5, h: 2 + Math.sin(clamp01(t) * Math.PI) * 8, spin: true };
+      const k = clamp01(t / (tl.tail - 0.1)), to = res.loose; // to where somebody runs onto it
+      O.ball = { x: lerp(hold.x, to.x + 1.1 * dir, k), y: lerp(hold.y, to.y + 0.6, k), h: 2 + Math.sin(clamp01(t) * Math.PI) * 8, spin: true };
     } else O.ball = { x: hold.x, y: hold.y + 0.4, h: s.kind === 'gk' ? GLOVE : Math.max(0, Math.sin(clamp01(t / 0.4) * Math.PI) * 9) };
     once(an, 'sv', () => {
       const X = px(hold.x) - 6 * dir, Y = py(hold.y) - 20;
