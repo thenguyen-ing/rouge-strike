@@ -1,7 +1,9 @@
 // Hover help. Whatever draws an icon (or the name of a skill, relic...) calls `tip` with its place on the
 // screen; main.js shows the one under the mouse on top of the finished frame. So a new icon explains itself.
 import { W, H } from './renderer.js';
-import { INK, WHITE, D, sent } from './theme.js';
+import { WHITE, D, UI, sent } from './theme.js';
+import { panel } from './chrome.js';
+import { kindName } from '../data/skill_kinds.js';
 import { SKILLS, skillOf, classOf, canLearn } from '../data/skills.js';
 import { PLAYERS, signaturesOf } from '../data/players.js';
 import { RELICS } from '../data/relics.js';
@@ -45,8 +47,6 @@ export const SKILL_USE = {
   high: 'Only for a HIGH ball in the box. Its card comes up when the ball arrives.',
   low: 'Only for a LOW ball in the box. Its card comes up when the ball arrives.',
 };
-// what a skill is called where only its type fits
-export const SKILL_KIND = { shoot: 'Shot', pass: 'Pass', dribble: 'Dribble', tackle: 'Tackle', block: 'Block', intercept: 'Intercept', air: 'Air duel', save: 'Save', rush: 'Keeper', high: 'High ball', low: 'Low ball' };
 // what the class of a shot means: how often it goes wide and what a failure costs
 export function riskOf(s) {
   const c = classOf(s);
@@ -80,7 +80,7 @@ export function tipOf(id, run = null) {
   const sk = id.endsWith('+') ? skillOf({ plus: [id.slice(0, -1)] }, id.slice(0, -1)) : SKILLS[id];
   if (sk) {
     const s = sk;
-    return { name: s.name, kind: `${s.signature ? 'Signature skill' : 'Skill'}, rank ${s.rank}`, note: [`x${s.mult} power for ${s.cost} Guts`, D.gold], lines: [s.desc.replace('SIGNATURE. ', ''), SKILL_USE[s.type], riskOf(s), s.signature ? `Only ${ownerOf(s)} can learn it.` : null].filter(Boolean) };
+    return { name: s.name, kind: `${s.signature ? 'Signature, ' : ''}${s.signature ? kindName(s).toLowerCase() : kindName(s)}, rank ${s.rank}`, note: [`x${s.mult} power for ${s.cost} Guts`, D.gold], lines: [s.desc.replace('SIGNATURE. ', ''), SKILL_USE[s.type], riskOf(s), s.signature ? `Only ${ownerOf(s)} can learn it.` : null].filter(Boolean) };
   }
   if (RELICS[id]) return owned(RELICS[id], 'Relic');
   if (PERKS[id]) return owned(PERKS[id], 'Perk');
@@ -119,8 +119,7 @@ export function drawTip(r, mouse, run) {
   const w = 184, h = (e.note ? 29 : 18) + lines.length * 9.5 + 3;
   // below the icon, or above it when there is no room, so that it never hides what it explains
   const x = Math.max(4, Math.min(W - 4 - w, s.x0 - 4)), y = s.y1 + 4 + h <= H - 2 ? s.y1 + 4 : Math.max(2, s.y0 - 4 - h);
-  r.rect(x - 1, y - 1, w + 2, h + 2, WHITE);
-  r.rect(x, y, w, h, INK);
+  panel(r, x, y, w, h, { edge: UI.edgeHi, shadow: 3 });
   r.text(e.name, x + 8, y + 4, { c: WHITE, bold: true, size: 9.5, max: 118 });
   r.text(e.kind, x + w - 7, y + 5, { c: D.dim, align: 'right', size: 7.5 });
   if (e.note) r.text(e.note[0], x + 8, y + 16, { c: e.note[1], bold: true, size: 8.5, max: w - 16 });

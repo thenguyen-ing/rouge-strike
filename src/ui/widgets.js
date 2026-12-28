@@ -1,6 +1,8 @@
 // Vertical menu list with keyboard + mouse support (and menu sounds).
 import { audio } from '../audio.js';
-import { C, D, INK, PAPER, SLAB, FAINT, WHITE, accent, inkOf, sent, ease } from './theme.js';
+import { C, UI, SLAB, FAINT, CUT, inkOf, sent } from './theme.js';
+import { panel, plate, chosen, heading } from './chrome.js';
+import { feel, heldOn, enter, spring } from './motion.js';
 
 // Touch: the first tap chooses and shows, a second one on the same thing confirms, also when it was chosen already.
 // `owner` remembers what was tapped last. A click of the mouse confirms at once.
@@ -9,6 +11,12 @@ export function confirms(owner, id, ev) {
   const again = owner.armed === id;
   owner.armed = again ? null : id;
   return again;
+}
+
+// How far down you are: `at` and `part` as shares of the whole.
+export function scrollbar(r, x, y, h, at, part) {
+  r.rect(x, y, 2.4, h, SLAB);
+  r.rect(x, y + h * at, 2.4, Math.max(8, h * part), UI.edgeHi);
 }
 
 export class List {
@@ -48,7 +56,8 @@ export class List {
   // returns { ok: index } | { cancel: true } | null. Screens play 'ok'/'error' themselves
   // (they know if the item is enabled); 'cancel' is played here.
   handle(ev) {
-    if (ev.type === 'drag') { // a finger pulls the list
+    if (ev.type === 'wheel') this.top = Math.max(0, Math.min(this.items.length - this.rows, this.top + Math.sign(ev.dy)));
+    else if (ev.type === 'drag') { // a finger pulls the list
       if (ev.first) this.pull = ev.x0 >= this.x && ev.x0 <= this.x + this.w && ev.y0 >= this.y && ev.y0 < this.y + this.rows * this.rowH ? this.top : null;
       if (this.pull != null) this.top = Math.max(0, Math.min(this.items.length - this.rows, this.pull + Math.round((ev.y0 - ev.y) / this.rowH)));
     } else if (ev.type === 'key') {
@@ -68,22 +77,26 @@ export class List {
     return null;
   }
 
+  // Every row is a key of its own; the chosen one is gold and steps out to the right.
   draw(r, { active = true } = {}) {
+    const { ctx } = r, q = Math.min(CUT.s, this.rowH * 0.25);
     this.items.slice(this.top, this.top + this.rows).forEach((it, k) => {
       const y = this.y + k * this.rowH, sel = this.top + k === this.idx && active && !it.header;
-      if (sel) { r.rect(this.x, y, this.w, this.rowH, INK); r.rect(this.x, y, 3, this.rowH, accent()); }
-      const col = it.header ? C.dim : it.disabled ? FAINT : sel ? WHITE : it.color ? inkOf(it.color) : C.text;
-      const ty = y + (this.rowH - this.size * 1.24) / 2 + 0.8;
-      if (it.icon) { r.ctx.save(); if (it.disabled) r.ctx.globalAlpha = 0.4; it.icon(r, this.x + 16, y + this.rowH / 2 - 0.5); r.ctx.restore(); }
+      if (it.header) { heading(r, sent(it.text), this.x, y + this.rowH / 2 - 4, this.w, { size: 8 }); return; }
+      const b = { x: this.x, y: y + 0.4, w: this.w, h: this.rowH - 1.6 }, f = feel(`row ${this.x} ${this.y} ${k}`, { hot: sel, held: sel && !it.disabled && heldOn(b, sel) });
+      ctx.save();
+      ctx.translate(2 * f.up, Math.max(0, f.down) * 0.9);
+      panel(r, b.x, b.y, b.w, b.h, { tone: it.disabled ? UI.off : sel ? UI.gold : UI.raised, edge: sel && !it.disabled ? UI.goldEdge : it.disabled ? SLAB : UI.edge, cut: q, shadow: it.disabled ? 0 : 1.2, line: 0.6 });
+      if (sel && it.disabled) chosen(r, b.x, b.y, b.w, b.h, { cut: q, line: 0.9, color: FAINT });
+      const dark = sel && !it.disabled, col = it.disabled ? FAINT : dark ? UI.goldInk : it.color ? inkOf(it.color) : C.text;
+      const ty = y + (this.rowH - this.size * 1.24) / 2 + 0.6;
+      if (it.icon) { ctx.save(); if (it.disabled) ctx.globalAlpha = 0.4; it.icon(r, this.x + 16, y + this.rowH / 2 - 0.5); ctx.restore(); }
       const tx = this.x + 9 + (it.icon ? 17 : 0);
-      r.text(sent(it.text), tx, ty, { c: col, size: it.header ? 7 : this.size, bold: !it.header && (sel || this.size >= 10), max: this.w - (tx - this.x) - (it.right ? (it.rightW ?? 48) : 6) });
-      if (it.right) r.text(sent(it.right), this.x + this.w - 7, ty, { c: it.disabled ? FAINT : sel ? (it.rightColor ? it.rightColor : D.dim) : it.rightColor ? inkOf(it.rightColor) : C.dim, size: this.size, align: 'right', max: (it.rightW ?? 48) + 20 });
+      r.text(sent(it.text), tx, ty, { c: col, size: this.size, bold: true, max: this.w - (tx - this.x) - (it.right ? (it.rightW ?? 48) : 6) });
+      if (it.right) r.text(sent(it.right), this.x + this.w - 7, ty, { c: it.disabled ? FAINT : dark ? '#6b4508' : it.rightColor ? inkOf(it.rightColor) : C.dim, bold: dark || !!it.rightColor, size: this.size, align: 'right', max: (it.rightW ?? 48) + 20 });
+      ctx.restore();
     });
-    if (this.items.length > this.rows) { // how far down the list you are
-      const h = this.rows * this.rowH, k = this.rows / this.items.length;
-      r.rect(this.x + this.w + 3, this.y, 2, h, SLAB);
-      r.rect(this.x + this.w + 3, this.y + (h * this.top) / this.items.length, 2, h * k, INK);
-    }
+    if (this.items.length > this.rows) scrollbar(r, this.x + this.w + 4, this.y, this.rows * this.rowH, this.top / this.items.length, this.rows / this.items.length);
   }
 }
 
@@ -127,11 +140,9 @@ export class Cards {
   draw(r, inside) {
     const age = (performance.now() - this.t0) / 1000;
     this.items.forEach((it, i) => {
-      const b = this.box(i), sel = i === this.idx, off = (1 - ease((age - i * 0.025) / 0.2)) * 34;
-      const y = b.y + off - (sel ? this.lift : 0), h = b.h + (sel ? this.lift : 0);
-      r.rect(b.x, y, b.w, h, sel ? INK : it.disabled ? PAPER : WHITE);
-      if (sel) r.rect(b.x, y, b.w, 3, accent());
-      inside(it, { ...b, y, h }, sel, ease((age - 0.05) / 0.3));
+      const b = this.box(i), sel = i === this.idx, off = (1 - enter(age - i * 0.025, 0.2)) * 34, lift = spring(`card ${this.x} ${this.y} ${i}`, sel ? this.lift : 0);
+      const y = b.y + off - lift, h = b.h + lift, open = b.y + b.h >= 268 ? 8 : 0; // cards at the bottom edge go on below it
+      plate(r, { x: b.x, y, w: b.w, h: h + open }, { lit: sel, off: !!it.disabled, name: `cards ${this.x} ${this.y} ${i}`, lift: 0 }, () => inside(it, { ...b, y, h }, sel, enter(age - 0.05, 0.3)));
     });
   }
 }

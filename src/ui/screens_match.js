@@ -8,7 +8,13 @@ import { keyText } from './keys.js';
 import { W, H } from './renderer.js';
 import { statCard, statGrid, boxTag, fmt, STAT_TINY } from './common.js';
 import { statKeys, passing } from '../data/stats.js';
-import { C, D, INK, PAPER, WHITE, LINE, FAINT, OPP, accent, onAccent, inkOf, sent, slab, ease as easeOut } from './theme.js';
+import { UI, C, D, WHITE, LINE, FAINT, OPP, accent, onAccent, inkOf, sent, slab } from './theme.js';
+import { panel, plate, chip, gauge, button, chosen, shade, sideTone } from './chrome.js';
+import { Scoreboard } from './scoreboard.js';
+import { noticeOf } from './notices.js';
+import { drawOutcome, drawHalfTime, drawFullTime } from './match_hud.js';
+import { kindOf } from '../data/skill_kinds.js';
+import { kindBadge } from './kind_icons.js';
 import { lookOf, flatOf } from './look.js';
 import { fx } from './fx.js';
 import { audio } from '../audio.js';
@@ -20,10 +26,11 @@ import { offerTalks, giveTalk } from '../engine/talks.js';
 import { autoAttack, autoInitiate, autoDefend, autoSave, autoCoach, pickTalk } from '../engine/auto.js';
 import { makeRng, hashSeed } from '../rng.js';
 import { WAGERS } from '../engine/wager.js';
-import { startMatch, finishMatch } from '../engine/run.js';
+import { startMatch, finishMatch, matchPay, currentMatch } from '../engine/run.js';
+import { FLOORS } from '../engine/map.js';
 import {
   lobHeight, step, startSecondHalf, useCoach, canShoot, usableSkills, getTell, passTime, beginBattle, aiInitiate,
-  wallPartner, passTargets, passRange, gutsF, actionCost, BASE_COST, skillCost, INTENT_TEXT, idealFor, receptionCmds, inBox, setCmds, expects, readLevel, MERCY,
+  wallPartner, passTargets, passRange, gutsF, actionCost, BASE_COST, skillCost, INTENT_TEXT, idealFor, receptionCmds, inBox, setCmds, expects, readLevel,
   cmdOfSkill, isLob, saveStat, saveSkills, canHold, recvSkills, wallEnd, wallHeight,
 } from '../engine/match.js';
 import { isAble, offCount, aggOf } from '../engine/rules.js';
@@ -62,7 +69,7 @@ const SKIP_HOLD = 0.6; // seconds to hold before an animation or a cutscene is s
 // Auto Mode is for watching: seconds until the AI answers. Just a beat, there is no menu to read.
 const AUTO_WAIT = { ready: 0.6, atk: 0.25, skill: 0.25, aim: 0.25, wallpick: 0.25, def: 0.25, save: 0.2, talk: 1.2, half: 1.4 };
 const WATCH_Y = 32; // ... and the pitch moves down to the middle of the screen, which it has for itself
-const AUTO_BOX = { x: 8, y: 18, w: 62, h: 12 }; // the switch, under the scoreboard
+const AUTO_BOX = { x: 7, y: 22, w: 62, h: 12 }; // the switch, under the scoreboard
 const STRIP_HOLD = 0.35; // seconds a finger rests on the names until all stats show
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -87,6 +94,8 @@ const SET_NAME = {
 // a keeper in a face-off: his three answers
 const GK_NAME = { tackle: 'STOP THE DRIBBLE', intercept: 'STOP THE PASS', block: 'STOP THE SHOT' };
 const nameOf = (m, cmd) => SET_NAME[m.set?.type]?.[cmd] ?? (m.eng === 0 && !m.recv && !m.set ? GK_NAME[cmd] : null) ?? CMD_NAME[cmd];
+// the sign on a command card: the same one its skills have
+const CMD_KIND = { dribble: 'dribble', pass: 'pass', long: 'pass', lay: 'pass', wall: 'wall', shoot: 'shoot', first: 'shoot', header: 'high', volley: 'high', dummy: 'dribble', trap: 'low', tackle: 'tackle', press: 'tackle', intercept: 'intercept', block: 'block', air: 'air', rush: 'rush', catch: 'save', punch: 'rush', stay: 'save', pk_top: 'shoot', pk_mid: 'shoot', pk_bot: 'shoot', dive_top: 'save', dive_mid: 'save', dive_bot: 'save' };
 const SET_TITLE = { freekick: 'FREE KICK', corner: 'CORNER', penalty: 'PENALTY' };
 const SET_HELP = {
   shoot: 'Strike it at goal from the dead ball.',
@@ -124,6 +133,7 @@ const hlOf = (list) => Object.fromEntries(list.filter(([k]) => k !== 'skill'));
 
 // The lower third of the screen: name plate, one line of facts, then the cards.
 const PLATE_Y = 186, PLATE_H = 23, INFO_Y = 211, CARD_Y = 226;
+const NEXT = { x: 336, y: 238, w: 132, h: 25 }; // on, after full time
 const DUEL_Y = PLATE_Y - 15; // top of the name plates in a face-off: one more line, for the stats of both players
 
 export const match = {
@@ -152,6 +162,9 @@ export const match = {
     this.kick = null;
     this.camera = new MatchCamera({ calm: !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches });
     this.stadium = new Stadium();
+    this.board = new Scoreboard();
+    this.news = null; // the notice of the exchange on screen, { ...noticeOf(), res, at }
+    this.broke = false; // the ball was won far up the pitch
     this.tune = undefined;
     this.ballFx = new BallFx();
     this.over = null;
@@ -198,8 +211,7 @@ export const match = {
 
   drawSkip(r) {
     if (!(this.skipK > 0.15)) return; // an ordinary tap shows nothing
-    r.rect(W - 72, H - 5, 60, 3, '#3a453f');
-    r.rect(W - 72, H - 5, 60 * this.skipK, 3, WHITE);
+    gauge(r, W - 72, H - 5, 60, 3, this.skipK);
   },
 
   // ---- Auto Mode --------------------------------------------------------------------------------
@@ -525,6 +537,16 @@ export const match = {
     else if (an.t >= an.dur) this.endAnim(this._g);
   },
 
+  // The news of this exchange, once it is decided and never earlier.
+  listen() {
+    const { an } = this, { m } = this._g;
+    if (!an || !m) return;
+    if (this.suspense || this.news?.res === an.res || !(an.label || an.t > an.reveal + 0.15)) return;
+    const n = noticeOf(m, an.res, an.label?.text);
+    this.news = n && { ...n, res: an.res, at: this.t };
+    this.broke = !!n && (m.poss === 'home') !== (an.res.side === 'home') && !an.res.foul && !m.kick && !m.set && !an.res.goal && attackP(m.poss, m.f.p[m.poss][m.carrier].x) > 48;
+  },
+
   endAnim(g) {
     const res = this.an?.res;
     const hadGoal = res?.goal, before = this.an?.score;
@@ -639,17 +661,22 @@ export const match = {
     const m = g.m;
     if (m.home.talk === undefined) { // the team talk comes first; same seed, same plans
       this.mode = 'talk';
+      this.halfAt = this.t;
       this.mk(offerTalks(m, makeRng(hashSeed('talk', g.run.seed, g.run.node.id))).map((id) => ({ talk: TALKS[id] })));
       this.list.cw = 154;
       return;
     }
     this.mode = 'half';
+    this.halfAt ??= this.t;
     this.mk([{ text: 'START 2ND HALF' }, { text: 'TACTICS AND SUBS' }]);
   },
 
-  openEnd() {
+  openEnd(g) {
+    const m = g.m, { run } = g, info = currentMatch(run), bet = run.wager;
     this.mode = 'end';
     this.mk([{ text: 'CONTINUE' }]);
+    Object.assign(this.list, { x: NEXT.x, y: NEXT.y, cw: NEXT.w, h: NEXT.h, lift: 0 });
+    this.sum = { at: this.t, pay: m.winner === 'home' ? matchPay(run, m, info) : null, wager: bet && m.winner === 'home' ? { hit: WAGERS[bet.id].check(m), pays: bet.pays, name: WAGERS[bet.id].name } : null, kind: info.kind, stage: info.stageIdx, floor: run.node.floor, floors: FLOORS };
   },
 
   finish(g) {
@@ -851,6 +878,7 @@ export const match = {
     else if (this.mode === 'scene') { if (updateScene(this.scene, dt)) this.nextScene(g); }
     if (this.mode === 'save') this.lag += dt; // everybody hangs in the air
     else this.tick(dt);
+    this.listen();
     this.stadium.update(dt, m, this.an, this.suspense);
     this.music(g);
   },
@@ -915,6 +943,11 @@ export const match = {
   draw(g, r, dt) {
     const m = g.m;
     if (this.mode === 'scene') { drawScene(r, this.scene); this.drawSkip(r); return; }
+    if (this.mode === 'end') { // the whole screen is for the result
+      drawFullTime(r, m, this.t - this.sum.at, this.sum);
+      button(r, NEXT, m.winner === 'home' ? 'Continue' : 'See your run', { primary: true, focus: true, size: 11, name: 'match end' });
+      return;
+    }
     const { watching } = this, rest = this.camera.update(dt, this.over?.cam, this.ballFx.at, this.mode === 'ready' && this.wait?.blow === null && !watching), skin = SKIN[m.arena];
     this.down += ((watching ? WATCH_Y : 0) - this.down) * (1 - Math.exp(-dt * 10));
     if (Math.abs(this.down - (watching ? WATCH_Y : 0)) < 0.3) this.down = watching ? WATCH_Y : 0;
@@ -943,7 +976,7 @@ export const match = {
     });
     this.drawScoreboard(g, r);
     drawCutIn(r, this.an);
-    if (!watching || ['talk', 'half'].includes(this.mode)) this.drawBottom(g, r);
+    if (!watching || ['talk', 'half'].includes(this.mode)) this.drawBottom(g, r); // (news too: a spectator has asked for the play and nothing else)
     if (!watching) this.drawFullStats(g, r);
     this.drawSkip(r);
     this.tut?.draw(r);
@@ -999,60 +1032,32 @@ export const match = {
     let x = W - 8, y = 4;
     for (const [t, c, desc] of bits) {
       const w = t.length * 4.1 + 10;
-      if (x - w < 300) { x = W - 8; y += 14; } // next row: the scoreboard starts there
+      if (x - w < this.edge) { x = W - 8; y += 14; } // next row: the scoreboard starts there
       x -= w;
       if (desc) tip(r, { name: t, desc }, x, y, w, 12);
-      r.rect(x, y, w, 12, INK);
-      r.rect(x, y, 2, 12, c);
+      panel(r, x, y - 0.5, w, 12.5, { tone: UI.panel, edge: 'rgba(120,140,190,0.6)', cut: 3, shadow: 1 });
+      r.rect(x, y - 0.5, 2, 9.5, c);
       r.text(t, x + 6, y + 2, { c: WHITE, size: 7.5, max: w - 8 });
       x -= 3;
     }
   },
 
-  // broadcast score bug, floating over the grass
+  // the scoreboard over the stand, the switch of Auto Mode and what kind of match it is under it
   drawScoreboard(g, r) {
-    const m = g.m, score = this.suspense ? this.an.score : m.score, y = 3, h = 14;
-    const away = m.away.name, aw = Math.min(96, away.length * 4.9 + 14);
-    const hot = this.scoreT > 0;
-    if (isTouch()) { r.rect(0, y, 8, h, INK); r.rect(2, y + 4, 1.5, 6, WHITE); r.rect(5, y + 4, 1.5, 6, WHITE); } // tap: pause
-    r.rect(8, y, 32, h, accent());
-    r.text('You', 24, y + 2.5, { c: onAccent(), size: 9, bold: true, align: 'center' });
-    r.rect(40, y, 36, h, hot ? D.gold : WHITE);
-    r.text(`${score.home} - ${score.away}`, 58, y + 1, { size: 11, bold: true, align: 'center' });
-    r.rect(76, y, aw, h, OPP);
-    r.text(away, 76 + aw / 2, y + 2.5, { c: WHITE, size: 9, bold: true, align: 'center', max: aw - 8 });
-    let x = 76 + aw;
+    const m = g.m, score = this.suspense ? this.an.score : m.score, home = (this.suspense ? this.an.res.side : m.poss) === 'home', running = m.phase === 'play' && !this.watching && !this.tut;
+    if (isTouch()) { r.rect(0, 3, 7, 15, UI.deep); r.rect(1.6, 7, 1.5, 6.5, WHITE); r.rect(4.4, 7, 1.5, 6.5, WHITE); } // tap: pause
+    const k = clamp01(1 - m.f.idle / TURN_TIME), secs = Math.max(0, Math.ceil((k * TURN_TIME) / PACE - 0.01));
+    const set = this.an ? null : m.set ? SET_TITLE[m.set.type] : m.recv ? (m.recv.height === 'high' ? 'HIGH BALL' : 'LOW BALL') : null, away = !this.an && this.broke && this.mode === 'field' && m.f.since < 3;
+    const status = !running ? null : set ? { text: `${sent(set)}!`, home, loud: true } : away ? { text: home ? 'Counter attack!' : 'They break!', home, loud: home } : { text: home ? 'Your ball' : 'Their ball', home };
+    this.edge = Math.max(300, this.board.draw(r, this.t, { score, home, name: m.away.name, half: m.half, turn: m.turn, tph: m.tph, left: k, secs: running ? secs : null, status }));
     if (this.tut) return;
-    if (this.mode !== 'end') { // the switch of Auto Mode
-      const b = AUTO_BOX, on = !!m.auto;
-      r.rect(b.x, b.y, b.w, b.h, on ? accent() : INK);
-      r.text(`Auto ${on ? 'on' : 'off'}${isTouch() ? '' : ' ({auto})'}`, b.x + b.w / 2, b.y + 2, { c: on ? onAccent() : D.dim, size: 7.5, bold: on, align: 'center', max: b.w - 4 });
-      tip(r, { name: 'Auto Mode', desc: 'The AI plays for you: it runs, passes, shoots and defends with what you can see. Switch it on or off at any time; what has been decided is played to its end.' }, b.x, b.y, b.w, b.h);
-    }
-    const clock = `${m.half === 1 ? '1st' : '2nd'}  ${Math.min(m.turn + 1, m.tph)}/${m.tph}`;
-    r.rect(x, y, 44, h, INK);
-    r.text(clock, x + 22, y + 3, { c: WHITE, size: 8, align: 'center' });
-    r.rect(x, y + h - 1.5, 44 * (m.turn / m.tph), 1.5, accent());
-    x += 45;
+    const b = AUTO_BOX, on = !!m.auto, special = { boss: ['Boss', '#a3283a'], elite: ['Elite', '#b3591c'] }[g.run.node?.kind];
+    panel(r, b.x, b.y, b.w, b.h, { tone: on ? UI.gold : UI.panel, edge: on ? UI.goldEdge : UI.edge, cut: 3, shadow: 1.4 });
+    r.text(`Auto ${on ? 'on' : 'off'}${isTouch() ? '' : ' ({auto})'}`, b.x + b.w / 2, b.y + 1.8, { c: on ? UI.goldInk : C.dim, size: 7.5, bold: on, align: 'center', max: b.w - 4 });
+    tip(r, { name: 'Auto Mode', desc: 'The AI plays for you: it runs, passes, shoots and defends with what you can see. Switch it on or off at any time; what has been decided is played to its end.' }, b.x, b.y, b.w, b.h);
     if (this.watching) return;
-    if (m.phase === 'play') { // the countdown of this turn: at zero it is gone
-      const k = clamp01(1 - m.f.idle / TURN_TIME), left = Math.ceil((k * TURN_TIME) / PACE - 0.01), soon = k < 0.4;
-      r.rect(x, y, 18, h, INK);
-      r.text(`${Math.max(0, left)}`, x + 9, y + 2, { c: soon ? D.red : WHITE, size: 9, bold: true, align: 'center' });
-      r.rect(x, y + h - 1.5, 18 * k, 1.5, soon ? D.red : WHITE);
-      tip(r, { name: 'Time for this turn', desc: 'Running without an action costs a turn when it reaches zero. Every action starts it again.' }, x, y, 18, h);
-      x += 20;
-    }
-    if (m.phase === 'play') {
-      const home = (this.suspense ? this.an.res.side : m.poss) === 'home';
-      const what = this.an ? null : m.set ? SET_TITLE[m.set.type] : m.recv ? (m.recv.height === 'high' ? 'HIGH BALL' : 'LOW BALL') : null;
-      const t = what ? sent(what) : home ? 'Your ball' : 'Their ball', w = t.length * 4.3 + 10;
-      r.rect(x, y, w, h, home ? accent() : OPP);
-      r.text(t, x + w / 2, y + 3, { c: home ? onAccent() : WHITE, size: 8, bold: true, align: 'center' });
-      x += w + 3;
-    }
-    if (g.run.node?.kind === 'boss') { r.rect(x, y, 28, h, INK); r.text('Boss', x + 14, y + 3, { c: D.red, size: 8, bold: true, align: 'center' }); x += 31; }
-    levelBadge(r, g.run.level, x, y + 1);
+    levelBadge(r, g.run.level, b.x + b.w + 5, b.y + 0.7);
+    if (special) chip(r, special[0], b.x + b.w + 33, b.y, { color: special[1], c: WHITE, w: 30, h: 12, size: 8 });
     this.drawTeamState(g, r);
   },
 
@@ -1319,23 +1324,26 @@ export const match = {
   // `duel`: a taller strip with Guts and every stat instead, the ones in use (`hl`) underlined.
   plates(r, L, R, duel = false) {
     const y = duel ? DUEL_Y : PLATE_Y, h = PLATE_Y + PLATE_H - y;
-    r.rect(0, y, W, H - y, PAPER);
-    slab(r, 0, y, 250, h, accent(), { rt: 10 });
-    slab(r, 253, y, W - 253, h, INK, { l: 10 });
+    this.floor(r, y);
+    const { ctx } = r;
+    slab(r, 0, y, 250, h, shade(ctx, y, h, sideTone(true)), { rt: 10 });
+    slab(r, 253, y, W - 253, h, shade(ctx, y, h, sideTone(false)), { l: 10 });
+    slab(r, 250, y, 3, h, C.gold, { l: 10, rt: 10 });
+    r.rect(0, y, W, 0.8, 'rgba(255,255,255,0.35)');
     const half = (o, left) => {
       if (!o) return;
-      const { p } = o, c = left ? onAccent() : WHITE, q = left ? onAccent() : D.dim, at = left ? 10 : W - 10, dir = left ? 1 : -1;
+      const { p } = o, c = WHITE, q = 'rgba(255,255,255,0.78)', at = left ? 10 : W - 10, dir = left ? 1 : -1;
       const w = r.text(p.name, at, y + 4, { c, size: 12, bold: true, align: left ? 'left' : 'right', measure: true, max: 104 });
       r.text(o.tag, at + dir * (w + 5), y + 7.5, { c: q, size: 8, align: left ? 'left' : 'right', max: 60 });
       if (duel) {
-        r.text(`${p.guts}/${p.maxGuts} guts`, left ? 234 : 262, y + 5.5, { c: p.guts < p.maxGuts * 0.3 && !left ? D.red : c, size: 9, bold: true, align: left ? 'right' : 'left' });
+        r.text(`${p.guts}/${p.maxGuts} guts`, left ? 234 : 262, y + 5.5, { c: p.guts < p.maxGuts * 0.3 ? '#ffc9bf' : c, size: 9, bold: true, align: left ? 'right' : 'left' });
         this.statRow(r, p, left ? 10 : 262, y + 20, 212, { c, hl: o.hl, atk: o.atk });
       } else if (!o.stat) return;
       else this.mainStat(r, o.stat, left, y, c, q);
       const f = gutsF(p);
-      r.rect(left ? 0 : W - 100, y + h - 2, 100, 2, left ? '#00000033' : '#ffffff33'); // Guts
+      r.rect(left ? 0 : W - 100, y + h - 2, 100, 2, '#00000055'); // Guts
       const g = 100 * Math.max(0, p.guts / p.maxGuts);
-      r.rect(left ? 0 : W - g, y + h - 2, g, 2, p.guts < p.maxGuts * 0.3 || f < 0.7 ? (left ? INK : D.red) : c);
+      r.rect(left ? 0 : W - g, y + h - 2, g, 2, p.guts < p.maxGuts * 0.3 || f < 0.7 ? (left ? UI.deep : D.red) : c);
     };
     half(L, true);
     half(R, false);
@@ -1370,7 +1378,7 @@ export const match = {
   drawTalks(r) {
     this.back(r, '{back}: no plan');
     this.list.draw(r, ({ talk }, b, sel) => {
-      r.text(talk.name, b.x + 6, b.y + 4, { c: sel ? WHITE : INK, size: 10, bold: true, max: b.w - 12 });
+      r.text(talk.name, b.x + 6, b.y + 4, { c: sel ? WHITE : C.text, size: 10, bold: true, max: b.w - 12 });
       const good = r.wrap(talk.good, 38).slice(0, 2);
       good.forEach((l, i) => r.text(l, b.x + 6, b.y + 17 + i * 8, { c: sel ? D.green : C.green, size: 7, bold: true, max: b.w - 12 }));
       r.text(talk.bad, b.x + 6, b.y + 18 + good.length * 8, { c: sel ? D.red : C.red, size: 7, bold: true, max: b.w - 12 });
@@ -1381,9 +1389,11 @@ export const match = {
     const lean = this._g?.m && (this.mode === 'atk' || this.mode === 'skill') ? expects(this._g.m) : null;
     const n = this.list.items.length, big = this.list.cw > 72;
     this.list.draw(r, (it, b, sel, k) => {
-      const c = it.disabled ? FAINT : sel ? WHITE : INK, x = b.x + 6, w = b.w - 9;
+      const c = it.disabled ? FAINT : sel ? WHITE : C.text, x = b.x + 6, w = b.w - 9;
       if (!it.right && !it.cost && !it.disabled) { r.text(sent(it.text), x, b.y + 13, { c, size: 12, bold: true, max: w }); return; }
-      r.text(sent(it.text), x, b.y + 5, { c, size: big ? 9 : 8.2, bold: true, max: w });
+      const kind = it.skill ? kindOf(it.skill) : CMD_KIND[it.cmd ?? it.id], z = big ? 11 : 9.5;
+      if (kind) kindBadge(r, kind, x - 1.5, b.y + 4, z, { off: !!it.disabled });
+      r.text(sent(it.text), kind ? x + z + 1 : x, b.y + 5, { c, size: big ? 9 : 8.2, bold: true, max: kind ? w - z - 1 : w });
       if (it.disabled) { r.wrap(sent(it.why || 'Not available'), Math.max(11, Math.floor(w / 4))).slice(0, 2).forEach((l, i) => r.text(l, x, b.y + 18 + i * 8.5, { c: FAINT, size: 7, max: w })); return; }
       const m = /^(\d+)%$/.exec(it.right ?? '');
       const v = m ? `${Math.round(m[1] * k)}%` : it.right; // odds count up as the cards arrive
@@ -1405,11 +1415,9 @@ export const match = {
     const f = g.input.finger, rest = f && !f.drag && f.y >= DUEL_Y && f.y < INFO_Y && g.input.heldSince(0) > STRIP_HOLD;
     if (!(g.input.stats || rest) || !this.pair) return;
     const { L, R, e } = this.pair;
-    slab(r, 90, 38, 300, 142, INK, {});
     [[L, 92, accent()], [R, 242, OPP]].forEach(([o, x, c]) => {
       if (!o) return;
-      r.rect(x, 40, 146, 138, WHITE);
-      r.rect(x, 40, 146, 3, c);
+      panel(r, x, 38, 146, 142, { top: c, cut: 8, shadow: 4 });
       statCard(r, o.p, x + 10, 46, 126, { head: `${o.p.name}, ${o.p.role ?? o.p.pos}`, hl: o.hl ?? {}, form: gutsF(o.p), cost: o.cost ?? 0 });
     });
     void e;
@@ -1440,35 +1448,29 @@ export const match = {
     if (mode === 'wallpick') return this.drawWallPanels(g, r);
     if (mode === 'result') {
       if (this.suspense) { drawCloseUp(r, this.an, this.over, this.t); return null; }
-      r.rect(0, PLATE_Y, W, H - PLATE_Y, INK);
-      const { label } = this.an ?? {};
-      if (label) {
-        slab(r, 0, PLATE_Y, 14, H - PLATE_Y, label.color, { rt: 10 });
-        r.text(sent(label.text), 24, PLATE_Y + 9, { c: label.color, size: 26, bold: true });
-      }
-      if (!this.an?.res.foul) m.last?.lines.forEach((l, i) => r.text(l, 24, PLATE_Y + 42 + i * 11, { c: i ? D.dim : WHITE, max: 440, size: 9 }));
-      r.text('{hold}: skip', W - 10, 258, { c: D.dim, align: 'right', size: 7 });
+      const n = this.news?.res === this.an?.res ? this.news : null;
+      if (!n) { this.floor(r, PLATE_Y); return null; }
+      const goal = n.res.goal ? `${m.score.home} - ${m.score.away}` : null;
+      drawOutcome(r, n, this.t - n.at, { lines: n.res.foul ? [] : m.last?.lines, score: goal, y: PLATE_Y }); // (a card is shown in its cutscene)
       return null;
     }
-    // half time and full time: the score takes over
+    // half time: the score takes over
     const talk = mode === 'talk', theirs = TALKS[m.away.talk];
-    const win = m.winner === 'home', end = mode === 'end';
-    if (!this.watching) r.rect(0, PLATE_Y, W, H - PLATE_Y, PAPER);
-    slab(r, 0, 74, W, 92, INK, {});
-    slab(r, 0, 74, 190, 92, accent(), { rt: 40 });
-    slab(r, 290, 74, 190, 92, OPP, { l: 40 });
-    r.text('You', 14, 108, { c: onAccent(), size: 20, bold: true });
-    r.text(m.away.name, W - 12, 108, { c: WHITE, size: 20, bold: true, align: 'right', max: 126 });
-    r.text(`${m.score.home} - ${m.score.away}`, 222, 92, { c: WHITE, size: 42, bold: true, align: 'center' });
-    r.text(end ? (m.forfeit ? 'Abandoned' : m.mercy !== undefined ? 'Match stopped' : m.pens ? `Penalties ${m.pens.home} - ${m.pens.away}` : 'Full time') : 'Half time', 232, 80, { c: D.dim, size: 9, align: 'center' });
+    drawHalfTime(r, m, this.t - (this.halfAt ?? this.t));
     if (this.watching) return null; // a spectator sees the score, and the AI goes on by itself
-    r.text(end ? (win ? 'You win' : 'Out of the cup') : talk ? 'Choose a plan' : 'Second half to come', 12, 192, { size: 18, bold: true, c: end ? (win ? C.green : C.red) : INK });
-    const note = end ? (m.forfeit ? `${m.forfeit === 'home' ? 'You have' : 'They have'} too few players left: more than half were sent off.` : m.mercy ? `${MERCY} goals ahead: the referee has seen enough. +${m.mercy} coins for the turns left.` : win ? 'On to the next round.' : 'The run ends here.')
-      : talk ? (theirs ? `They play: ${theirs.name}. ${theirs.good}. ${theirs.bad}.` : 'For the second half only.')
-      : 'Everyone recovers Guts. Your coach is ready again. They kick off.';
-    r.text(note, W - 12, 199, { c: C.dim, align: 'right', max: talk ? 320 : 270 });
+    this.floor(r, PLATE_Y);
+    r.text(talk ? 'Choose a plan' : 'Second half to come', 12, 191, { size: 16, bold: true, c: C.gold });
+    const note = talk ? (theirs ? `They play: ${theirs.name}. ${theirs.good}. ${theirs.bad}.` : 'For the second half only.') : 'Everyone recovers Guts. Your coach is ready again. They kick off.';
+    r.text(note, W - 12, 197, { c: C.dim, align: 'right', max: talk ? 320 : 270 });
     if (talk) this.drawTalks(r); else this.drawCards(r);
     return null;
+  },
+
+  // the dark board everything in the lower third stands on
+  floor(r, y) {
+    const { ctx } = r;
+    ctx.fillStyle = shade(ctx, y, H - y, ['#18234a', '#090f22']); ctx.fillRect(0, y, W, H - y);
+    r.rect(0, y, W, 1, UI.edgeHi);
   },
 
   inspected(g) {
@@ -1523,8 +1525,8 @@ export const match = {
       : [['{ok}', 'Switch defender'], ['Arrows', 'Close him down'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']];
     tips.forEach(([key, t], i) => {
       const k = key === 'Arrows' && modeOf() === 'pad' ? 'Stick' : keyText(key), y = 212 + i * 11, w = k.length * 4.3 + 7;
-      r.rect(174, y, w, 10, i ? '#dfe4db' : INK);
-      r.text(k, 174 + w / 2, y + 0.8, { c: i ? INK : WHITE, size: 7.5, bold: true, align: 'center' });
+      chip(r, '', 174, y, { color: i ? '#33446f' : C.gold, w, h: 10 });
+      r.text(k, 174 + w / 2, y + 0.8, { c: i ? C.text : UI.goldInk, size: 7.5, bold: true, align: 'center' });
       const x = isTouch() ? 224 : 212;
       r.text(t, x, y + 0.8, { size: 8, bold: !i, max: 314 - x });
     });
@@ -1550,7 +1552,7 @@ export const match = {
     this.setPair(r, { p: c, tag: c.role, stats: e?.atkStats, cost: e?.guts.cost }, this.free && !keeper && !e?.eng ? null : { p: them, tag: them.role, stats: keeper && e?.gk ? e.gk.stats : e?.defStats }, true);
     if (this.msg) this.info(r, sent(this.msg));
     else if (e?.shot) {
-      const segs = [['Goal', e.goal, '#0f7340'], ...(e.tackled ? [['Tackled', e.tackled, '#c2447c']] : []), ['Blocked', e.blocked, '#2f6bff'], ['Saved', e.saved + e.rebound, '#7133b5'], ...(e.cleared ? [['Keeper first', e.cleared, '#c2447c']] : []), ['Wide', e.miss, '#929c95']];
+      const segs = [['Goal', e.goal, C.green], ...(e.tackled ? [['Tackled', e.tackled, '#c2447c']] : []), ['Blocked', e.blocked, '#2f6bff'], ['Saved', e.saved + e.rebound, '#a878f0'], ...(e.cleared ? [['Keeper first', e.cleared, '#c2447c']] : []), ['Wide', e.miss, '#7283aa']];
       let x = 10;
       for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 150 * v, 5, col); x += 150 * v; }
       x = 170;
@@ -1568,7 +1570,7 @@ export const match = {
   back(r, text, top = PLATE_Y) {
     const w = isTouch() ? 82 : 46;
     if (isTouch()) text = text.replace(/\{\w+\}/, 'Two fingers');
-    r.rect(W - w, top - 13, w, 13, INK);
+    panel(r, W - w, top - 14, w + 8, 13.5, { cut: 3, shadow: 0 });
     r.text(text, W - w / 2, top - 11, { c: WHITE, size: 7.5, align: 'center' });
   },
 
@@ -1593,7 +1595,8 @@ export const match = {
     const hand = it?.choice?.cmd ?? (saveStat(gk) === 'pun' ? 'punch' : 'catch');
     this.setPair(r, { p: gk, tag: 'GK', stats: statsUsed(hand, 'def', { p: gk }), cost: it?.cost }, { p: A, tag: A.role, stats: statsUsed(S.cmd, 'atk', { p: A }) }, true);
     const t = S.skillId ? SKILLS[S.skillId].name : 'Shot on goal', w = t.length * 6 + 20;
-    slab(r, W - w, DUEL_Y - 20, w, 20, OPP, { l: 8 });
+    slab(r, W - w, DUEL_Y - 20, w, 20, shade(r.ctx, DUEL_Y - 20, 20, sideTone(false)), { l: 8 });
+    r.rect(W - w, DUEL_Y - 20, w, 0.8, '#ffffff66');
     r.text(t, W - w + 8, DUEL_Y - 17.5, { c: WHITE, size: 12, bold: true });
     if (this.msg) this.info(r, sent(this.msg));
     else if (it?.disabled) this.info(r, sent(it.why));
@@ -1612,7 +1615,8 @@ export const match = {
     this.setPair(r, { p: mine, tag: mine.role, stats: keeper && it?.gk ? statsUsed(it.id, 'def', { p: mine }) : e?.defStats, cost: keeper ? it?.cost : e?.cost }, { p: A, tag: A.role, stats: tell ? e?.atkStats : null }, true);
     if (tell) { // what he seems to be up to
       const t = sent(INTENT_TEXT[tell.cmd]) + (tell.sure ? '' : '?'), w = t.length * 6 + 78;
-      slab(r, W - w, DUEL_Y - 20, w, 20, OPP, { l: 8 });
+      slab(r, W - w, DUEL_Y - 20, w, 20, shade(r.ctx, DUEL_Y - 20, 20, sideTone(false)), { l: 8 });
+    r.rect(W - w, DUEL_Y - 20, w, 0.8, '#ffffff66');
       r.text(t, W - w + 8, DUEL_Y - 17.5, { c: WHITE, size: 12, bold: true });
       r.text(tell.sure ? 'certain' : `true ${pct(tell.acc)} of the time`, W - 6, DUEL_Y - 13, { c: '#d5e2ff', size: 7, align: 'right' });
     }
@@ -1668,7 +1672,7 @@ export const match = {
   // blocks of big figures for the modes where you point at the pitch instead of picking a card
   figures(r, list) {
     let x = 10;
-    for (const [label, value, color = INK, w = 90] of list) {
+    for (const [label, value, color = C.text, w = 90] of list) {
       r.text(label, x, 214, { c: C.dim, size: 7.5, max: w - 8 });
       r.text(value, x, 224, { c: color, size: /^\d+%$/.test(value) ? 24 : 14, bold: true, max: w - 8 });
       x += w;
@@ -1682,7 +1686,7 @@ export const match = {
     if (!this.est) this.est = estimateAttack(m, { cmd: 'wall', skillId: W_.skillId ?? undefined, target: idx });
     const e = this.est, c = m.home.field[m.carrier], pm = m.home.field[idx], them = m.away.field[e.eng ?? 1];
     this.setPair(r, { p: c, tag: c.role, stats: e.atkStats, cost: e.guts.cost }, { p: them, tag: them.role, stats: e.defStats });
-    this.figures(r, [['Success', pct(e.p), inkOf(pctColor(e.p)), 78], ['Partner', pm.name, INK, 118], ['His passing', fmt(passing(pm)), INK, 78], ['Cost', `${e.guts.cost} guts`, INK, 90]]);
+    this.figures(r, [['Success', pct(e.p), inkOf(pctColor(e.p)), 78], ['Partner', pm.name, C.text, 118], ['His passing', fmt(passing(pm)), C.text, 78], ['Cost', `${e.guts.cost} guts`, C.text, 90]]);
     const box = !m.noRecv && inBox('home', wallEnd(m, 'home', e.eng));
     const note = box ? `You get it back in the box as a ${wallHeight(m, 'home', idx, e.eng, W_.skillId ? SKILLS[W_.skillId] : null)} ball.` : m.eng == null ? 'You run on and get it back further up.' : 'Beats a tackle, loses to an intercept.';
     r.wrap(note, 26).forEach((l, i) => r.text(l, 380, 226 + i * 10, { c: C.dim }));
@@ -1700,9 +1704,9 @@ export const match = {
     if (!e) return;
     const skill = A.skillId ? SKILLS[A.skillId] : null, sk = skill ? skill.name : A.cmd === 'lay' ? 'First-time pass' : A.cmd === 'long' ? 'Long pass' : 'Short pass';
     this.figures(r, [[sk, pct(e.p), inkOf(pctColor(e.p)), 78],
-      ['Gets it', rc ? `${shortName(rc)} ${pct(rc.p)}` : 'Nobody', rc ? INK : C.red, 128],
-      ['Can cut it out', cut ? `${shortName(cut)} ${pct(cut.p)}` : m.arena === 'fog' ? 'Nobody you see' : 'Nobody', cut ? C.red : INK, 128],
-      ['Cost', `${e.guts.cost} guts`, INK, 60]]);
+      ['Gets it', rc ? `${shortName(rc)} ${pct(rc.p)}` : 'Nobody', rc ? UI.deep : C.red, 128],
+      ['Can cut it out', cut ? `${shortName(cut)} ${pct(cut.p)}` : m.arena === 'fog' ? 'Nobody you see' : 'Nobody', cut ? C.red : C.text, 128],
+      ['Cost', `${e.guts.cost} guts`, C.text, 60]]);
     const box = !m.noRecv && inBox('home', A);
     const note = e.outOfRange ? 'Too far: it will fall short.' : box ? ((skill?.height ?? (isLob(A.cmd, skill) ? 'high' : 'low')) === 'high' ? 'In the box: a high ball.' : 'In the box: a low ball.') : on && other.skills.length && !other.masked ? `Skills: ${other.skills.map((id) => SKILLS[id].name).join(', ')}` : 'Lead a runner into space.';
     r.wrap(note, 16).slice(0, 3).forEach((l, i) => r.text(l, 408, 214 + i * 10, { c: e.outOfRange ? C.red : C.text, max: 66 }));

@@ -7,7 +7,9 @@ import { TouchBar } from './ui/touch_bar.js';
 import { isTouch, modeOf, coarse, upright, canFull, goFull } from './ui/device.js';
 import { setHomeKit } from './ui/kits.js';
 import { fx } from './ui/fx.js';
-import { D, INK, sent } from './ui/theme.js';
+import { D, UI, sent } from './ui/theme.js';
+import { tickMotion, enter } from './ui/motion.js';
+import { panel } from './ui/chrome.js';
 import { clearTips, drawTip } from './ui/tips.js';
 import { audio } from './audio.js';
 import { mapTrack } from './ui/match_music.js';
@@ -48,7 +50,7 @@ const g = {
   },
   pause() { openPause(); },
   bumpCoins() { /* coins count towards run.coins smoothly in the loop */ },
-  toast(text, color = D.gold) { this.toasts.push({ text, color, t: 2.2 }); },
+  toast(text, color = D.gold) { this.toasts.push({ text, color, t: 2.4, age: 0 }); },
   toggleMute() {
     this.save.mute = audio.toggleMute();
     writeSave(this.save);
@@ -99,7 +101,7 @@ function handle(ev) {
     return;
   }
   g.screen.event?.(g, ev);
-  if (!['move', 'drag'].includes(ev.type) && !ev.repeat) g.autosave();
+  if (!['move', 'drag', 'wheel'].includes(ev.type) && !ev.repeat) g.autosave();
 }
 
 let last = performance.now();
@@ -124,6 +126,7 @@ function frame(now) {
       const d = g.run.coins - g.coinsShown;
       g.coinsShown += Math.abs(d) < 1 ? d : d * Math.min(1, dt * 10);
     }
+    tickMotion(input, now);
     r.clear();
     clearTips();
     fx.begin(r);
@@ -134,17 +137,19 @@ function frame(now) {
     if (!g.overlay) drawTip(r, input.mouse, g.run);
     g.toasts.forEach((t, i) => {
       t.t -= dt;
-      r.ctx.globalAlpha = Math.min(1, t.t);
-      r.rect(150, 30 + i * 18, 180, 16, INK);
-      r.rect(150, 30 + i * 18, 3, 16, t.color);
-      r.text(sent(t.text), 240, 34 + i * 18, { c: '#ffffff', align: 'center', bold: true, max: 168 });
+      t.age += dt;
+      const y = 28 + i * 21 - (1 - enter(t.age)) * 10;
+      r.ctx.globalAlpha = Math.min(1, t.t * 3) * enter(t.age);
+      panel(r, 142, y, 196, 18, { tone: UI.panel, edge: t.color, shadow: 3 });
+      r.rect(142, y, 3, 13, t.color);
+      r.text(sent(t.text), 241, y + 4.4, { align: 'center', bold: true, size: 8.8, max: 180 });
       r.ctx.globalAlpha = 1;
     });
     g.toasts = g.toasts.filter((t) => t.t > 0);
     fx.drawOverlay(r);
     g.overlay?.draw(g, r, dt);
     bar.show(isTouch() ? barButtons() : []);
-    if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', 474, 259, { c: '#929c95', align: 'right', size: 7 });
+    if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', 474, 259, { c: D.dim, align: 'right', size: 7 });
   } catch (err) {
     console.error(err);
     r.clear('#300');

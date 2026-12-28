@@ -1,6 +1,6 @@
 // Manga drawing kit for the cutscenes: focus lines, screentone, jagged balloons, hand-lettered sounds and
 // slanted panels. The people are in manga_people.js.
-import { INK, WHITE, D, slab, ease } from './theme.js';
+import { INK, WHITE, C, mixed, slab, ease } from './theme.js';
 import { W, H, FONT } from './renderer.js';
 
 export const PANEL_Y = 208; // the lower third starts here
@@ -188,12 +188,15 @@ export const jitter = (t, amp) => [Math.sin(beat(t, 24) * 12.9) * amp, Math.cos(
 
 // The dark strip every cutscene shares: what happened, who, what it means. All plain words live here.
 export function lowerThird(r, k, { tag, color, onTag, name, note = '', right = '', skip = true }) {
-  const e = ease(k), y = H - (H - PANEL_Y) * e;
-  r.rect(0, y, W, H - PANEL_Y, INK);
-  slab(r, 0, y, 134, H - PANEL_Y, color, { rt: 22 });
+  const e = ease(k), y = H - (H - PANEL_Y) * e, h = H - PANEL_Y, { ctx } = r;
+  const fade = (a, b) => { const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  ctx.fillStyle = fade('#1a2650', '#080d1d'); ctx.fillRect(0, y, W, h);
+  slab(r, 0, y, 138, h, C.gold, { rt: 22 });
+  slab(r, 0, y, 134, h, color.length === 7 ? fade(mixed(color, '#ffffff', 0.12), mixed(color, '#0a1022', onTag === WHITE ? 0.3 : 0.12)) : color, { rt: 22 });
+  r.rect(0, y, W, 1.2, C.gold);
   r.text(tag, 12, y + 18, { c: onTag, size: 24, bold: true, max: 104 });
-  r.text(name, 146, y + 12, { c: WHITE, size: 20, bold: true, max: 220 });
-  r.text(note, 146, y + 38, { c: D.dim, size: 9, max: 250 });
-  if (right) r.text(right, W - 12, y + 9, { c: D.gold, size: 30, bold: true, align: 'right' });
-  if (skip) r.text('{hold}: skip', W - 12, y + 50, { c: D.dim, size: 7, align: 'right' });
+  r.text(name, 150, y + 11, { c: WHITE, size: 20, bold: true, max: 220 });
+  r.text(note, 150, y + 38, { c: C.dim, size: 9, max: 250 });
+  if (right) r.text(right, W - 12, y + 9, { c: C.gold, size: 30, bold: true, align: 'right' });
+  if (skip) r.text('{hold}: skip', W - 12, y + 50, { c: C.dim, size: 7, align: 'right' });
 }

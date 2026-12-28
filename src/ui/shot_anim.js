@@ -1,7 +1,10 @@
 // Choreography and camera of a shot: slow motion and a clash with every man in the lane, bodies thrown
 // about by the power of the ball, the net bulging or tearing, and the close-up of the two rivals.
 import { face } from './common.js';
-import { D as C, INK, OPP, accent, onColor, sent } from './theme.js';
+import { D as C, OPP, accent, sent, slab } from './theme.js';
+import { display, shade, sideTone } from './chrome.js';
+import { kindBadge } from './kind_icons.js';
+import { kindOf } from '../data/skill_kinds.js';
 import { lookOf } from './look.js';
 import { homeKit, keeperKit } from './kits.js';
 import { fx } from './fx.js';
@@ -418,7 +421,7 @@ export function drawCloseUp(r, an, O, t) {
   const shooter = { p: an.shooter, side: res.side, tag: an.tag };
   const rival = s ? { p: an.rivals[s.idx], side: d, tag: s.kind === 'gk' ? 'KEEPER' : s.tag ?? 'BLOCK' } : null;
   const [L, R] = res.side === 'home' ? [shooter, rival] : [rival, shooter];
-  r.rect(0, Y, 480, HH, INK);
+  r.ctx.fillStyle = shade(r.ctx, Y, HH, ['#1c2850', '#070b1a']); r.ctx.fillRect(0, Y, 480, HH);
   const shake = O?.shot?.clash ? 1.5 : 0;
   const side = (o, left) => {
     if (!o) return;
@@ -427,24 +430,27 @@ export function drawCloseUp(r, an, O, t) {
     ctx.beginPath();
     if (left) { ctx.moveTo(0, Y); ctx.lineTo(190, Y); ctx.lineTo(160, Y + HH); ctx.lineTo(0, Y + HH); } else { ctx.moveTo(320, Y); ctx.lineTo(480, Y); ctx.lineTo(480, Y + HH); ctx.lineTo(290, Y + HH); }
     ctx.clip();
-    r.rect(0, Y, 480, HH, colOf(o.side));
-    r.rect(left ? 74 : 290, Y, 116, HH, 'rgba(16,22,19,0.32)'); // the shirt has the colour of the slab
+    ctx.fillStyle = shade(ctx, Y, HH, sideTone(o.side === 'home')); ctx.fillRect(0, Y, 480, HH);
+    r.rect(left ? 74 : 290, Y, 116, HH, 'rgba(5,9,20,0.32)'); // the shirt has the colour of the slab
     face(r, lookOf(o.p), kitOf(o.side, o.p), (left ? 74 : 290) + jx, Y + jy, 116, HH, { s: 0.74, cx: left ? 0.45 : 0.5, cy: 0.62, mood: shake || o === shooter ? 'shout' : 'stern', flip: !left });
     ctx.restore();
-    const c = onColor(colOf(o.side)), x = left ? 8 : 472, align = left ? 'left' : 'right';
+    const c = '#ffffff', x = left ? 8 : 472, align = left ? 'left' : 'right';
     r.text(o.p.name, x, Y + 6, { c, bold: true, size: 11, align, max: 74 });
     r.text(sent(o.tag), x, Y + 20, { c, size: 8, align });
   };
   side(L, true);
   side(R, false);
-  for (let i = 0; i < 9; i++) r.rect(186 + ((i * 47 + t * 400) % 96), Y + 6 + ((i * 29) % 72), 10, 1, '#2c3a33');
+  slab(r, 190, Y, 3, HH, C.gold, { l: 30, rt: 30 }); slab(r, 317, Y, 3, HH, C.gold, { l: 30, rt: 30 });
+  r.rect(0, Y, 480, 1.2, C.gold);
+  for (let i = 0; i < 9; i++) r.rect(186 + ((i * 47 + t * 400) % 96), Y + 6 + ((i * 29) % 72), 10, 1, '#33446f');
   const mid = 240;
   if (!s) {
     const g = an.sk ?? (an.t < an.intro ? an.dsk : null);
-    r.text(g ? g.name : sent(an.tag), mid, Y + 32, { c: g?.color ?? '#ffffff', size: 16, bold: true, align: 'center', max: 110 });
+    if (g) kindBadge(r, kindOf(g), mid - 11, Y + 7, 22, { rim: g.color });
+    r.text(g ? g.name : sent(an.tag), mid, Y + 34, { c: g?.color ?? '#ffffff', size: 16, bold: true, align: 'center', max: 110 });
     return;
   }
-  r.text('vs', mid, Y + 8, { c: '#ffffff', size: 24, bold: true, align: 'center' });
+  display(r, 'VS', mid, Y + 7, 26, { align: 'center' });
   // tug of war: swings while it is open, tips over during the clash
   const win = (s.won ? 1 : -1) * (res.side === 'home' ? 1 : -1) * Math.min(1, 0.35 + Math.abs(Math.log(s.ratio)) * 0.9);
   const swing = Math.sin(t * 13) * 0.25;

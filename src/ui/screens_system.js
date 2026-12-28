@@ -1,19 +1,23 @@
 // Settings, the pause menu (an overlay over the running screen) and the collection.
-import { List } from './widgets.js';
-import { W, H } from './renderer.js';
-import { C, header, hints, button, drawCard, portrait, sprite, wrapped } from './common.js';
-import { INK, PAPER, WHITE, SLAB, LINE, FAINT, accent, onAccent, title as named, sent, slab } from './theme.js';
+import { List, scrollbar } from './widgets.js';
+import { C, header, hints, button, drawCard, portrait, wrapped } from './common.js';
+import { UI, WHITE, SLAB, LINE, FAINT, POS_COLOR, title as sent } from './theme.js';
+import { plate, panel, tab, gauge, heading, chip, veil, popup, display } from './chrome.js';
+import { enter as opened } from './motion.js';
+import { Scroll } from './scroll.js';
+import { playerCard, skillCard, itemCard, posTag, stars, veiled } from './cards.js';
+import { kindBadge } from './kind_icons.js';
+import { SKILL_KINDS, kindOf, kindName } from '../data/skill_kinds.js';
 import { ACTIONS, keyOf, bind, canBind, resetBinds, changedBinds, isDefault } from './keys.js';
 import { isTouch } from './device.js';
-import { shadowOf } from './look.js';
 import { iconTile, KIND_STYLE } from './icons.js';
-import { SKILL_KIND, riskOf, ownerOf } from './tips.js';
+import { riskOf, ownerOf } from './tips.js';
 import { audio } from '../audio.js';
 import { writeSave } from '../save.js';
 import { UNLOCKS } from '../data/meta.js';
 import { RARITY_NAME } from '../data/players.js';
 import { TAGS } from '../data/tags.js';
-import { COLLECTION, isFound, isNew, markSeen, newCount, foundCount } from '../engine/collection.js';
+import { COLLECTION, groupsOf, isFound, isNew, markSeen, newCount, foundCount } from '../engine/collection.js';
 
 const inBox = (e, b) => e.x >= b.x && e.x < b.x + b.w && e.y >= b.y && e.y < b.y + b.h;
 
@@ -33,11 +37,11 @@ export const settings = {
     this.waiting = null;
     this.msg = '';
     this.nodes = [
-      ...SLIDERS.map((s, i) => ({ s, x: 12, y: 46 + i * 36, w: 214, h: 32 })),
-      { mute: true, x: 12, y: 192, w: 104, h: 18 },
+      ...SLIDERS.map((s, i) => ({ s, x: 12, y: 46 + i * 36, w: 214, h: 32.5 })),
+      { mute: true, x: 12, y: 191, w: 104, h: 20 },
       ...ACTIONS.map((a, i) => ({ a, x: 250, y: 46 + i * 13.6, w: 218, h: 12.8 })),
-      { reset: true, x: 250, y: 238, w: 104, h: 16 },
-      { leave: true, x: 364, y: 238, w: 104, h: 16 },
+      { reset: true, x: 250, y: 238, w: 104, h: 18 },
+      { leave: true, x: 364, y: 238, w: 104, h: 18 },
     ];
   },
   close(g) {
@@ -116,24 +120,25 @@ export const settings = {
     header(r, 'Settings', 'Saved in this browser');
     r.text(isTouch() ? 'Keys, for a keyboard' : 'Keys', 250, 33, { c: C.dim, size: 7.5 });
     this.nodes.forEach((n, i) => {
-      const on = i === this.foc, c = on ? WHITE : INK;
+      const on = i === this.foc;
       if (n.s) {
         const { s, x, y, w, h } = n, k = this.at(g, s), sw = (w - 16) / s.steps.length, off = audio.muted && s.id !== 'speed';
-        r.rect(x, y, w, h, on ? INK : WHITE);
-        if (on) r.rect(x, y, 3, h, accent());
-        r.text(s.name, x + 8, y + 4, { c, size: 10.5, bold: true });
-        r.text(off ? 'Muted' : s.show(g.save[s.id]), x + w - 8, y + 1, { c: off ? FAINT : c, size: 14, bold: true, align: 'right' });
-        s.steps.forEach((_, j) => r.rect(x + 8 + j * sw, y + 22, sw - 2, 5, (s.id === 'speed' ? j === k : j <= k && k > 0) && !off ? accent() : on ? '#3a453f' : SLAB));
+        plate(r, { x, y, w, h }, { lit: on, press: false, lift: 0.8 }, () => {
+          r.text(s.name, x + 8, y + 4, { size: 10.5, bold: true });
+          r.text(off ? 'Muted' : s.show(g.save[s.id]), x + w - 8, y + 1.5, { c: off ? FAINT : C.gold, size: 13, bold: true, align: 'right' });
+          s.steps.forEach((_, j) => gauge(r, x + 8 + j * sw, y + 22, sw - 2.4, 4.6, (s.id === 'speed' ? j === k : j <= k && k > 0) && !off ? 1 : 0));
+        });
       } else if (n.mute) button(r, n, audio.muted ? 'Sound is off' : 'Sound is on', { focus: on });
       else if (n.a) {
         const wait = this.waiting === n.a.id;
-        r.rect(n.x, n.y, n.w, n.h, wait ? accent() : on ? INK : WHITE);
-        if (on && !wait) r.rect(n.x, n.y, 3, n.h, accent());
-        r.text(n.a.name, n.x + 9, n.y + 1.6, { c: wait ? onAccent() : c, bold: on, size: 8.5 });
-        r.text(wait ? 'Press a key' : keyOf(n.a.id), n.x + n.w - 8, n.y + 1.6, { c: wait ? onAccent() : c, bold: true, size: 8.5, align: 'right' });
+        const key = wait ? 'Press a key' : keyOf(n.a.id);
+        panel(r, n.x, n.y, n.w, n.h - 0.6, { tone: wait ? UI.gold : on ? UI.sel : UI.panel, edge: on || wait ? C.gold : LINE, cut: 2.4, shadow: 0.8, line: 0.6 });
+        r.text(n.a.name, n.x + 9, n.y + 1.3, { c: wait ? UI.goldInk : C.text, bold: on, size: 8.5 });
+        if (wait) r.text(key, n.x + n.w - 8, n.y + 1.3, { c: UI.goldInk, bold: true, size: 8.5, align: 'right' });
+        else chip(r, key, n.x + n.w - 5, n.y + 1.2, { color: '#0a1022', c: C.gold, h: 9.6, size: 7.6, align: 'right', w: Math.max(16, key.length * 4.4 + 8) });
       } else button(r, n, n.reset ? 'Default keys' : 'Done', { focus: on, primary: !!n.leave, disabled: !!n.reset && isDefault() });
     });
-    wrapped(r, this.msg || SLIDERS[0].note, 12, 218, 54, this.msg ? INK : C.dim);
+    wrapped(r, this.msg || SLIDERS[0].note, 12, 218, 54, this.msg ? C.gold : C.dim);
     hints(r, this.waiting ? 'Press the new key    Esc: keep the old one' : 'Left / Right: change    {ok}: choose a key    {back}: back    Arrows, Enter, Space and Esc always work');
   },
 };
@@ -146,7 +151,8 @@ export const pause = {
     const quit = this.tut ? 'Leave the tutorial' : 'Save and quit';
     const auto = g.screenName === 'match' && g.m && !this.tut ? [{ id: 'auto', text: `Auto Mode: ${g.m.auto ? 'on' : 'off'}` }] : [];
     const items = [{ id: 'on', text: 'Play on' }, ...auto, { id: 'settings', text: 'Settings' }, { id: 'quit', text: quit }], rowH = auto.length ? 18.5 : 21;
-    this.list = new List({ x: 150, y: auto.length ? 106 : 116, w: 180, rows: items.length, rowH, size: 12, items });
+    this.t0 = performance.now();
+    this.list = new List({ x: 150, y: auto.length ? 104 : 110, w: 180, rows: items.length, rowH, size: 12, items });
     audio.play('ok');
   },
   touch: () => [['back', 'Back']],
@@ -160,132 +166,186 @@ export const pause = {
     else if (id === 'quit') { audio.play('ok'); g.autosave(); g.overlay = null; g.go('title'); }
   },
   draw(g, r) {
-    r.rect(0, 0, W, H, 'rgba(16,22,19,0.6)');
-    slab(r, 140, 70, 200, 130, PAPER);
-    r.rect(140, 70, 200, 4, accent());
-    r.text('Paused', 150, 80, { size: 20, bold: true });
-    this.list.draw(r);
-    r.text(this.tut ? 'The tutorial starts again from the first lesson.' : 'Your run is saved after every step.', 150, 186, { c: C.dim, size: 7.5 });
+    const k = opened((performance.now() - this.t0) / 1000);
+    veil(r, k);
+    popup(r, 136, 62, 208, 144, k, () => {
+      display(r, 'Paused', 152, 72, 23, { fill: ['#ffffff', '#c9d8ff'] });
+      this.list.draw(r);
+      r.text(this.tut ? 'The tutorial starts again from the first lesson.' : 'Your run is saved after every step.', 240, 191, { c: C.dim, size: 7.5, align: 'center' });
+    });
   },
 };
 
 // ---- collection ----------------------------------------------------------------------------------
 
-const GRID = { player: { cols: 10, w: 27, h: 25.5, gap: 2 }, other: { cols: 8, w: 34, h: 34, gap: 3.4 }, many: { cols: 10, w: 27, h: 27, gap: 2 }, most: { cols: 15, w: 17.8, h: 17.8, gap: 2.2 } };
+// Left: a rail with the groups of this page. Middle: their cards, the strongest first, in a window that scrolls. Right: the chosen one.
+const VIEW = { x: 54, y: 46, w: 268, h: 210 }, INFO = { x: 330, y: 30, w: 142, h: 226 };
+const SIZE = { player: { w: 50, h: 62 }, other: { w: 50, h: 54 } }, COLS = 5, GAP = 4, HEAD = 17;
 const HOW = {
   player: 'Sign him: the shop, mystery packs, the Black Market or a starting squad.',
   relic: 'Buy it in the shop, or beat an elite team.', perk: 'Beat a boss to choose a perk.',
   skill: 'Teach it to a player, or sign someone who knows it.', signature: 'One of the signatures of an epic or legendary player. He comes with one of his; a Skill Coach can teach him the others.', coach: 'Hire him in the shop, or start with him.',
   curse: 'Take a cursed deal in the Black Market, play a daily run or level 8.',
 };
-const GHOST_KIT = { main: '#aab4a8', alt: '#aab4a8', pattern: 'plain', shorts: '#9ca79b', socks: '#aab4a8' };
-const GHOST = shadowOf('#aab4a8');
+const inView = (e) => e.y >= VIEW.y && e.y < VIEW.y + VIEW.h && e.x >= VIEW.x - 2 && e.x < VIEW.x + VIEW.w + 6;
 
 export const collection = {
   enter(g) {
-    this.tab = Math.max(0, COLLECTION.findIndex((c) => newCount(g.save, c.items)));
     this.fresh = new Set(COLLECTION.flatMap((c) => c.items).filter((o) => isNew(g.save, o.id)).map((o) => o.id)); // keep their tag until you have looked
-    this.open(g, this.tab);
+    this.scroll = new Scroll({ y: VIEW.y, h: VIEW.h });
+    this.open(g, Math.max(0, COLLECTION.findIndex((c) => newCount(g.save, c.items))));
   },
   open(g, tab) {
     this.tab = (tab + COLLECTION.length) % COLLECTION.length;
-    const { items } = COLLECTION[this.tab];
-    this.sel = Math.max(0, items.findIndex((o) => this.fresh.has(o.id)));
+    this.lay(COLLECTION[this.tab]);
+    this.sel = Math.max(0, this.cells.findIndex((c) => this.fresh.has(c.o.id)));
+    this.scroll.set(0, true);
+    if (this.sel) this.reveal();
     this.look(g);
   },
-  look(g) { markSeen(g.save, COLLECTION[this.tab].items[this.sel].id); },
-  pick(g, i) {
-    const { items } = COLLECTION[this.tab];
-    if (i < 0 || i >= items.length || i === this.sel) return;
-    this.fresh.delete(items[this.sel].id);
+  // every card gets its place once per page: { o, x, y, w, h, group }, y from the top of the scrolled sheet
+  lay(page) {
+    const { w, h } = SIZE[page.id] ?? SIZE.other;
+    this.groups = [];
+    this.cells = [];
+    let y = 2;
+    for (const gr of groupsOf(page)) {
+      const top = y;
+      if (gr.name) y += HEAD;
+      gr.items.forEach((o, i) => this.cells.push({ o, group: this.groups.length, x: VIEW.x + 2 + (i % COLS) * (w + GAP), y: y + Math.floor(i / COLS) * (h + GAP), w, h }));
+      y += Math.ceil(gr.items.length / COLS) * (h + GAP) + 5;
+      this.groups.push({ ...gr, y: top });
+    }
+    this.scroll.max = Math.max(0, y - VIEW.h);
+  },
+  look(g) { markSeen(g.save, this.cells[this.sel].o.id); },
+  reveal() { const c = this.cells[this.sel]; this.scroll.show(c.y, c.h, HEAD + 4); },
+  pick(g, i, follow = true) {
+    if (i < 0 || i >= this.cells.length || i === this.sel) return;
+    this.fresh.delete(this.cells[this.sel].o.id);
     this.sel = i;
     this.look(g);
+    if (follow) this.reveal();
     audio.play('move');
   },
-  get grid() { const c = COLLECTION[this.tab]; return c.id === 'player' ? GRID.player : c.items.length > 70 ? GRID.most : c.items.length > 40 ? GRID.many : GRID.other; },
-  box(i) { const { cols, w, h, gap } = this.grid; return { x: 12 + (i % cols) * (w + gap), y: 62 + Math.floor(i / cols) * (h + gap), w, h }; },
-  tabBox: (i) => ({ x: 12 + i * 49, y: 38, w: 46, h: 17 }),
+  // the card above or below, also across groups
+  step(dy) {
+    const c = this.cells[this.sel], rows = this.cells.filter((k) => (k.y - c.y) * dy > 1);
+    if (!rows.length) return this.sel;
+    const y = rows.reduce((b, k) => (Math.abs(k.y - c.y) < Math.abs(b - c.y) ? k.y : b), Infinity);
+    const row = rows.filter((k) => k.y === y);
+    return this.cells.indexOf(row.reduce((b, k) => (Math.abs(k.x - c.x) < Math.abs(b.x - c.x) ? k : b)));
+  },
+  jump(g, i) { // to a group: its heading at the top, its first card chosen
+    audio.play('ok');
+    this.pick(g, this.cells.findIndex((c) => c.group === i), false);
+    this.scroll.set(this.groups[i].y - 2);
+  },
+  // the group whose cards you are looking at
+  get here() { const y = this.scroll.to + 30, i = this.groups.findLastIndex((k) => k.y <= y); return this.scroll.to >= this.scroll.max - 1 && this.scroll.max ? this.cells[this.sel].group : Math.max(0, i); },
+  tabBox: (i) => ({ x: 54 + i * 45, y: 28, w: 43, h: 14 }),
+  railBox(i) { const n = this.groups.length, h = Math.min(24, 206 / n); return { x: 8, y: VIEW.y + 2 + i * h, w: 38, h: h - 3 }; },
   touch: () => [['back', 'Back'], ['prev', '<'], ['next', '>']],
+  update(g, dt) { this.scroll.update(dt); },
   event(g, ev) {
-    const { items } = COLLECTION[this.tab], { cols } = this.grid;
+    if (this.scroll.handle(ev, inView)) return;
     if (ev.type === 'key') {
       if (ev.action === 'cancel') { audio.play('cancel'); writeSave(g.save); g.go('title'); }
       else if (ev.action === 'left') this.pick(g, this.sel - 1);
       else if (ev.action === 'right') this.pick(g, this.sel + 1);
-      else if (ev.action === 'up') this.pick(g, this.sel - cols);
-      else if (ev.action === 'down') this.pick(g, Math.min(this.sel + cols, items.length - 1));
+      else if (ev.action === 'up') this.pick(g, this.step(-1));
+      else if (ev.action === 'down') this.pick(g, this.step(1));
     } else if (ev.type === 'char' && (ev.key === 'q' || ev.key === 'e')) { audio.play('ok'); this.open(g, this.tab + (ev.key === 'e' ? 1 : -1)); }
     else if (ev.type === 'move' || ev.type === 'click') {
-      const t = COLLECTION.findIndex((_, i) => inBox(ev, this.tabBox(i)));
-      if (t >= 0 && ev.type === 'click') { audio.play('ok'); this.open(g, t); return; }
-      this.pick(g, items.findIndex((_, i) => inBox(ev, this.box(i))));
+      if (ev.type === 'click') {
+        const t = COLLECTION.findIndex((_, i) => inBox(ev, this.tabBox(i)));
+        if (t >= 0) { audio.play('ok'); this.open(g, t); return; }
+        const k = this.groups.length > 1 ? this.groups.findIndex((_, i) => inBox(ev, this.railBox(i))) : -1;
+        if (k >= 0) { this.jump(g, k); return; }
+      }
+      if (inView(ev)) this.pick(g, this.cells.findIndex((c) => inBox({ x: ev.x, y: ev.y - VIEW.y + this.scroll.at }, c)), false);
     }
   },
-  drawTile(g, r, o, i, kind) {
-    const b = this.box(i), found = isFound(g.save, o.id), on = i === this.sel, { x, y, w, h } = b;
-    if (on) r.rect(x - 2, y - 2, w + 4, h + 4, INK);
-    if (kind === 'player') {
-      if (found) portrait(r, o, x, y, w, h);
-      else {
-        r.rect(x, y, w, h, SLAB);
-        const { ctx } = r;
-        ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.translate(x + w / 2, y + h * 0.66); ctx.scale(1.4, 1.4);
-        sprite(r, 0, 0, GHOST_KIT, { look: GHOST, noShadow: true });
-        ctx.restore();
-      }
-    } else if (found) iconTile(r, o.id, x, y, w, KIND_STYLE[kind].color, { tip: false });
-    else { r.rect(x, y, w, h, SLAB); r.text('?', x + w / 2, y + h / 2 - 9, { c: FAINT, size: 18, bold: true, align: 'center' }); }
-    if (on) r.rect(x - 2, y + h, w + 4, 2.5, accent());
-    if (this.fresh.has(o.id)) { r.rect(x, y, 17, 8, accent()); r.text('New', x + 8.5, y - 0.3, { c: onAccent(), size: 6.5, bold: true, align: 'center' }); }
+  drawCell(g, r, c, i, kind) {
+    const found = isFound(g.save, c.o.id), b = { x: c.x, y: c.y, w: c.w, h: c.h }, o = found ? c.o : veiled(c.o), how = { found, lit: i === this.sel, isNew: this.fresh.has(c.o.id) };
+    if (kind === 'player') playerCard(r, o, b, how); else if (kind === 'skill') skillCard(r, o, b, how); else itemCard(r, o, kind, b, how);
+  },
+  drawRail(g, r, kind) {
+    if (this.groups.length < 2) return;
+    this.groups.forEach((k, i) => {
+      const b = this.railBox(i), on = i === this.here, { ctx } = r;
+      const color = kind === 'player' ? POS_COLOR[k.id] : kind === 'skill' ? SKILL_KINDS[k.id].color : TAGS[k.id]?.color ?? '#7d90b8';
+      ctx.save();
+      ctx.translate(on ? 4 : 0, 0);
+      panel(r, b.x, b.y, b.w, b.h, { tone: [color, color], edge: on ? C.gold : 'rgba(255,255,255,0.25)', cut: Math.min(5, b.h * 0.3), shadow: 1.5 });
+      if (!on) { r.rect(b.x, b.y, b.w - 4, b.h - 4, 'rgba(8,13,28,0.34)'); }
+      if (kind === 'player') r.text(k.id, b.x + b.w / 2, b.y + b.h / 2 - 6, { c: WHITE, size: 11, bold: true, align: 'center' });
+      else if (kind === 'skill') { kindBadge(r, k.id, b.x + 2.5, b.y + (b.h - 11.5) / 2, 11.5); r.text(`${foundCount(g.save, k.items)}/${k.items.length}`, b.x + b.w - 3.5, b.y + b.h / 2 - 4, { c: WHITE, size: 6.8, bold: true, align: 'right', max: 21 }); }
+      else r.text(k.name.replace('Without a tag', 'No tag'), b.x + b.w / 2, b.y + b.h / 2 - 4.3, { c: WHITE, size: 7.2, bold: true, align: 'center', max: b.w - 4 });
+      ctx.restore();
+      if (k.items.some((o) => this.fresh.has(o.id))) r.circle(b.x + b.w - 2, b.y + 2, 2, C.green);
+    });
   },
   draw(g, r) {
-    const all = COLLECTION.flatMap((c) => c.items), { id: kind, items } = COLLECTION[this.tab];
-    header(r, 'Collection', `Found ${foundCount(g.save, all)} of ${all.length}. Anything you have had in a run counts.`);
-    COLLECTION.forEach((c, i) => {
-      const b = this.tabBox(i), on = i === this.tab, fresh = c.items.some((o) => this.fresh.has(o.id));
-      r.rect(b.x, b.y, b.w, b.h, on ? INK : SLAB);
-      if (on) r.rect(b.x, b.y, b.w, 2.5, accent());
-      r.text(c.name, b.x + b.w / 2, b.y + 4.5, { c: on ? WHITE : INK, bold: true, align: 'center', max: b.w - 6 });
-      if (fresh && !on) r.rect(b.x + b.w - 5, b.y, 5, 5, accent());
-    });
-    items.forEach((o, i) => this.drawTile(g, r, o, i, kind));
-    r.rect(318, 0, W - 318, H, WHITE);
-    r.text(`${foundCount(g.save, items)}`, 330, 6, { size: 26, bold: true });
-    r.text(`of ${items.length} ${COLLECTION[this.tab].name.toLowerCase()}`, 330 + String(foundCount(g.save, items)).length * 14, 20, { c: C.dim });
-    r.rect(330, 42, 138, 3, LINE);
-    r.rect(330, 42, (138 * foundCount(g.save, items)) / items.length, 3, accent());
-    this.drawDetail(g, r, items[this.sel], kind);
+    const all = COLLECTION.flatMap((c) => c.items), { id: kind } = COLLECTION[this.tab], { ctx } = r;
+    header(r, 'Collection');
+    const got = foundCount(g.save, all);
+    gauge(r, 330, 14, 100, 4, got / all.length);
+    r.text(`${got} of ${all.length}`, 472, 10.5, { size: 9, bold: true, align: 'right' });
+    COLLECTION.forEach((c, i) => tab(r, this.tabBox(i), c.name, { on: i === this.tab, badge: i !== this.tab && c.items.some((o) => this.fresh.has(o.id)) }));
+    this.drawRail(g, r, kind);
+    // the sheet with the cards
+    r.rect(VIEW.x - 4, VIEW.y - 1, VIEW.w + 14, VIEW.h + 2, 'rgba(5,9,20,0.42)');
+    ctx.save();
+    ctx.beginPath(); ctx.rect(VIEW.x - 4, VIEW.y - 1, VIEW.w + 14, VIEW.h + 2); ctx.clip();
+    ctx.translate(0, VIEW.y - this.scroll.at);
+    const seen = (y, h) => y + h > this.scroll.at - 6 && y < this.scroll.at + VIEW.h + 6;
+    for (const k of this.groups) if (k.name && seen(k.y, HEAD)) heading(r, k.name, VIEW.x + 2, k.y + 3, VIEW.w - 2, { note: `${foundCount(g.save, k.items)} of ${k.items.length}`, color: kind === 'player' ? POS_COLOR[k.id] : kind === 'skill' ? SKILL_KINDS[k.id].color : TAGS[k.id]?.color ?? C.gold });
+    this.cells.forEach((c, i) => { if (i !== this.sel && seen(c.y, c.h)) this.drawCell(g, r, c, i, kind); });
+    this.drawCell(g, r, this.cells[this.sel], this.sel, kind); // the chosen one over its neighbours
+    ctx.restore();
+    if (this.scroll.max) scrollbar(r, VIEW.x + VIEW.w + 4, VIEW.y + 2, VIEW.h - 4, this.scroll.at / (this.scroll.max + VIEW.h), VIEW.h / (this.scroll.max + VIEW.h));
+    const { x, y, w, h } = INFO;
+    panel(r, x, y, w, h, { cut: 10, shadow: 3 });
+    this.drawDetail(g, r, this.cells[this.sel].o, kind);
     hints(r, 'Arrows: look    {prev} {next}: next page    {back}: back');
   },
   drawDetail(g, r, o, kind) {
-    const x = 330, w = 138, found = isFound(g.save, o.id);
-    if (!found) {
-      const u = UNLOCKS.find((k) => k.grants.includes(o.id)), locked = u && !g.save.unlocks.includes(u.id);
-      r.text('Not found yet', x, 56, { size: 15, bold: true });
-      if (kind === 'player') r.text(`${o.pos}, ${RARITY_NAME[o.rarity].toLowerCase()}`, x, 76, { c: C.dim, size: 9 });
-      const y = wrapped(r, HOW[o.signature ? 'signature' : kind], x, 94, 32, C.text) + 6;
-      if (locked) { r.rect(x, y, 3, 30, accent()); r.text('Locked for now', x + 9, y, { bold: true }); wrapped(r, `Buy ${named(u.name)} in the Club first.`, x + 9, y + 10, 30, C.dim); }
+    const { x: X, y: Y, w: WD } = INFO, x = X + 10, w = WD - 20, found = isFound(g.save, o.id), { ctx } = r;
+    if (!found) { // type and rarity are no secret, everything else is
+      const v = veiled(o), locked = UNLOCKS.some((k) => k.grants.includes(o.id) && !g.save.unlocks.includes(k.id));
+      ctx.save(); ctx.globalAlpha = 0.16; r.text('?', X + WD / 2, Y + 2, { size: 64, bold: true, align: 'center' }); ctx.restore();
+      display(r, 'Not found yet', X + WD / 2, Y + 70, 16, { align: 'center', fill: ['#ffffff', '#b9c9ee'] });
+      let y = Y + 94;
+      if (v.pos) { posTag(r, v.pos, x, y, { w: 22, h: 11, size: 8.5 }); stars(r, v.rarity, x + 36, y + 5.5, { size: 3.4, gap: 7 }); r.text(sent(RARITY_NAME[v.rarity]), x + w, y + 1, { c: C.dim, size: 8.5, align: 'right' }); y += 18; }
+      if (v.kind) { kindBadge(r, v.kind, x, y - 1, 14); r.text(`${SKILL_KINDS[v.kind].name}, rank ${v.rank}`, x + 20, y + 1.5, { size: 9, bold: true }); y += 20; }
+      y = wrapped(r, HOW[o.signature ? 'signature' : kind], x, y + 2, 29, C.dim) + 8;
+      if (locked) { panel(r, x - 3, y, w + 6, 27, { tone: UI.raised, edge: C.gold, cut: 4 }); r.text('Locked for now', x + 4, y + 4, { bold: true, c: C.gold }); r.text('Buy its pack in the club first.', x + 4, y + 14, { c: C.text, size: 7.6, max: w - 6 }); }
       return;
     }
     if (kind === 'player') {
-      portrait(r, o, 318, 54, W - 318, 62);
-      drawCard(r, { ...o, edition: 'base' }, x, 124, w);
-      if (!o.nation) wrapped(r, 'A type of player: name and country change every run.', x, 236, 34, C.dim);
+      ctx.save(); ctx.beginPath(); ctx.rect(X + 0.8, Y + 0.8, WD - 11, 56); ctx.clip(); portrait(r, o, X + 0.8, Y + 0.8, WD - 1.6, 56); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.moveTo(X + WD - 11, Y + 0.8); ctx.lineTo(X + WD - 0.8, Y + 11); ctx.lineTo(X + WD - 0.8, Y + 57); ctx.lineTo(X + WD - 11, Y + 57); ctx.clip(); portrait(r, o, X + 0.8, Y + 0.8, WD - 1.6, 56); ctx.restore();
+      posTag(r, o.pos, X + 0.8, Y + 46, { w: 22, h: 11, size: 8.5 });
+      stars(r, o.rarity, X + 36, Y + 51.5, { size: 3.4, gap: 7 });
+      drawCard(r, { ...o, edition: 'base' }, x, Y + 62, w);
+      if (!o.nation) wrapped(r, 'A type of player: name and country change every run.', x, Y + 206, 32, C.dim, 8.5);
       return;
     }
-    iconTile(r, o.id, x, 56, 46, KIND_STYLE[kind].color, { tip: false });
-    r.wrap(o.name, 12).slice(0, 2).forEach((l, i) => r.text(l, x + 54, 55 + i * 15, { size: 13, bold: true, max: w - 52 }));
+    iconTile(r, o.id, x, Y + 11, 42, KIND_STYLE[kind].color, { tip: false, art: true });
+    r.wrap(o.name, 11).slice(0, 2).forEach((l, i) => r.text(l, x + 50, Y + 9 + i * 15, { size: 12.5, bold: true, max: w - 48 }));
     const tag = o.tag && TAGS[o.tag].name;
-    r.text(kind === 'skill' ? `${SKILL_KIND[o.type]} skill, rank ${o.rank}` : tag ? `Relic, ${tag.toLowerCase()}` : sent(kind.toUpperCase()), x + 54, 91, { c: C.dim });
-    let y = 114;
+    r.text(kind === 'skill' ? `${kindName(o)}, rank ${o.rank}` : tag ? `Relic, ${tag.toLowerCase()}` : sent(kind.toUpperCase()), x + 50, Y + 43, { c: kind === 'skill' ? SKILL_KINDS[kindOf(o)].color : C.dim, bold: kind === 'skill', max: w - 48 });
+    let y = Y + 64;
     if (kind === 'skill') {
-      r.text(`x${o.mult}`, x, y, { size: 16, bold: true }); r.text('power', x, y + 18, { c: C.dim, size: 7 });
-      r.text(o.cost, x + 56, y, { size: 16, bold: true }); r.text('Guts', x + 56, y + 18, { c: C.dim, size: 7 });
-      y += 34;
+      r.rect(x, y, w, 26, SLAB);
+      r.text(`x${o.mult}`, x + 8, y + 1, { size: 15, bold: true, c: C.gold }); r.text('power', x + 8, y + 16.5, { c: C.dim, size: 7 });
+      r.text(o.cost, x + 68, y + 1, { size: 15, bold: true }); r.text('Guts', x + 68, y + 16.5, { c: C.dim, size: 7 });
+      y += 33;
     }
-    y = wrapped(r, o.desc.replace('SIGNATURE. ', ''), x, y, 33, C.text) + 6;
-    if (o.signature) y = wrapped(r, `Signature of ${ownerOf(o)}.`, x, y, 33, C.gold) + 6;
-    if (kind === 'skill' && riskOf(o)) y = wrapped(r, riskOf(o), x, y, 33, C.dim);
-    if (o.line) wrapped(r, o.line, x, y, 33, C.dim);
+    y = wrapped(r, o.desc.replace('SIGNATURE. ', ''), x, y, 30, C.text) + 6;
+    if (o.signature) y = wrapped(r, `Signature of ${ownerOf(o)}.`, x, y, 30, C.gold) + 6;
+    if (kind === 'skill' && riskOf(o)) y = wrapped(r, riskOf(o), x, y, 30, C.dim);
+    if (o.line) wrapped(r, o.line, x, y, 30, C.dim);
   },
 };

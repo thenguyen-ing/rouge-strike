@@ -1,14 +1,16 @@
 // The Skill Coach: one player makes a skill stronger, or learns one of three.
 import { List, Cards } from './widgets.js';
 import { C, D, header, coinsBar, squadLine, playerColor, avatarIcon, portrait, hints, wrapped, sprite } from './common.js';
-import { WHITE, INK, SLAB, FAINT, OPP, accent } from './theme.js';
+import { UI, WHITE, SLAB, FAINT, OPP, accent } from './theme.js';
+import { panel } from './chrome.js';
 import { homeKit } from './kits.js';
 import { lookOf } from './look.js';
 import { iconTile, skillSlots } from './icons.js';
-import { SKILL_KIND, SKILL_USE } from './tips.js';
+import { SKILL_USE } from './tips.js';
 import { forgetList, drawForget } from './screens_run.js';
 import { fx } from './fx.js';
 import { audio } from '../audio.js';
+import { kindName } from '../data/skill_kinds.js';
 import { SKILLS, SKILL_SLOTS, skillOf, canLearn } from '../data/skills.js';
 import { skillTargets, slotsFull } from '../engine/shop.js';
 import { canUpgrade, DUEL, startDuel, answerDuel, finishDuel, duelOver, duelWins, isSigPlan, duelNeed } from '../engine/lab.js';
@@ -28,7 +30,7 @@ export const lab = {
   },
   mkPlayers(g, idx = 0) {
     this.mode = 'player';
-    this.list = new List({ x: 12, y: 62, w: 226, rows: 10, rowH: 17, size: 10,
+    this.list = new List({ x: 12, y: 60, w: 232, rows: 10, rowH: 18, size: 9.6,
       items: [...g.run.squad.map((p, i) => ({ text: squadLine(p, i, g.run.formation), right: `${p.skills.length} of ${SKILL_SLOTS} skills`, rightW: 60, color: playerColor(p), icon: avatarIcon(p), p })), { text: SKIP, skip: true }] });
     this.list.idx = Math.min(idx, this.list.items.length - 1);
     this.list.scroll();
@@ -36,7 +38,7 @@ export const lab = {
   mkOptions(g) {
     const p = this.p, icon = (id) => (r, x, y) => iconTile(r, id, x - 8, y - 7.5, 15, SKILLS[id].color, { tip: false });
     this.mode = 'option';
-    this.list = new List({ x: 12, y: 62, w: 226, rows: 9, rowH: 19, size: 10, items: [
+    this.list = new List({ x: 12, y: 60, w: 232, rows: 9, rowH: 20, size: 9.6, items: [
       ...p.skills.map((id) => {
         const s = skillOf(p, id), ok = canUpgrade(p, id);
         return { id, up: true, disabled: !ok, icon: icon(id), text: s.name, right: ok ? `x${s.mult} to x${skillOf({ plus: [id] }, id).mult}` : 'At its best', rightW: 80 };
@@ -122,12 +124,11 @@ export const lab = {
   },
   drawDuel(g, r) {
     const d = g.run.lab.duel, n = d.won.length, now = this.said ? d.rounds[n - 1] : d.rounds[n], over = this.mode === 'verdict';
-    r.rect(12, 44, 456, 132, INK);
-    r.rect(12, 44, 456, 3, accent());
+    panel(r, 12, 42, 456, 134, { cut: 12, shadow: 3, top: C.gold, tone: ['#1f6a43', '#0c2c22'] });
     for (let i = 0; i < DUEL.rounds; i++) { // the rounds so far
       const done = i < n, x = 24 + i * 40;
-      r.rect(x, 56, 36, 24, done ? (d.won[i] ? D.green : D.red) : '#3a453f');
-      r.text(done ? NAME[d.rounds[i].move] : `${i + 1}`, x + 18, 63, { c: done ? INK : D.dim, size: 8, bold: true, align: 'center', max: 34 });
+      panel(r, x, 54, 36, 24, { tone: done ? (d.won[i] ? UI.green : UI.red) : UI.off, edge: i === n ? C.gold : 'rgba(255,255,255,0.3)', cut: 4, shadow: 1.5 });
+      r.text(done ? NAME[d.rounds[i].move] : `${i + 1}`, x + 18, 61, { c: done ? WHITE : C.dim, size: 8, bold: true, align: 'center', max: 34 });
     }
     const pose = over ? 'stand' : this.said ? { dribble: 'run', pass: 'kick', shoot: 'kick' }[now.move] : { dribble: 'run', pass: 'stand', shoot: 'wind' }[now.tell];
     const man = (x, kit, look, dir, p) => { r.ctx.save(); r.ctx.translate(x, 146); r.ctx.scale(5, 5); sprite(r, 0, 0, kit, { look, dir, pose: p, frame: Math.floor(this.t * 8), age: this.t, noShadow: true }); r.ctx.restore(); };
@@ -156,7 +157,7 @@ export const lab = {
   },
   drawChoices(r) {
     this.list.draw(r, (it, b, sel) => {
-      const c = it.disabled ? FAINT : sel ? WHITE : INK;
+      const c = it.disabled ? FAINT : sel ? WHITE : C.text;
       r.text(it.text, b.x + 9, b.y + 9, { c, size: 12, bold: true, max: b.w - 14 });
       r.wrap(it.desc, Math.floor(b.w / 4.2)).slice(0, 3).forEach((l, i) => r.text(l, b.x + 9, b.y + 26 + i * 9.5, { c: it.disabled ? FAINT : sel ? D.dim : C.dim, max: b.w - 14 }));
     });
@@ -167,19 +168,18 @@ export const lab = {
     coinsBar(g, r);
     if (this.mode === 'duel' || this.mode === 'verdict') { this.drawDuel(g, r); return; }
     if (this.mode === 'how') {
-      r.text('How do you want the lesson?', 12, 44, { size: 10.5, bold: true });
+      r.text('How do you want the lesson?', 12, 43, { size: 10.5, bold: true, c: C.gold });
       wrapped(r, `The coach attacks ${DUEL.rounds} times and you call the counter. What his body says is true ${Math.round(DUEL.tell * 100)}% of the time, and he never makes the same move twice running. Lose, and there is no lesson.`, 12, 62, 50, C.dim);
       this.drawChoices(r);
     } else if (this.mode === 'forget') drawForget(r, this.list, this.p, this.learn, 12, 46);
     else {
-      r.text(this.mode === 'player' ? 'Who takes the lesson?' : `What does ${this.p.name} work on?`, 12, 44, { size: 10.5, bold: true });
+      r.text(this.mode === 'player' ? 'Who takes the lesson?' : `What does ${this.p.name} work on?`, 12, 43, { size: 10.5, bold: true, c: C.gold });
       this.list.draw(r);
     }
-    r.rect(X, 46, 206, 200, WHITE);
-    r.rect(X, 46, 206, 3, accent());
+    panel(r, X, 44, 206, 204, { cut: 10, shadow: 3, top: C.gold });
     const p = this.mode === 'player' ? this.list.cur.p : this.p, it = this.mode === 'how' ? this.plan : this.list.cur;
     if (p) {
-      portrait(r, p, X, 49, 206, 56);
+      portrait(r, p, X + 1, 54, 204, 51);
       r.text(p.name, X + 8, 109, { bold: true, size: 12, max: 190 });
       skillSlots(r, p, X + 8, 125, { names: 95, rowH: 15 });
     } else r.text('Nobody needs a lesson today', X + 8, 109, { bold: true, size: 11 });
@@ -192,11 +192,11 @@ export const lab = {
         iconTile(r, id, X + 8, y, star ? 16 : 18, SKILLS[id].color);
         r.text(SKILLS[id].name, X + 32, y - (star ? 1.5 : 0), { bold: true, size: star ? 8.5 : 9.5, max: 160 });
         if (i === skills.length) r.text(`Signature, only for ${star.name}`, X + 32, y + 8.5, { c: C.gold, size: 7.5, bold: true, max: 160 });
-        else r.text(`${SKILL_KIND[SKILLS[id].type]} skill, x${SKILLS[id].mult} for ${SKILLS[id].cost} guts`.replace(/^./, (c) => c.toUpperCase()), X + 32, y + (star ? 8.5 : 10), { c: C.dim, size: 7.5, max: 160 });
+        else r.text(`${kindName(SKILLS[id])} skill, x${SKILLS[id].mult} for ${SKILLS[id].cost} guts`.replace(/^./, (c) => c.toUpperCase()), X + 32, y + (star ? 8.5 : 10), { c: C.dim, size: 7.5, max: 160 });
       });
     } else {
       const s = skillOf(p, this.mode === 'forget' ? this.learn : it.id);
-      r.text(s.name, X + 8, 164, { bold: true, size: 12, c: INK, max: 190 });
+      r.text(s.name, X + 8, 164, { bold: true, size: 12, c: C.text, max: 190 });
       const y = wrapped(r, s.desc.replace('SIGNATURE. ', ''), X + 8, 181, 46, C.text) + 3;
       wrapped(r, it.up ? 'Each skill can be made stronger once.' : SKILL_USE[s.type], X + 8, y, 46, C.dim);
     }

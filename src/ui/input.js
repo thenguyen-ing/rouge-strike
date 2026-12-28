@@ -7,7 +7,7 @@ import { PadReader } from './gamepad.js';
 // Screens never see the real key, only what it is bound to (keys.js): moving, ok and cancel arrive as 'key'
 // events, the rest as a 'char' event with the letter below. Digits and Backspace pass through for the seed.
 // Keys without a job arrive as 'other': only "press any button" listens to them.
-// Two fingers at once give 'two'. How long the mouse, a finger or the ok button is held: `heldSince`.
+// The mouse wheel gives 'wheel' with `dy` in logical units. Two fingers at once give 'two'. How long the mouse, a finger or the ok button is held: `heldSince`.
 // A finger gives 'down', 'up' and either a 'click' with `touch: true` or, once it moves, 'drag' events; never 'move'.
 const CHAR = { menu: 'v', prev: 'q', next: 'e', coach: 'c', mute: 'm', pause: 'p', auto: 't' };
 const REPEATS = new Set(['up', 'down', 'left', 'right', 'prev', 'next']);
@@ -80,6 +80,11 @@ export class Input {
       this.begin('mouse');
       this.q.push({ type: 'down', ...pos(e) }); });
     on(window, 'mouseup', (e) => { if (e.button === 0) { this.eaten = this.finish('mouse'); this.q.push({ type: 'up', ...pos(e) }); } });
+    canvas.addEventListener('wheel', (e) => { // one notch = 40 units, whatever the browser counts in
+      e.preventDefault();
+      const d = e.deltaMode === 1 ? e.deltaY * 13 : e.deltaMode === 2 ? e.deltaY * 120 : e.deltaY * 0.4;
+      if (d) this.q.push({ type: 'wheel', dy: Math.max(-90, Math.min(90, d)), ...pos(e) });
+    }, { passive: false });
     on(canvas, 'click', (e) => { canvas.focus(); if (this.eaten) return; this.q.push({ type: 'click', ...pos(e) }); });
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!ghost() && !this.finger) this.q.push({ type: 'key', action: 'cancel' }); });
   }

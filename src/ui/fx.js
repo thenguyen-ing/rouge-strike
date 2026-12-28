@@ -1,6 +1,6 @@
 // Particles, floating text, screen shake, flash and fade transitions.
 import { W, H } from './renderer.js';
-import { accent, slab, INK } from './theme.js';
+import { C, UI, slab } from './theme.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -130,10 +130,10 @@ export class Fx {
       r.ctx.globalAlpha = 1;
     }
     if (this.fadeT > 0) {
-      // a slanted accent sheet pulls away to the right
+      // a slanted sheet of night with a gold edge pulls away to the right
       const k = 1 - this.fadeT / this.fadeDur, x = -60 + k * k * (W + 120);
-      slab(r, x, 0, W * 2, H, INK, { l: 60 });
-      slab(r, x + 26, 0, W * 2, H, accent(), { l: 60 });
+      slab(r, x, 0, W * 2, H, C.gold, { l: 60 });
+      slab(r, x + 7, 0, W * 2, H, UI.night[1], { l: 60 });
     }
   }
 }

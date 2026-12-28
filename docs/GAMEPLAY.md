@@ -30,6 +30,8 @@ Your team wears the kit of the level. Every level above 1 adds 15% Fame and scor
 
 ### Map nodes
 
+You play your way up a long pitch to the boss at the top. Left / Right choose between the open places, Up / Down, the mouse wheel or a pull move the map.
+
 | Node | What happens |
 |---|---|
 | Match | A normal match. |
@@ -45,7 +47,7 @@ A stage has a rhythm: a match, a round to grow in (coach, training, event, marke
 
 ### The shop
 
-The shop is always open. Its door is under your coins on the map (or press V), and it is on the menu before a match. It sells players, skills, relics, a coach, formations and bench seats.
+The shop is always open. Its button is at the bottom right of the map (or press V), and it is on the menu before a match. It sells players, skills, relics, a coach, formations and bench seats.
 
 - The goods **stay the same** until you reroll or reach the next stage. Something you get elsewhere is taken off the shelf.
 - **Reroll** for 10 coins, +10 for each further reroll. **Choosing your next place on the map** makes the first reroll cheap again, once per round; the goods stay.
@@ -478,5 +480,5 @@ Fame per run: 5 per win, 15 per boss, 1 per 2 goals, 60 for a clear. **Unlocks**
 - There is **one saved run**. Starting another one (or a daily run) asks first; ending the old one pays its Fame and score like a defeat.
 - `P` opens the pause menu in a run: play on, settings, save and quit.
 - Everything is stored in this browser (localStorage) on this computer. Clearing the site's data deletes it, and a private window forgets it when closed.
-- **Collection** shows everything you have ever had in a run: players, relics, perks, skills, coaches and curses. Seeing something in the shop is not enough. New finds carry a **New** tag until you look at them. The tutorial does not count.
+- **Collection** shows everything you have ever had in a run: players, relics, perks, skills, coaches and curses. Seeing something in the shop is not enough. Players are sorted by position and skills by type, the best first; what you have not found keeps its place and shows only its position or type and its rarity or rank. New finds carry a **New** tag until you look at them. The tutorial does not count.
 - **Match speed** (x0.5 to x2) changes running and animations. Odds, turns and Guts stay the same, but faster running leaves you less time to react.

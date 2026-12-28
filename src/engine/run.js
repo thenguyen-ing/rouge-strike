@@ -322,6 +322,15 @@ export function startMatch(run) {
 
 export const TIRED = 0.65; // Guts at kick-off after a brutal boot camp
 
+// What a won match pays, before the bet: { coins, base, goals, extra (relics, perks, interest) }. Changes nothing.
+export function matchPay(run, m, info = currentMatch(run)) {
+  const mods = runMods(run);
+  const base = info.isBoss ? 100 : info.isElite ? 75 : 50, goals = m.score.home * 8, mercy = m.mercy ?? 0; // stopped early: a coin for every turn that was left
+  let coins = Math.round((base + m.score.home * (8 + mods.add('goalCoins'))) * mods.mul('coinsMul'));
+  coins += Math.min(30, Math.floor(run.coins * mods.add('interest'))) + mercy;
+  return { coins, base, goals, extra: coins - base - goals - mercy };
+}
+
 export function finishMatch(run, m) {
   run.tired = false;
   const info = currentMatch(run);
@@ -333,11 +342,7 @@ export function finishMatch(run, m) {
     run.wager = null;
     return { won: false, coins: 0, info };
   }
-  const mods = runMods(run);
-  const base = info.isBoss ? 100 : info.isElite ? 75 : 50;
-  let coins = Math.round((base + m.score.home * (8 + mods.add('goalCoins'))) * mods.mul('coinsMul'));
-  coins += Math.min(30, Math.floor(run.coins * mods.add('interest')));
-  coins += m.mercy ?? 0; // stopped early: a coin for every turn that was left
+  const { coins } = matchPay(run, m, info);
   run.coins += coins;
   const wager = settleWager(run, m);
   run.matchesWon++;
