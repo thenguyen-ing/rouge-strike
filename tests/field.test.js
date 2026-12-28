@@ -199,7 +199,7 @@ test('pass: a lob flies over a defender standing on the line', () => {
     m.f.p.away[1].y = (c.y + t.y) / 2;
     const res = step(m, { cmd: 'long', aim: { x: t.x, y: t.y } }, makeRng(s));
     if (res.outcome === 'pass_ok') ok++;
-    assert.ok(res.path.lob);
+    assert.ok(!res.path || res.path.lob); // (no path: tackled before he could play it)
   }
   assert.ok(ok / n > 0.6, `lob ${ok / n}`);
 });
@@ -232,7 +232,7 @@ test('wall pass (1-2): needs a partner, moves the carrier past the defender on s
     beginBattle(m, run.rng, 2);
     const x0 = car.x;
     const res = step(m, { cmd: 'wall', target: mate }, makeRng(s));
-    assert.ok(res.outcome === 'wall_ok' || res.outcome === 'wall_fail');
+    assert.ok(['wall_ok', 'wall_fail', 'tackled'].includes(res.outcome));
     if (res.outcome === 'wall_ok') {
       ok++;
       assert.equal(m.poss, 'home');
@@ -278,7 +278,7 @@ test('preview: shot odds add up and defence odds are probabilities', () => {
   setZone(m, 3);
   m.eng = 1;
   const e = estimateAttack(m, { cmd: 'shoot' });
-  assert.ok(Math.abs(e.goal + e.blocked + e.saved + e.rebound - 1) < 1e-6);
+  assert.ok(Math.abs(e.goal + e.tackled + e.blocked + e.saved + e.rebound - 1) < 1e-6);
   assert.ok(e.atkStats.length >= 1 && e.defStats.length >= 1);
   const p = estimatePass(m, 'pass', null, { x: 90, y: 16 });
   assert.ok(p.p >= 0 && p.p <= 1);

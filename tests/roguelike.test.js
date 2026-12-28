@@ -82,7 +82,7 @@ test('wild card, last gasp and sniper scope change costs and power', () => {
 });
 
 test('hat-trick hat doubles exactly the 3rd goal; hot streak and twelfth man follow the score', () => {
-  const { r, m } = inMatch(7, ['hat_trick', 'hot_streak', 'twelfth_man']);
+  const { r, m } = inMatch(9, ['hat_trick', 'hot_streak', 'twelfth_man']);
   m.home.field.forEach((p) => { p.stats.sho = 500; });
   const totals = [];
   for (let k = 0; k < 4; k++) {

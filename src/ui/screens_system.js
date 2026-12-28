@@ -35,7 +35,7 @@ export const settings = {
     this.nodes = [
       ...SLIDERS.map((s, i) => ({ s, x: 12, y: 46 + i * 36, w: 214, h: 32 })),
       { mute: true, x: 12, y: 192, w: 104, h: 18 },
-      ...ACTIONS.map((a, i) => ({ a, x: 250, y: 46 + i * 14.6, w: 218, h: 13.6 })),
+      ...ACTIONS.map((a, i) => ({ a, x: 250, y: 46 + i * 13.6, w: 218, h: 12.8 })),
       { reset: true, x: 250, y: 238, w: 104, h: 16 },
       { leave: true, x: 364, y: 238, w: 104, h: 16 },
     ];
@@ -129,8 +129,8 @@ export const settings = {
         const wait = this.waiting === n.a.id;
         r.rect(n.x, n.y, n.w, n.h, wait ? accent() : on ? INK : WHITE);
         if (on && !wait) r.rect(n.x, n.y, 3, n.h, accent());
-        r.text(n.a.name, n.x + 9, n.y + 2, { c: wait ? onAccent() : c, bold: on, size: 8.5 });
-        r.text(wait ? 'Press a key' : keyOf(n.a.id), n.x + n.w - 8, n.y + 2, { c: wait ? onAccent() : c, bold: true, size: 8.5, align: 'right' });
+        r.text(n.a.name, n.x + 9, n.y + 1.6, { c: wait ? onAccent() : c, bold: on, size: 8.5 });
+        r.text(wait ? 'Press a key' : keyOf(n.a.id), n.x + n.w - 8, n.y + 1.6, { c: wait ? onAccent() : c, bold: true, size: 8.5, align: 'right' });
       } else button(r, n, n.reset ? 'Default keys' : 'Done', { focus: on, primary: !!n.leave, disabled: !!n.reset && isDefault() });
     });
     wrapped(r, this.msg || SLIDERS[0].note, 12, 218, 54, this.msg ? INK : C.dim);
@@ -144,16 +144,20 @@ export const pause = {
   enter(g) {
     this.tut = !!g.run?.tutorial;
     const quit = this.tut ? 'Leave the tutorial' : 'Save and quit';
-    this.list = new List({ x: 150, y: 116, w: 180, rows: 3, rowH: 21, size: 12, items: [{ text: 'Play on' }, { text: 'Settings' }, { text: quit }] });
+    const auto = g.screenName === 'match' && g.m && !this.tut ? [{ id: 'auto', text: `Auto Mode: ${g.m.auto ? 'on' : 'off'}` }] : [];
+    const items = [{ id: 'on', text: 'Play on' }, ...auto, { id: 'settings', text: 'Settings' }, { id: 'quit', text: quit }], rowH = auto.length ? 18.5 : 21;
+    this.list = new List({ x: 150, y: auto.length ? 106 : 116, w: 180, rows: items.length, rowH, size: 12, items });
     audio.play('ok');
   },
   touch: () => [['back', 'Back']],
   event(g, ev) {
     if (ev.type === 'char' && ev.key === 'p') { g.overlay = null; audio.play('cancel'); return; }
     const res = this.list.handle(ev);
-    if (res?.cancel || res?.ok === 0) { g.overlay = null; return; }
-    if (res?.ok === 1) { audio.play('ok'); settings.enter(g, { back: () => { g.overlay = pause; } }); g.overlay = settings; }
-    else if (res?.ok === 2) { audio.play('ok'); g.autosave(); g.overlay = null; g.go('title'); }
+    const id = this.list.items[res?.ok]?.id;
+    if (res?.cancel || id === 'on') { g.overlay = null; return; }
+    if (id === 'auto') { g.overlay = null; g.screen.toggleAuto(g); g.autosave(); }
+    else if (id === 'settings') { audio.play('ok'); settings.enter(g, { back: () => { g.overlay = pause; } }); g.overlay = settings; }
+    else if (id === 'quit') { audio.play('ok'); g.autosave(); g.overlay = null; g.go('title'); }
   },
   draw(g, r) {
     r.rect(0, 0, W, H, 'rgba(16,22,19,0.6)');

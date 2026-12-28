@@ -1,5 +1,6 @@
-// Simple auto-pilot for the player's side. Used by tools/sim.js and tests, never by the UI.
+// Simple auto-pilot for the player's side. Used by tools/sim.js and tests, never by the UI: Auto Mode is auto.js.
 import { giveTalk, offerTalks } from './talks.js';
+import { pickTalk } from './auto.js';
 import { RELICS } from '../data/relics.js';
 import { eff } from '../data/stats.js';
 import {
@@ -73,9 +74,6 @@ export function autoChoice(m, rng) {
   }
   return { cmd, who };
 }
-
-// attack when behind, sit on a lead, else the first plan
-const pickTalk = (m, ids) => (m.score.home > m.score.away ? ids.find((id) => id === 'lock_up') : null) ?? ids[0];
 
 export function autoPlayMatch(m, rng) {
   let guard = 0;

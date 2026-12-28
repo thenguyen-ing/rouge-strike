@@ -57,7 +57,8 @@ test('after a save or a wide shot the keeper kicks the ball to a random teammate
     const res = step(m, { cmd: 'shoot' }, makeRng(s));
     if (res.outcome !== 'shot_saved') { assert.equal(m.kick, null); continue; }
     assert.deepEqual({ side: m.kick.side, to: m.kick.to }, { side: 'away', to: m.carrier });
-    assert.deepEqual(m.kick.from.away[1], before[1], 'where they were, for the walk back');
+    const { x, y } = m.kick.from.away[1], was = res.tackle?.who === 1 ? res.tackle.to : before[1]; // (a tackler has slid past)
+    assert.deepEqual({ x, y }, was, 'where they were, for the walk back');
     assert.equal(m.poss, 'away');
     assert.ok([1, 2, 4].includes(m.carrier));
     const to = m.f.p.away[m.carrier];

@@ -400,7 +400,7 @@ Dealt anew in every run, one per stage.
 | Ground | Hazard | Effect |
 | --- | --- | --- |
 | Monsoon Park | Rain | Heavy rain. Passes along the ground are weaker and go astray. Lift the ball: lobs do not mind. |
-| Fault Line | Earthquake | Tremors. You get a warning: stand still when the ground shakes, whoever runs falls over. |
+| Fault Line | Earthquake | Tremors. You get a warning: stand still when the ground shakes: whoever of your team runs falls over. The boss and his men keep their feet. |
 | Volcano Bowl | Lava | Nobody gets his breath back in this heat. Running through the lava cracks burns your Guts, not theirs. |
 | Frozen Lake | Ice | You skid on the ice when you turn, and dribbling is harder. Turn early, pass more. |
 | Ghost Harbour | Fog | You only see who is near you or the ball. Tells are less reliable and long passes go astray. |

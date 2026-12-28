@@ -7,7 +7,7 @@ export const ARENAS = {
   rain: { id: 'rain', name: 'Monsoon Park', short: 'Rain', env: { pass: 0.85, wildPass: 2 },
     desc: 'Heavy rain. Passes along the ground are weaker and go astray. Lift the ball: lobs do not mind.' },
   quake: { id: 'quake', name: 'Fault Line', short: 'Earthquake', env: {},
-    desc: 'Tremors. You get a warning: stand still when the ground shakes, whoever runs falls over.' },
+    desc: 'Tremors. You get a warning: stand still when the ground shakes: whoever of your team runs falls over. The boss and his men keep their feet.' },
   lava: { id: 'lava', name: 'Volcano Bowl', short: 'Lava', env: { regen: -1 },
     desc: 'Nobody gets his breath back in this heat. Running through the lava cracks burns your Guts, not theirs.' },
   snow: { id: 'snow', name: 'Frozen Lake', short: 'Ice', env: { dribble: 0.88, slide: true },
@@ -22,6 +22,6 @@ export const ARENAS = {
 export const ARENA_LIST = Object.values(ARENAS);
 export const HOME_GROUND = 0.5;
 export const TIDE = 3; // turns between high and low water
-export const QUAKE = { every: 13, warn: 2.6, fall: 1.6, boss: 0.5 }; // field seconds; `boss`: how often his men stay down
+export const QUAKE = { every: 13, warn: 2.6, fall: 1.6 }; // field seconds; the user's players only
 export const LAVA = { pools: 4, burn: 14 }; // Guts per field second, the user's players only
 export const SIGHT = 27; // units you can see in the fog

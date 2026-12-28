@@ -4,7 +4,7 @@
 import { makeRng } from '../rng.js';
 import {
   makeCtx, evaluate, evalSave, countersFor, teamOf, other, getTell, tellAccuracy, passRange, wallPartner, canShoot, passTargets,
-  skillCost, actionCost, gutsF, receptionCmds, SHOT_CMDS, idealFor, guessOdds, setCmds, PEN_W, DEF_STAT, rushOdds, saveStat, wallFree,
+  skillCost, actionCost, gutsF, receptionCmds, SHOT_CMDS, idealFor, guessOdds, setCmds, PEN_W, DEF_STAT, rushOdds, saveStat,
 } from './match.js';
 import { foulChance, CAN_FOUL } from './rules.js';
 import { skillOf } from '../data/skills.js';
@@ -96,14 +96,15 @@ export function estimateAttack(m, choice, { n = 260 } = {}) {
   const r = tally(m, ctxs, probs, n, rng, (ev) => {
     if (ev.outcome === 'pass_fail') {
       if (ev.why === 'cut') cut[ev.cutIdx] = (cut[ev.cutIdx] || 0) + 1; else loose++;
-    } else if (ev.outcome === 'shot_blocked') block[ev.blockIdx] = (block[ev.blockIdx] || 0) + 1;
+    } else if (ev.outcome === 'tackled') { if (!SHOT_CMDS.includes(cmd)) cut[ev.tackle.who] = (cut[ev.tackle.who] || 0) + 1; } // he takes it before the pass is away
+    else if (ev.outcome === 'shot_blocked') block[ev.blockIdx] = (block[ev.blockIdx] || 0) + 1;
     else if (ev.outcome === 'pass_ok') recv[ev.recvIdx] = (recv[ev.recvIdx] || 0) + 1;
   });
   const ctx = ctxs[counters[0]];
   const shot = SHOT_CMDS.includes(cmd) || !!ctx.penalty;
   const out = {
     cmd, shot, skill: ctx.skill, eng: ctx.def.who, engName: ctx.def.who == null ? null : ctx.D.field[ctx.def.who].name, rush, cleared: frac(r, 'gk_clear'), partner: ctx.partner,
-    p: frac(r, ...WON), miss: frac(r, 'shot_miss'),
+    p: frac(r, ...WON), tackled: frac(r, 'tackled'), miss: frac(r, 'shot_miss'),
     goal: frac(r, 'shot_goal'), blocked: frac(r, 'shot_blocked'), saved: frac(r, 'shot_saved'), rebound: frac(r, 'shot_rebound'),
     byCounter: {},
     smart: aiCounterWeights(m)._smart,
@@ -198,10 +199,11 @@ export function estimateDefense(m, counter, { n = 200, gk = 'stay' } = {}) {
     stop += (1 - succ) * (w[o] / tot);
     goal += byCmd[o].goal * (w[o] / tot);
     // only a real challenge can be a foul: the dribble / 1-2 duel, or one for a ball in the box
-    const duel = eng != null && m.recv ? ['trap', 'dummy', 'header'].includes(o) : !m.set && (o === 'dribble' || (o === 'wall' && !wallFree(m, 'away', eng)));
-    if (duel && !m.noFouls && CAN_FOUL.includes(counter) && eng > 0) {
-      const slide = ctx.dSkill?.id === 'slide_tackle';
-      foul += (w[o] / tot) * ((1 - succ) * foulChance(ctx.dp, true, slide) + succ * foulChance(ctx.dp, false, slide));
+    // (against anything but a dribble only a tackle that comes off is judged: otherwise the referee plays the advantage)
+    const duel = eng != null && m.recv ? ['trap', 'dummy', 'header'].includes(o) : !m.set && o === 'dribble';
+    if ((duel || ctx.tackle) && !m.noFouls && CAN_FOUL.includes(counter) && eng > 0) {
+      const slide = ctx.dSkill?.id === 'slide_tackle', won = ctx.tackle ? frac(rr, 'tackled') : 1 - succ;
+      foul += (w[o] / tot) * (won * foulChance(ctx.dp, true, slide) + (ctx.tackle ? 0 : succ * foulChance(ctx.dp, false, slide)));
     }
   }
   return {

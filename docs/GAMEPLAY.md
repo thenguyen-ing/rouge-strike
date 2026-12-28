@@ -257,7 +257,7 @@ The pitch only shows the action: names, odds and results are in the panels below
 
 You aim passes at a point, not at a player. Aim into space ahead of a runner; whoever reaches the ball first gets it. The pitch is 100 units long.
 
-A pass is only contested by opponents **in its path**: within a body's reach of the line and ahead of the passer. Somebody behind or beside him cannot touch it. Calling Intercept lets the defender of the face-off reach a little further. The closer he is to the line, the better his chance.
+A pass is only contested by opponents **in its path**: within a body's reach of the line and ahead of the passer. Somebody behind or beside him cannot touch it. Calling Intercept lets the defender of the face-off reach further, also for a ball that is played past him (see *Without the ball*). The closer he is to the line, the better his chance. Whoever only gets a touch slows the ball down (up to 22%, 12% with a passing skill), which makes it easier for the next man.
 
 A long pass rises and falls. The line you aim with is solid where a jump can reach the ball and faint where it is too high for everybody, so lob over a midfield rather than over the man in front of you. The ball hangs in the air, so opponents around the landing spot have time to contest it. If the ball lands away from everyone, whoever runs there first gets it.
 
@@ -270,7 +270,7 @@ A shot flies in a straight line to the corner of the goal with the fewest bodies
 - The defender in the face-off blocks only if he chose **Block**. **Any other opponent close to the line** throws himself at the ball, whatever was chosen, and uses his strongest blocking skill if he has one and the Guts for it. The further he has to stretch, the weaker he is.
 - **Distance**: within 14 units of the goal a shot has its full power, further out it loses 1.7% per unit, 45% at most. Long-range skills lose only a third of that.
 - **Angle**: the further to the side, the weaker, up to 36% on the byline (a little less for skills). When this matters, *Narrow angle* or *Long range* and the loss are shown next to the odds.
-- Every man the ball goes through takes power off it, up to 25% from an ordinary shot and 10% from a skill. Then the keeper has his turn.
+- Every man the ball goes through takes power off it, up to 25% from an ordinary shot and 10% from a skill; half as much again if he had called **Block**. The next man, and then the keeper, meet the weaker ball.
 - **Miracle save**: a shot that beats the keeper can still be saved. 35% when it barely beats him, less the stronger it is, never below 8%. The odds you see include it. It does not help a keeper who is on the ground.
 - Whoever blocks it gets the ball. A man beaten by a wide margin is **blown away** and stunned.
 - While SHOOT (or a shot skill) is selected, the pitch shows the line and a red ring around each opponent who could block it (thicker = likelier). Moving a few steps sideways before you shoot can open the lane.
@@ -331,10 +331,18 @@ A teammate near the box attacks a ball played into it, so aim crosses into space
 
 | Counter | Guts | Beats |
 |---|---|---|
-| Tackle | 3 | Dribble |
+| Tackle | 3 | Dribble. Can also stop anything else before it is played. |
 | Intercept | 2 | Pass and 1-2 |
 | Block | 3 | Shot |
 | Do nothing | - | - |
+
+The three work at different moments, for both teams:
+
+1. **Tackle** goes for the man at once. He holds you off with what he is about to do: Dribble for a dribble, Pass (and Technique) for a pass, the passing of both men for a 1-2, Shot (and Technique) for a shot. A poor dribbler who passes or shoots well is therefore no easy prey. Win it and his action never happens; lose it and it goes on without you, and your man is on the ground. It is a gamble: strong against a dribble, only now and then a success against the rest.
+2. Then he plays the ball.
+3. **Intercept** goes after a pass, also one that is played past your man, as long as it stays within his reach (about 8 units; Speed helps). Out of position it takes good Intercept and Technique. **Block** gets in the way of a shot. It stops many and weakens the rest for the men behind it and the keeper.
+
+If the ball goes where your man cannot get to it at all, he is not stunned and his skill costs nothing, but he needs a moment before he can challenge somebody again.
 
 **Do nothing** keeps your man out of it: no Guts, no stun, no foul. If the opponent dribbles, he simply runs on: no turn is used, the countdown goes on, and that defender cannot challenge him again for a moment. If he passes or shoots, only your other players can stop it, and the turn is used as always. You can also do it as the marker of a receiver in the box. A goalkeeper cannot.
 
@@ -351,6 +359,10 @@ A teammate near the box attacks a ball played into it, so aim crosses into space
 There is no choice at a penalty (you pick a side), when he is on the ground, or when he was already in the face-off.
 
 The right counter gives ×1.2 power and a wrong one ×0.9. The opponent shows a **tell** of what they plan. It is right 45% of the time (35% from level 7), and some relics, coaches and upgrades improve it. Defensive skills are used automatically with the matching counter.
+
+### Auto Mode
+
+`T`, the **Auto** switch under the scoreboard (tap it on a phone, Share on a controller) or the pause menu hands your team to the AI, at any moment of a match, and back again. What has been decided is always played to its end; only the next decision changes hands. An open menu stays open: the AI answers it after a moment, or it is yours at once. It runs, passes, shoots, defends, picks the team talk and calls the coach by the same rules and the same odds that you see, and it does not know what the opponent has planned. It plays decently, not perfectly. The setting is kept for the next match. There is no Auto Mode in the tutorial.
 
 ### They learn your shots
 
@@ -383,13 +395,13 @@ An opponent with the ball does not wait for you. He looks for an open teammate, 
 
 ### Losing a duel
 
-Whoever loses a face-off (dribble, 1-2, a contested ball in the box) or has a shot blocked is **stunned** for 3 seconds of field time (about 5 real seconds). A stunned player cannot run, tackle, cut out a pass or receive one. Stars around his head show it. The same goes for anybody who throws himself at a pass or a shot and misses (for a pass a little shorter). A stoppage clears it.
+Whoever loses a face-off (dribble, 1-2, a contested ball in the box) or has a shot blocked is **stunned** for 3 seconds of field time (about 5 real seconds). A stunned player cannot run, tackle, cut out a pass or receive one. Stars around his head show it. The same goes for a tackler who was held off, and for anybody who throws himself at a pass or a shot and misses (for a pass a little shorter): he stays down where he landed. A stoppage clears it.
 
 **The goalkeeper in a face-off** can stop the dribble, the pass or the shot, about as well as a good defender. Dribble past him and he is stunned as well: until he is up, only a body in the way can stop a shot. A pass or a 1-2 does not stun him, and neither does a first-time pass when he came out for the ball.
 
 ### Fouls and cards
 
-Tackle, Close down and Air duel can be fouls; Block, Intercept and goalkeepers never are. The risk is shown as **FOUL RISK** when you defend.
+Tackle, Close down and Air duel can be fouls (a tackle on somebody who still gets his pass or shot away is not whistled: advantage); Block, Intercept and goalkeepers never are. The risk is shown as **FOUL RISK** when you defend.
 
 | | Chance |
 |---|---|
@@ -428,12 +440,12 @@ From **level 6** the ordinary price is doubled for your team only. Skill costs s
 
 Each boss breaks one rule. The pre-match screen describes it, along with the opponent's formation and style. Each also has a **boss skill** that nobody else can learn.
 
-**The ground.** Every run deals the grounds anew, one for each boss, and the map shows it from the start of the stage. It works on both teams, but the boss is used to it and feels half. The odds you see include it.
+**The ground.** Every run deals the grounds anew, one for each boss, and the map shows it from the start of the stage. It works on both teams, but the boss is used to it and feels half (nothing of tremors and lava). The odds you see include it.
 
 | Ground | What it does |
 |---|---|
 | Monsoon Park (rain) | Passes along the ground are weaker and go astray. Lobs do not mind. |
-| Fault Line (earthquake) | A tremor every 13 seconds of play, announced on the scoreboard. Whoever runs falls over: stand still. Every second man of the boss stays up. |
+| Fault Line (earthquake) | A tremor every 13 seconds of play, announced on the scoreboard. Whoever of your team runs falls over: stand still. The boss and his men keep their feet. |
 | Volcano Bowl (lava) | One Guts less back per turn. Running through the lava burns your Guts fast; the other side is not burned. |
 | Frozen Lake (ice) | You skid when you change direction, and your dribbling is weaker. |
 | Ghost Harbour (fog) | You only see opponents near you or the ball. Tells are 15% less reliable, long passes less exact. |

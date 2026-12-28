@@ -3,12 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import { ARENA_LIST, QUAKE, TIDE } from '../src/data/arenas.js';
-import { arenaOf, setArena, stepArena, highTide, tremorIn, inSight } from '../src/engine/arena.js';
+import { arenaOf, setArena, stepArena, shakeHeadless, highTide, tremorIn, inSight } from '../src/engine/arena.js';
 import { newRun, chooseStarter, startMatch, startStage, pickNode, availableNodes, finishMatch, TIRED } from '../src/engine/run.js';
 import { autoPlayMatch, autoRun } from '../src/engine/ai.js';
 import { estimateAttack } from '../src/engine/preview.js';
 import { snapshotRun, restoreRun } from '../src/engine/snapshot.js';
 import { generateStageMap, FLOORS } from '../src/engine/map.js';
+import { stun, STUN } from '../src/engine/rules.js';
 import { SKILLS, SKILL_LIST } from '../src/data/skills.js';
 import { STAGES } from '../src/data/stages.js';
 import { TRIES, drillTry, markAt, isHit, startDrill, tryDrill, drillGain } from '../src/engine/drill.js';
@@ -72,13 +73,40 @@ test('rain spoils ground passes and leaves lobs alone', () => {
   assert.ok(Math.abs(p('rain', 'long') - p(null, 'long')) < 0.03);
 });
 
+test('the earthquake only knocks over the user\'s team, never the boss or his men; every other stun works as before', () => {
+  const r = start(9), m = bossMatch(r, 1), rng = makeRng(2), all = (s) => m.f.p[s].map((p) => p.stun);
+  setArena(m, 'quake', rng);
+  for (const poss of ['home', 'away']) {
+    m.poss = poss;
+    m.f.quake = 0;
+    for (const s of ['home', 'away']) m.f.p[s].forEach((p) => Object.assign(p, { vx: 5, vy: 0, stun: 0 })); // everybody runs
+    for (let t = 0; t < QUAKE.every + 0.2; t += 0.1) stepArena(m, 0.1);
+    assert.deepEqual(all('away'), all('away').map(() => 0));
+    assert.deepEqual(all('home'), all('home').map((_, i) => (i ? QUAKE.fall : 0)));
+  }
+  // between two exchanges without a clock (simulations)
+  m.live = false;
+  let fell = 0;
+  for (let k = 0; k < 60; k++) {
+    m.turn = 3;
+    for (const s of ['home', 'away']) m.f.p[s].forEach((p) => { p.stun = 0; });
+    shakeHeadless(m, rng);
+    assert.ok(all('away').every((v) => v === 0));
+    fell += all('home').filter((v) => v > 0).length;
+  }
+  assert.ok(fell > 20);
+  // on this very ground the boss loses his feet like anybody when he loses a duel
+  stun(m, 'away', 4);
+  assert.equal(m.f.p.away[4].stun, STUN);
+});
+
 test('tremors are announced and only knock over who runs; the tide turns', () => {
   const r = start(9), m = bossMatch(r, 1), rng = makeRng(2);
   setArena(m, 'quake', rng);
   m.f.p.home[1].vx = 5;
   const ev = [];
   let warned = false;
-  for (let t = 0; t < QUAKE.every + 0.2; t += 0.1) { ev.push(...stepArena(m, 0.1, rng)); warned ||= tremorIn(m) !== null; }
+  for (let t = 0; t < QUAKE.every + 0.2; t += 0.1) { ev.push(...stepArena(m, 0.1)); warned ||= tremorIn(m) !== null; }
   assert.deepEqual(ev.map((e) => e.type), ['rumble', 'tremor']);
   assert.ok(warned && m.f.p.home[1].stun > 0);
   assert.equal(m.f.p.home[2].stun, 0);

@@ -22,7 +22,7 @@ export function bend(anim, u, len) {
 }
 
 // Cuts a flight into fly / slow / clash pieces. `stops` = who the ball meets ({u, full}), sorted by u.
-// Sets `at` on every stop: the moment that duel is decided.
+// Sets `at` on every stop: the moment that duel is decided. `left` on a stop = the pace the ball has left after it: it goes on slower.
 export function buildSegs(stops, len, F, { slow = [0.95, 0.28], clash = [0.42, 0.12], finish = true } = {}) {
   const segs = [];
   let t = 0, u = 0;
@@ -33,6 +33,7 @@ export function buildSegs(stops, len, F, { slow = [0.95, 0.28], clash = [0.42, 0
     seg('slow', slow[s.full ? 0 : 1], s.u, s);
     seg('clash', clash[s.full ? 0 : 1], s.u, s);
     s.at = t;
+    F /= Math.max(0.5, s.left || 1);
   }
   if (finish) seg('fly', Math.max(0.1, (1 - u) * F), 1);
   return { segs, end: t };

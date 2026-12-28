@@ -20,7 +20,7 @@ const clamp01 = (k) => Math.max(0, Math.min(1, k));
 // How much an exchange lifts the fans: [those of the side that had the ball, the others]
 const MOOD = {
   shot_goal: [1, 0], shot_saved: [0.55, 0.6], shot_rebound: [0.7, 0.45], shot_blocked: [0.4, 0.45], shot_miss: [0.6, 0.35],
-  dribble_ok: [0.35, 0], dribble_fail: [0, 0.35], wall_ok: [0.35, 0], gk_clear: [0, 0.4], foul: [0.45, 0.25],
+  dribble_ok: [0.35, 0], dribble_fail: [0, 0.35], wall_ok: [0.35, 0], tackled: [0, 0.35], gk_clear: [0, 0.4], foul: [0.45, 0.25],
 };
 export function moodOf(res) {
   const [own, others] = MOOD[res.outcome] ?? [0, 0], k = res.skillId ? 1.25 : 1;

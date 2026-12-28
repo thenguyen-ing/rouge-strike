@@ -19,7 +19,7 @@ const out = (u) => 1 - (1 - u) ** 3;
 
 // Before the choreography runs: its clock, and how much closer the camera wants to be.
 export function hypeClock(an) {
-  const w = warp(an.holds, Math.max(0, an.t - an.intro));
+  const w = warp(an.holds, Math.max(0, an.t - an.intro - an.pre));
   an.punch = w.hold ? PUNCH[w.hold.kind] * w.hold.power : 0;
   return w;
 }

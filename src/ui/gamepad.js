@@ -1,8 +1,8 @@
 // Reads a controller (names of the PS4 buttons) and turns it into the actions of keys.js. Pure: input.js polls it.
-// Cross ok, Circle back, Square menu, Triangle all stats (hold), L1 / R1 previous / next, Options pause.
-const STANDARD = ['ok', 'back', 'menu', 'stats', 'prev', 'next', null, null, null, 'pause', null, null, 'up', 'down', 'left', 'right'];
+// Cross ok, Circle back, Square menu, Triangle all stats (hold), L1 / R1 previous / next, Share Auto Mode, Options pause.
+const STANDARD = ['ok', 'back', 'menu', 'stats', 'prev', 'next', null, null, 'auto', 'pause', null, null, 'up', 'down', 'left', 'right'];
 // a PS4 pad the browser did not map to the standard layout: Square, Cross, Circle, Triangle
-const RAW_SONY = ['menu', 'ok', 'back', 'stats', 'prev', 'next', null, null, null, 'pause'];
+const RAW_SONY = ['menu', 'ok', 'back', 'stats', 'prev', 'next', null, null, 'auto', 'pause'];
 
 export const DEAD = 0.25; // a stick at rest is never exactly at zero
 const PUSH = 0.55, LET_GO = 0.4; // the stick as an arrow key: pushed this far, until it is back to this
