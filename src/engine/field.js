@@ -6,7 +6,7 @@
 
 import { eff } from '../data/stats.js';
 import { SKILLS } from '../data/skills.js';
-import { stepArena } from './arena.js';
+import { stepArena, tremorIn } from './arena.js';
 import { slotsOf, ROLES, tendencyOf } from '../data/tactics.js';
 import { isOff, isAble, outfield, parkSentOff, OFF_SPOT } from './rules.js';
 
@@ -338,6 +338,7 @@ export function nearestOpponent(m, side, pt, { skipGk = false } = {}) {
 }
 
 // Advance the real-time field by dt. `input` = { dx, dy } (arrow keys) or { goto: {x,y} }.
+// With `m.auto` (Auto Mode) nobody of the home team listens to it: they all run like the men of the other side.
 // Returns events: { type: 'contact', def } | { type: 'think', must } | { type: 'clock' }
 export function stepField(m, dt, input, rng) {
   const ev = [];
@@ -347,7 +348,7 @@ export function stepField(m, dt, input, rng) {
   F.idle += dt;
   F.since += dt;
   if (F.lastPoss !== m.poss) { F.lastPoss = m.poss; F.since = 0; }
-  if (m.arena) ev.push(...stepArena(m, dt, rng));
+  if (m.arena) ev.push(...stepArena(m, dt));
   F.shield = Math.max(0, F.shield - dt);
   F.aiCool = Math.max(0, F.aiCool - dt);
   for (const s of ['home', 'away']) for (const pl of F.p[s]) { pl.stun = Math.max(0, pl.stun - dt); if (pl.wait) pl.wait = Math.max(0, pl.wait - dt); }
@@ -385,7 +386,9 @@ export function stepField(m, dt, input, rng) {
     F.p[s].forEach((pl, i) => {
       const sp = speedOf(T.field[i], s === poss && i === m.carrier) * (T.env?.speed ?? 1);
       if (pl.stun > 0 || isOff(m, s, i)) { pl.vx = pl.vy = 0; return; }
-      const user = s === 'home' && i === F.ctrl;
+      const user = s === 'home' && i === F.ctrl && !m.auto;
+      // the player would stand still when the ground is about to shake, so the man in his place does it too
+      if (m.auto && s === 'home' && i === F.ctrl && (tremorIn(m) ?? 9) < 0.4) { pl.vx = pl.vy = 0; return; }
       if (user) {
         const v0 = T.env?.slide && !m.recv ? { x: pl.vx, y: pl.vy, px: pl.x, py: pl.y } : null;
         if (input?.dx || input?.dy) { F.goto = null; moveDir(pl, input.dx, input.dy, sp, dt); }
@@ -408,6 +411,10 @@ export function stepField(m, dt, input, rng) {
           const ahead = (o.pl.x - pl.x) * (s === 'home' ? 1 : -1);
           if (ahead > -2 && ahead < 16 && Math.abs(o.pl.y - pl.y) < 7) push += (pl.y >= o.pl.y ? 1 : -1) * (1 - ahead / 16);
         }
+        if (s === 'home') for (const q of m.pools ?? []) { // round the lava (it burns only the user's men)
+          const ahead = q.x - pl.x;
+          if (ahead > -q.r && ahead < q.r + 7 && Math.abs(q.y - pl.y) < q.r + 1.5) push += pl.y >= q.y ? 1.2 : -1.2;
+        }
         ty = clamp(pl.y + push * 14 + (ty - pl.y) * 0.3, 3, FH - 3);
         const pNow = attackP(s, pl.x);
         // defenders (and anyone told to defend) do not carry it all the way: they hold and look for a pass
@@ -425,7 +432,7 @@ export function stepField(m, dt, input, rng) {
         return;
       }
       // defending side
-      const aiChase = (chase.has(i) && !(s === 'home' && i === F.ctrl)) || (i === 0 && gkChase && dist(pl, car) < 14);
+      const aiChase = (chase.has(i) && !(s === 'home' && i === F.ctrl && !m.auto)) || (i === 0 && gkChase && dist(pl, car) < 14);
       if (aiChase) {
         const lead = 0.25;
         approach(pl, car.x + (car.vx || 0) * lead, car.y + (car.vy || 0) * lead, sp * 0.93, dt, BODY);
@@ -471,8 +478,8 @@ export function stepField(m, dt, input, rng) {
 
   // --- AI possession: now and then it decides to act from range
   // (`must`: he has nowhere left to run or stands in front of goal, so he plays it, and soon)
-  if (poss === 'away') {
-    const must = held || attackP('away', car.x) >= SHOOT_P;
+  if (poss === 'away' || m.auto) {
+    const must = held || attackP(poss, car.x) >= SHOOT_P;
     if (must) { F.aiCool = Math.min(F.aiCool, 0.3); F.aiT = Math.min(F.aiT, 0.3); }
     if (F.aiCool <= 0) {
       F.aiT -= dt;

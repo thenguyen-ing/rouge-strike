@@ -9,6 +9,7 @@ export const ACTIONS = [
   { id: 'menu', name: 'Action menu', key: 'V' },
   { id: 'prev', name: 'Previous player, tab', key: 'Q' }, { id: 'next', name: 'Next player, tab', key: 'E' },
   { id: 'stats', name: 'All stats (hold)', key: 'F' }, { id: 'coach', name: 'Coach', key: 'C' },
+  { id: 'auto', name: 'Auto Mode on / off', key: 'T' },
   { id: 'pause', name: 'Pause menu', key: 'P' }, { id: 'mute', name: 'Mute', key: 'M' },
 ];
 const FIXED = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Space: 'ok', Escape: 'back' };
@@ -48,13 +49,16 @@ export const changedBinds = () => Object.fromEntries(ACTIONS.filter((a) => binds
 // Saved keys that clash or are not usable fall back to the defaults as a whole.
 export function loadBinds(saved = {}) {
   const next = { ...defaults(), ...Object.fromEntries(Object.entries(saved ?? {}).filter(([a, k]) => defaults()[a] && typeof k === 'string' && canBind(k))) };
+  // an action that is newer than the save must not cost him his keys: when he uses its key already, it takes another one
+  const used = Object.values(next);
+  if (!saved?.auto && used.filter((k) => k === next.auto).length > 1) next.auto = [...'TYUIOGHJKLBN'].find((k) => !used.includes(k));
   binds = new Set(Object.values(next)).size === ACTIONS.length ? next : defaults();
 }
 
 // Names for the other ways to play (device.js). `{tap}` is `{ok}` where a single tap is enough, `{hold}` where it
 // has to be held.
-const PAD = { ok: '✕', tap: '✕', hold: 'Hold ✕', back: '○', menu: '□', stats: '△', prev: 'L1', next: 'R1', pause: 'Options', up: 'Up', down: 'Down', left: 'Left', right: 'Right' };
-const TOUCH = { ok: 'Tap again', tap: 'Tap', hold: 'Hold', back: 'Back', menu: 'two fingers', stats: 'Stats', prev: '<', next: '>', pause: 'Pause' };
+const PAD = { ok: '✕', tap: '✕', hold: 'Hold ✕', back: '○', menu: '□', stats: '△', prev: 'L1', next: 'R1', pause: 'Options', auto: 'Share', up: 'Up', down: 'Down', left: 'Left', right: 'Right' };
+const TOUCH = { ok: 'Tap again', tap: 'Tap', hold: 'Hold', back: 'Back', menu: 'two fingers', stats: 'Stats', prev: '<', next: '>', pause: 'Pause', auto: 'Auto' };
 // help that means nothing to a finger: it has buttons for these (touch_bar.js)
 const KEYS_ONLY = /^(\{(back|menu|prev|next|stats|pause)\}[^:]*:|Arrows|Left \/ Right:)/;
 

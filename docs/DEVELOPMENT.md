@@ -31,6 +31,7 @@ src/
     collection.js        what the player has found
     synergy.js effects.js   bonuses -> one lookup object
     ai.js                auto-pilot for tests and simulations
+    auto.js              Auto Mode: the AI plays the user's team in a real match
   ui/
     theme.js             colours, accent, slanted shapes
     keys.js              key bindings, `{ok}` tokens in texts
@@ -91,6 +92,22 @@ Coordinates: x 0-100 (home attacks towards 100), y 0-32. `attackP(side, x)` conv
 ### Balls in the box
 
 After a pass or 1-2 into the box `m.recv = { height, marker, serve }` waits for one more `step` in the same turn (`serve` = bonus of the pass skill). `wallHeight` decides how a 1-2 comes back, a skill's `height` overrides everything. `lay` is a pass with the first touch (`evalLay`, numbers in `LAY`, aimed like a pass): in the box it opens a second, low reception with `m.recv.laid`, in which `lay` is not offered, so a turn has at most two. `recvSkills` lists the `high` / `low` skills that fit. The defence answers with a counter for the marker and `gk: 'rush' | 'stay'` for the keeper; `evalRush` resolves a keeper who comes out **before** anything else (`res.rush`, outcome `gk_clear`), with the numbers in `RUSH`. `far` is what makes it a choice: around 8 units coming out stops being better than waiting against a volley, much closer against a header. `rushOdds` is how the AI decides, and the previews use the same function.
+
+### The order of a face-off
+
+`evaluate` plays an open-play exchange in three steps, the same for both teams, the previews and the AI:
+
+1. **Tackle** (`ctx.tackle`: TACKLE by a man in reach, `ctx.faced`, against anything but a dribble): `evalTackle` puts `holdPower` (the stat of the committed command, `holdStat`; numbers in `TACKLE`) against the ordinary `defensePower`. Won: outcome `tackled`, nothing else is rolled. Lost: `ctx.beaten`, and he has no second attempt further down. A dribble keeps `evalDribble`; a keeper at the feet of a shooter keeps `keeperDuel`.
+2. **What the man on the ball has chosen** (`playBall`).
+3. **Those who wait for the ball**: `passCutters` (with `lunge` for the INTERCEPT of a face-off), `runLane`, `keeperDuel`. A beaten man takes pace off the ball: `left` in `res.near` / `res.duels`, which goes into the next duel and, for passes, into the race for the ball.
+
+`res.tackle` = `{ who, beaten, ratio, tier, to }`, `res.short` = `{ who, cmd }` when INTERCEPT or BLOCK could not reach the ball: no stun, no skill cost, `pl.wait`. Nobody is stunned for an action that was not resolved. The animation plays a tackle first (`an.pre`, `lungeAt`), before the clock of the rest starts.
+
+`res.pos0` also carries `stun`: whoever lies on the ground before an exchange is drawn lying through all of it (`drawActors`), unless the choreography gives him a pose.
+
+### Auto Mode
+
+`m.auto` (kept in `run.auto` for the next match) only changes who chooses. `stepField` then runs the home team like the other one and sends `think` for its carrier too. `engine/auto.js` makes one choice at a time for the ordinary `step`: `autoAttack` / `autoInitiate` (= `aiChoose`, the brain of the opponents), `autoDefend` (`estimateDefense`: tell and odds of the cards, never `m.pending`), `autoSave`, `autoCoach`. `updateAuto` in `screens_match.js` opens the ordinary menus and answers them after `AUTO_WAIT`, so switching is safe in every mode: an exchange is resolved in `submit`, and nothing the switch does touches a result that is being shown. Reference with a starting squad, 150 matches each: 87% of ordinary matches in stage 1, 63% of elites, 83% of bosses, 39% in stage 2 without buying anything.
 
 ### Playing without a menu
 
@@ -214,6 +231,8 @@ node --test tests/*.test.js
 | `match.test.js` | exchange rules |
 | `field.test.js` | movement, contact, passes and who can cut them, AI that never stands waiting, preview accuracy |
 | `open_play.test.js` | skills of men in the path of the ball, the keeper's answer to a shot, do nothing, the countdown, teams without strikers, lanes |
+| `combat.test.js` | tackle first, intercept and block after the ball, which stat resists, pace the ball loses, no stun without an action |
+| `auto.test.js` | the real match screen in Node (`match_screen.js`): Auto Mode, switching at any moment, stunned men while a pass is aimed |
 | `celebration.test.js` | timing of the goal celebration |
 | `restart.test.js` | which stops wait for the player, and what starts play again |
 | `cutscene.test.js` | which cutscenes follow an exchange, and their timing |
@@ -236,7 +255,7 @@ node --test tests/*.test.js
 | `save.test.js` | saved runs and matches play on identically, collection, key bindings |
 | `roguelike.test.js` | synergies, rule relics, wagers, market, curses, daily, scores |
 
-There are no automated UI tests (the timing files aside); check screens in the browser. `window.__game` is the `g` object, so `__game.go('squad')` or `__game.run.coins = 500` works in the console. Clear a test profile with `localStorage.removeItem('rogue-strikers-v1')`.
+`tests/match_screen.js` runs the match screen in Node with a canvas that draws nothing (`openMatch(seed)`: `key`, `frame`, `pose`). The other screens have no tests (the timing files aside); check them in the browser. `window.__game` is the `g` object, so `__game.go('squad')` or `__game.run.coins = 500` works in the console. Clear a test profile with `localStorage.removeItem('rogue-strikers-v1')`.
 
 ## Tools
 
@@ -268,6 +287,9 @@ The auto-pilot is a simple player that repeats itself and does not lead runners,
 | How often epics and legendaries appear | `rarityWeights`, `LEGENDARY_WEIGHT` in `src/data/players.js`; the Club upgrades on top: `epicOdds`, `legendOdds` in `src/data/meta.js` |
 | Keeper coming out | `RUSH`, `rushOdds` in `match.js` |
 | Catch against Punch | `REBOUND`, `PALM`, `CORNER` in `match.js` |
+| Tackling a man who passes or shoots | `TACKLE` in `match.js` |
+| Block in a face-off, power a shot loses | `LANE.face`, `called`, `plain`, `drain` in `match.js` |
+| How well Auto Mode plays | `AUTO_MODE` in `auto.js` |
 | Reactions to a ball played without a face-off | `AUTO` in `match.js` |
 | Longest time for a turn | `TURN_TIME` in `field.js` (field seconds: real ones × `PACE`) |
 | How long the AI passes in front of goal before it shoots | `URGE` in `match.js` |

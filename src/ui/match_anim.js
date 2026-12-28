@@ -13,9 +13,9 @@ import { audio } from '../audio.js';
 import { px, py } from './pitch.js';
 import { startShot, shotFrame, moveCamera } from './shot_anim.js';
 import { ballAt } from './shot_timeline.js';
-import { lobHeight } from '../engine/match.js';
+import { lobHeight, stretch } from '../engine/match.js';
 import { DRIBBLE_LOOKS, PASS_LOOKS, CONTROL_LOOKS, DEFENCE_LOOKS } from './looks.js';
-import { passTimeline, chargeAt, CHARGE_END, slowInto } from './duel_timeline.js';
+import { passTimeline, chargeAt, CHARGE_END, slowInto, lungeAt, LUNGE_END } from './duel_timeline.js';
 import { dist, other } from '../engine/field.js';
 import { holdsFor, held, wallTime } from './hype_timeline.js';
 import { hypeClock, hypeFrame } from './hype_fx.js';
@@ -41,6 +41,7 @@ export function makeAnim(m, res) {
   const D = res.side === 'home' ? m.away : m.home;
   const intro = sk || dsk ? 0.75 : 0;
   const an = {
+    pre: res.tackle && !res.foul ? LUNGE_END : 0, // a tackle comes before everything else
     res, t: 0, intro, fired: new Set(), trail: [], sk, dsk, label: null, look: sk?.anim,
     cam: { x: 240, y: 93, z: 1 }, shooter: A.field[res.carrierIdx], rivals: D.field.slice(), tag: TAG[res.cmd] ?? 'SHOT',
     star: sk ? { p: A.field[res.carrierIdx], side: res.side } : dsk ? { p: D.field[res.defIdx], side: other(res.side) } : null,
@@ -50,11 +51,12 @@ export function makeAnim(m, res) {
   let body = 1.3, hit = 0.6;
   if (res.shot) { startShot(an); return withHolds(an); }
   if (res.outcome === 'gk_clear') { body = 2.1; hit = 0.95; }
+  if (res.outcome === 'tackled') return withHolds(Object.assign(an, { body: 1.1, hit: 0 }));
   if (res.foul) {
     hit = res.cmd === 'dribble' ? CHARGE_END : 0.4;
     body = hit + 0.6; // the whistle and the card are cutscenes
   } else if (res.cmd === 'dribble') { hit = CHARGE_END; body = hit + (moveOf(an.look) === 'whirl' ? 1.2 : 1); }
-  else if (res.cmd === 'wall') { hit = WALL_AT + WALL_SLOW - 0.16; body = hit + 1.3; }
+  else if (res.cmd === 'wall') { hit = WALL_AT + (res.tackle ? 0 : WALL_SLOW - 0.16); body = hit + 1.3; }
   else if (res.path) { // a pass, a long pass or a ball laid off in the box
     an.pl = passTimeline(res, an.look);
     body = an.pl.dur;
@@ -65,9 +67,10 @@ export function makeAnim(m, res) {
 
 function withHolds(an) {
   an.holds = holdsFor(an);
-  an.dur = an.intro + an.body + held(an.holds);
-  an.reveal = an.intro + wallTime(an.holds, an.hit);
-  an.askAt = an.ask == null ? null : an.intro + wallTime(an.holds, an.ask);
+  const from = an.intro + an.pre;
+  an.dur = from + an.body + held(an.holds);
+  an.reveal = from + wallTime(an.holds, an.hit);
+  an.askAt = an.ask == null ? null : from + wallTime(an.holds, an.ask);
   return an;
 }
 
@@ -86,7 +89,7 @@ export function frame(an, m, dt) {
 }
 
 function play(an, m, dt, te) {
-  const { res } = an;
+  const { res } = an, { tackle } = res;
   const O = { players: {}, ball: null, ghosts: [], auras: [], rings: [], fxs: [], frozen: an.t < an.intro };
   if (O.frozen) return O;
   const a = res.side, d = other(a), dir = a === 'home' ? 1 : -1;
@@ -104,15 +107,69 @@ function play(an, m, dt, te) {
   const say = (text, color) => { an.label = { text, color }; };
   const focus = { x: car0.x, y: car0.y, z: 1 };
 
-  if (res.shot) { shotFrame(an, O, te, dt, set); return O; }
-  if (res.foul) foul();
+  if (an.t < an.intro + an.pre) { lunge(an.t - an.intro); moveCamera(an, O, focus, 0, dt); return O; }
+  if (res.shot) { shotFrame(an, O, te, dt, set); outOfIt(); return O; }
+  if (res.outcome === 'tackled') robbed();
+  else if (res.foul) foul();
   else if (res.outcome === 'gk_clear') cleared();
   else if (res.cmd === 'dribble') dribble();
   else if (res.cmd === 'wall') wall();
   else if (res.path) pass();
   else control();
+  outOfIt();
   moveCamera(an, O, focus, te, dt);
   return O;
+
+  // Tackle on a man who is about to pass or shoot. Up to the end of the clash nobody can tell.
+  function lunge(t) {
+    const c = lungeAt(t), way = Math.max(0.01, dist(def0, car0)), n = { x: (car0.x - def0.x) / way, y: (car0.y - def0.y) / way };
+    const near = Math.max(0, way - 1.6), go = c.mode === 'run' ? c.k * 0.35 : c.mode === 'slow' ? 0.35 + c.k * 0.65 : 1;
+    const shove = c.mode === 'clash' ? Math.sin(t * 80) * 0.2 : 0;
+    const B = { x: def0.x + n.x * near * go, y: def0.y + n.y * near * go };
+    const face = Math.abs(n.x) < 0.2 ? -dir : n.x > 0 ? 1 : -1, keeper = res.defIdx === 0;
+    set(a, res.carrierIdx, { x: car0.x + shove, y: car0.y, pose: c.mode === 'run' ? 'stand' : 'wind', dir });
+    set(d, res.defIdx, { ...B, pose: c.mode === 'run' ? 'run' : keeper ? 'dive' : 'slide', dir: face });
+    if (c.mode !== 'run') fx.dust(px(B.x), py(B.y) + 5, face);
+    if (dSkill) guard(B, c.mode === 'run' ? c.k * 0.5 : 1);
+    O.ball = ballOn(car0);
+    const mid = { x: (car0.x + B.x) / 2, y: (car0.y + B.y) / 2 };
+    focus.x = mid.x; focus.y = mid.y; focus.z = c.mode === 'run' ? 1.5 : 2.2;
+    if (c.mode === 'run') { O.shot = { stop: null, clash: 0 }; return; }
+    once(an, 'lunge', () => audio.play('tackle'));
+    suspense({ idx: res.defIdx, kind: 'man', tag: 'TACKLE', won: tackle.beaten, ratio: tackle.ratio, skillId: res.dSkillId, full: true }, c.mode, c.k, mid);
+  }
+
+  // He got there first: the pass or shot never happens.
+  function robbed() {
+    const k = clamp01(te / 0.45), out = 1 - (1 - k) * (1 - k), home = ease(clamp01((te - (an.body - 0.3)) / 0.3));
+    const way = Math.max(0.01, dist(def0, car0)), n = { x: (car0.x - def0.x) / way, y: (car0.y - def0.y) / way };
+    const near = Math.max(0, way - 1.6), L = { x: car0.x + n.x * 2 * out, y: car0.y + n.y * 2 * out }, H = { x: def0.x + n.x * near, y: def0.y + n.y * near };
+    const carEnd = m.f.p[a][res.carrierIdx], defEnd = m.f.p[d][res.defIdx];
+    set(a, res.carrierIdx, { x: lerp(L.x, carEnd.x, home), y: lerp(L.y, carEnd.y, home), pose: k < 1 ? 'hit' : 'down', dir, h: Math.sin(k * Math.PI) * 5 });
+    const w = { x: lerp(H.x, defEnd.x, home), y: lerp(H.y, defEnd.y, home) };
+    set(d, res.defIdx, { ...w, pose: te < 0.3 ? 'slide' : 'stand', dir: -dir });
+    O.ball = { x: w.x - dir * 1.1, y: w.y + 0.6, h: Math.sin(k * Math.PI) * 4 };
+    focus.x = w.x; focus.y = w.y; focus.z = te < 0.5 ? 1.8 : 1;
+    once(an, 'tk', () => {
+      fx.shake(dSkill ? 4 : 2, 0.25);
+      fx.burst(px(car0.x), py(car0.y), { n: dSkill ? 24 : 12, colors: [dSkill?.color ?? '#ffe14a', '#ffffff', '#8fc88a'], speed: 90, life: 0.45, gravity: 60 });
+      say('TACKLED!', C.red);
+    });
+  }
+
+  // The man of the face-off who has no part in what the ball does now: beaten by it and on the ground, or it went where he could not go.
+  function outOfIt() {
+    if (tackle?.beaten && !res.foul) {
+      const way = Math.max(0.01, dist(def0, car0)), near = Math.max(0, way - 1.6) / way, k = ease(clamp01(te / 0.3)), keeper = res.defIdx === 0;
+      const at = { x: lerp(def0.x, car0.x, near), y: lerp(def0.y, car0.y, near) };
+      set(d, res.defIdx, { x: lerp(at.x, tackle.to.x, k), y: lerp(at.y, tackle.to.y, k), h: 0, rot: 0, dir: at.x > def0.x ? 1 : -1, pose: keeper ? (k < 1 ? 'dive' : 'stand') : k < 1 ? 'slide' : 'down' });
+      once(an, 'held', () => fx.dust(px(car0.x), py(car0.y) + 4, dir));
+    } else if (res.short) { // he tries, and pulls up
+      const t = te - (an.pl?.wind ?? an.tl?.wind ?? 0), k = Math.sin(clamp01(t / 0.6) * Math.PI), to = O.ball ?? car0, way = Math.max(0.01, dist(def0, to));
+      const block = res.short.cmd === 'block', go = block ? 0.6 : 2.2;
+      set(d, res.short.who, { x: def0.x + ((to.x - def0.x) / way) * go * k, y: def0.y + ((to.y - def0.y) / way) * go * k, h: block ? k * 6 : 0, rot: 0, dir: to.x > def0.x ? 1 : -1, pose: t <= 0 || t >= 0.6 ? 'stand' : block ? 'jump' : 'slide' });
+    }
+  }
 
   // darkens the grass and shows the two rivals while a duel is still open
   function suspense(stop, mode, k, at, h = 0) {
@@ -287,13 +344,13 @@ function play(an, m, dt, te) {
   // ---------------------------------------------------------------------------------------------
   function wall() {
     const ok = res.outcome === 'wall_ok';
-    const t = slowInto(te, WALL_AT, 0.16, WALL_SLOW); // the ball crawls past the defender
+    const t = tackle ? te : slowInto(te, WALL_AT, 0.16, WALL_SLOW); // the ball crawls past the defender, unless he is on the ground already
     const mate0 = P0(a, res.targetIdx);
     const post = m.f.p[a][res.carrierIdx];
     const kick = 0.12, L1 = 0.5; // the first ball takes L1 seconds
     const cu = (WALL_AT - kick) / L1; // where on its way he can reach it
     const cutAt = { x: lerp(car0.x, mate0.x, cu), y: lerp(car0.y, mate0.y, cu) };
-    const deciding = te > WALL_AT - 0.16 && te < an.hit;
+    const deciding = !tackle && te > WALL_AT - 0.16 && te < an.hit;
     const color = sk?.color ?? '#ffffff';
     const lunge = ease(clamp01((t - 0.12) / (WALL_AT - 0.12)));
     const reach = { x: lerp(def0.x, cutAt.x, lunge * 0.8), y: lerp(def0.y, cutAt.y, lunge * 0.8) };
@@ -470,9 +527,7 @@ function play(an, m, dt, te) {
     }
     // everybody the ball meets throws himself at it, and time stops for it
     for (const s of pl.stops) {
-      const from = P0(d, s.idx), at = pl.at(s.u);
-      const gap = Math.max(0.01, dist(from, at));
-      const hand = { x: at.x + ((from.x - at.x) / gap) * Math.min(1.4, gap), y: at.y + ((from.y - at.y) / gap) * Math.min(1.4, gap) };
+      const from = P0(d, s.idx), at = pl.at(s.u), hand = stretch(from, at);
       const after = ts - s.at;
       const start = Math.max(0, s.u - 18 / pl.len);
       const k = ease(clamp01((b.u - start) / Math.max(0.01, s.u - start)));
@@ -480,9 +535,9 @@ function play(an, m, dt, te) {
       const up = lob && (close || (after >= 0 && after < 0.3)) ? 2 + h * 0.35 : 0;
       const o = { x: lerp(from.x, hand.x, ts < 0 ? 0 : k), y: lerp(from.y, hand.y, ts < 0 ? 0 : k), h: up, dir: from.x > at.x ? -1 : 1, pose: ts > 0 && k > 0.02 ? (close ? (lob ? 'jump' : 'dive') : 'run') : 'stand' };
       if (after >= 0) {
-        if (s.won) { // it squeezed through: he is on the grass, then gets up and walks back
-          const home = ease(clamp01((te - (an.body - 0.35)) / 0.35));
-          Object.assign(o, { x: lerp(hand.x, from.x, home), y: lerp(hand.y, from.y, home), pose: home > 0 ? 'stand' : 'dive', h: 0 });
+        if (s.won) { // it squeezed through: he stays down if he is stunned, else he gets up again and walks back
+          const home = ease(clamp01((te - (an.body - 0.35)) / 0.35)), end = m.f.p[d][s.idx], down = end.stun > 0;
+          Object.assign(o, { x: lerp(hand.x, end.x, home), y: lerp(hand.y, end.y, home), pose: after < 0.3 ? 'dive' : down ? 'down' : home > 0 ? 'stand' : 'dive', h: 0 });
           once(an, `ms${s.idx}`, () => { fx.dust(px(hand.x), py(hand.y) + 4, dir); audio.play('block'); });
         } else Object.assign(o, { x: lerp(hand.x, pl.to.x, clamp01(after / 0.15)), y: lerp(hand.y, pl.to.y, clamp01(after / 0.15)), pose: after < 0.35 ? (lob ? 'jump' : 'dive') : 'stand', h: 0 });
       }

@@ -33,14 +33,15 @@ test('plain dribbles, passes and walls have no holds and keep their length', () 
   for (let s = 0; s < 60; s++) for (const cmd of ['dribble', 'pass', 'wall']) {
     const an = anim(s, cmd);
     assert.deepEqual(an.holds, []);
-    assert.equal(an.dur, an.body);
-    assert.equal(an.reveal, an.hit);
+    assert.equal(an.dur, an.pre + an.body); // pre: a tackle comes before the pass
+    assert.equal(an.reveal, an.pre + an.hit);
   }
 });
 
 test('every shot winds up and strikes; a skill holds longer and is the only strike with a manga frame', () => {
   for (let s = 0; s < 60; s++) {
     const plain = anim(s, 'shoot'), skill = anim(s, 'shoot', { skill: 'drive_shot' });
+    if ([plain, skill].some((an) => an.res.outcome === 'tackled')) continue; // he never got to shoot
     for (const an of [plain, skill]) assert.deepEqual(an.holds.slice(0, 2).map((h) => h.kind), ['coil', 'strike']);
     assert.ok(skill.holds[0].dur > plain.holds[0].dur && skill.holds[1].frame && !plain.holds[1].frame);
     assert.ok(held(plain.holds) < 1.1 && held(skill.holds) < 1.6, `${held(plain.holds)} ${held(skill.holds)}`);
@@ -50,15 +51,16 @@ test('every shot winds up and strikes; a skill holds longer and is the only stri
 test('skills of the other commands get their moment, too', () => {
   for (const [cmd, type] of [['dribble', 'dribble'], ['pass', 'pass']]) for (const g of Object.values(SKILLS).filter((q) => q.type === type && !q.cmds && !['one_two', 'lofted_one_two', 'telepathy'].includes(q.id))) {
     const an = anim(3, cmd, { skill: g.id });
-    if (an.res.skillId) assert.ok(an.holds.length, g.id);
+    if (an.res.skillId && an.res.outcome !== 'tackled') assert.ok(an.holds.length, g.id);
   }
 });
 
 test('the clock stops in a hold, never runs backwards and loses exactly the held time', () => {
   for (let s = 0; s < 80; s++) {
     const an = anim(s, 'shoot', { skill: s % 2 ? 'drive_shot' : null });
+    if (an.res.outcome === 'tackled') continue;
     let last = 0, still = 0;
-    for (let t = 0; t < an.dur - an.intro; t += 0.01) {
+    for (let t = 0; t < an.dur - an.intro - an.pre; t += 0.01) {
       const w = warp(an.holds, t);
       assert.ok(w.te >= last - 1e-9);
       if (w.hold) still += 0.01;
@@ -75,6 +77,7 @@ test('before the result only what both results share: saves and smashes come aft
   const seen = new Set();
   for (let s = 0; s < 300; s++) {
     const an = anim(s, 'shoot', { x: 88, keeper: s % 2 ? { cat: 16, pow: 8 } : null, skill: s % 3 ? 'drive_shot' : null });
+    if (an.res.outcome === 'tackled') { assert.deepEqual(an.holds, []); continue; }
     for (const h of an.holds) {
       assert.equal(h.at > an.hit, ['save', 'smash'].includes(h.kind), h.kind);
       if (h.kind === 'save') assert.ok(!an.res.goal && an.tl.stops.at(-1).full);

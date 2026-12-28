@@ -14,6 +14,7 @@ export function holdsFor(an) {
   const { res } = an, H = [];
   const a = res.side, d = a === 'home' ? 'away' : 'home', car = `${a}${res.carrierIdx}`, eng = res.defIdx == null ? [] : [`${d}${res.defIdx}`];
   const add = (kind, at, dur, more) => H.push({ kind, at, dur, who: [car], frame: false, power: 1, ...more });
+  if (res.outcome === 'tackled') return H; // the tackle has its own slow motion (an.pre)
   if (res.shot) {
     const { tl } = an, big = !!an.sk, power = big ? 1 : 0.5;
     const header = res.cmd === 'header', up = AIR.includes(an.look) || header || !!SHOT_LOOKS[an.look]?.air || !!SHOT_LOOKS[an.look]?.flat;

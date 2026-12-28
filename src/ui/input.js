@@ -9,7 +9,7 @@ import { PadReader } from './gamepad.js';
 // Keys without a job arrive as 'other': only "press any button" listens to them.
 // Two fingers at once give 'two'. How long the mouse, a finger or the ok button is held: `heldSince`.
 // A finger gives 'down', 'up' and either a 'click' with `touch: true` or, once it moves, 'drag' events; never 'move'.
-const CHAR = { menu: 'v', prev: 'q', next: 'e', coach: 'c', mute: 'm', pause: 'p' };
+const CHAR = { menu: 'v', prev: 'q', next: 'e', coach: 'c', mute: 'm', pause: 'p', auto: 't' };
 const REPEATS = new Set(['up', 'down', 'left', 'right', 'prev', 'next']);
 const SLOP = 5; // a finger that moves less than this (logical units) taps
 const GHOST = 800; // ms in which the browser may repeat a tap as mouse events

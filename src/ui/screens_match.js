@@ -17,6 +17,7 @@ import { COACHES } from '../data/coaches.js';
 import { TALKS } from '../data/talks.js';
 import { newGait, stepGait } from './gait.js';
 import { offerTalks, giveTalk } from '../engine/talks.js';
+import { autoAttack, autoInitiate, autoDefend, autoSave, autoCoach, pickTalk } from '../engine/auto.js';
 import { makeRng, hashSeed } from '../rng.js';
 import { WAGERS } from '../engine/wager.js';
 import { startMatch, finishMatch } from '../engine/run.js';
@@ -58,6 +59,9 @@ const coachItem = (m) => ({ id: 'coach', text: 'COACH', right: COACHES[m.home.co
 const coachText = (id) => `${COACHES[id].name}: ${COACHES[id].desc.replace('Active: ', '')}`;
 
 const SKIP_HOLD = 0.6; // seconds to hold before an animation or a cutscene is skipped
+// Auto Mode: seconds a decision stays on the screen before it is made, so that you can follow it, or take over
+const AUTO_WAIT = { ready: 0.6, atk: 0.75, skill: 0.75, aim: 0.75, wallpick: 0.75, def: 0.75, save: 0.6, talk: 1.4, half: 1.4 };
+const AUTO_BOX = { x: 8, y: 18, w: 62, h: 12 }; // the switch, under the scoreboard
 const STRIP_HOLD = 0.35; // seconds a finger rests on the names until all stats show
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -128,6 +132,9 @@ export const match = {
     if (!data?.restored) g.m = this.tut ? this.tut.m : startMatch(g.run); // restored: a saved match goes on
     g.m.live = true;
     g.m.askSave = !this.tut; // you decide what your keeper does with a shot
+    if (!data?.restored) g.m.auto = !this.tut && !!g.run.auto; // as you left it in the last match
+    this.autoT = 0;
+    this.autoOf = null;
     this.mode = 'field';
     this.msg = '';
     this.scoreT = 0;
@@ -191,6 +198,41 @@ export const match = {
     if (!(this.skipK > 0.15)) return; // an ordinary tap shows nothing
     r.rect(W - 72, H - 5, 60, 3, '#3a453f');
     r.rect(W - 72, H - 5, 60 * this.skipK, 3, WHITE);
+  },
+
+  // ---- Auto Mode --------------------------------------------------------------------------------
+
+  // Works at any moment. What has been decided plays to its end; only who makes the next decision changes. A menu that is open stays
+  // open: the AI answers it a moment later, or it is yours at once.
+  toggleAuto(g) {
+    const m = g.m;
+    if (!m || this.tut || m.phase === 'ended') return;
+    m.auto = g.run.auto = !m.auto;
+    m.f.goto = null;
+    this.autoT = 0;
+    this.msg = '';
+    audio.play(m.auto ? 'coach' : 'ok');
+    g.toast(m.auto ? 'Auto Mode on: the AI plays' : 'Auto Mode off: you play', m.auto ? D.green : D.gold);
+  },
+
+  updateAuto(g, dt) {
+    const m = g.m, { mode } = this, wait = AUTO_WAIT[mode];
+    if (!m.auto || this.tut || !wait) { this.autoT = 0; this.autoOf = null; return; }
+    if (this.autoOf !== this.list && mode !== 'ready') { this.autoOf = this.list; this.autoT = 0; } // a new menu: a moment to read it
+    if ((this.autoT += dt) < wait) return;
+    this.autoT = 0;
+    this.autoOf = null;
+    const { rng } = g.run;
+    if (mode === 'ready') { this.eventReady({ type: 'other' }); return; }
+    if (mode === 'talk') { giveTalk(m.home, pickTalk(m, this.list.items.map((it) => it.talk.id))); this.openHalf(g); return; }
+    if (mode === 'half') { startSecondHalf(m, rng); this.openReady(g, 'kickoff'); return; }
+    if (mode === 'save') { this.submitSave(g, autoSave(m)); return; }
+    if (autoCoach(m)) { audio.play('coach'); this.coachToast(g); }
+    if (mode === 'def') { this.submit(g, autoDefend(m, rng)); return; }
+    if (this.closable) { // the action menu you had opened yourself: he may also just run on
+      const choice = autoInitiate(m, rng);
+      if (choice) this.submit(g, choice); else this.closeFree(g);
+    } else this.submit(g, autoAttack(m, rng));
   },
 
   // ---- battle menus -----------------------------------------------------------------------------
@@ -616,11 +658,13 @@ export const match = {
   event(g, ev) {
     this._g = g;
     if (ev.type === 'move') this.mouse = { x: ev.x, y: ev.y };
+    if ((ev.type === 'char' && ev.key.toLowerCase() === 't') || (ev.type === 'click' && this.mode !== 'scene' && !this.tut && this.onAuto(ev))) { this.toggleAuto(g); return null; }
     // the scoreboard is the pause button for a finger
     if (ev.type === 'click' && ev.touch && this.mode !== 'scene' && ev.y < 22 && ev.x < 200) { g.pause(); return null; }
     if (this.tut?.event(ev, this)) return null;
     if (ev.type === 'two') return this.twoFingers(g);
     if (ev.type === 'char' && ev.key.toLowerCase() === 'v' && this.closable) { audio.play('cancel'); this.closeFree(g); return null; }
+    if (g.m.auto && AUTO_WAIT[this.mode] && ev.type !== 'move') return null; // the AI answers this one
     switch (this.mode) {
       case 'field': return this.eventField(g, ev);
       case 'ready': return this.eventReady(ev);
@@ -631,9 +675,18 @@ export const match = {
     }
   },
 
+  // (a finger needs a little more room)
+  onAuto(ev) {
+    const { x, y, w, h } = AUTO_BOX, more = ev.touch ? 6 : 0;
+    return ev.x >= x - more && ev.x < x + w + more && ev.y >= y - more / 2 && ev.y < y + h + more;
+  },
+
   eventField(g, ev) {
     const m = g.m;
-    if (ev.type === 'key' && ev.action === 'ok' && ev.main) { // with the ball it does nothing here: the menu key opens the menu
+    if (m.auto) { // only looking around
+      const k = ev.type === 'char' ? ev.key.toLowerCase() : null;
+      if (k === 'q' || k === 'e') this.cycleInspect(g, k === 'e' ? 1 : -1);
+    } else if (ev.type === 'key' && ev.action === 'ok' && ev.main) { // with the ball it does nothing here: the menu key opens the menu
       if (m.poss === 'away') this.switchDefender(g);
     } else if (ev.type === 'click' && ev.touch && m.poss === 'away' && this.takeOver(g, ev)) {
       m.f.goto = null; // tapped a teammate: he is the one to defend with now
@@ -787,6 +840,7 @@ export const match = {
     this.updateSkip(g);
     if (this.mode === 'kick') this.updateKick(g, dt);
     this.updateReady(dt);
+    this.updateAuto(g, dt);
     if (this.mode === 'field' && m.phase === 'play') this.updateField(g, dt);
     else if (this.mode === 'aim') this.updateAim(g, dt);
     else if (this.mode === 'scene') { if (updateScene(this.scene, dt)) this.nextScene(g); }
@@ -814,7 +868,7 @@ export const match = {
     const inp = g.input.dir();
     this.tut?.onMove(dt, !!(inp.dx || inp.dy || m.f.goto), this);
     if (this.tut?.reading) return;
-    const evs = stepField(m, dt * PACE, inp, g.run.rng);
+    const evs = stepField(m, dt * PACE, m.auto ? {} : inp, g.run.rng);
     for (const e of evs) {
       if (this.mode !== 'field') break;
       if (e.type === 'rumble') { audio.play('heart'); fx.shake(1.2, 1); } // the warning
@@ -822,7 +876,10 @@ export const match = {
       else if (e.type === 'contact') this.startBattle(g, { def: e.def });
       else if (e.type === 'think') {
         if (this.tut && !e.must) continue; // the lesson is about face-offs
-        if (aiInitiate(m, g.run.rng, e.must)) this.startBattle(g, { fromAi: true });
+        if (m.poss === 'home') { // only in Auto Mode
+          const choice = autoInitiate(m, g.run.rng, e.must);
+          if (choice) { this.free = false; this.submit(g, choice); }
+        } else if (aiInitiate(m, g.run.rng, e.must)) this.startBattle(g, { fromAi: true });
       } else if (e.type === 'clock') {
         passTime(m, g.run.rng);
         g.autosave();
@@ -957,6 +1014,12 @@ export const match = {
     r.text(away, 76 + aw / 2, y + 2.5, { c: WHITE, size: 9, bold: true, align: 'center', max: aw - 8 });
     let x = 76 + aw;
     if (this.tut) return;
+    if (m.phase !== 'ended') { // the switch of Auto Mode
+      const b = AUTO_BOX, on = !!m.auto;
+      r.rect(b.x, b.y, b.w, b.h, on ? accent() : INK);
+      r.text(`Auto ${on ? 'on' : 'off'}${isTouch() ? '' : ' ({auto})'}`, b.x + b.w / 2, b.y + 2, { c: on ? onAccent() : D.dim, size: 7.5, bold: on, align: 'center', max: b.w - 4 });
+      tip(r, { name: 'Auto Mode', desc: 'The AI plays for you: it runs, passes, shoots and defends with what you can see. Switch it on or off at any time; what has been decided is played to its end.' }, b.x, b.y, b.w, b.h);
+    }
     const clock = `${m.half === 1 ? '1st' : '2nd'}  ${Math.min(m.turn + 1, m.tph)}/${m.tph}`;
     r.rect(x, y, 44, h, INK);
     r.text(clock, x + 22, y + 3, { c: WHITE, size: 8, align: 'center' });
@@ -1021,7 +1084,9 @@ export const match = {
         const pose = ov?.pose || (moving ? 'run' : 'stand');
         const dir = ov?.dir ?? (moving && gait.dir ? gait.dir : (side === 'home' ? 1 : -1));
         const col = side === 'home' ? (p.pos === 'GK' ? keeperKit() : homeKit()) : (p.pos === 'GK' ? '#9cf07a' : OPP);
-        const stunned = cur.stun > 0 && !an;
+        // Whoever is stunned lies on the ground, whatever the player is choosing and whatever the ball does meanwhile: an exchange only gets
+        // him up when it says so (`ov.pose`), or when the engine has him on his feet afterwards (a kick-off, a goal kick).
+        const stunned = an ? an.res.pos0[side][i].stun > 0 && !ov?.pose && (cur.stun > 0 || settle === 0) : cur.stun > 0;
         drawn[key] = { x, y, pose, dir, col, p, side, i, h: ov?.h || 0, rot: ov?.rot || 0, alpha: ov?.alpha ?? 1, stunned, frame: moving ? Math.floor(gait.phase) + i * 3 : frameN + i };
         spots.push(drawn[key]);
       });
@@ -1431,7 +1496,7 @@ export const match = {
     side(p, 328);
     r.rect(166, 215, 1, 48, LINE);
     r.rect(318, 215, 1, 48, LINE);
-    const tips = isTouch() ? [['2 fingers', home ? 'Pass, shoot, skill' : 'Next defender'], ['Tap', home ? 'Run there' : 'Run, or take a man'], ['Drag', 'He follows'], ['Score', 'Tap it to pause'], ['Names', 'Hold for all stats']] : home ? [['{menu}', 'Pass, shoot, skill'], ['Arrows', 'Run with the ball'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']]
+    const tips = m.auto ? [[isTouch() ? 'Auto' : '{auto}', 'Take over'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']].filter((_, i) => !isTouch() || !i) : isTouch() ? [['2 fingers', home ? 'Pass, shoot, skill' : 'Next defender'], ['Tap', home ? 'Run there' : 'Run, or take a man'], ['Drag', 'He follows'], ['Score', 'Tap it to pause'], ['Names', 'Hold for all stats']] : home ? [['{menu}', 'Pass, shoot, skill'], ['Arrows', 'Run with the ball'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']]
       : [['{ok}', 'Switch defender'], ['Arrows', 'Close him down'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']];
     tips.forEach(([key, t], i) => {
       const k = key === 'Arrows' && modeOf() === 'pad' ? 'Stick' : keyText(key), y = 212 + i * 11, w = k.length * 4.3 + 7;
@@ -1462,11 +1527,12 @@ export const match = {
     this.setPair(r, { p: c, tag: c.role, stats: e?.atkStats, cost: e?.guts.cost }, this.free && !keeper && !e?.eng ? null : { p: them, tag: them.role, stats: keeper && e?.gk ? e.gk.stats : e?.defStats }, true);
     if (this.msg) this.info(r, sent(this.msg));
     else if (e?.shot) {
-      const segs = [['Goal', e.goal, '#0f7340'], ['Blocked', e.blocked, '#2f6bff'], ['Saved', e.saved + e.rebound, '#7133b5'], ...(e.cleared ? [['Keeper first', e.cleared, '#c2447c']] : []), ['Wide', e.miss, '#929c95']];
+      const segs = [['Goal', e.goal, '#0f7340'], ...(e.tackled ? [['Tackled', e.tackled, '#c2447c']] : []), ['Blocked', e.blocked, '#2f6bff'], ['Saved', e.saved + e.rebound, '#7133b5'], ...(e.cleared ? [['Keeper first', e.cleared, '#c2447c']] : []), ['Wide', e.miss, '#929c95']];
       let x = 10;
       for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 150 * v, 5, col); x += 150 * v; }
       x = 170;
-      for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 5, 5, col); x += 8 + r.text(`${n} ${pct(v)}`, x + 8, INFO_Y, { size: 8, bold: n === 'Goal', measure: true }) + 10; }
+      const gap = e.tackled ? 6 : 10;
+      for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 5, 5, col); x += 8 + r.text(`${n} ${pct(v)}`, x + 8, INFO_Y, { size: 8, bold: n === 'Goal', measure: true }) + gap; }
       const why = viewNote(e.view);
       if (why && x < W - 80) r.text(why, W - 10, INFO_Y, { c: C.red, size: 8, bold: true, align: 'right', max: W - 16 - x });
     } else if (e) this.info(r, it.skill && this.mode === 'skill' ? it.skill.desc : this.helpText(it, m), e.rush ? `Keeper comes out: ${pct(e.rush)}` : e.engName ? '' : 'Nobody marks him', e.rush ? C.gold : C.green);

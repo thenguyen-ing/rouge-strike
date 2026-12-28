@@ -74,6 +74,7 @@ test('whoever blocks gets the ball; men blown away are stunned; only a skill tea
     c.stats.sho = 8 + (s % 14);
     if (s % 3 === 0) Object.assign(m.away.field[0].stats, { cat: 18, tec: 14 }); // a keeper good enough to parry some of the hard ones
     const res = step(m, { cmd: 'shoot', skillId: s % 2 ? 'drive_shot' : undefined }, makeRng(s));
+    if (res.outcome === 'tackled') continue; // he never got to shoot
     if (res.blocked) {
       assert.equal(m.carrier, res.blockIdx);
       assert.equal(res.duels.at(-1).won, false);
@@ -107,6 +108,7 @@ test('timeline: the ball only goes forward, slows at every man, and ends where t
     const m = setup(1, s % 3);
     m.home.field[4].skills = ['curve_shot'];
     const res = step(m, { cmd: 'shoot', skillId: s % 2 ? 'curve_shot' : undefined }, makeRng(s));
+    if (res.outcome === 'tackled') continue;
     const tl = shotTimeline(res, res.skillId ? 'curve' : undefined);
     assert.equal(tl.stops.length, res.duels.length + (res.keeper ? 1 : 0));
     assert.ok(tl.stops.filter((q) => q.full).length <= 2);

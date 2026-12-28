@@ -55,7 +55,7 @@ Press any button once so that the browser finds the controller. If it disconnect
 The first tap chooses and shows the details, a second tap on the same thing confirms. Outside a match, buttons for Pause, Back and so on stand beside the picture. A match has none:
 
 - **Two fingers at once**: open the action menu while you have the ball, take the next defender while you do not, go one step back in a menu.
-- **Pause**: tap the scoreboard. **All stats**: rest a finger on the names under the pitch. **Skip** an animation or a cutscene: hold a finger down.
+- **Pause**: tap the scoreboard. **Auto Mode**: tap *Auto* under it. **All stats**: rest a finger on the names under the pitch. **Skip** an animation or a cutscene: hold a finger down.
 
 - **Running**: tap the pitch, or keep a finger down and the player follows it. While defending, tap a teammate to take him over.
 - **Passing**: tap or drag to aim, then tap the cursor to kick.
@@ -67,6 +67,7 @@ The first tap chooses and shows the details, a second tap on the same thing conf
 - **5 stages**, each a branching map of matches, elites, Skill Coaches, training, events, wagers and black markets, five rounds and then a boss with his own rule, his own skill and a ground that changes every run (rain, earthquake, lava, ice, fog, tide, low gravity); opponents grow from 5 to 8 players
 - **Matches** with real positions, aimed passes and honest odds: the percentages shown come from the same code that decides the result
 - **Opponents that learn**: repeat yourself and they read you; at half time both teams choose a plan
+- **Auto Mode**: `T` or the switch under the scoreboard lets the AI play your team, on and off at any moment of a match
 - **Tactics board**: 18 formations for 5 to 8 players, bought in the shop and with editions of their own, up to 4 bench seats, drag and drop lineup, 5 tendencies per player, also at half time
 - **Nine stats** per outfield player and five per goalkeeper, where Speed, Power and Technique multiply the others
 - **Battles in the box**: high and low balls, skills and specialists for each, and a keeper who comes out or waits
