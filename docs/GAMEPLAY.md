@@ -34,14 +34,14 @@ You play your way up a long pitch to the boss at the top. Left / Right choose be
 
 | Node | What happens |
 |---|---|
-| Match | A normal match. Every match you win pays coins and a pack of players. |
-| Elite | A far cleverer opponent with a secret line-up. Win a better pack and choose 1 of 2 relics. |
+| Match | A normal match. Every match you win pays coins. |
+| Elite | A far cleverer opponent with a secret line-up. Win more coins and choose 1 of 2 relics. |
 | Wager | A normal match with an optional bet on how you win it. |
 | Skill Coach | A lesson for one player: a skill gets stronger, or he learns one of three. You earn it in a short duel with the coach, or pay for it. |
 | Training | A drill in timing: one stat of one player gets +1 to +3, less for a high stat (maximum 20). Or you lift one curse. |
 | Event | One of six situations. In most of them you decide how far to go. |
 | Black Market | Up to 3 strong offers at half price, each with a curse. |
-| Boss | Ends the stage. Win, open the best pack, choose 1 of 3 perks, then the shop opens with new goods. |
+| Boss | Ends the stage. Win, open the boss pack, choose 1 of 3 perks, then the shop opens with new goods. |
 
 A stage has a rhythm: a match, a round to grow in (coach, training, event, market), mostly another match, another round to grow in, a round to get ready, the boss. Hover over any node to see what it is, how strong the opponent is compared with you, and where it leads.
 
@@ -55,7 +55,7 @@ The shop is always open. Its button is at the bottom right of the map (or press 
 - **Training centre**: four skills, which you teach to a player on the spot, and a coach.
 
 - The goods of a room **stay the same** until you buy new stock for it or reach the next stage. Something you get elsewhere is taken off the shelf.
-- **New stock** costs 10 coins, +10 for each further time in the same room. The other rooms keep their goods and their price. **Choosing your next place on the map** makes it cheap again, once per round; the goods stay.
+- **New stock** replaces what you have not bought. What you bought is **sold out** in its place until the next stage. It costs 10 coins, +10 for each further time in the same room. The other rooms keep their goods and their price. **Choosing your next place on the map** makes it cheap again, once per round; the goods stay.
 - Beating a boss brings new goods and opens the shop once by itself. After that it waits behind its door as before.
 
 ### Packs
@@ -65,12 +65,10 @@ The shop is always open. Its button is at the bottom right of the map (or press 
 | Academy | 35 | 2 | 1 |
 | Scout | 55 | 3 | 1 |
 | Position (all of one position) | 60 | 3 | 1 |
-| Star (at least one epic) | 150 | 5 | 2 |
-| Match, for a win | - | 3 | 1 |
-| Elite, for beating an elite | - | 3, better | 1 |
+| Star (at least one epic, one per stage) | 150 | 5 | 2 |
 | Boss, for beating a boss (at least one epic) | - | 5, the best | 2 |
 
-The back of a card shows how rare the player is. You may turn all of them down, but the coins are gone. If your squad is full you can sell somebody while the pack is open. The chances are in the shop next to each pack and in [CONTENT.md](CONTENT.md).
+The back of a card shows how rare the player is. Click a card to turn it over, or hold the mouse button (a finger, or `X`) to turn all of them at once. You may turn all of them down, but the coins are gone. If your squad is full you can sell somebody while the pack is open and then go back to it. The chances are in the shop next to each pack and in [CONTENT.md](CONTENT.md).
 
 ### Skill Coach
 

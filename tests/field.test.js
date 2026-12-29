@@ -220,7 +220,7 @@ test('through pass has a longer range than a plain pass but shorter than a lob',
 
 test('wall pass (1-2): needs a partner, moves the carrier past the defender on success', () => {
   let ok = 0, fail = 0;
-  for (let s = 0; s < 120; s++) {
+  for (let s = 0; s < 240; s++) {
     const { m, run } = fresh(700 + s);
     const mate = wallPartner(m, 'home');
     assert.ok(mate !== null && mate !== m.carrier && mate !== 0);
@@ -330,7 +330,7 @@ test('pass: a lob can be cut while it is low, never at its highest point', () =>
 
 test('pass: a lob cut on the way is taken where the defender stands', () => {
   let cut = 0;
-  for (let s = 0; s < 60; s++) {
+  for (let s = 0; s < 120; s++) {
     const { m } = fresh(50);
     m.f.p.away.forEach((p) => { p.x = 95; p.y = 1; });
     Object.assign(m.f.p.home[m.carrier], { x: 30, y: 16 });

@@ -71,7 +71,7 @@ The first tap chooses and shows the details, a second tap on the same thing conf
 - **Tactics board**: 18 formations for 5 to 8 players, bought in the shop and with editions of their own, up to 4 bench seats, drag and drop lineup, 5 tendencies per player, also at half time
 - **Nine stats** per outfield player and five per goalkeeper, where Speed, Power and Technique multiply the others
 - **Battles in the box**: high and low balls, skills and specialists for each, and a keeper who comes out or waits
-- **Builds**: 64 players of 4 rarities and 17 nations in 4 editions, 110 skills in 7 ranks (58 of them signatures of one player) and 6 more that only bosses know, 4 skill slots per player, a shop that is always open with four rooms, packs of players in the shop and after every win, 26 relics, 5 synergy tags, 19 perks, 4 coaches, 6 curses
+- **Builds**: 64 players of 4 rarities and 17 nations in 4 editions, 110 skills in 7 ranks (58 of them signatures of one player) and 6 more that only bosses know, 4 skill slots per player, a shop that is always open with four rooms, packs of players in the shop and from every boss, 26 relics, 5 synergy tags, 19 perks, 4 coaches, 6 curses
 - **Mini games** between the matches: a timing drill at Training, a duel of reading tells with the Skill Coach, events where you decide how far to go
 - **8 difficulty levels** that add up, each with its own kit
 - **Saved after every step**: close the game, even in the middle of a match, and choose Continue later

@@ -33,7 +33,7 @@ import { packOdds, packRoom } from '../engine/packs.js';
 import { PACKS, POS_WORD } from '../data/packs.js';
 import { List } from './widgets.js';
 import { menuKey } from './screens_map.js';
-import { waresOf, reroll, rerollCost, refreshShelf, buy, skillTargets, slotsFull, sellPlayer, sellValue, canSell } from '../engine/shop.js';
+import { waresOf, soldOut, reroll, rerollCost, refreshShelf, buy, skillTargets, slotsFull, sellPlayer, sellValue, canSell } from '../engine/shop.js';
 import { ZONES, BOOTH, roomOf, hall, booth, sign as glyph, pack as drawPack, board, chalkShape, chalkPitch, chalkArrow, slotAt, glow, beam, poly } from './shop_art.js';
 
 const now = () => performance.now() / 1000;
@@ -54,9 +54,21 @@ export function top(g, r, name, zone = null) {
   coinsBar(g, r);
 }
 
+// The stamp over a place whose goods you bought: empty until the next stage
+function stamp(r, cx, cy, w) {
+  const c = r.ctx, h = w * 0.27;
+  c.save(); c.translate(cx, cy); c.rotate(-0.14);
+  c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(-w / 2 + 1, -h / 2 + 2, w, h);
+  c.fillStyle = shade(c, -h / 2, h, ['#d23a44', '#8d1524']); c.fillRect(-w / 2, -h / 2, w, h);
+  c.strokeStyle = '#ffd9cf'; c.lineWidth = 0.7; c.strokeRect(-w / 2 + 1.7, -h / 2 + 1.7, w - 3.4, h - 3.4);
+  r.text('SOLD OUT', 0, -h * 0.4, { size: h * 0.66, bold: true, align: 'center', c: '#fff4ec' });
+  c.restore();
+}
+
 function tag(r, run, it, cx, y, { h = 12 } = {}) {
   const { ctx } = r;
-  if (it.sold) { chip(r, it.owned ? 'Yours' : it.kind === 'pack' ? 'Opened' : 'Sold', cx, y, { color: '#2a3557', c: C.dim, align: 'center', w: 34, h: h - 1, size: 7.6 }); return; }
+  if (soldOut(it)) return; // the stamp says it
+  if (it.sold) { chip(r, 'Yours', cx, y, { color: '#2a3557', c: C.dim, align: 'center', w: 34, h: h - 1, size: 7.6 }); return; }
   const ok = run.coins >= it.price, w = String(it.price).length * h * 0.44 + h * 1.35, x = cx - w / 2;
   cutPath(ctx, x, y + 1.4, w, h, 3); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
   cutPath(ctx, x, y, w, h, 3); ctx.fillStyle = ok ? shade(ctx, y, h, UI.gold) : '#4a1a26'; ctx.fill();
@@ -65,7 +77,9 @@ function tag(r, run, it, cx, y, { h = 12 } = {}) {
 }
 
 // ---- windows over a room: selling a player, forgetting a skill ----
+const SHUT = { x: 300, y: 212, w: 96, h: 20 }; // the way out for a mouse
 export const Windows = {
+  shutLabel: 'Back',
   mkSell(g) {
     this.sellItems = g.run.squad.map((p, i) => ({
       text: squadLine(p, i, g.run.formation),
@@ -96,12 +110,15 @@ export const Windows = {
       const p = this.sellItems[this.slist.idx]?.p;
       if (p) r.text(`+${sellValue(p)} coins`, 84, 212, { bold: true, size: 15 });
     }
-    r.text(this.msg ? sent(this.msg) : '', 396, 217, { bold: true, align: 'right', max: 200 });
-    r.text('{ok}: confirm    {back}: back', 396, 231, { c: C.dim, align: 'right', size: 7.5 });
+    r.text(this.msg ? sent(this.msg) : '', 396, 194, { bold: true, align: 'right', max: 312 });
+    r.text('{ok}: confirm    {back}: back', 84, 232, { c: C.dim, size: 7.5 });
+    button(r, SHUT, this.shutLabel, { focus: this.onShut, name: 'shut window' });
   },
   modalEvent(g, ev) {
-    const sell = this.mode === 'sell', res = (sell ? this.slist : this.flist).handle(ev);
-    if (res?.cancel) { this.mode = 'list'; this.msg = ''; this.mk(g); return; }
+    if (ev.type === 'move' || ev.type === 'click') this.onShut = inside(ev, SHUT);
+    const sell = this.mode === 'sell', out = ev.type === 'click' && this.onShut, res = out ? { cancel: true } : (sell ? this.slist : this.flist).handle(ev);
+    if (out) audio.play('cancel');
+    if (res?.cancel) { this.mode = 'list'; this.msg = ''; this.onShut = false; this.mk(g); return; }
     if (res?.ok === undefined) return;
     if (sell) {
       const p = this.sellItems[res.ok].p, chk = canSell(g.run, p.uid);
@@ -191,13 +208,15 @@ const Room = {
   act(g, n) {
     const run = g.run;
     if (n.action === 'hub') { audio.play('cancel'); g.go('shop', { from: this.id }); } else if (n.action === 'squad') { audio.play('ok'); g.go('squad', { back: `shop_${this.id}` }); } else if (n.action === 'sell') { audio.play('ok'); this.mkSell(g); this.mode = 'sell'; this.msg = 'SELL FOR HALF THE VALUE'; } else if (n.action === 'reroll') {
-      const out = reroll(run, this.id);
-      this.mk(g); this.focused?.(g); this.say(out.msg, out.ok ? 'coin' : 'error');
+      const was = this.nodes.map((q) => q.it), out = reroll(run, this.id);
+      this.mk(g);
+      if (out.ok) this.nodes.forEach((q, i) => { if (q.it && q.it !== was[i]) fx.sparks(q.x + q.w / 2, q.y + q.h / 2, '#ffd24a'); });
+      this.focused?.(g); this.say(out.msg, out.ok ? 'coin' : 'error');
     } else this.deal(g, n);
   },
   deal(g, n) {
     const run = g.run, it = n.it;
-    if (it.sold) { this.say(it.owned ? 'YOU ALREADY HAVE IT' : 'ALREADY SOLD', 'error'); return; }
+    if (it.sold) { this.say(it.owned ? 'YOU ALREADY HAVE IT' : 'SOLD OUT UNTIL THE NEXT STAGE', 'error'); return; }
     const b = buy(run, run.shop.items.indexOf(it));
     this.say(b.msg, b.ok ? 'coin' : 'error');
     if (b.ok) fx.sparks(n.x + n.w / 2, n.y + n.h / 2, '#ffd24a');
@@ -226,12 +245,15 @@ const Room = {
     if (n?.action) this.act(g, n); else if (n) this.pick(g, this.hov);
   },
   draw(g, r) {
-    const modal = this.mode !== 'list';
+    const modal = this.mode !== 'list', full = waresOf(g.run, this.id).every(soldOut), change = !modal && !full && [this.foc, this.hov].some((i) => this.nodes[i]?.action === 'reroll');
     roomOf(r, this.id);
     this.nodes.forEach((n, i) => {
       const f = !modal && i === this.foc, h = !modal && i === this.hov;
-      if (n.action) button(r, n, n.label, { focus: f || h, sub: n.sub, disabled: n.action === 'reroll' && g.run.coins < rerollCost(g.run, this.id) });
-      else this.thing(g, r, n, f, h);
+      if (n.action) button(r, n, n.label, { focus: f || h, sub: n.sub, disabled: n.action === 'reroll' && (full || g.run.coins < rerollCost(g.run, this.id)) });
+      else {
+        this.thing(g, r, n, f, h);
+        if (n.it && soldOut(n.it)) stamp(r, ...this.stampAt(n)); else if (n.it && change) chosen(r, n.x, n.y, n.w, n.h, { color: '#7dffb0', line: 1 }); // these would change
+      }
     });
     this.over?.(g, r);
     panel(r, 320, 31, 154, 210, { cut: 10, shadow: 3 });
@@ -241,13 +263,14 @@ const Room = {
     r.text(sent(this.msg), 206, 249, { bold: true, max: 164, c: C.gold });
     if (modal) this.drawModal(g, r); else this.shut = null;
   },
+  stampAt: (n) => [n.x + n.w / 2, n.y + n.h * 0.45, Math.min(66, n.w - 8)],
   about(g, r, n) {
     r.text(n.label, X, 40, { bold: true, size: 15 });
-    wrapped(r, { reroll: `New goods in this room for ${rerollCost(g.run, this.id)} coins. Each further time costs 10 more here, until you choose your next place on the map. The other rooms keep their goods and their price.`, sell: 'Sell spare players for half of what they are worth.', squad: 'Check and reorder your line-up before you buy.', hub: 'The shop stays open: come back at any time, from the map or before a match. New goods arrive in every stage.' }[n.action], X, 60, 32, C.dim);
+    wrapped(r, { reroll: waresOf(g.run, this.id).every(soldOut) ? 'You bought everything in this room. New goods arrive in the next stage.' : `New goods for everything you have not bought here, for ${rerollCost(g.run, this.id)} coins. What you bought stays sold out until the next stage. Each further time costs 10 more here, until you choose your next place on the map.`, sell: 'Sell spare players for half of what they are worth.', squad: 'Check and reorder your line-up before you buy.', hub: 'The shop stays open: come back at any time, from the map or before a match. New goods arrive in every stage.' }[n.action], X, 60, 32, C.dim);
   },
   buyKey(g, r, it, label) {
     const short = it.price - g.run.coins;
-    button(r, DEAL, it.sold ? (it.owned ? 'You have it' : it.kind === 'pack' ? 'Opened' : 'Sold') : short > 0 ? `${short} coins short` : label, { primary: true, disabled: it.sold || short > 0, sub: it.sold ? '' : `${it.price}`, focus: this.onDeal, size: 11, name: `deal ${this.id}` });
+    button(r, DEAL, it.sold ? (it.owned ? 'You have it' : 'Sold out') : short > 0 ? `${short} coins short` : label, { primary: true, disabled: it.sold || short > 0, sub: it.sold ? '' : `${it.price}`, focus: this.onDeal, size: 11, name: `deal ${this.id}` });
   },
   drawTagGain(g, r, tags, x, y) {
     const n = tagCounts(g.run);
@@ -272,7 +295,7 @@ export const players = {
   },
   deal(g, n) {
     const { it } = n;
-    if (it.kind === 'pack' && it.sold) { this.say('ALREADY OPENED', 'error'); return; }
+    if (it.kind === 'pack' && it.sold) { this.say('SOLD OUT UNTIL THE NEXT STAGE', 'error'); return; }
     Room.deal.call(this, g, n);
     if (g.run.pack) g.go('pack');
   },
@@ -294,6 +317,7 @@ export const players = {
   },
   // gold: yours to buy; dark red: too dear; green: you have it
   price(g, r, it, x, y, h) {
+    if (soldOut(it)) return;
     if (it.sold) { chip(r, it.owned ? 'Yours' : 'Sold', x, y - 11, { color: it.owned ? '#1f7a50' : '#2a3557', c: it.owned ? C.text : C.dim, align: 'right', w: 32, h: 11, size: 7.8 }); return; }
     const afford = g.run.coins >= it.price, t = String(it.price), z = h * 0.75, w = t.length * z * 0.58 + h + 7, { ctx } = r;
     cutPath(ctx, x - w, y - h, w, h, 3);
@@ -433,8 +457,9 @@ export const store = {
     const { it, x, w } = n, c = r.ctx, perk = it.kind === 'perk', o = dataOf(it), Y = perk ? 210 : 106, cx = x + w / 2, k = spring(`ware ${x} ${n.y}`, f ? 1 : h ? 0.5 : 0), z = perk ? 40 : 46;
     if (k > 0.02) { beam(c, cx, Y - 72, Y, 10, 34, '#fff0c8', 0.6 * k); glow(c, cx, Y - 26, 40, perk ? '#b98aff' : '#ffc46a', 0.5 * k); }
     poly(c, [[cx - 25, Y - 5], [cx + 25, Y - 5], [cx + 28, Y], [cx - 28, Y]], perk ? '#3b2a5e' : '#2b1a0e'); poly(c, [[cx - 25, Y - 5], [cx + 25, Y - 5], [cx + 25, Y - 4.2], [cx - 25, Y - 4.2]], perk ? '#b393f0' : '#c58a50'); // its stand
-    if (it.sold) r.text('Sold', cx, Y - 32, { c: '#ffe2b0', bold: true, size: 10, align: 'center' });
-    else { c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(cx, Y - 4.6, z * 0.36, 1.8, 0, 0, 7); c.fill(); drawIcon(r, it.id, cx - z / 2, Y - 6 - z - k * 4, z); }
+    if (!it.sold || soldOut(it)) {
+     c.save(); if (it.sold) c.globalAlpha = 0.28;
+      c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(cx, Y - 4.6, z * 0.36, 1.8, 0, 0, 7); c.fill(); drawIcon(r, it.id, cx - z / 2, Y - 6 - z - k * 4, z); c.restore(); }
     if (perk) { // under glass
       const a = cx - 28, b = Y - 56;
       r.rect(a, b, 56, 51, 'rgba(190,170,255,0.09)'); c.strokeStyle = f ? '#e4d6ff' : 'rgba(205,185,255,0.6)'; c.lineWidth = 0.8; c.strokeRect(a, b, 56, 51);
@@ -491,7 +516,7 @@ export const training = {
   deal(g, n) {
     const run = g.run, it = this.item, p = this.one(g);
     if (it.kind === 'coach') { Room.deal.call(this, g, this.nodes[this.sel]); return; }
-    if (it.sold) { this.say('ALREADY LEARNED', 'error'); return; }
+    if (it.sold) { this.say('SOLD OUT UNTIL THE NEXT STAGE', 'error'); return; }
     if (run.coins < it.price) { this.say('NOT ENOUGH COINS', 'error'); return; }
     if (!p) { this.say('CHOOSE WHO TRAINS', 'error'); return; }
     if (!skillTargets(run, it.id).includes(p)) { this.say(p.skills.includes(it.id) ? 'HE KNOWS IT ALREADY' : 'HE CANNOT LEARN THIS', 'error'); return; }

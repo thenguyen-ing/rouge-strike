@@ -1,4 +1,4 @@
-// Packs of players: what is inside, what a won match gives, who may stay, and the price of opening one.
+// Packs of players: what is inside, what a beaten boss gives, who may stay, and the price of opening one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newRun, chooseStarter, startStage, finishMatch, maxSquad } from '../src/engine/run.js';
@@ -9,6 +9,9 @@ import { metaFor, contentOpen } from '../src/engine/meta.js';
 import { PACKS, SHOP_PACKS } from '../src/data/packs.js';
 import { PLAYER_BY_ID } from '../src/data/players.js';
 import { priceOf } from '../src/data/editions.js';
+
+await import('./match_screen.js'); // a browser to draw in
+const { pack: packScreen } = await import('../src/ui/screens_pack.js');
 
 const at = (seed, stage = 1, meta) => { const r = newRun(seed, meta); chooseStarter(r, 0); if (stage) startStage(r, stage); r.coins = 999; return r; };
 const rarity = (c) => PLAYER_BY_ID[c.id].rarity;
@@ -66,17 +69,20 @@ test('who signs is who was on the card, as long as there is room', () => {
   assert.ok(takePack(r, [0, 1]).ok);
 });
 
-test('every won match gives a pack: 3 players, better ones from an elite, 5 from a boss, none after the last', () => {
-  for (const [kind, slots, phase] of [['match', 3, 'map'], ['elite', 3, 'reward'], ['boss', 5, 'perk']]) {
-    const r = at(7), coins = r.coins;
+test('only a boss leaves a pack, and the last one does not', () => {
+  for (const [kind, phase] of [['match', 'map'], ['wager', 'map'], ['elite', 'reward']]) {
+    const r = at(7), { coins } = r;
     win(r, kind);
-    assert.equal(r.pack.id, kind);
-    assert.equal(r.pack.cards.length, slots);
-    assert.deepEqual(r.pack.won, { kind, coins: r.coins - coins });
+    assert.equal(r.pack, null, kind);
     assert.equal(r.phase, phase);
+    assert.ok(r.coins > coins);
   }
-  const good = (id) => { const [, , e, l] = packOdds(at(1), id); return e + l; };
-  assert.ok(good('match') < good('elite') && good('elite') < good('boss'));
+  const r = at(7), { coins } = r;
+  win(r, 'boss');
+  assert.equal(r.pack.id, 'boss');
+  assert.equal(r.pack.cards.length, 5);
+  assert.deepEqual(r.pack.won, { kind: 'boss', coins: r.coins - coins });
+  assert.equal(r.phase, 'perk');
   const last = at(8, 4);
   win(last, 'boss');
   assert.equal(last.phase, 'won');
@@ -85,6 +91,67 @@ test('every won match gives a pack: 3 players, better ones from an elite, 5 from
   lost.node = { id: 'x', kind: 'match', floor: 1, next: [] };
   finishMatch(lost, { winner: 'away', score: { home: 0, away: 1 } });
   assert.equal(lost.pack, null);
+});
+
+test('a run saved with the pack of an ordinary match goes on without it', () => {
+  const r = at(10);
+  r.pack = { ...drawPack(r, 'boss'), id: 'match', won: { kind: 'match', coins: 40 } };
+  const back = restoreRun(JSON.parse(JSON.stringify(snapshotRun(r)))).run;
+  assert.equal(back.pack, null);
+  assert.equal(back.phase, 'map');
+});
+
+test('with a full squad you sell somebody while the pack is open, and the mouse finds the way back to it', () => {
+  const run = at(11), g = { run, go(name) { this.at = name; }, route() { this.at = 'route'; }, toast() {} }, s = Object.create(packScreen);
+  while (run.squad.length < maxSquad(run)) run.squad.push({ ...run.squad[1], uid: 900 + run.squad.length });
+  run.pack = { ...drawPack(run, 'boss'), won: { kind: 'boss', coins: 80 } };
+  s.enter(g);
+  s.to('cards'); s.cards.forEach((c) => { c.done = true; });
+  const click = (x, y) => s.event(g, { type: 'click', x, y }), key = (id) => { const b = s.keys().find((k) => k.id === id); click(b.x + 5, b.y + 5); };
+  s.toggle(g, 0);
+  assert.equal(s.kept.size, 0, 'no room');
+  key('sell');
+  assert.deepEqual(s.touch(), [['back', 'Back']]);
+  const n = run.squad.length;
+  click(120, 72 + 14 + 5); // the second in the list
+  assert.equal(run.squad.length, n - 1);
+  assert.equal(s.mode, 'sell', 'he may sell another one');
+  click(340, 222); // "Back to the pack"
+  assert.equal(s.mode, 'list');
+  assert.ok(run.pack);
+  s.toggle(g, 0);
+  key('done');
+  assert.equal(run.squad.length, n);
+  assert.equal(run.pack, null);
+  assert.equal(g.at, 'route');
+});
+
+test('holding the button turns every card at once: one flight for all balls, and letting go is no click', () => {
+  const real = performance.now; let clock = 1e6;
+  performance.now = () => clock;
+  try {
+    const run = at(12), press = { at: clock + 1, used: false };
+    const g = { run, input: { heldSince: (s) => (press.at >= s && !press.used ? (clock - press.at) / 1000 : 0), usePress() { press.used = true; } } }, s = Object.create(packScreen);
+    run.pack = { ...drawPack(run, 'boss'), won: { kind: 'boss', coins: 80 } };
+    s.enter(g);
+    const go = (sec) => { for (let i = 0; i < sec * 50; i++) { clock += 20; s.update(g); } };
+    go(3);
+    assert.equal(s.stage, 'cards');
+    assert.ok(press.used);
+    assert.equal(new Set(s.cards.map((c) => c.at)).size, 1, 'all start together');
+    assert.ok(s.cards[0].at !== null && new Set(s.cards.map((c) => c.flip.fly)).size === 1, 'and are hit together');
+    go(4);
+    assert.ok(s.all);
+    assert.equal(s.kept.size, 0);
+    // one by one as before without holding
+    run.pack = { ...drawPack(run, 'boss'), won: { kind: 'boss', coins: 80 } };
+    s.enter(g); s.to('cards'); s.press(g, 'all');
+    go(1);
+    assert.equal(s.cards.filter((c) => c.at !== null && !c.done).length, 1);
+    assert.ok(s.cards.some((c) => c.at === null));
+    go(20);
+    assert.ok(s.all);
+  } finally { performance.now = real; }
 });
 
 test('buying packs to sell the players loses money', () => {
