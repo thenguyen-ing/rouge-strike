@@ -19,7 +19,8 @@ import { synergies } from './synergy.js';
 import { offerWagers, refundWager, settleWager } from './wager.js';
 import { generateMarket } from './market.js';
 import { makeTeam, createMatch } from './match.js';
-import { restock } from './shop.js';
+import { restock, everyRoom } from './shop.js';
+import { drawPack } from './packs.js';
 import { generateLab } from './lab.js';
 import { generateStageMap } from './map.js';
 import { defaultMeta, contentOpen } from './meta.js';
@@ -51,7 +52,8 @@ export function newRun(seed, meta = defaultMeta(), level = 1) {
     coins: START_COINS + (meta.coinsBonus || 0),
     squad: [], relics: [], perks: [], curses: [], coach: null, daily: null,
     shop: null, market: null, lab: null, wager: null, wagerChoices: null,
-    rerolls: 0, stock: 0, pricedFloor: -1, shopNew: false, // the shop: rerolls paid since the price was reset, shelves seen in this stage
+    rerolls: everyRoom(0), stock: everyRoom(0), pricedFloor: -1, shopNew: false, // the shop, per room: new stock paid since the price was reset, stocks seen in this stage
+    pack: null, packs: 0, // the pack that lies open (packs.js), how many there have been
     goals: 0, conceded: 0, matchesWon: 0, bossesWon: 0,
     phase: 'starter', starters: null, perkChoices: null, rewardChoices: null, event: null, eventDone: null, eventState: null,
     drill: null, tired: false, // the training camp under way, the team that comes from a brutal boot camp
@@ -101,8 +103,8 @@ export function startStage(run, idx) {
   run.node = null;
   run.visited = [];
   run.phase = 'map';
-  run.stock = 0;
-  run.rerolls = 0;
+  run.stock = everyRoom(0);
+  run.rerolls = everyRoom(0);
   run.pricedFloor = -1;
   restock(run); // new goods for a new stage
   run.shopNew = true;
@@ -120,7 +122,7 @@ export function pickNode(run, id) {
   run.node = node;
   if (node.floor !== run.pricedFloor) { // once per round: going back to the map and choosing again does not help
     run.pricedFloor = node.floor;
-    run.rerolls = 0;
+    run.rerolls = everyRoom(0);
   }
   if (node.kind === 'lab') {
     run.lab = generateLab(run);
@@ -222,10 +224,12 @@ export const OPP_STEP = 1.75; // per stage
 export const SPEARHEAD = 0.9; // share of a striker's Shot and Power for the front man of a team that has none
 export const OPP_KEEPER = [1.12, 1.09, 1.09, 1.09, 1.09]; // keepers, by stage
 
+export const GROWTH = [1, 1.12, 1.2, 1.25, 1.28]; // by stage: they grow with what the packs of won matches give you
+
 export function opponentLevel(stageIdx, kind, floor = 0, level = 1) {
   const early = (EARLY[stageIdx] ?? 0) * (kind === 'match' || kind === 'wager' ? 1 : kind === 'boss' ? 0.8 : 0.75);
   const base = (OPP_BASE + OPP_STEP * stageIdx + 0.15 * floor + early) * (stageIdx > 0 ? levelRules(level).oppMul ?? 1 : 1);
-  return base * (kind === 'boss' ? 0.94 : kind === 'elite' ? 1.04 * (levelRules(level).eliteMul ?? 1) : 1);
+  return base * GROWTH[stageIdx] * (kind === 'boss' ? 0.94 : kind === 'elite' ? 1.04 * (levelRules(level).eliteMul ?? 1) : 1);
 }
 
 // The squad's strength on the same scale as opponentLevel (each starter's key stat vs the opponent profile).
@@ -322,14 +326,18 @@ export function startMatch(run) {
 
 export const TIRED = 0.65; // Guts at kick-off after a brutal boot camp
 
+export const PAY = { match: 40, elite: 60, boss: 80 }; // coins of a win; the pack comes on top
+
 // What a won match pays, before the bet: { coins, base, goals, extra (relics, perks, interest) }. Changes nothing.
 export function matchPay(run, m, info = currentMatch(run)) {
   const mods = runMods(run);
-  const base = info.isBoss ? 100 : info.isElite ? 75 : 50, goals = m.score.home * 8, mercy = m.mercy ?? 0; // stopped early: a coin for every turn that was left
+  const base = PAY[prizeOf(info)], goals = m.score.home * 8, mercy = m.mercy ?? 0; // stopped early: a coin for every turn that was left
   let coins = Math.round((base + m.score.home * (8 + mods.add('goalCoins'))) * mods.mul('coinsMul'));
   coins += Math.min(30, Math.floor(run.coins * mods.add('interest'))) + mercy;
   return { coins, base, goals, extra: coins - base - goals - mercy };
 }
+
+const prizeOf = (info) => (info.isBoss ? 'boss' : info.isElite ? 'elite' : 'match');
 
 export function finishMatch(run, m) {
   run.tired = false;
@@ -344,6 +352,7 @@ export function finishMatch(run, m) {
   }
   const { coins } = matchPay(run, m, info);
   run.coins += coins;
+  if (!info.isBoss || run.stageIdx + 1 < STAGES.length) run.pack = { ...drawPack(run, prizeOf(info)), won: { kind: prizeOf(info), coins } }; // opened before the run goes on
   const wager = settleWager(run, m);
   run.matchesWon++;
   if (info.isBoss) {

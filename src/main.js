@@ -1,6 +1,6 @@
 import { Renderer } from './ui/renderer.js';
 import { Input } from './ui/input.js';
-import { SCREENS, PHASE_SCREEN, MUSIC, IN_RUN } from './ui/screens.js';
+import { SCREENS, screenOf, MUSIC, IN_RUN } from './ui/screens.js';
 import { pause } from './ui/screens_system.js';
 import { loadBinds } from './ui/keys.js';
 import { TouchBar } from './ui/touch_bar.js';
@@ -44,9 +44,9 @@ const g = {
     if (discover(this.save, this.run).length) writeSave(this.save);
     writeRun(snapshotRun(this.run, this.m));
   },
-  // go to the screen that matches the run's current phase
+  // go to the screen that matches where the run is
   route() {
-    this.go(PHASE_SCREEN[this.run.phase] || 'map');
+    this.go(screenOf(this.run));
   },
   pause() { openPause(); },
   bumpCoins() { /* coins count towards run.coins smoothly in the loop */ },

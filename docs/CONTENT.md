@@ -84,7 +84,21 @@ Base price: common 30, rare 60, epic 110, legendary 180 coins, times the edition
 | gk10 | The Titan | Haakon Storli | Norway | GK | Legendary | 17 | 18 | 11 | 18 | 13 | 110 | Titan Hands | High balls +15% | Guardian, Power |
 | gk11 | The Cat | Shun Amagawa | Japan | GK | Legendary | 18 | 14 | 17 | 11 | 15 | 112 | Cat Reflex | Low balls +15% | Guardian, Swift |
 
-### Rarity odds in the shop
+### Packs
+
+Chances of each card before Club upgrades. No legendaries in stage 1.
+
+| Pack | Price | Inside | Keep | Common | Rare | Epic | Legendary | Sure |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Academy | 35 | 2 | 1 | 62% | 36% | 2% | 0% | - |
+| Scout | 55 | 3 | 1 | 24% | 62% | 13% | 1% | - |
+| Position | 60 | 3 | 1 | 18% | 64% | 17% | 1% | - |
+| Star | 150 | 5 | 2 | 0% | 74% | 23% | 3% | 1 epic or better |
+| Match | won | 3 | 1 | 52% | 43% | 5% | 0% | - |
+| Elite | won | 3 | 1 | 16% | 62% | 20% | 2% | - |
+| Boss | won | 5 | 2 | 0% | 64% | 31% | 5% | 1 epic or better |
+
+### Rarity odds of players on direct offer
 
 | Stage | Common | Rare | Epic | Legendary |
 | --- | --- | --- | --- | --- |

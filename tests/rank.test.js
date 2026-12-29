@@ -120,6 +120,7 @@ test('shots weaken with distance and angle, the same for both sides; a long shot
   assert.ok(Math.abs(v(70, 8) - viewOf('away', { x: 30, y: 24 }).power) < 1e-9);
   assert.ok(v(60, 16, SKILLS.long_shot) > v(60, 16, SKILLS.curve_shot) + 0.1);
   const { m, i } = match('drive_shot', 3, 1), p = (x, y) => { Object.assign(m.f.p.home[i], { x, y }); return estimateAttack(m, { cmd: 'shoot' }, { n: 3000 }); };
-  assert.ok(p(88, 16).p > p(94, 5).p + 0.1);
+  const front = p(88, 16).p, side = p(94, 5).p;
+  assert.ok(front > side * 1.4, `${front} from the front, ${side} from the side`); // a share: how good the keeper is moves both
   assert.ok(p(94, 5).view.angle < 0.8);
 });

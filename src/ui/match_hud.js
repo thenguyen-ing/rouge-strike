@@ -125,6 +125,6 @@ export function drawFullTime(r, m, t, { pay, wager, kind, stage, floor, floors }
     if (last) drawIcon(r, 'node_boss', X(i) - 6.5, ly - 6.5, 13);
   }
   if (win) star(ctx, 257, y + 63, 4.6);
-  r.text(!win ? 'Out of the cup' : { boss: 'Next: choose a perk', elite: 'Next: choose a relic' }[kind] ?? 'Next: choose your way on the map', win ? 267 : 252, y + 58, { size: 9.6, bold: true, c: win ? C.gold : C.red, max: 190 });
+  r.text(!win ? 'Out of the cup' : kind === 'boss' && stage === 4 ? 'Next: the cup is yours' : { boss: 'Next: the boss pack and a perk', elite: 'Next: an elite pack and a relic' }[kind] ?? 'Next: open your pack', win ? 267 : 252, y + 58, { size: 9.6, bold: true, c: win ? C.gold : C.red, max: 190 });
   ctx.restore();
 }

@@ -11,6 +11,9 @@ import {
   availableNodes, pickNode, completeNode, chooseReward, train, trainOptions,
 } from './run.js';
 import { buy, sellPlayer, skillTargets, canSell, slotsFull, refreshShelf, reroll, rerollCost } from './shop.js';
+import { takePack, packRoom } from './packs.js';
+import { PACKS } from '../data/packs.js';
+import { PLAYER_BY_ID } from '../data/players.js';
 import { canUpgrade, upgradeSkill, learnInLab } from './lab.js';
 import { SKILLS } from '../data/skills.js';
 import { applyEvent, eventOptionOk, eventView } from './events.js';
@@ -19,7 +22,7 @@ import { buyMarket } from './market.js';
 import { maxSquad, ownedFormations, canField, formationEdition, biggest } from './formations.js';
 import { setFormation } from './tactics.js';
 import { sizeOf } from '../data/tactics.js';
-import { EDITION_ORDER } from '../data/editions.js';
+import { EDITION_ORDER, priceOf } from '../data/editions.js';
 
 export function autoChoice(m, rng) {
   const T = m.home;
@@ -87,6 +90,25 @@ export function autoPlayMatch(m, rng) {
 // who would learn a skill: shooters first, and nobody who has to forget something for it
 const pupils = (run, id) => skillTargets(run, id).filter((p) => !slotsFull(p)).sort((a, b) => (b.stats.sho ?? 0) - (a.stats.sho ?? 0));
 
+const worth = (c) => priceOf(PLAYER_BY_ID[c.id].rarity, c.edition);
+const cheapest = (run) => [...run.squad].filter((p) => canSell(run, p.uid).ok).sort((a, b) => (a.value ?? 0) - (b.value ?? 0))[0];
+
+// Keeps the best cards of a pack: into free places, or for a weaker man who is sold. One goalkeeper is enough.
+export function autoPack(run) {
+  const { cards, id } = run.pack, picks = [];
+  const order = cards.map((c, i) => ({ c, i, v: worth(c) })).filter(({ c }) => PLAYER_BY_ID[c.id].pos !== 'GK' || worth(c) > Math.max(...run.squad.filter((p) => p.pos === 'GK').map((p) => p.value))).sort((a, b) => b.v - a.v);
+  for (const { i, v } of order.slice(0, PACKS[id].keep)) {
+    if (packRoom(run) <= picks.length) {
+      const out = cheapest(run);
+      if (!out || out.value >= v) break;
+      sellPlayer(run, out.uid);
+    }
+    picks.push(i);
+  }
+  takePack(run, picks);
+  pickShape(run);
+}
+
 // Very rough shopper: keeps lineup sorted, buys what is affordable in a sensible order.
 export function autoShop(run) {
   refreshShelf(run);
@@ -100,6 +122,8 @@ export function autoShop(run) {
       if (it.kind === 'formation') return sizeOf(it.id) > biggest(run) ? (run.squad.length >= biggest(run) ? 60 : 20) : -1;
       if (it.kind === 'bench') return 2;
       if (it.kind === 'player' && short) return 55 + it.price / 10;
+      if (it.kind === 'pack') return short ? 57 - it.price / 100 : it.id === 'star' ? 44 : it.id === 'scout' && weakest < 60 ? 41 : -1;
+      if (it.kind === 'perk') return 46;
       if (it.kind === 'relic') return 50 + (RELICS[it.id].mods.revealTell ? -30 : 0);
       if (it.kind === 'player') return it.price > weakest ? 40 + it.price / 10 : -1;
       if (it.kind === 'skill') return pupils(run, it.id).length ? 45 : -1;
@@ -111,9 +135,9 @@ export function autoShop(run) {
     if (score(top) < 0) break;
     const { it, i } = top;
     if (it.kind === 'player' && run.squad.length >= maxSquad(run)) {
-      const sellable = [...run.squad].filter((p) => canSell(run, p.uid).ok).sort((a, b) => (a.value ?? 0) - (b.value ?? 0));
-      if (!sellable.length) { it.sold = true; continue; }
-      sellPlayer(run, sellable[0].uid);
+      const out = cheapest(run);
+      if (!out) { it.sold = true; continue; }
+      sellPlayer(run, out.uid);
     }
     if (it.kind === 'skill') {
       const t = pupils(run, it.id)[0];
@@ -121,6 +145,7 @@ export function autoShop(run) {
     } else {
       const r = buy(run, i);
       if (!r.ok) it.sold = true;
+      if (run.pack) autoPack(run);
     }
   }
   pickShape(run);
@@ -155,10 +180,11 @@ export function autoRun(run, rng, onMatch) {
   chooseStarter(run, rng.int(3));
   autoLineup(run);
   let guard = 0;
-  while (run.phase !== 'over' && run.phase !== 'won' && guard++ < 200) {
-    if (run.phase === 'map') {
+  while (run.phase !== 'over' && run.phase !== 'won' && guard++ < 300) {
+    if (run.pack) autoPack(run);
+    else if (run.phase === 'map') {
       autoShop(run); // before every round, with a fresh shelf when there is money to spend on it
-      if (run.coins >= rerollCost(run) + 60 && reroll(run).ok) autoShop(run);
+      if (run.coins >= rerollCost(run, 'store') + 60 && reroll(run, 'store').ok) autoShop(run);
       pickNode(run, chooseNode(run, rng).id);
     } else if (run.phase === 'intro') {
       const info = currentMatch(run);

@@ -1,24 +1,20 @@
 // In-run screens: map, match intro, squad, shop, training, event, reward/perk.
-import { List, Cards, confirms } from './widgets.js';
+import { List, Cards } from './widgets.js';
 import { menuKey, openShop } from './screens_map.js';
 import { W } from './renderer.js';
-import {
-  C, D, bestStat, header, coinsBar, wrapped, drawCard, squadLine, playerColor, sprite, hints, button, football,
-  portrait, coin, editionColor, editionFrame, editionTag, editionName, shapeIcon, seatIcon, avatarIcon, fmt,
-} from './common.js';
-import { UI, CUT, POS_COLOR, RARITY_EDGE, WHITE, SLAB, LINE, FAINT, OPP, accent, inkOf, sent, title as named } from './theme.js';
-import { night, panel, plate, chip, display, rays, veil, popup, cutPath, shade, sideTone } from './chrome.js';
-import { enter as opened, pop } from './motion.js';
-import { posTag, stars } from './cards.js';
+import { C, D, header, coinsBar, wrapped, drawCard, squadLine, playerColor, sprite, hints, button, football, portrait, coin, avatarIcon, fmt } from './common.js';
+import { UI, POS_COLOR, WHITE, SLAB, LINE, FAINT, OPP, accent, inkOf, sent, title as named } from './theme.js';
+import { night, panel, chip, display, rays, shade, sideTone } from './chrome.js';
+import { pop } from './motion.js';
 import { lookOf, shadowOf } from './look.js';
 import { homeKit, keeperKit } from './kits.js';
 import { ELITE_MODS } from '../data/levels.js';
-import { FORMATIONS, FORMATION_EDITIONS, slotsOf, sizeOf, TENDENCIES } from '../data/tactics.js';
-import { benchSeats, starterCount, startersOf, MAX_BENCH } from '../engine/formations.js';
+import { slotsOf, TENDENCIES } from '../data/tactics.js';
+import { startersOf } from '../engine/formations.js';
 import { shortName } from '../data/nations.js';
 import { tendencyIcon } from './screens_squad.js';
-import { iconTile, drawIcon, KIND_STYLE, ownedTiles, skillSlots } from './icons.js';
-import { ED_NOTE, riskOf, learners, SKILL_USE, clearTips, tip } from './tips.js';
+import { iconTile, drawIcon, ownedTiles } from './icons.js';
+import { tip } from './tips.js';
 import { synergyRows } from './synergy_ui.js';
 import { CURSES } from '../data/curses.js';
 import { TAGS } from '../data/tags.js';
@@ -31,7 +27,6 @@ import { PLAYER_BY_ID, withSignature } from '../data/players.js';
 import { NATIONS } from '../data/nations.js';
 import { perkCount } from '../engine/squad_perks.js';
 import { drawFlag } from './flags.js';
-import { SKILL_KINDS, kindOf, kindName } from '../data/skill_kinds.js';
 import { SKILLS, SKILL_SLOTS, skillOf } from '../data/skills.js';
 import { RELICS } from '../data/relics.js';
 import { PERKS } from '../data/perks.js';
@@ -40,11 +35,8 @@ import { STAT_NAME, STAT_HELP } from '../data/stats.js';
 import { EDITIONS, applyEdition } from '../data/editions.js';
 import { ARENAS } from '../data/arenas.js';
 import { TRIES, QUICK, trainCap, drillKind, drillTry, drillGain, markAt, startDrill, tryDrill } from '../engine/drill.js';
-import {
-  currentMatch, leaveShop, choosePerk, chooseReward,
-  trainOptions, train, TRAIN, completeNode, opponentLevel, teamLevel, makeOpponent, cancelNode,
-} from '../engine/run.js';
-import { rerollCost, reroll, buy, skillTargets, sellPlayer, canSell, sellValue, slotsFull, skillLocked, refreshShelf } from '../engine/shop.js';
+import { currentMatch, choosePerk, chooseReward, trainOptions, train, TRAIN, completeNode, opponentLevel, teamLevel, makeOpponent, cancelNode } from '../engine/run.js';
+import { skillLocked } from '../engine/shop.js';
 import { applyEvent, eventOptionOk, eventView } from '../engine/events.js';
 
 // ---- match intro -----------------------------------------------------------------------------
@@ -149,12 +141,9 @@ export const intro = {
   },
 };
 
-// ---- shop ------------------------------------------------------------------------------------
-// Card based: players (portrait + edition backdrop), skills / relics / coach / formations / bench seat (small cards). Actions (reroll,
-// sell, squad, leave) are separate buttons along the bottom. Keyboard: arrows move focus geometrically.
+// ---- shared with the shop (screens_shop.js), the packs and the Skill Coach ----
 
-
-const inside = (ev, b) => ev.x >= b.x && ev.x < b.x + b.w && ev.y >= b.y && ev.y < b.y + b.h;
+export const inside = (ev, b) => ev.x >= b.x && ev.x < b.x + b.w && ev.y >= b.y && ev.y < b.y + b.h;
 
 export function previewPlayer(run, item) {
   const tpl = PLAYER_BY_ID[item.id];
@@ -185,372 +174,6 @@ export function drawForget(r, list, p, newId, x, y) {
   list.draw(r);
   r.wrap(old.disabled ? 'He never forgets this one.' : SKILLS[old.id].desc, 64).slice(0, 2).forEach((l, i) => r.text(l, x, list.y + list.rows * list.rowH + 7 + i * 10, { c: C.dim, max: 312 }));
 }
-
-const DEAL = { x: 326, y: 214, w: 142, h: 23 };
-
-export const shop = {
-  touch: () => [['back', 'Back']],
-  enter(g, data) {
-    this.armed = null;
-    this.mode = 'list';
-    this.msg = data?.keep ? this.msg : '';
-    if (!data?.keep) { this.foc = 0; this.from = data?.back ?? 'map'; }
-    g.run.shopNew = false;
-    refreshShelf(g.run);
-    this.mk(g);
-  },
-  // focusable nodes: item cards (laid out by kind) + action buttons
-  mk(g) {
-    const run = g.run;
-    const nodes = [];
-    const by = (k) => run.shop.items.filter((i) => i.kind === k);
-    by('player').forEach((it, i) => nodes.push({ it, x: 12 + i * 102, y: 34, w: 97, h: 84 }));
-    by('skill').forEach((it, i) => nodes.push({ it, x: 12 + i * 102, y: 123, w: 97, h: 36 }));
-    [...by('relic'), ...by('coach')].forEach((it, i) => nodes.push({ it, x: 12 + i * 102, y: 163, w: 97, h: 36 }));
-    [...by('formation'), ...by('bench')].forEach((it, i) => nodes.push({ it, x: 12 + i * 102, y: 203, w: 97, h: 36 }));
-    const leave = this.from === 'intro' ? 'To the match' : 'To the map';
-    nodes.push({ action: 'reroll', label: 'Reroll', sub: `${rerollCost(run)}`, x: 12, y: 244, w: 97, h: 20 });
-    nodes.push({ action: 'sell', label: 'Sell', x: 114, y: 244, w: 46, h: 20 });
-    nodes.push({ action: 'squad', label: 'Squad', x: 165, y: 244, w: 46, h: 20 });
-    nodes.push({ action: 'next', label: leave, x: 376, y: 247, w: 92, h: 19 });
-    this.nodes = nodes;
-    if (this.foc >= nodes.length) this.foc = nodes.length - 1;
-  },
-  nav(dx, dy) {
-    const cur = this.nodes[this.foc];
-    const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2;
-    let best = -1, bs = Infinity;
-    this.nodes.forEach((n, i) => {
-      if (i === this.foc) return;
-      const ox = n.x + n.w / 2 - cx, oy = n.y + n.h / 2 - cy;
-      const along = dx ? ox * dx : oy * dy;
-      const across = Math.abs(dx ? oy : ox);
-      if (along <= 4) return;
-      const sc = along + across * 2.2;
-      if (sc < bs) { bs = sc; best = i; }
-    });
-    if (best >= 0) { this.foc = best; audio.play('move'); }
-  },
-  leave(g) {
-    leaveShop(g.run);
-    if (this.from === 'intro') g.go('intro'); else g.route();
-  },
-  mkTargets(g, it) {
-    const ok = new Set(skillTargets(g.run, it.id).map((p) => p.uid));
-    this.targets = g.run.squad.map((p, i) => ({
-      text: squadLine(p, i, g.run.formation),
-      right: p.skills.includes(it.id) ? 'Knows it' : !ok.has(p.uid) ? 'Not for him' : slotsFull(p) ? 'Must forget one' : `${SKILL_SLOTS - p.skills.length} free`, rightW: 90,
-      disabled: !ok.has(p.uid),
-      color: playerColor(p),
-      icon: avatarIcon(p),
-      p,
-    }));
-    this.tlist = new List({ x: 84, y: 84, w: 312, rows: 8, rowH: 14, size: 9, items: this.targets });
-  },
-  mkSell(g) {
-    this.sellItems = g.run.squad.map((p, i) => ({
-      text: squadLine(p, i, g.run.formation),
-      right: `${sellValue(p)} coins`,
-      disabled: !canSell(g.run, p.uid).ok,
-      color: playerColor(p),
-      icon: avatarIcon(p),
-      p,
-    }));
-    const keep = this.slist?.idx ?? 0;
-    this.slist = new List({ x: 84, y: 72, w: 312, rows: 8, rowH: 14, size: 9, items: this.sellItems });
-    this.slist.idx = Math.min(keep, this.sellItems.length - 1);
-  },
-  teach(g, p, forget = null) {
-    const b = buy(g.run, this.pendingIdx, p.uid, forget);
-    this.msg = b.msg;
-    audio.play(b.ok ? 'coin' : 'error');
-    if (b.ok) g.bumpCoins();
-    this.mode = 'list';
-    this.mk(g);
-  },
-  activate(g, n) {
-    const run = g.run;
-    if (n.action === 'reroll') {
-      const r2 = reroll(run);
-      this.msg = r2.msg;
-      audio.play(r2.ok ? 'coin' : 'error');
-      if (r2.ok) g.bumpCoins();
-      this.mk(g);
-      return;
-    }
-    if (n.action === 'sell') { audio.play('ok'); this.mkSell(g); this.mode = 'sell'; this.msg = 'SELL FOR HALF THE VALUE'; return; }
-    if (n.action === 'squad') { audio.play('ok'); g.go('squad', { back: 'shop' }); return; }
-    if (n.action === 'next') { audio.play('ok'); this.leave(g); return; }
-    const it = n.it;
-    if (it.sold) { audio.play('error'); this.msg = it.owned ? 'YOU ALREADY HAVE IT' : 'ALREADY SOLD'; return; }
-    const idx = run.shop.items.indexOf(it);
-    if (it.kind === 'skill') {
-      if (run.coins < it.price) { audio.play('error'); this.msg = 'NOT ENOUGH COINS'; return; }
-      this.mkTargets(g, it);
-      if (!this.targets.some((t) => !t.disabled)) { audio.play('error'); this.msg = 'NOBODY CAN LEARN THIS'; return; }
-      audio.play('ok');
-      this.pendingIdx = idx;
-      this.mode = 'target';
-      this.msg = 'TEACH IT TO WHOM?';
-      return;
-    }
-    const b = buy(run, idx);
-    this.msg = b.msg;
-    audio.play(b.ok ? 'coin' : 'error');
-    if (b.ok) {
-      g.bumpCoins();
-      fx.sparks(n.x + n.w / 2, n.y + n.h / 2, it.kind === 'player' && it.edition !== 'base' ? EDITIONS[it.edition].color : '#ffd24a');
-      if (it.kind === 'player' && it.edition !== 'base') audio.play('shine');
-    }
-    this.mk(g);
-  },
-  event(g, ev) {
-    const run = g.run;
-    if (this.mode === 'target') {
-      const res = this.tlist.handle(ev);
-      if (res?.cancel) { this.mode = 'list'; this.msg = ''; return; }
-      if (res?.ok !== undefined) {
-        const t = this.targets[res.ok];
-        if (t.disabled) { audio.play('error'); this.msg = 'THIS PLAYER CANNOT LEARN IT'; return; }
-        if (slotsFull(t.p)) { // four skills: the player says which one goes
-          audio.play('ok');
-          this.pupil = t.p;
-          this.flist = forgetList(t.p, { x: 84, y: 98, w: 312 });
-          this.mode = 'forget';
-          this.msg = '';
-        } else this.teach(g, t.p);
-      }
-      return;
-    }
-    if (this.mode === 'forget') {
-      const res = this.flist.handle(ev);
-      if (res?.cancel) { this.mode = 'target'; this.msg = ''; return; }
-      if (res?.ok === undefined) return;
-      const s = this.flist.items[res.ok];
-      if (s.disabled) { audio.play('error'); this.msg = 'HE KEEPS THIS ONE FOR GOOD'; return; }
-      this.teach(g, this.pupil, s.id);
-      return;
-    }
-    if (this.mode === 'sell') {
-      const res = this.slist.handle(ev);
-      if (res?.cancel) { this.mode = 'list'; this.msg = ''; return; }
-      if (res?.ok !== undefined) {
-        const it = this.sellItems[res.ok];
-        const chk = canSell(run, it.p.uid);
-        if (!chk.ok) { audio.play('error'); this.msg = chk.msg; return; }
-        const s = sellPlayer(run, it.p.uid);
-        this.msg = s.msg;
-        audio.play('sell');
-        g.bumpCoins();
-        this.mkSell(g);
-        this.mk(g);
-      }
-      return;
-    }
-    if (menuKey(ev)) { audio.play('cancel'); this.leave(g); return; }
-    if (ev.type === 'key') {
-      if (ev.action === 'cancel') { audio.play('cancel'); this.leave(g); }
-      else if (ev.action === 'left') this.nav(-1, 0);
-      else if (ev.action === 'right') this.nav(1, 0);
-      else if (ev.action === 'up') this.nav(0, -1);
-      else if (ev.action === 'down') this.nav(0, 1);
-      else if (ev.action === 'ok') this.activate(g, this.nodes[this.foc]);
-    } else if (ev.type === 'move' || ev.type === 'click') {
-      this.onDeal = inside(ev, DEAL) && !!this.nodes[this.foc].it;
-      if (this.onDeal) { if (ev.type === 'click') this.activate(g, this.nodes[this.foc]); return; }
-      const i = this.nodes.findIndex((n) => ev.x >= n.x && ev.x < n.x + n.w && ev.y >= n.y && ev.y < n.y + n.h);
-      if (i >= 0) {
-        if (i !== this.foc) { this.foc = i; audio.play('move'); }
-        const n = this.nodes[i], leads = ['sell', 'squad', 'next'].includes(n.action); // only opens something
-        if (ev.type === 'click' && (leads || confirms(this, i, ev))) this.activate(g, n);
-      }
-    }
-  },
-  update() {},
-  // A card on the shelf: its rim says how rare it is, the tag at the bottom whether you can have it.
-  onShelf(g, r, n, focused, rim, inside) {
-    const { it, x, y, w, h } = n;
-    plate(r, n, { lit: focused, off: it.sold, rim, name: `shelf ${x} ${y}` }, () => {
-      inside(y);
-      this.price(g, r, it, x + w - 4, y + h - 3.5, h < 50 ? 11 : 14);
-    });
-  },
-  // gold: yours to buy; dark red: too dear; green: you have it
-  price(g, r, it, x, y, h) {
-    if (it.sold) { chip(r, it.owned ? 'Yours' : 'Sold', x, y - 11, { color: it.owned ? '#1f7a50' : '#2a3557', c: it.owned ? C.text : C.dim, align: 'right', w: 32, h: 11, size: 7.8 }); return; }
-    const afford = g.run.coins >= it.price, t = String(it.price), z = h * 0.75, w = t.length * z * 0.58 + h + 7, { ctx } = r;
-    cutPath(ctx, x - w, y - h, w, h, 3);
-    ctx.fillStyle = afford ? shade(ctx, y - h, h, UI.gold) : '#4a1a26'; ctx.fill();
-    coin(r, x - w + h * 0.6, y - h / 2, h * 0.33);
-    r.text(t, x - 4.5, y - h / 2 - z * 0.56, { c: afford ? UI.goldInk : C.red, size: z, bold: true, align: 'right' });
-  },
-  drawPlayerCard(g, r, n, focused) {
-    const { it, x, w } = n, p = previewPlayer(g.run, it), { ctx } = r;
-    this.onShelf(g, r, n, focused, RARITY_EDGE[p.rarity][1], (y) => {
-      ctx.save();
-      cutPath(ctx, x + 0.8, y + 0.8, w - 1.6, n.h - 1.6, CUT.m); ctx.clip();
-      if (it.sold) ctx.globalAlpha = 0.3;
-      portrait(r, p, x, y, w, 43);
-      ctx.restore();
-      if (!it.sold) { drawFlag(r, p.nation, x + w - 19, y + 6, 11, 7.4); posTag(r, p.pos, x + 0.8, y + 34, { w: 19, h: 9.5, size: 8 }); stars(r, p.rarity, x + 31, y + 39, { size: 3, gap: 6.2 }); }
-      r.text(p.name, x + 7, y + 45, { c: it.sold ? FAINT : C.text, bold: true, size: 9.5, max: w - 12 });
-      const k = bestStat(p), v = p.stats[k];
-      const nw = r.text(fmt(v), x + 7, y + 60, { c: it.sold ? FAINT : C.text, size: 14, bold: true, measure: true });
-      r.text(STAT_NAME[k], x + 10 + nw, y + 66, { c: it.sold ? FAINT : C.dim, size: 7 });
-    });
-    if (!it.sold) editionFrame(r, x, n.y - (focused ? 2.6 : 0), w, n.h, it.edition);
-  },
-  drawSmallCard(g, r, n, focused) {
-    const { it, x, w } = n, o = this.dataOf(it), sk = it.kind === 'skill';
-    const sub = it.kind === 'bench' ? 'One more sub' : it.kind === 'formation' ? `${sizeOf(it.id)} players` : sk ? kindName(o) : it.kind === 'relic' ? (o.tag ? `Relic, ${TAGS[o.tag].name.toLowerCase()}` : 'Relic') : 'Coach';
-    this.onShelf(g, r, n, focused, null, (y) => {
-      r.ctx.save();
-      if (it.sold) r.ctx.globalAlpha = 0.4;
-      if (it.kind === 'formation') shapeIcon(r, it.id, x + 6, y + 5.5, 24, it.edition);
-      else if (it.kind === 'bench') seatIcon(r, x + 6, y + 5.5, 24);
-      else iconTile(r, it.id, x + 6, y + 5.5, 24, KIND_STYLE[it.kind].color, { tip: false });
-      r.ctx.restore();
-      r.text(o.name, x + 35, y + 3.5, { c: it.sold ? FAINT : C.text, bold: true, size: 8.5, max: w - 40 });
-      r.text(sent(sub[0].toUpperCase() + sub.slice(1)), x + 35, y + 12.4, { c: it.sold ? FAINT : sk ? inkOf(SKILL_KINDS[kindOf(o)].color) : C.dim, bold: sk, size: 6.8, max: w - 39 });
-    });
-  },
-  dataOf(it) {
-    return { skill: SKILLS, relic: RELICS, coach: COACHES, formation: FORMATIONS }[it.kind]?.[it.id] ?? { name: 'Bench seat' };
-  },
-  draw(g, r) {
-    const run = g.run, modal = this.mode !== 'list';
-    header(r, 'Transfer window');
-    r.text(run.phase === 'shop' ? `New goods for stage ${run.stageIdx + 1}` : 'The goods stay here until you reroll', 190, 11, { c: C.dim, max: 200 });
-    this.nodes.forEach((n, i) => {
-      const f = !modal && i === this.foc;
-      if (n.action) button(r, n, n.label, { focus: f, sub: n.sub, primary: n.action === 'next', disabled: n.action === 'reroll' && run.coins < rerollCost(run) });
-      else if (n.it.kind === 'player') this.drawPlayerCard(g, r, n, f);
-      else this.drawSmallCard(g, r, n, f);
-    });
-    panel(r, 320, 28, 154, 214, { cut: 10, shadow: 3 });
-    this.drawDetail(g, r, this.nodes[this.foc]);
-    coinsBar(g, r);
-    r.text(sent(this.msg), 218, 250, { bold: true, max: 148, c: C.gold });
-    if (modal) this.drawModal(g, r); else this.shut = null;
-  },
-  drawModal(g, r) {
-    clearTips();
-    if (this.shut !== this.mode) { this.shut = this.mode; this.openAt = performance.now(); }
-    const k = opened((performance.now() - this.openAt) / 1000);
-    veil(r, k);
-    popup(r, 70, 24, 340, 222, k, () => this.drawWindow(g, r));
-  },
-  drawWindow(g, r) {
-    if (this.mode === 'target') {
-      const it = g.run.shop.items[this.pendingIdx];
-      const sk = SKILLS[it.id];
-      iconTile(r, it.id, 84, 40, 32, sk.color, { tip: false });
-      r.text(`Teach ${sk.name}`, 124, 38, { bold: true, size: 14 });
-      r.wrap(sk.desc, 62).slice(0, 2).forEach((l, i) => r.text(l, 124, 56 + i * 9, { c: C.dim, max: 276 }));
-      this.tlist.draw(r);
-      const t = this.targets[this.tlist.idx];
-      if (t) skillSlots(r, t.p, 84, 202, { names: 104, rowH: 15 });
-      if (t) r.text(`${it.price} coins`, 396, 201, { bold: true, size: 11, align: 'right' });
-    } else if (this.mode === 'forget') {
-      drawForget(r, this.flist, this.pupil, g.run.shop.items[this.pendingIdx].id, 84, 38);
-    } else {
-      r.text('Sell a player', 84, 38, { bold: true, size: 16 });
-      r.text('You get half of what he is worth. Keep enough players for your formation.', 84, 57, { c: C.dim });
-      this.slist.draw(r);
-      const p = this.sellItems[this.slist.idx]?.p;
-      if (p) r.text(`+${sellValue(p)} coins`, 84, 212, { bold: true, size: 15 });
-    }
-    r.text(this.msg ? sent(this.msg) : '', 396, 217, { bold: true, align: 'right', max: 200 });
-    r.text('{ok}: confirm    {back}: back', 396, 231, { c: C.dim, align: 'right', size: 7.5 });
-  },
-  drawShape(r, run, it, x, y, w) {
-    const f = FORMATIONS[it.id], n = sizeOf(it.id), own = run.formations[it.id], have = run.squad.length;
-    shapeIcon(r, it.id, x, y, 54, it.edition);
-    r.wrap(f.name, 11).slice(0, 2).forEach((l, i) => r.text(l, x + 62, y - 1 + i * 14, { bold: true, size: 13, max: w - 62 }));
-    r.text(`${it.id}, ${n} players`, x + 62, y + 29, { c: C.dim, size: 7.5 });
-    editionTag(r, x + 62, y + 42, it.edition, { w: 28, h: 11 });
-    let yy = wrapped(r, f.desc, x, y + 62, 32, C.text) + 5;
-    if (it.edition !== 'base') yy = wrapped(r, FORMATION_EDITIONS[it.edition].desc, x, yy, 32, inkOf(editionColor(it.edition))) + 5;
-    if (it.sold) return;
-    if (own) yy = wrapped(r, `You own it${own === 'base' ? '' : ` in ${editionName(own).toLowerCase()}`}: this one is better.`, x, yy, 32, C.dim) + 5;
-    else yy = wrapped(r, n > starterCount(run) ? 'More men than the other side: +4% power for each.' : 'A new shape to choose from.', x, yy, 32, C.dim) + 5;
-    r.wrap(have >= n ? 'You have enough players for it.' : `You have ${have} players: sign ${n - have} more to use it. It adds room in the squad.`, 32).forEach((l, i) => r.text(l, x, yy + i * 10, { c: have >= n ? C.green : C.red, bold: true }));
-  },
-  // how far each tag of the focused item would get you
-  drawTagGain(g, r, tags, x, y) {
-    const n = tagCounts(g.run);
-    for (const id of tags || []) {
-      const t = TAGS[id];
-      iconTile(r, id, x, y - 1, 10, t.color);
-      r.text(`${t.name} ${n[id]} to ${n[id] + 1}`, x + 14, y, { c: C.text });
-      const hits = t.tiers.find((k) => k.need === n[id] + 1);
-      if (hits) r.text('New bonus', x + 140, y, { c: C.green, bold: true, align: 'right' });
-      y += 11;
-    }
-    return y + 3;
-  },
-  drawDetail(g, r, n) {
-    const x = 330, y = 36, W2 = 134;
-    if (!n) return;
-    if (n.action) {
-      r.text(n.label, x, y, { bold: true, size: 15 });
-      wrapped(r, {
-        reroll: `A fresh set of items for ${rerollCost(g.run)} coins. Each reroll costs 10 more, until you choose your next place on the map.`,
-        sell: 'Sell spare players for half of what they are worth.',
-        squad: 'Check and reorder your lineup before you buy.',
-        next: 'The shop stays open: come back at any time, from the map or before a match. New goods arrive in every stage.',
-      }[n.action], x, y + 20, 32, C.dim);
-      return;
-    }
-    const it = n.it, run = g.run;
-    if (it.kind === 'player') {
-      const p = previewPlayer(run, it);
-      let yy = drawCard(r, p, x, y, W2) + 2;
-      const same = run.squad.filter((q) => q.pos === p.pos), k = bestStat(p);
-      const best = Math.max(0, ...same.map((q) => q.stats[k])), d = p.stats[k] - best;
-      r.text(d > 0 ? `${STAT_NAME[k]} +${fmt(d)} on your best ${p.pos}` : `${STAT_NAME[k]} ${fmt(d)} on your best ${p.pos}`, x, yy, { c: d > 0 ? C.green : C.dim, bold: d > 0 });
-      yy = this.drawTagGain(g, r, p.tags, x, yy + 13);
-      r.text(`From ${NATIONS[p.nation].name}`, x, yy, { c: C.dim });
-      if (it.edition !== 'base') wrapped(r, ED_NOTE[it.edition], x, yy + 11, 42, inkOf(editionColor(it.edition)));
-    } else if (it.kind === 'formation') this.drawShape(r, run, it, x, y, W2);
-    else if (it.kind === 'bench') {
-      const n = benchSeats(run);
-      seatIcon(r, x, y, 38);
-      r.text('Bench seat', x + 46, y - 1, { bold: true, size: 13, max: W2 - 46 });
-      r.text('For the rest of the run', x + 46, y + 29, { c: C.dim, size: 7.5 });
-      r.text(it.sold ? `${n} seats` : `${n} to ${n + 1} seats`, x, y + 50, { bold: true, size: 14 });
-      wrapped(r, `Room for one more player on the bench. You can have up to ${MAX_BENCH} seats.`, x, y + 74, 32, C.text);
-    } else {
-      const o = this.dataOf(it);
-      iconTile(r, it.id, x, y, 38, KIND_STYLE[it.kind].color, { tip: false, art: true });
-      r.wrap(o.name, 13).slice(0, 2).forEach((l, i) => r.text(l, x + 46, y - 1 + i * 14, { bold: true, size: 13, max: W2 - 46 }));
-      r.text(it.kind === 'skill' ? `${kindName(o)} skill, rank ${o.rank}` : it.kind === 'relic' ? 'Relic, always on' : 'Coach, once a half', x + 46, y + 29, { c: C.dim, size: 7.5 });
-      let yy = y + 48;
-      if (it.kind === 'skill') {
-        r.text(`x${o.mult}`, x, yy, { size: 16, bold: true }); r.text('power', x, yy + 18, { c: C.dim, size: 7 });
-        r.text(o.cost, x + 56, yy, { size: 16, bold: true }); r.text('Guts', x + 56, yy + 18, { c: C.dim, size: 7 });
-        yy += 32;
-      }
-      yy = wrapped(r, o.desc, x, yy, 31, C.text) + 6;
-      if (it.kind === 'skill') {
-        yy = wrapped(r, riskOf(o) ?? SKILL_USE[o.type], x, yy, 32, C.dim) + 6;
-        r.text(`Who can learn it: ${learners(o).toLowerCase()}`, x, yy, { c: C.dim, max: W2 }); yy += 11;
-        const can = skillTargets(run, it.id).length;
-        r.text(can ? `${can} of your players can learn it` : 'Nobody in your squad can learn it', x, yy, { c: can ? C.green : C.red, bold: true });
-      } else if (it.kind === 'relic') {
-        yy = wrapped(r, 'Works for the whole team for the rest of the run.', x, yy, 32, C.dim) + 6;
-        if (o.tag) this.drawTagGain(g, r, [o.tag], x, yy);
-      } else {
-        yy = wrapped(r, o.line, x, yy, 32, C.dim) + 6;
-        wrapped(r, run.coach ? `Replaces ${COACHES[run.coach].name}.` : 'You have no coach yet.', x, yy, 32, C.dim);
-      }
-    }
-    // the deal
-    const short = it.price - run.coins, bad = it.sold || short > 0;
-    const label = it.sold ? (it.owned ? 'You have it' : 'Sold') : short > 0 ? `${short} coins short` : it.kind === 'skill' ? 'Teach it' : 'Buy';
-    button(r, DEAL, label, { primary: true, disabled: bad, sub: it.sold ? '' : `${it.price}`, focus: this.onDeal, size: 11, name: 'shop deal' });
-  },
-};
 
 // ---- training camp ---------------------------------------------------------------------------
 

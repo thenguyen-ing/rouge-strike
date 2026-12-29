@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newRun, chooseStarter, availableNodes, pickNode, cancelNode, completeNode, choosePerk, leaveShop, finishMatch, startMatch, instantiate } from '../src/engine/run.js';
-import { buy, reroll, rerollCost, refreshShelf, skillTargets } from '../src/engine/shop.js';
+import { buy, reroll, rerollCost, refreshShelf, skillTargets, waresOf, ROOMS } from '../src/engine/shop.js';
 import { generateLab, canUpgrade, upgradeSkill, learnInLab } from '../src/engine/lab.js';
 import { newDailyRun } from '../src/engine/daily.js';
 import { snapshotRun, restoreRun } from '../src/engine/snapshot.js';
@@ -14,7 +14,7 @@ import { applyEdition } from '../src/data/editions.js';
 
 const start = (seed) => { const r = newRun(seed); chooseStarter(r, 0); r.coins = 9999; return r; };
 const goods = (r) => r.shop.items.map((i) => [i.kind, i.id, i.price]);
-const boss = (r) => { r.node = r.map.floors.at(-1)[0]; r.phase = 'intro'; finishMatch(r, { winner: 'home', score: { home: 1, away: 0 } }); choosePerk(r, r.perkChoices[0]); };
+const boss = (r) => { r.node = r.map.floors.at(-1)[0]; r.phase = 'intro'; finishMatch(r, { winner: 'home', score: { home: 1, away: 0 } }); r.pack = null; choosePerk(r, r.perkChoices[0]); };
 
 test('no shop on the map any more, a Skill Coach instead', () => {
   let labs = 0;
@@ -30,34 +30,41 @@ test('the shop is open from the start, and its goods stay until a reroll', () =>
   completeNode(r);
   refreshShelf(r);
   assert.deepEqual(goods(r), first);
-  assert.ok(reroll(r).ok);
-  assert.notDeepEqual(goods(r), first);
-  assert.equal(r.shop.items.some((i) => i.sold), false);
+  for (const room of ROOMS) { // new stock is a matter of one room
+    const before = Object.fromEntries(ROOMS.map((k) => [k, waresOf(r, k)])), cost = Object.fromEntries(ROOMS.map((k) => [k, rerollCost(r, k)]));
+    waresOf(r, room)[0].sold = true;
+    assert.ok(reroll(r, room).ok);
+    for (const k of ROOMS) {
+      if (k === room) { assert.notDeepEqual(waresOf(r, k), before[k]); assert.ok(waresOf(r, k).every((i) => !i.sold)); } else assert.deepEqual(waresOf(r, k), before[k]);
+      assert.equal(rerollCost(r, k), cost[k] + (k === room ? 10 : 0));
+    }
+  }
 });
 
 test('choosing a path makes rerolls cheap again, once per round and without new goods', () => {
-  const r = start(5), base = rerollCost(r);
-  reroll(r); reroll(r);
-  assert.equal(rerollCost(r), base + 20);
+  const r = start(5), base = rerollCost(r, 'store'), store = () => rerollCost(r, 'store');
+  reroll(r, 'store'); reroll(r, 'store');
+  assert.equal(store(), base + 20);
+  assert.equal(rerollCost(r, 'players'), base);
   const shelf = goods(r), node = availableNodes(r)[0];
   pickNode(r, node.id);
-  assert.equal(rerollCost(r), base);
+  assert.equal(store(), base);
   assert.deepEqual(goods(r), shelf);
   if (r.phase !== 'intro' && r.phase !== 'wager') return;
-  reroll(r);
+  reroll(r, 'store');
   cancelNode(r);
   pickNode(r, node.id); // back and forth does not help
-  assert.equal(rerollCost(r), base + 10);
+  assert.equal(store(), base + 10);
 });
 
 test('beating a boss brings new goods, opens the shop once, then the map of the next stage', () => {
   const r = start(6), before = goods(r);
-  reroll(r);
+  reroll(r, 'store');
   boss(r);
   assert.equal(r.stageIdx, 1);
   assert.equal(r.phase, 'shop');
   assert.ok(r.shopNew);
-  assert.equal(r.rerolls, 0);
+  assert.ok(ROOMS.every((k) => r.rerolls[k] === 0));
   assert.notDeepEqual(goods(r), before);
   leaveShop(r);
   assert.equal(r.phase, 'map');
@@ -152,13 +159,27 @@ test('a run saved before the shop left the map goes on', () => {
   const old = JSON.parse(JSON.stringify(snapshotRun(r, null)));
   old.v = 2;
   const run = old.run;
-  for (const k of ['lab', 'stock', 'pricedFloor', 'shopNew']) delete run[k];
+  for (const k of ['lab', 'stock', 'pricedFloor', 'shopNew', 'pack', 'packs']) delete run[k];
+  run.rerolls = 2;
   run.shop = null;
   run.squad.at(-1).skills = ['one_two'];
   run.map.floors[1][0].kind = 'shop';
   const b = restoreRun(old).run;
   assert.equal(b.map.floors[1][0].kind, 'lab');
   assert.deepEqual(b.squad.at(-1).skills, ['telepathy', 'one_two']);
-  assert.ok(b.shop.items.length > 6 && reroll(b).ok);
+  assert.ok(b.shop.items.length > 6 && reroll(b, 'store').ok);
   assert.equal(restoreRun({ ...old, v: 1 }), null);
+});
+
+test('a run saved before the shop had rooms gets one with new goods, in the middle of a match too', () => {
+  const r = start(14);
+  pickNode(r, availableNodes(r)[0].id);
+  const m = startMatch(r), old = JSON.parse(JSON.stringify(snapshotRun(r, m)));
+  old.v = 3;
+  Object.assign(old.run, { stock: 2, rerolls: 1, shop: { items: [{ kind: 'relic', id: 'lucky_boots', price: 55, base: 55, sold: true }] } });
+  delete old.run.pack; delete old.run.packs;
+  const back = restoreRun(old);
+  assert.ok(back.m);
+  assert.ok(ROOMS.every((k) => waresOf(back.run, k).length && rerollCost(back.run, k) === 10));
+  assert.equal(back.run.pack, null);
 });

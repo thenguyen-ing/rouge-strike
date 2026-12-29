@@ -182,8 +182,8 @@ export const pause = {
 const VIEW = { x: 54, y: 46, w: 268, h: 210 }, INFO = { x: 330, y: 30, w: 142, h: 226 };
 const SIZE = { player: { w: 50, h: 62 }, other: { w: 50, h: 54 } }, COLS = 5, GAP = 4, HEAD = 17;
 const HOW = {
-  player: 'Sign him: the shop, mystery packs, the Black Market or a starting squad.',
-  relic: 'Buy it in the shop, or beat an elite team.', perk: 'Beat a boss to choose a perk.',
+  player: 'Sign him: the shop, the pack of a won match, the Black Market or a starting squad.',
+  relic: 'Buy it in the shop, or beat an elite team.', perk: 'Beat a boss to choose a perk, or buy one in the shop.',
   skill: 'Teach it to a player, or sign someone who knows it.', signature: 'One of the signatures of an epic or legendary player. He comes with one of his; a Skill Coach can teach him the others.', coach: 'Hire him in the shop, or start with him.',
   curse: 'Take a cursed deal in the Black Market, play a daily run or level 8.',
 };

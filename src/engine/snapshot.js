@@ -6,28 +6,25 @@ import { buildMods } from './effects.js';
 import { EVENTS } from './events.js';
 import { withTalk } from './talks.js';
 import { runMods, startStage } from './run.js';
-import { restock } from './shop.js';
+import { restock, everyRoom } from './shop.js';
 import { generateLab } from './lab.js';
 import { PLAYER_BY_ID } from '../data/players.js';
 import { SKILLS, SKILL_SLOTS } from '../data/skills.js';
 import { startFormations } from './formations.js';
 
-export const SNAPSHOT_VERSION = 3; // 2: nine stats per player. 3: the shop left the map, signatures for epics
+export const SNAPSHOT_VERSION = 4; // 2: nine stats per player. 3: the shop left the map, signatures for epics. 4: a shop with four rooms, packs
 
 // A run saved by version 2 goes on: shops on its map become Skill Coaches, it gets a shop of its own, and epics learn
 // their signature skill if they have a free slot.
 function upgradeV2(run) {
-  Object.assign(run, { lab: null, stock: 0, pricedFloor: -1, shopNew: true, rerolls: 0 });
+  Object.assign(run, { lab: null, pricedFloor: -1, shopNew: true });
   for (const n of run.map.floors.flat()) if (n.kind === 'shop') n.kind = 'lab';
   for (const p of run.squad) {
     const own = PLAYER_BY_ID[p.id].skills.find((s) => SKILLS[s].signature);
     if (own && !p.skills.includes(own) && p.skills.length < SKILL_SLOTS) p.skills.unshift(own);
   }
   if (run.phase === 'shop' && run.node.kind === 'boss') { startStage(run, run.stageIdx + 1); run.phase = 'shop'; }
-  else {
-    if (run.phase === 'shop') { run.phase = 'lab'; run.lab = generateLab(run); }
-    restock(run);
-  }
+  else if (run.phase === 'shop') { run.phase = 'lab'; run.lab = generateLab(run); }
 }
 
 export function snapshotRun(run, m = null) {
@@ -47,7 +44,7 @@ export function snapshotRun(run, m = null) {
 // { run, m } or null when the data is missing, broken or from another version.
 export function restoreRun(data) {
   try {
-    if (data?.v !== SNAPSHOT_VERSION && data?.v !== 2) return null;
+    if (data?.v !== SNAPSHOT_VERSION && data?.v !== 2 && data?.v !== 3) return null;
     const { rngState, ...run } = structuredClone(data.run);
     run.rng = makeRng(0, rngState);
     run.meta.unlocked &&= new Set(run.meta.unlocked);
@@ -56,7 +53,9 @@ export function restoreRun(data) {
     run.event = run.event && EVENTS.find((e) => e.id === run.event);
     if (run.node === undefined || run.event === undefined) return null;
     run.formations ??= startFormations(); // runs saved before formations could be bought
+    if (data.v < 4) Object.assign(run, { stock: everyRoom(0), rerolls: everyRoom(0), pack: null, packs: 0 }); // the shop got its rooms: new goods
     if (data.v === 2) upgradeV2(run);
+    if (data.v < 4) restock(run);
     const mods = runMods(run, data.match?.home.formation); // throws on content that no longer exists
     const m = data.match && structuredClone(data.match);
     if (m) { m.home.mods = withTalk(mods, m.home.talk); m.away.mods = withTalk(buildMods([]), m.away.talk); }

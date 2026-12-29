@@ -26,7 +26,7 @@ src/
     talks.js             half-time plans of both teams
     formations.js        owned formations, bench seats, squad size, what the shop offers
     run.js               run state machine, opponents, rewards
-    map.js shop.js lab.js market.js wager.js events.js daily.js meta.js
+    map.js shop.js packs.js lab.js market.js wager.js events.js daily.js meta.js
     snapshot.js          run + match <-> plain data (saving)
     collection.js        what the player has found, and how the pages are laid out
     synergy.js effects.js   bonuses -> one lookup object
@@ -51,7 +51,9 @@ src/
     tips.js                                                                 hover help: text of every icon, where it is on the screen
     screens.js           screen registry, phase -> screen, music
     screens_menu.js      title, help, starter, club, end
-    screens_run.js       match intro, shop, training, event, reward
+    screens_run.js       match intro, training, event, reward
+    screens_shop.js      the shop: hall and four rooms (shop_art.js: their drawings)
+    screens_pack.js      the pack of a won match, opening a pack (card_back.js)
     screens_map.js       the stage map (scroll.js: its window)
     chrome.js motion.js  panels, buttons, chips... and how they move
     cards.js             collectible cards; kind_icons.js one sign per type of skill
@@ -67,7 +69,7 @@ tests/  tools/
 
 ### Run
 
-`run` is a plain object with a `phase`. Engine functions change the phase, then the UI calls `g.route()`, which opens the matching screen from `PHASE_SCREEN`.
+`run` is a plain object with a `phase`. Engine functions change the phase, then the UI calls `g.route()`, which opens the matching screen (`screenOf`: an open pack first, then `PHASE_SCREEN`).
 
 ```
 starter -> map -> intro | wager -> intro | lab | market | rest | event
@@ -75,7 +77,9 @@ intro -> (match) -> map | reward (elite) | perk (boss) | over | won
 perk -> shop (of the next stage) -> its map
 ```
 
-The shop is not a node. `run.shop` is stocked by `startStage` and stays until `reroll`; `run.stock` counts the shelves of a stage (part of the seed) and `run.rerolls` the price, which `pickNode` resets once per floor (`run.pricedFloor`). The UI opens it with `g.go('shop', { back: 'map' | 'intro' })` without changing the phase; only after a boss is `shop` a phase, so that it opens by itself. Call `refreshShelf(run)` before showing it: it takes off what the player got elsewhere and updates the prices.
+The shop is not a node. `run.shop` is stocked by `startStage`. It has four rooms (`ROOMS`); the goods of a room stay until `reroll(run, room)`. `run.stock[room]` counts its stocks in this stage (part of the seed) and `run.rerolls[room]` the price of the next one, which `pickNode` resets once per floor (`run.pricedFloor`). The UI opens it with `g.go('shop')` without changing the phase and leaves it with `g.route()`; only after a boss is `shop` a phase, so that it opens by itself. Call `refreshShelf(run)` before showing it: it takes off what the player got elsewhere and updates the prices.
+
+A pack (`src/data/packs.js`, `src/engine/packs.js`) is drawn when you buy it or win the match, and lies in `run.pack` until `takePack(run, picks)`. It is part of the saved run, so a reload shows the same cards. The phase is already the next one; whoever drives a run (UI, autopilot, tests) deals with `run.pack` first.
 
 ### Match
 
@@ -211,6 +215,7 @@ Most content is one entry in `src/data`. Afterwards run the tests and `node tool
 | To add | Do this |
 |---|---|
 | Relic, perk, curse | Add an entry with `mods`. A new key must also be read in the engine. Add an icon with the same id in `src/ui/icon_art.js`. |
+| Pack | Add to `PACKS` (`data/packs.js`) and, if the shop sells it, to `SHOP_PACKS`: `slots`, `keep`, `odds`, `sure`, `tone`. The market has room for 4. `packs.test.js` checks that buying it to resell the players loses money. |
 | Nationality / rarity perk | In `perks.js`: `matches(p, five)` + `boost` (flat stats per player), or `count(five)` + `unit` + `teamMods(n)`. `scout: region` reserves a shop slot. Logic in `engine/squad_perks.js`. Ids must be unique across skills, relics, perks, curses, coaches and tags: they share the icon table. |
 | Player | Add to `players.js` (nine stats in three groups, keepers five in two; optional `box: { high, low }`) with 1 tag (common) or 2 (others), and a roughness in `discipline.js`. Common and rare: give a `style` only, `engine/roster.js` rolls name and nation per run. Epic and legendary: add a fixed name and nation. Each of them also needs his own `signature: true` skill, first in his list, and more of them with `owner` in `skills.js` (2 in all for an epic, 4 for a legendary). A look in `look.js` is optional: `MADE` for a hand-made one, `FRAME` to choose only the build; without either it is mixed from the name. |
 | Nation | Add to `nations.js` with a flag and name pools. A new flag `mark` needs code in `ui/flags.js`. |
@@ -258,7 +263,8 @@ node --test tests/*.test.js
 | `depth.test.js` | habits, team talks, matches stopped early |
 | `formations.test.js` | 5 to 8 players, formation editions, bench seats, growing opponents |
 | `run.test.js` | run flow, buying and selling, lineup |
-| `shop.test.js` | the shop that is always open, reroll price, Skill Coach, skill slots, raised skills in a match, runs saved before it |
+| `packs.test.js` | what is inside a pack, packs of won matches, who may sign, no profit from reselling |
+| `shop.test.js` | the shop that is always open, new stock per room and its price, Skill Coach, skill slots, raised skills in a match, runs saved before it |
 | `squad_perks.test.js` | nationality and rarity perks, unique ids |
 | `roster.test.js` | rarity odds, nations and names, signature skills: rolled, locked, learned from the coach |
 | `rank.test.js` | ranks, who can learn what, risk of big shots, learned shots |
@@ -315,7 +321,8 @@ The auto-pilot is a simple player that repeats itself and does not lead runners,
 | Corners | `CORNER` in `match.js` |
 | Passes: who can cut them out, height of a lob | `FLIGHT` in `match.js` (used by `passCutters` for the match, the previews, the AI and the autopilot) |
 | How eagerly the AI passes and shoots | weights in `aiAttack` (`match.js`); how soon: `aiT` / `SHOOT_P` in `field.js` |
-| How fast opponents grow | `OPP_SIZE` in `tactics.js` (data), and the step per stage in `opponentLevel` |
+| How fast opponents grow | `OPP_SIZE` in `tactics.js` (data), the step per stage in `opponentLevel`, and `GROWTH` (their answer to the packs you win) |
+| What a win pays | `PAY` in `run.js`, the packs `match`, `elite`, `boss` in `data/packs.js` |
 | Value of an extra man | `MEN` in `match.js` |
 | Prices of formations and bench seats | `FORMATION_PRICE` in `tactics.js` (data), `formations.js` |
 | Strength of an opponent formation | `POWER` in `tactics.js` (data) |

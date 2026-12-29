@@ -37,7 +37,7 @@ test('levels: shops cost more from level 3', () => {
   const a = runAt(2), b = runAt(3);
   const total = (r) => generateShop(r).items.reduce((s, it) => s + it.price, 0);
   assert.ok(total(b) > total(a) * 1.08 && total(b) < total(a) * 1.22);
-  assert.equal(rerollCost(b), rerollCost(a) + 5);
+  assert.equal(rerollCost(b, 'store'), rerollCost(a, 'store') + 5);
 });
 
 test('levels: from level 4 the third round is all elites, except in stage 1', () => {

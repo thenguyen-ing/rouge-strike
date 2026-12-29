@@ -34,24 +34,43 @@ You play your way up a long pitch to the boss at the top. Left / Right choose be
 
 | Node | What happens |
 |---|---|
-| Match | A normal match. |
-| Elite | A far cleverer opponent with a secret line-up. Win and choose 1 of 2 relics. |
+| Match | A normal match. Every match you win pays coins and a pack of players. |
+| Elite | A far cleverer opponent with a secret line-up. Win a better pack and choose 1 of 2 relics. |
 | Wager | A normal match with an optional bet on how you win it. |
 | Skill Coach | A lesson for one player: a skill gets stronger, or he learns one of three. You earn it in a short duel with the coach, or pay for it. |
 | Training | A drill in timing: one stat of one player gets +1 to +3, less for a high stat (maximum 20). Or you lift one curse. |
 | Event | One of six situations. In most of them you decide how far to go. |
 | Black Market | Up to 3 strong offers at half price, each with a curse. |
-| Boss | Ends the stage. Win, choose 1 of 3 perks, then the shop opens with new goods. |
+| Boss | Ends the stage. Win, open the best pack, choose 1 of 3 perks, then the shop opens with new goods. |
 
 A stage has a rhythm: a match, a round to grow in (coach, training, event, market), mostly another match, another round to grow in, a round to get ready, the boss. Hover over any node to see what it is, how strong the opponent is compared with you, and where it leads.
 
 ### The shop
 
-The shop is always open. Its button is at the bottom right of the map (or press V), and it is on the menu before a match. It sells players, skills, relics, a coach, formations and bench seats.
+The shop is always open. Its button is at the bottom right of the map (or press V), and it is on the menu before a match. It is a hall with four rooms:
 
-- The goods **stay the same** until you reroll or reach the next stage. Something you get elsewhere is taken off the shelf.
-- **Reroll** for 10 coins, +10 for each further reroll. **Choosing your next place on the map** makes the first reroll cheap again, once per round; the goods stay.
+- **Transfer market**: three players to sign directly, and four packs. A player you choose yourself costs a quarter more than his value.
+- **Tactics room**: four formations and a bench seat. The big board shows your own players in the formation you look at.
+- **Club store**: four relics and three perks. A perk costs 90.
+- **Training centre**: four skills, which you teach to a player on the spot, and a coach.
+
+- The goods of a room **stay the same** until you buy new stock for it or reach the next stage. Something you get elsewhere is taken off the shelf.
+- **New stock** costs 10 coins, +10 for each further time in the same room. The other rooms keep their goods and their price. **Choosing your next place on the map** makes it cheap again, once per round; the goods stay.
 - Beating a boss brings new goods and opens the shop once by itself. After that it waits behind its door as before.
+
+### Packs
+
+| Pack | Price | Players inside | You may keep |
+|---|---|---|---|
+| Academy | 35 | 2 | 1 |
+| Scout | 55 | 3 | 1 |
+| Position (all of one position) | 60 | 3 | 1 |
+| Star (at least one epic) | 150 | 5 | 2 |
+| Match, for a win | - | 3 | 1 |
+| Elite, for beating an elite | - | 3, better | 1 |
+| Boss, for beating a boss (at least one epic) | - | 5, the best | 2 |
+
+The back of a card shows how rare the player is. You may turn all of them down, but the coins are gone. If your squad is full you can sell somebody while the pack is open. The chances are in the shop next to each pack and in [CONTENT.md](CONTENT.md).
 
 ### Skill Coach
 
@@ -78,7 +97,7 @@ Choose a player and a stat, then stop a moving mark in time, three tries: a bar 
 
 ### Coins
 
-You start with 40. A win pays 50 (elite 75, boss 100) plus 8 per goal, changed by relics, perks and curses.
+You start with 40. A win pays 40 (elite 60, boss 80) plus 8 per goal, changed by relics, perks and curses.
 
 - **Sell** a player for half of their value, in the Squad screen or in the shop. You must keep enough players for your current formation, including a goalkeeper; change to a smaller formation first if you want to sell more.
 
@@ -97,7 +116,7 @@ Hover any icon, or the name of a skill, to see what it does and whether it helps
 You start with 5 players and all six 5-a-side formations. Your formation decides how many players start, from 5 to 8.
 
 - **Bench**: 2 seats at the start (3 with a Club upgrade). The shop sells the 3rd seat for 35 coins and the 4th for 60. Four is the limit.
-- **Bigger formations**: the shop offers a formation one player bigger than your biggest, until you own one for 8. It also makes room in the squad: you can have as many players as your biggest formation needs, plus the bench. You need enough outfield players before you can choose it.
+- **Bigger formations**: the shop offers two formations one player bigger than your biggest, until you own one for 8. It also makes room in the squad: you can have as many players as your biggest formation needs, plus the bench. You need enough outfield players before you can choose it.
 - **More men**: the team with more players on the pitch gets +4% power for each extra man, up to 12%. This also counts after a sending-off.
 
 Opponents grow as well:

@@ -1,58 +1,73 @@
-// Shop: 3 players (with editions), 3 skills, 2 relics, 1 coach, 2 formations and a bench seat. It belongs to the
-// run: the same goods stay on the shelf until they are rerolled or a new stage begins. Deterministic per (seed, stage, stock).
+// The shop has four rooms: players (three to sign directly, and packs), tactics (formations, a bench seat), store (relics and perks)
+// and training (skills and a coach). It belongs to the run: the goods stay until their room gets new stock or a new stage begins.
+// Every room has a stock and a price for new stock of its own. Deterministic per (seed, stage, room, stock of the room).
 import { slotsOf, sizeOf, ovr } from '../data/tactics.js';
 import { makeRng, hashSeed } from '../rng.js';
-import { PLAYERS, RARITY_PRICE, rollSignature, signaturesOf, bornWith } from '../data/players.js';
+import { PLAYERS, RARITY_PRICE, signaturesOf, bornWith } from '../data/players.js';
 import { SKILL_LIST, SKILLS, SKILL_SLOTS, canLearn } from '../data/skills.js';
 import { RELIC_LIST, RELICS } from '../data/relics.js';
+import { PERKS, PERK_LIST } from '../data/perks.js';
 import { COACH_LIST } from '../data/coaches.js';
-import { EDITIONS, rollEdition, pickFreeSkills, priceOf, skillFits } from '../data/editions.js';
+import { priceOf, skillFits } from '../data/editions.js';
+import { PACKS, SHOP_PACKS, DIRECT, PERK_PRICE } from '../data/packs.js';
 import { levelRules } from '../data/levels.js';
 import { contentOpen } from './meta.js';
 import { availablePlayers, drawPlayer } from './roster.js';
 import { formationOffers, buyFormation, formationBonus, starterCount, canField, ownedFormations } from './formations.js';
-import { scoutedRegions } from './squad_perks.js';
+import { scoutedRegions, perkUseful } from './squad_perks.js';
+import { offerPlayer, drawPack } from './packs.js';
 import { inRegion } from '../data/nations.js';
 import { instantiate, maxSquad, START_SQUAD, runMods } from './run.js';
 
-export function rerollCost(run) {
-  return Math.max(0, 10 + (levelRules(run.level).rerollAdd ?? 0) + 10 * run.rerolls - (run.meta.rerollDiscount || 0));
-}
+const five = (v) => Math.round(v / 5) * 5;
+
+const FILL = {
+  players(run, rng) {
+    const cand = availablePlayers(run), items = [], regions = scoutedRegions(run), sigs = makeRng(hashSeed('signature', run.seed, run.stageIdx, run.stock.players));
+    while (items.length < 3 && cand.length) {
+      const region = regions[items.length]; // region perks reserve the first slots
+      const local = region ? cand.filter((p) => inRegion(run.roster[p.id].nation, region)) : [];
+      const p = drawPlayer(rng, local.length ? local : cand, run.stageIdx, run.meta), o = offerPlayer(run, rng, p, sigs);
+      cand.splice(cand.indexOf(p), 1);
+      items.push({ ...o, price: five(priceOf(p.rarity, o.edition) * DIRECT) });
+    }
+    for (const id of SHOP_PACKS) items.push({ kind: 'pack', id, pos: id === 'line' ? rng.pick(['GK', 'DF', 'MF', 'FW']) : null, price: PACKS[id].price });
+    return items;
+  },
+  tactics: (run, rng) => formationOffers(run, rng),
+  store(run, rng) {
+    const some = (list, n) => rng.shuffle(list.filter((o) => contentOpen(run.meta, o.id))).slice(0, n);
+    return [
+      ...some(RELIC_LIST.filter((r) => !r.market && !run.relics.includes(r.id)), 4).map((r) => ({ kind: 'relic', id: r.id, price: r.price })),
+      ...some(PERK_LIST.filter((p) => !p.instantCoins && !run.perks.includes(p.id) && perkUseful(run, p)), 3).map((p) => ({ kind: 'perk', id: p.id, price: PERK_PRICE })), // nobody buys coins
+    ];
+  },
+  training(run, rng) {
+    const wares = SKILL_LIST.filter((s) => contentOpen(run.meta, s.id)), useful = wares.filter((s) => skillTargets(run, s.id).length); // nothing that is above everybody's rank
+    const items = rng.shuffle(useful.length >= 4 ? useful : wares).slice(0, 4).map((s) => ({ kind: 'skill', id: s.id, price: s.price }));
+    const coach = rng.shuffle(COACH_LIST.filter((c) => c.id !== run.coach && contentOpen(run.meta, c.id)))[0];
+    if (coach) items.push({ kind: 'coach', id: coach.id, price: coach.price });
+    return items;
+  },
+};
+export const ROOMS = Object.keys(FILL);
+export const everyRoom = (v) => Object.fromEntries(ROOMS.map((room) => [room, v]));
+export const waresOf = (run, room) => run.shop.items.filter((it) => it.room === room);
+
+const fill = (run, room) => FILL[room](run, makeRng(hashSeed('shop', room, run.seed, run.stageIdx, run.stock[room]))).map((it) => ({ ...it, room, base: it.price, sold: false }));
 
 export function generateShop(run) {
-  const rng = makeRng(hashSeed('shop', run.seed, run.stageIdx, run.stock));
-  const stage = run.stageIdx;
-  const open = (id) => contentOpen(run.meta, id);
-  const cand = availablePlayers(run);
-  const picks = [], regions = scoutedRegions(run);
-  while (picks.length < 3 && cand.length) {
-    const region = regions[picks.length]; // region perks reserve the first slots
-    const local = region ? cand.filter((p) => inRegion(run.roster[p.id].nation, region)) : [];
-    const p = drawPlayer(rng, local.length ? local : cand, stage, run.meta);
-    picks.push(p);
-    cand.splice(cand.indexOf(p), 1);
-  }
-  const items = [], sigs = makeRng(hashSeed('signature', run.seed, run.stageIdx, run.stock));
-  for (const p of picks) {
-    const edition = rollEdition(rng, stage, run.meta.editionBonus || 0);
-    const free = pickFreeSkills(rng, p, EDITIONS[edition].free, open);
-    items.push({ kind: 'player', id: p.id, edition, free, sig: rollSignature(sigs, p), price: priceOf(p.rarity, edition), sold: false });
-  }
-  const wares = SKILL_LIST.filter((s) => open(s.id)), useful = wares.filter((s) => skillTargets(run, s.id).length); // nothing that is above everybody's rank
-  for (const s of rng.shuffle(useful.length >= 3 ? useful : wares).slice(0, 3)) items.push({ kind: 'skill', id: s.id, price: s.price, sold: false });
-  for (const r of rng.shuffle(RELIC_LIST.filter((r) => !r.market && !run.relics.includes(r.id) && open(r.id))).slice(0, 2)) {
-    items.push({ kind: 'relic', id: r.id, price: r.price, sold: false });
-  }
-  const coach = rng.shuffle(COACH_LIST.filter((c) => c.id !== run.coach && open(c.id)))[0];
-  if (coach) items.push({ kind: 'coach', id: coach.id, price: coach.price, sold: false });
-  items.push(...formationOffers(run, rng));
-  for (const it of items) it.base = it.price;
-  const shop = { items };
+  const shop = { items: ROOMS.flatMap((room) => fill(run, room)) };
   reprice(run, shop);
   return shop;
 }
 
-// Relics and curses change prices, also of what is already on the shelf.
+// 10 coins for the first time in this room, 10 more for each further one
+export function rerollCost(run, room) {
+  return Math.max(0, 10 + (levelRules(run.level).rerollAdd ?? 0) + 10 * run.rerolls[room] - (run.meta.rerollDiscount || 0));
+}
+
+// Relics and curses change prices, also of what is already in the shop.
 function reprice(run, shop) {
   const mul = runMods(run).mul('priceMul');
   for (const it of shop.items) it.price = mul === 1 ? it.base : Math.round((it.base * mul) / 5) * 5;
@@ -66,19 +81,22 @@ export function restock(run) {
 export function refreshShelf(run) {
   const own = (it) => (it.kind === 'player' ? run.squad.some((p) => p.id === it.id)
     : it.kind === 'relic' ? run.relics.includes(it.id)
+    : it.kind === 'perk' ? run.perks.includes(it.id)
     : it.kind === 'coach' && run.coach === it.id);
   for (const it of run.shop.items) if (!it.sold && own(it)) { it.sold = true; it.owned = true; }
   reprice(run, run.shop);
 }
 
-export function reroll(run) {
-  const cost = rerollCost(run);
+// New goods in one room; the others keep theirs.
+export function reroll(run, room) {
+  const cost = rerollCost(run, room);
   if (run.coins < cost) return { ok: false, msg: 'NOT ENOUGH COINS' };
   run.coins -= cost;
-  run.rerolls++;
-  run.stock++;
-  restock(run);
-  return { ok: true, msg: 'SHOP REFRESHED' };
+  run.rerolls[room]++;
+  run.stock[room]++;
+  run.shop.items = ROOMS.flatMap((r) => (r === room ? fill(run, r) : waresOf(run, r)));
+  reprice(run, run.shop);
+  return { ok: true, msg: 'NEW STOCK IN THIS ROOM' };
 }
 
 export const needsTarget = (item) => item.kind === 'skill';
@@ -115,6 +133,8 @@ export function buy(run, idx, targetUid, forget = null) {
   if (!item || item.sold) return { ok: false, msg: 'SOLD OUT' };
   if (run.coins < item.price) return { ok: false, msg: 'NOT ENOUGH COINS' };
   if (item.kind === 'relic' && run.relics.includes(item.id)) return { ok: false, msg: 'YOU ALREADY HAVE IT' };
+  if (item.kind === 'perk' && run.perks.includes(item.id)) return { ok: false, msg: 'YOU ALREADY HAVE IT' };
+  if (item.kind === 'pack' && run.pack) return { ok: false, msg: 'OPEN THE OTHER PACK FIRST' };
   if (item.kind === 'player' && run.squad.some((p) => p.id === item.id)) return { ok: false, msg: 'HE ALREADY PLAYS FOR YOU' };
   let msg = 'PURCHASED';
   if (item.kind === 'player') {
@@ -133,6 +153,11 @@ export function buy(run, idx, targetUid, forget = null) {
     return { ok: true, msg };
   } else if (item.kind === 'relic') {
     run.relics.push(item.id);
+  } else if (item.kind === 'perk') {
+    run.perks.push(item.id);
+    msg = `${PERKS[item.id].name} works from now on`;
+  } else if (item.kind === 'pack') {
+    run.pack = drawPack(run, item.id, item.pos); // the UI opens it now
   } else if (item.kind === 'coach') {
     run.coach = item.id;
   } else if (item.kind === 'formation') {

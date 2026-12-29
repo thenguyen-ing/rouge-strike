@@ -16,14 +16,14 @@ import { KIND_LABEL } from '../engine/map.js';
 import { tagCounts } from '../engine/synergy.js';
 
 export const KIND_DESC = {
-  match: 'A regular match against mystery players. Win to earn 50+ coins.',
-  elite: 'A far cleverer team. You only see their line-up on the pitch. Win 75+ coins and a relic.',
+  match: 'A regular match against mystery players. Win to earn 40+ coins and a pack with 3 players.',
+  elite: 'A far cleverer team. You only see their line-up on the pitch. Win 60+ coins, a better pack and a relic.',
   lab: 'A free lesson for one player: make a skill stronger, or learn a new one. Read the coach in a short duel to earn it.',
   rest: 'Training camp: a drill in timing raises one stat of a player by up to +3. Or lift a curse.',
   wager: 'A regular match. Bet coins on how you will win it.',
   market: 'Star players and relics at half price. Each one is cursed.',
   event: 'A chance on the road: how far do you dare to go?',
-  boss: 'The stage boss. Beat it for a perk and a shop full of new goods.',
+  boss: 'The stage boss. Beat it for the best pack, a perk and a shop full of new goods.',
 };
 // what the edition of a player gives
 export const ED_NOTE = {

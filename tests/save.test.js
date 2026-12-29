@@ -9,6 +9,7 @@ import { step } from '../src/engine/match.js';
 import { stepField } from '../src/engine/field.js';
 import { autoPlayMatch } from '../src/engine/ai.js';
 import { canUpgrade, upgradeSkill } from '../src/engine/lab.js';
+import { takePack, packRoom } from '../src/engine/packs.js';
 import { snapshotRun, restoreRun } from '../src/engine/snapshot.js';
 import { COLLECTION, discover, isNew, markSeen, isFound } from '../src/engine/collection.js';
 import { bind, actionOf, keyOf, keyId, keyText, loadBinds, changedBinds, resetBinds } from '../src/ui/keys.js';
@@ -38,10 +39,12 @@ test('a run that is saved and loaded before every step plays out the same', () =
   for (const [seed, level] of [[11, 1], [12, 5], [13, 8]]) {
     const a = start(seed, level);
     let b = start(seed, level), n = 0;
-    while (a.phase !== 'won' && n++ < 140) {
+    while (a.phase !== 'won' && n++ < 200) {
       b = disk(b).run;
       const phase = a.phase;
       assert.equal(b.phase, phase);
+      assert.deepEqual(b.pack, a.pack);
+      if (a.pack) { takePack(a, packRoom(a) ? [0] : []); takePack(b, packRoom(b) ? [0] : []); continue; } // opened before anything else
       NEXT[phase](a);
       NEXT[phase](b);
     }
