@@ -10,7 +10,8 @@ import {
   defaultMeta, metaFor, contentOpen, calcFame, buyUnlock, buyUpgrade, settleRun,
 } from '../src/engine/meta.js';
 import { newRun, chooseStarter, instantiate } from '../src/engine/run.js';
-import { generateShop } from '../src/engine/shop.js';
+import { DIRECT } from '../src/data/packs.js';
+import { everyRoom, generateShop } from '../src/engine/shop.js';
 import { loadSave } from '../src/save.js';
 import { EVENTS, applyEvent } from '../src/engine/events.js';
 
@@ -74,11 +75,11 @@ test('shop players carry editions and free skills consistent with their edition'
   chooseStarter(run, 0);
   let seen = new Set();
   for (let i = 0; i < 60; i++) {
-    run.stock = i;
+    run.stock = everyRoom(i);
     for (const it of generateShop(run).items.filter((x) => x.kind === 'player')) {
       seen.add(it.edition);
       assert.equal(it.free.length, EDITIONS[it.edition].free);
-      assert.equal(it.price, priceOf(PLAYER_BY_ID[it.id].rarity, it.edition));
+      assert.equal(it.price, Math.round((priceOf(PLAYER_BY_ID[it.id].rarity, it.edition) * DIRECT) / 5) * 5); // more than he is worth: you choose him yourself
     }
   }
   assert.ok(seen.has('foil') && seen.size >= 3);
@@ -120,7 +121,7 @@ test('locked content is hidden from pools until bought; defaults open everything
   const run = newRun(3, locked);
   chooseStarter(run, 0);
   for (let i = 0; i < 40; i++) {
-    run.stock = i;
+    run.stock = everyRoom(i);
     const s = generateShop(run);
     assert.ok(!s.items.some((x) => ['fw5', 'gk3', 'df4', 'mf5', 'power_volley', 'rainbow_flick', 'tactician'].includes(x.id)));
     for (const it of s.items) for (const f of it.free || []) assert.ok(contentOpen(locked, f));

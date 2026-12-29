@@ -29,22 +29,20 @@ export const ownedFormations = (run) => FORMATION_LIST.filter((f) => run.formati
 
 const rank = (ed) => EDITION_ORDER.indexOf(ed);
 
-// Shop offers: one shape for one player more than the run can field now, and one of a size it already knows
-// (a new shape, or a better edition of an owned one). Then the next bench seat.
+// What the tactics room sells: two shapes for one player more than the run can field now, and shapes of a size it already knows
+// (a new one, or a better edition of an owned one), four in all. Then the next bench seat.
 export function formationOffers(run, rng) {
-  const top = biggest(run), out = [];
-  const offer = (pool) => {
-    const f = pool.length ? rng.pick(pool) : null;
-    if (!f) return;
+  const top = biggest(run), better = (f) => run.formations[f.id] !== 'poly';
+  const next = top < MAX_SIZE ? rng.shuffle(FORMATION_LIST.filter((f) => sizeOf(f.id) === top + 1)).slice(0, 2) : [];
+  const known = rng.shuffle(FORMATION_LIST.filter((f) => sizeOf(f.id) <= top && sizeOf(f.id) >= top - 1 && better(f))).slice(0, 4 - next.length);
+  const out = [...next, ...known].map((f) => {
     let edition = rollEdition(rng, run.stageIdx, run.meta.editionBonus || 0);
     const own = run.formations[f.id];
     if (own && rank(edition) <= rank(own)) edition = EDITION_ORDER[rank(own) + 1];
-    out.push({ kind: 'formation', id: f.id, edition, price: Math.round((FORMATION_PRICE[sizeOf(f.id)] * EDITIONS[edition].priceMul) / 5) * 5, sold: false });
-  };
-  if (top < MAX_SIZE) offer(FORMATION_LIST.filter((f) => sizeOf(f.id) === top + 1));
-  offer(FORMATION_LIST.filter((f) => sizeOf(f.id) <= top && sizeOf(f.id) >= top - 1 && run.formations[f.id] !== 'poly'));
+    return { kind: 'formation', id: f.id, edition, price: Math.round((FORMATION_PRICE[sizeOf(f.id)] * EDITIONS[edition].priceMul) / 5) * 5 };
+  });
   const seats = benchSeats(run);
-  if (seats < MAX_BENCH) out.push({ kind: 'bench', id: 'bench', price: SEAT_PRICE[seats - BASE_BENCH], sold: false });
+  if (seats < MAX_BENCH) out.push({ kind: 'bench', id: 'bench', price: SEAT_PRICE[seats - BASE_BENCH] });
   return out;
 }
 

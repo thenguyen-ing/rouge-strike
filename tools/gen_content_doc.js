@@ -12,6 +12,7 @@ import { CURSE_LIST } from '../src/data/curses.js';
 import { PERK_LIST } from '../src/data/perks.js';
 import { COACH_LIST } from '../src/data/coaches.js';
 import { EDITIONS } from '../src/data/editions.js';
+import { PACKS } from '../src/data/packs.js';
 import { TALK_LIST } from '../src/data/talks.js';
 import { STAGES } from '../src/data/stages.js';
 import { LEVELS, ELITE_MODS } from '../src/data/levels.js';
@@ -48,7 +49,13 @@ ${playerTable(FIELD_STATS, PLAYERS.filter((p) => p.pos !== 'GK'))}
 
 ${playerTable(KEEPER_STATS, PLAYERS.filter((p) => p.pos === 'GK'))}
 
-### Rarity odds in the shop
+### Packs
+
+Chances of each card before Club upgrades. No legendaries in stage 1.
+
+${table(['Pack', 'Price', 'Inside', 'Keep', ...RARITY.slice(1), 'Sure'], Object.values(PACKS).map((k) => { const t = k.odds.reduce((a, b) => a + b, 0); return [k.name, k.price ?? 'won', k.slots, k.keep, ...k.odds.map((v) => `${Math.round((v / t) * 100)}%`), k.sure ? `1 ${RARITY[k.sure].toLowerCase()} or better` : '-']; }))}
+
+### Rarity odds of players on direct offer
 
 ${table(['Stage', ...RARITY.slice(1)], [0, 1, 2, 3, 4].map((s) => [s + 1, ...odds(s)]))}
 

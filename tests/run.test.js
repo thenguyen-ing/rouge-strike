@@ -5,7 +5,7 @@ import {
   newRun, chooseStarter, availableNodes, pickNode, completeNode, currentMatch, runMods, makeOpponent,
   trainOptions, train, START_SQUAD, maxSquad,
 } from '../src/engine/run.js';
-import { generateShop, buy, reroll, sellPlayer, sellRelic, skillTargets, teachSkill, sellValue, canSell, rerollCost } from '../src/engine/shop.js';
+import { everyRoom, generateShop, buy, reroll, sellPlayer, sellRelic, skillTargets, teachSkill, sellValue, canSell, rerollCost } from '../src/engine/shop.js';
 import { autoRun } from '../src/engine/ai.js';
 import { STAGES } from '../src/data/stages.js';
 
@@ -28,7 +28,7 @@ test('shop has no duplicate players and never offers owned relics', () => {
   const r = started(5);
   r.relics.push('lucky_boots');
   for (let i = 0; i < 20; i++) {
-    r.stock = i;
+    r.stock = everyRoom(i);
     goShop(r);
     const players = r.shop.items.filter((x) => x.kind === 'player').map((x) => x.id);
     assert.equal(new Set(players).size, players.length);
@@ -113,11 +113,11 @@ test('reroll costs coins, respects meta discount', () => {
   r.coins = 100;
   goShop(r);
   const before = JSON.stringify(r.shop);
-  assert.equal(reroll(r).ok, true);
+  assert.equal(reroll(r, 'players').ok, true);
   assert.equal(r.coins, 90);
   assert.notEqual(JSON.stringify(r.shop), before);
   const r2 = started(17, { ...r.meta, rerollDiscount: 3 });
-  assert.equal(rerollCost(r2), 7);
+  assert.equal(rerollCost(r2, 'store'), 7);
 });
 
 test('relics and perks are applied to mods', () => {

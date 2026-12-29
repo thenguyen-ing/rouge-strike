@@ -11,7 +11,7 @@ import { COACHES } from '../src/data/coaches.js';
 import { TAGS } from '../src/data/tags.js';
 import { boosted, perkCount } from '../src/engine/squad_perks.js';
 import { newRun, chooseStarter, runMods, startMatch, instantiate, finishMatch } from '../src/engine/run.js';
-import { generateShop } from '../src/engine/shop.js';
+import { everyRoom, generateShop } from '../src/engine/shop.js';
 
 function squad(nations, rarities = [1, 1, 1, 1, 1]) {
   const run = newRun(5);
@@ -75,7 +75,7 @@ test('region perks scout one player per shop and are offered only when somebody 
   for (let i = 0; i < 40; i++) {
     const run = squad(['BRA', 'BRA', 'BRA', 'BRA', 'BRA']);
     run.perks = ['lions_roar'];
-    run.stock = i;
+    run.stock = everyRoom(i);
     assert.ok(inRegion(run.roster[generateShop(run).items[0].id].nation, 'africa'));
     run.perks = [];
     run.node = { id: `b${i}`, kind: 'boss', floor: 3 };

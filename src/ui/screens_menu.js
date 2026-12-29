@@ -205,14 +205,14 @@ export const help = {
   draw(g, r) {
     header(r, 'How to play', 'Beat the boss of all five stages. Lose one match and the run is over.');
     const blocks = [
-      ['On the map', 'Pick a path. Elites are harder and pay a relic. Training gives +2 to a stat or lifts a curse. A wager is a bet on how you win. The Black Market is half price, but cursed.'],
+      ['On the map', 'Pick a path. A win pays coins and a pack of players, an elite a better one and a relic. Training lifts a stat or a curse. A wager is a bet on how you win. The Black Market is half price, but cursed.'],
       ['On the pitch', 'Run with the ball. A defender who stays close to you starts a face-off: dribble, pass, one-two, shoot or a skill. The menu opens with {menu} at any time.'],
       ['Without the ball', 'Tackle beats a dribble, intercept beats a pass, block beats a shot. For a ball in your box the keeper comes out or waits.'],
       ['In the box', 'A pass or one-two arrives high (header, volley) or low (first time, dummy), and can be passed on at once. Some skills and players are made for one of them.'],
       ['Stats and Guts', 'Speed multiplies Dribble and Tackle, Power Shot and Block, Technique Pass and Intercept. Actions cost Guts, skills a lot. Tired players are weak.'],
       ['Your squad', 'Pick a formation and a tendency for each player. Out of position means weaker stats. Two or four of a tag give a team bonus. The shop sells bigger formations and bench seats.'],
       ['Skills', 'Four slots per player. Epics have 2 signature skills and legendaries 4: they bring one, a Skill Coach teaches the rest. Ranks go from C to UR: commons learn up to A, rares S, epics SS, legendaries UR. Repeat a shot skill and they learn to stop it.'],
-      ['Shop', 'Always open, on the map and before a match. The goods stay until you reroll or beat the boss. Choosing a path resets the reroll price.'],
+      ['Shop', 'Always open, on the map and before a match: players and packs, formations, relics and perks, skills. The goods of a room stay until you buy new stock for it or beat the boss. Choosing a path makes new stock cheap again.'],
       ['Between runs', 'The run is saved after every step: close the game and Continue later. Runs earn Fame to spend in the Club. Clearing a level opens the next one and its kit.'],
       ['Daily run', 'One seed a day for everyone, with one relic and one curse. Every try is ranked.'],
     ];

@@ -6,7 +6,7 @@ import { FORMATION_LIST, FORMATION_EDITIONS, sizeOf, oppSize, POWER } from '../s
 import { newRun, chooseStarter, startMatch, runMods, teamLevel, maxSquad, makeOpponent } from '../src/engine/run.js';
 import { benchSeats, canField, formationOffers, startersOf, MAX_BENCH } from '../src/engine/formations.js';
 import { setFormation, lineupOk } from '../src/engine/tactics.js';
-import { generateShop, buy, canSell, sellPlayer } from '../src/engine/shop.js';
+import { everyRoom, generateShop, buy, canSell, sellPlayer } from '../src/engine/shop.js';
 import { changeFormation, swapInTeam } from '../src/engine/match.js';
 import { placeSetPiece } from '../src/engine/setpiece.js';
 import { snapshotRun, restoreRun } from '../src/engine/snapshot.js';
@@ -51,7 +51,7 @@ test('bench seats: 2 at the start, up to 4, and a bigger formation makes room in
   assert.equal(maxSquad(r), 7);
   let bought = 0;
   for (let i = 0; i < 5; i++) {
-    r.rerolls = i;
+    r.stock = everyRoom(i);
     r.shop = generateShop(r);
     const k = r.shop.items.findIndex((it) => it.kind === 'bench');
     if (k < 0) break;
@@ -74,7 +74,9 @@ test('every shop sells the next size, and never something you already have', () 
     if (k === 100) for (const f of FORMATION_LIST) if (sizeOf(f.id) <= 7) r.formations[f.id] = k % 2 ? 'base' : 'holo';
     const top = Math.max(...Object.keys(r.formations).map(sizeOf));
     const offers = formationOffers(r, makeRng(k)).filter((o) => o.kind === 'formation');
-    assert.equal(sizeOf(offers[0].id), top + 1);
+    assert.equal(offers.length, 4);
+    assert.equal(new Set(offers.map((o) => o.id)).size, 4);
+    assert.ok(offers.slice(0, 2).every((o) => sizeOf(o.id) === top + 1));
     for (const o of offers) {
       assert.ok(o.price > 0 && sizeOf(o.id) <= top + 1);
       const own = r.formations[o.id];
