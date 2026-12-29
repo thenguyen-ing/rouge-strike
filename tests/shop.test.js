@@ -35,10 +35,25 @@ test('the shop is open from the start, and its goods stay until a reroll', () =>
     waresOf(r, room)[0].sold = true;
     assert.ok(reroll(r, room).ok);
     for (const k of ROOMS) {
-      if (k === room) { assert.notDeepEqual(waresOf(r, k), before[k]); assert.ok(waresOf(r, k).every((i) => !i.sold)); } else assert.deepEqual(waresOf(r, k), before[k]);
+      if (k === room) { assert.notDeepEqual(waresOf(r, k), before[k]); assert.deepEqual(waresOf(r, k).map((i) => i.sold), waresOf(r, k).map((_, i) => i === 0)); } else assert.deepEqual(waresOf(r, k), before[k]);
       assert.equal(rerollCost(r, k), cost[k] + (k === room ? 10 : 0));
     }
   }
+});
+
+test('one Star pack per stage: new stock does not bring another, the next stage does', () => {
+  const r = start(5), star = () => waresOf(r, 'players').find((i) => i.id === 'star'), take = () => buy(r, r.shop.items.indexOf(star()));
+  r.coins = 9999;
+  assert.ok(take().ok);
+  r.pack = null;
+  for (let i = 0; i < 3; i++) {
+    assert.ok(reroll(r, 'players').ok);
+    assert.equal(star().sold, true);
+    assert.equal(take().ok, false);
+    assert.ok(waresOf(r, 'players').filter((i) => i.id !== 'star').every((i) => !i.sold), 'only the Star pack');
+  }
+  boss(r);
+  assert.ok(take().ok);
 });
 
 test('choosing a path makes rerolls cheap again, once per round and without new goods', () => {

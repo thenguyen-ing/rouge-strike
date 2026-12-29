@@ -64,7 +64,7 @@ test('a repeated shot is learned in steps, by anybody who takes it, and half for
     odds.push(estimateAttack(m, { cmd: 'shoot', skillId: 'drive_shot' }, { n: 1500 }).p);
     m.home.reads = { ...m.home.reads, drive_shot: k + 1 };
   }
-  for (let k = 1; k < 4; k++) assert.ok(odds[k] < odds[k - 1] - 0.02, odds.join(' '));
+  for (let k = 1; k < 4; k++) assert.ok(odds[k] < odds[k - 1] * 0.85, odds.join(' '));
   const t = match('drive_shot');
   for (let k = 0; k < 5; k++) { t.near(); t.m.turn = 0; step(t.m, { cmd: 'shoot', skillId: 'drive_shot' }, makeRng(k)); }
   assert.deepEqual(t.m.home.reads, { drive_shot: 3 });

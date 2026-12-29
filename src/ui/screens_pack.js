@@ -1,9 +1,9 @@
 // A pack is opened (`run.pack`, engine/packs.js). It rattles harder and harder, bursts, and deals its cards face down. A ball flies into the edge of a card
-// and sends it spinning; epics and legendaries land with a flash. Also the screen of a won match, which hands you a pack.
+// and sends it spinning; epics and legendaries land with a flash. Also the screen of a beaten boss, who leaves you a pack.
 import { W, H } from './renderer.js';
 import { C, button, portrait, statGrid, football, coin, coinsBar, editionFrame } from './common.js';
 import { UI, CUT, RARITY_EDGE, FAINT, WHITE, sent, title as named } from './theme.js';
-import { night, panel, chip, display, rays, cutPath, shade, chosen } from './chrome.js';
+import { night, panel, chip, gauge, display, rays, cutPath, shade, chosen } from './chrome.js';
 import { enter as opened, pop, spring, reduced } from './motion.js';
 import { posTag, stars } from './cards.js';
 import { star } from './icons.js';
@@ -34,7 +34,8 @@ const FLIP = {
   3: { fly: 0.42, spin: 1.25, turns: 2.5, pop: 0.9 }, 4: { fly: 0.6, spin: 1.8, turns: 3.5, pop: 1.4 },
 };
 const CALM = { fly: 0, spin: 0.01, turns: 0.5, pop: 0 };
-const flipOf = (c) => (reduced() ? CALM : FLIP[c.p.rarity]);
+const flipOf = (c) => c.flip ?? (reduced() ? CALM : FLIP[c.p.rarity]);
+const HOLD = 0.35, SHORT = 0.6; // held this long: every card at once; how much of the rattling is left then
 // The pack: three rattles, each stronger; [from, to, how far]
 const RATTLE = [[0, 0.4, 2], [0.62, 1.12, 4.2], [1.32, 2.05, 8]], SHAKE = 2.05, TEAR = 0.75;
 
@@ -42,13 +43,14 @@ const cardBox = (n, i) => { const w = 87, gap = n > 4 ? 5 : 12, x0 = (W - n * w 
 const mid = (b) => [b.x + b.w / 2, b.y + b.h / 2];
 
 export const pack = {
-  ...Windows,
+  ...Windows, shutLabel: 'Back to the pack',
+  touch() { return this.mode === 'list' ? [] : [['back', 'Back']]; },
   enter(g) {
     const { pack } = g.run;
     this.it = pack; this.k = PACKS[pack.id];
     this.cards = pack.cards.map((c) => ({ ...c, p: previewPlayer(g.run, c), at: null, cue: 0, done: false }));
     this.best = Math.max(...this.cards.map((c) => c.p.rarity));
-    this.kept = new Set(); this.queue = []; this.foc = 0; this.mode = 'list'; this.msg = ''; this.on = null; this.to('sealed');
+    this.kept = new Set(); this.queue = []; this.foc = 0; this.mode = 'list'; this.msg = ''; this.on = null; this.rushed = false; this.held = 0; this.since = performance.now(); this.to('sealed');
   },
   mk() {},
   to(stage) { this.stage = stage; this.t0 = now(); this.beat = 0; },
@@ -56,7 +58,7 @@ export const pack = {
   who(i) { return named(this.cards[i].p.name); },
   keys() {
     if (this.stage !== 'cards') return [];
-    if (!this.all) return this.cards.every((c, i) => c.done || this.queue.includes(i)) ? [] : [{ id: 'all', label: 'Turn them all over', x: 364, y: 240, w: 104, h: 22 }];
+    if (!this.all) return this.cards.every((c, i) => c.at !== null || this.queue.includes(i)) ? [] : [{ id: 'all', label: 'Turn them all over', x: 364, y: 240, w: 104, h: 22 }];
     const n = this.kept.size;
     return [{ id: 'sell', label: 'Sell a player', x: 12, y: 240, w: 84, h: 22 }, { id: 'done', label: n > 1 ? `Sign ${n} players` : n ? `Sign ${this.who([...this.kept][0])}` : 'Take nobody', primary: n > 0, x: 340, y: 240, w: 128, h: 22 }];
   },
@@ -66,6 +68,23 @@ export const pack = {
     fx.burst(240, 60, { n: 60, colors: [...this.k.tone, TONE[this.best][1], '#ffffff'], speed: 230, life: 1, gravity: 130, size: 2.6 });
   },
   turn(i) { if (this.cards[i].at === null && !this.queue.includes(i)) this.queue.push(i); }, // one after the other
+  // the cards in play: one at a time, or all of them once the player held the button
+  get live() { return this.rushed ? this.cards.map((_, i) => i).filter((i) => this.cards[i].at !== null && !this.cards[i].done).sort((a, b) => this.cards[a].p.rarity - this.cards[b].p.rarity) : this.queue.slice(0, 1); },
+  // Every card that still lies face down gets its ball now, and they all hit together. The rarer, the longer it spins.
+  rush() {
+    const rest = this.cards.filter((c) => c.at === null), fly = Math.max(...rest.map((c) => flipOf(c).fly)), at = now();
+    this.rushed = true; this.queue = []; this.on = null;
+    for (const c of rest) { c.flip = { ...flipOf(c), fly }; c.at = at; }
+    audio.play('shoot');
+  },
+  // Mouse, finger or the ok button held down: hurries the pack, then turns all cards at once.
+  hold(g) {
+    const t = now() - this.t0, waiting = this.stage !== 'cards' || this.cards.some((c) => c.at === null), s = this.mode === 'list' && waiting ? g.input.heldSince(this.since) : 0;
+    this.held = Math.min(1, s / HOLD);
+    if (this.held < 1) return;
+    if (this.stage === 'sealed') { if (reduced()) this.tear(); else this.to('shake'); } else if (this.stage === 'shake' && t > SHORT) this.tear();
+    else if (this.stage === 'cards' && t > 0.6) { this.rush(); this.held = 0; g.input.usePress(); } // letting go is no click any more
+  },
   toggle(g, i) {
     this.msg = '';
     if (this.kept.delete(i)) { audio.play('cancel'); return; }
@@ -102,7 +121,8 @@ export const pack = {
     this.foc = i;
     if (ev.type === 'click') use(i);
   },
-  update() {
+  update(g) {
+    this.hold(g);
     const t = now() - this.t0;
     if (this.stage === 'shake') {
       if (this.beat < RATTLE.length && t >= RATTLE[this.beat][0]) {
@@ -112,28 +132,29 @@ export const pack = {
       }
       if (t > SHAKE) this.tear();
     } else if (this.stage === 'tear' && t > TEAR) this.to('cards');
-    else if (this.stage === 'cards' && this.queue.length && t > 0.7) this.play(this.queue[0]);
+    else if (this.stage === 'cards' && t > 0.6) { this.heard = new Set(); for (const i of this.live) this.play(i); }
   },
   // the sounds and sparks of the card whose turn it is
   play(i) {
+    const say = (s) => { if (!this.heard.has(s)) { this.heard.add(s); audio.play(s); } }; // cards that land together make one sound
     const c = this.cards[i], f = flipOf(c), b = cardBox(this.cards.length, i), [cx, cy] = mid(b), tone = TONE[c.p.rarity], big = c.p.rarity >= 3;
-    if (c.at === null) { c.at = now(); audio.play('shoot'); }
+    if (c.at === null) { c.at = now(); say('shoot'); }
     const t = now() - c.at;
     if (c.cue === 0 && t >= f.fly) {
-      c.cue = 1; audio.play(big ? 'smash' : 'block'); if (!reduced()) fx.shake(1 + c.p.rarity * 0.8, 0.2);
+      c.cue = 1; say(big ? 'smash' : 'block'); if (!reduced()) fx.shake(1 + c.p.rarity * 0.8, 0.2);
       fx.burst(this.edge(i)[0], cy, { n: 8 + c.p.rarity * 5, colors: [tone[0], tone[1], '#ffffff'], speed: 90 + c.p.rarity * 25, life: 0.45, gravity: 60, size: 1.8 });
     }
     if (c.cue === 1 && t >= f.fly + f.spin) {
       c.cue = 2;
-      if (!big) audio.play(c.edition === 'base' ? 'ok' : 'shine');
+      if (!big) say(c.edition === 'base' ? 'ok' : 'shine');
       else {
-        audio.play('perk'); if (c.p.rarity === 4) audio.play('crowd');
+        say('perk'); if (c.p.rarity === 4) say('crowd');
         fx.flash(tone[0], c.p.rarity === 4 ? 0.6 : 0.35); if (!reduced()) fx.shake(c.p.rarity === 4 ? 6 : 3, 0.35);
         fx.burst(cx, cy, { n: c.p.rarity === 4 ? 90 : 46, colors: [...tone.slice(0, 2), '#ffffff'], speed: c.p.rarity === 4 ? 260 : 190, life: 1.1, gravity: 70, size: 2.4 });
         if (c.p.rarity === 4) fx.confetti(cx, cy - 20);
       }
     }
-    if (t >= f.fly + f.spin + f.pop) { c.done = true; this.queue.shift(); this.foc = i; }
+    if (t >= f.fly + f.spin + f.pop) { c.done = true; this.queue = this.queue.filter((k) => k !== i); if (!this.rushed) this.foc = i; }
   },
   // where the ball meets the card, and the side it comes from
   edge(i) { const n = this.cards.length, b = cardBox(n, i), right = i > (n - 1) / 2; return [right ? b.x + b.w : b.x, b.y + b.h * 0.46, right ? 1 : -1]; },
@@ -182,14 +203,14 @@ export const pack = {
   },
   drawCard(g, r, i, t, age) {
     const c = this.cards[i], n = this.cards.length, b = cardBox(n, i), [cx, cy] = mid(b), { ctx } = r, q = c.p.rarity, f = flipOf(c), big = q >= 3, tone = TONE[q];
-    const live = this.queue[0] === i && c.at !== null, hot = i === this.foc && !this.on && !live, kept = this.kept.has(i), up = spring(`deal ${i}`, hot ? 3 : 0), go = opened(age - i * 0.07, 0.35);
+    const live = c.at !== null && !c.done, many = this.rushed, hot = i === this.foc && !this.on && !live, kept = this.kept.has(i), up = spring(`deal ${i}`, hot ? 3 : 0), go = opened(age - i * 0.07, 0.35);
     const u = c.at === null ? -1 : t - c.at - f.fly, s = part(u, 0, f.spin), whole = f.turns * 2 * Math.PI, a = u < 0 ? 0 : whole * (1 - (1 - s) ** 2.4), cos = Math.cos(a), d = this.edge(i)[2];
     const land = f.pop && !c.done ? part(u, f.spin, f.spin + f.pop) : 0, jolt = u > 0 && u < 0.5 ? Math.exp(-u * 9) * 9 * -d : 0;
     const grow = 1 + (live && big ? 0.07 * part(u, -f.fly, f.spin * 0.6) : 0) + (land ? 0.17 * Math.sin(Math.min(1, land * 2.2) * Math.PI) - 0.07 * land : 0);
     if (live && big) { // the others step back, light comes out behind it
-      ctx.save(); ctx.globalAlpha = 0.72 * part(u, -f.fly, 0.2) * (1 - part(land, 0.75, 1)); r.rect(0, 0, W, H, '#050914'); ctx.restore();
+      if (!many) { ctx.save(); ctx.globalAlpha = 0.72 * part(u, -f.fly, 0.2) * (1 - part(land, 0.75, 1)); r.rect(0, 0, W, H, '#050914'); ctx.restore(); }
       const k = part(u, 0, f.spin) * (1 - part(land, 0.7, 1));
-      rays(r, cx, cy, t * 7, tone[0], { n: q === 4 ? 16 : 12, alpha: (q === 4 ? 0.42 : 0.28) * k, len: 620 }); glow(ctx, cx, cy, q === 4 ? 170 : 130, tone[1], k);
+      rays(r, cx, cy, t * 7, tone[0], { n: q === 4 ? 16 : 12, alpha: (q === 4 ? 0.42 : 0.28) * k * (many ? 0.6 : 1), len: 620 }); glow(ctx, cx, cy, (q === 4 ? 170 : 130) * (many ? 0.7 : 1), tone[1], k);
     } else if (c.done && big) glow(ctx, cx, cy, 104, tone[1], 0.5 + 0.12 * Math.sin(t * 3));
     ctx.save();
     ctx.translate(cx + (240 - cx) * (1 - go) + jolt, cy - up + (1 - go) * 150); ctx.scale(grow, grow);
@@ -203,12 +224,12 @@ export const pack = {
     if (land) { // the flash: rings, a long cross of light, sparks and the word
       const k = 1 - (1 - land) ** 3, fade = 1 - part(land, 0.45, 1);
       ctx.save(); ctx.globalAlpha = fade; ctx.strokeStyle = tone[0];
-      for (const o of q === 4 ? [0, 0.14, 0.28] : [0, 0.16]) if (k > o) { ctx.lineWidth = 5 * (1 - k) + 0.6; ctx.beginPath(); ctx.arc(cx, cy, 36 + (k - o) * 210, 0, 7); ctx.stroke(); }
-      glint(ctx, cx, cy, (q === 4 ? 250 : 170) * Math.sin(Math.min(1, land * 2.4) * Math.PI), 0.85, WHITE);
+      for (const o of q === 4 ? [0, 0.14, 0.28] : [0, 0.16]) if (k > o) { ctx.lineWidth = 5 * (1 - k) + 0.6; ctx.beginPath(); ctx.arc(cx, cy, 36 + (k - o) * (many ? 80 : 210), 0, 7); ctx.stroke(); }
+      glint(ctx, cx, cy, (q === 4 ? 250 : 170) * (many ? 0.55 : 1) * Math.sin(Math.min(1, land * 2.4) * Math.PI), 0.85, WHITE);
       for (let j = 0; j < (q === 4 ? 16 : 9); j++) { const w = j * 2.4, R = 50 + ((j * 37) % 60) + k * 26; glint(ctx, cx + Math.cos(w) * R, cy + Math.sin(w) * R, 9 * Math.abs(Math.sin(t * 9 + j)), 1, j % 2 ? tone[0] : WHITE); }
       ctx.restore();
       ctx.save(); ctx.globalAlpha = Math.min(1, land * 8) * (1 - part(land, 0.85, 1));
-      display(r, `${rarityName(q)}!`, Math.max(74, Math.min(W - 74, cx)), 211, 25, { fill: [tone[0], tone[1]], align: 'center', max: 150, k: pop(land * f.pop, 0.3) });
+      display(r, `${rarityName(q)}!`, Math.max(74, Math.min(W - 74, cx)), many ? 213 : 211, many ? 17 : 25, { fill: [tone[0], tone[1]], align: 'center', max: many ? 90 : 150, k: pop(land * f.pop, 0.3) });
       ctx.restore();
     }
     if (!this.all) return;
@@ -232,32 +253,31 @@ export const pack = {
       for (let j = 0; j < 7; j++) { const a = -Math.PI / 2 + (j - 3) * 0.36, L = (24 + 92 * heat * heat) * (0.7 + 0.3 * Math.sin(t * 17 + j * 2)); ctx.save(); ctx.globalAlpha *= 0.55 * heat; poly(ctx, [[(j - 3) * 13 - 2, y], [(j - 3) * 13 + Math.cos(a) * L, y + Math.sin(a) * L], [(j - 3) * 13 + 2, y]], light[0]); ctx.restore(); }
     }
     ctx.restore();
-    if (this.stage === 'sealed') r.text(`${tap()} the pack to open it`, 240, 227, { align: 'center', bold: true, size: 11 });
+    if (this.stage === 'sealed') r.text(`${tap()} the pack to open it, hold to open everything`, 240, 227, { align: 'center', bold: true, size: 11 });
   },
   draw(g, r) {
-    const t = now(), age = t - this.t0, live = this.queue[0];
+    const t = now(), age = t - this.t0, { live } = this;
     night(r, this.k.tone[1]);
     rays(r, 240, 122, t, this.k.tone[0], { alpha: 0.07 });
     if (this.stage !== 'cards') this.drawSealed(r, t, age);
     else {
-      this.cards.forEach((_, i) => { if (i !== live) this.drawCard(g, r, i, t, age); });
-      if (live !== undefined) { this.drawCard(g, r, live, t, age); if (this.cards[live].at !== null) this.drawBall(r, live); }
+      this.cards.forEach((_, i) => { if (!live.includes(i)) this.drawCard(g, r, i, t, age); });
+      for (const i of live) this.drawCard(g, r, i, t, age);
+      for (const i of live) if (this.cards[i].at !== null) this.drawBall(r, i);
       for (const k of this.keys()) button(r, k, k.label, { primary: k.primary, focus: this.on === k.id, size: 10 });
-      const say = this.msg && this.mode === 'list' ? sent(this.msg) : this.all ? `${tap()} a player to keep him, up to ${this.k.keep}. Squad ${g.run.squad.length + this.kept.size} of ${maxSquad(g.run)}` : live === undefined ? `${tap()} a card to turn it over` : '';
+      const say = this.msg && this.mode === 'list' ? sent(this.msg) : this.all ? `${tap()} a player to keep him, up to ${this.k.keep}. Squad ${g.run.squad.length + this.kept.size} of ${maxSquad(g.run)}` : live.length ? '' : `${tap()} a card to turn it over, hold to turn them all`;
       r.text(say, 218, 246, { align: 'center', size: 9, bold: true, c: this.msg ? C.gold : C.text, max: 230 });
     }
+    if (this.held > 0.25 && this.held < 1) gauge(r, 190, 263, 100, 3, (this.held - 0.25) / 0.75); // a short click shows nothing
     top(g, r, `${this.k.name} pack`);
     if (this.mode !== 'list') this.drawModal(g, r); else this.shut = null;
   },
 };
 
-// ---- a won match ----
-const WON = {
-  match: { title: 'You won', note: '' }, elite: { title: 'Elite beaten', note: 'After the pack you choose a relic' }, boss: { title: 'Boss beaten', note: 'After the pack you choose a perk' },
-};
+// ---- a beaten boss ----
 const OPEN = { x: 178, y: 236, w: 124, h: 25 };
 export const prize = {
-  enter(g) { this.it = g.run.pack; this.kind = this.it.won.kind; this.t0 = now(); this.hit = false; this.on = false; audio.play('coin'); },
+  enter(g) { this.it = g.run.pack; this.t0 = now(); this.hit = false; this.on = false; audio.play('coin'); },
   go(g) { audio.play('ok'); g.go('pack'); },
   event(g, ev) {
     if (ev.type === 'move' || ev.type === 'click') this.on = inside(ev, OPEN) || inside(ev, { x: 190, y: 66, w: 100, h: 144 });
@@ -265,16 +285,16 @@ export const prize = {
   },
   update() { if (!this.hit && now() - this.t0 > 0.42) { this.hit = true; audio.play('block'); fx.shake(3, 0.25); fx.burst(240, 208, { n: 26, colors: PACKS[this.it.id].tone, speed: 120, life: 0.6, gravity: 120, angle: -Math.PI / 2, spread: 2.8 }); } },
   draw(g, r) {
-    const t = now(), age = t - this.t0, k = PACKS[this.it.id], w = WON[this.kind], { ctx } = r, drop = part(age, 0.1, 0.42), y = 138 - 230 * (1 - drop * drop) - (age > 0.42 ? Math.abs(Math.sin((age - 0.42) * 9)) * 14 * Math.exp(-(age - 0.42) * 6) : 0);
+    const t = now(), age = t - this.t0, k = PACKS[this.it.id], { ctx } = r, drop = part(age, 0.1, 0.42), y = 138 - 230 * (1 - drop * drop) - (age > 0.42 ? Math.abs(Math.sin((age - 0.42) * 9)) * 14 * Math.exp(-(age - 0.42) * 6) : 0);
     night(r, k.tone[1]); rays(r, 240, 138, t, k.tone[0], { alpha: 0.12, n: 16 });
     glow(ctx, 240, 138, 128, k.tone[1], 0.7 * drop);
     ctx.fillStyle = 'rgba(3,6,16,0.5)'; ctx.beginPath(); ctx.ellipse(240, 214, 46 * drop, 5 * drop, 0, 0, 7); ctx.fill();
     drawPack(r, this.it, 240, y - (this.on ? 3 : 0), 142, { t, lit: true, shadow: false });
-    display(r, w.title, 240, 31, 30, { align: 'center' });
+    display(r, 'Boss beaten', 240, 31, 30, { align: 'center' });
     // what you get, at both sides of the pack
     panel(r, 34, 104, 122, 56, {}); r.text('Match winnings', 46, 111, { c: C.dim, size: 8.5 }); coin(r, 55, 139, 8); r.text(`+${this.it.won.coins}`, 68, 128, { size: 20, bold: true, c: C.gold });
     panel(r, 324, 104, 122, 56, {}); r.text(`${k.name} pack`, 336, 109, { size: 12.5, bold: true, max: 100 }); r.text(`${k.slots} players inside`, 336, 128, { size: 9, bold: true }); r.text(`Keep up to ${k.keep}`, 336, 141, { size: 9, bold: true, c: C.gold });
-    if (w.note) r.text(w.note, 385, 168, { c: C.dim, size: 8.2, align: 'center', max: 150 });
+    r.text('After the pack you choose a perk', 385, 168, { c: C.dim, size: 8.2, align: 'center', max: 150 });
     button(r, OPEN, 'Open the pack', { primary: true, focus: this.on, size: 11.5 });
     coinsBar(g, r);
   },

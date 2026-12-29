@@ -11,6 +11,7 @@ import { generateLab } from './lab.js';
 import { PLAYER_BY_ID } from '../data/players.js';
 import { SKILLS, SKILL_SLOTS } from '../data/skills.js';
 import { startFormations } from './formations.js';
+import { PACKS } from '../data/packs.js';
 
 export const SNAPSHOT_VERSION = 4; // 2: nine stats per player. 3: the shop left the map, signatures for epics. 4: a shop with four rooms, packs
 
@@ -54,6 +55,7 @@ export function restoreRun(data) {
     if (run.node === undefined || run.event === undefined) return null;
     run.formations ??= startFormations(); // runs saved before formations could be bought
     if (data.v < 4) Object.assign(run, { stock: everyRoom(0), rerolls: everyRoom(0), pack: null, packs: 0 }); // the shop got its rooms: new goods
+    if (run.pack && !PACKS[run.pack.id]) run.pack = null; // won when every match still gave one
     if (data.v === 2) upgradeV2(run);
     if (data.v < 4) restock(run);
     const mods = runMods(run, data.match?.home.formation); // throws on content that no longer exists

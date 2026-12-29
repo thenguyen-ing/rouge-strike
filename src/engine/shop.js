@@ -87,14 +87,20 @@ export function refreshShelf(run) {
   reprice(run, run.shop);
 }
 
-// New goods in one room; the others keep theirs.
+// Bought here: its place stays empty until the next stage. What you got somewhere else (`owned`) makes room for new goods.
+export const soldOut = (it) => it.sold && !it.owned;
+
+// New goods in one room for everything you have not bought, each in its old place; the other rooms keep theirs.
 export function reroll(run, room) {
-  const cost = rerollCost(run, room);
+  const cost = rerollCost(run, room), old = waresOf(run, room);
+  if (old.every(soldOut)) return { ok: false, msg: 'EVERYTHING HERE IS SOLD OUT' };
   if (run.coins < cost) return { ok: false, msg: 'NOT ENOUGH COINS' };
   run.coins -= cost;
   run.rerolls[room]++;
   run.stock[room]++;
-  run.shop.items = ROOMS.flatMap((r) => (r === room ? fill(run, r) : waresOf(run, r)));
+  const fresh = fill(run, room).filter((n) => !old.some((it) => soldOut(it) && it.kind === n.kind && it.id === n.id));
+  const next = (it) => { const i = fresh.findIndex((n) => n.kind === it.kind && (n.kind !== 'pack' || n.id === it.id)); return i < 0 ? it : fresh.splice(i, 1)[0]; };
+  run.shop.items = ROOMS.flatMap((r) => (r === room ? old.map((it) => (soldOut(it) ? it : next(it))) : waresOf(run, r)));
   reprice(run, run.shop);
   return { ok: true, msg: 'NEW STOCK IN THIS ROOM' };
 }

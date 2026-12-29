@@ -1,5 +1,5 @@
-// Packs of players, bought in the shop or won in a match. `run.pack` is the one that lies open: { id, pos, cards, won }, with
-// `won` = { kind, coins } after a match and null for a bought one. It is drawn when you get it and stays in the saved run, so a
+// Packs of players, bought in the shop or won from a boss. `run.pack` is the one that lies open: { id, pos, cards, won }, with
+// `won` = { kind, coins } after a boss and null for a bought one. It is drawn when you get it and stays in the saved run, so a
 // reload changes nothing. The UI shows it before anything else (g.route), then `takePack` ends it.
 import { makeRng, hashSeed } from '../rng.js';
 import { PLAYER_BY_ID, rollSignature } from '../data/players.js';

@@ -53,7 +53,7 @@ src/
     screens_menu.js      title, help, starter, club, end
     screens_run.js       match intro, training, event, reward
     screens_shop.js      the shop: hall and four rooms (shop_art.js: their drawings)
-    screens_pack.js      the pack of a won match, opening a pack (card_back.js)
+    screens_pack.js      the pack of a beaten boss, opening a pack (card_back.js)
     screens_map.js       the stage map (scroll.js: its window)
     chrome.js motion.js  panels, buttons, chips... and how they move
     cards.js             collectible cards; kind_icons.js one sign per type of skill
@@ -77,9 +77,9 @@ intro -> (match) -> map | reward (elite) | perk (boss) | over | won
 perk -> shop (of the next stage) -> its map
 ```
 
-The shop is not a node. `run.shop` is stocked by `startStage`. It has four rooms (`ROOMS`); the goods of a room stay until `reroll(run, room)`. `run.stock[room]` counts its stocks in this stage (part of the seed) and `run.rerolls[room]` the price of the next one, which `pickNode` resets once per floor (`run.pricedFloor`). The UI opens it with `g.go('shop')` without changing the phase and leaves it with `g.route()`; only after a boss is `shop` a phase, so that it opens by itself. Call `refreshShelf(run)` before showing it: it takes off what the player got elsewhere and updates the prices.
+The shop is not a node. `run.shop` is stocked by `startStage`. It has four rooms (`ROOMS`); the goods of a room stay until `reroll(run, room)`, which leaves bought places (`soldOut`) as they are until the next stage. `run.stock[room]` counts its stocks in this stage (part of the seed) and `run.rerolls[room]` the price of the next one, which `pickNode` resets once per floor (`run.pricedFloor`). The UI opens it with `g.go('shop')` without changing the phase and leaves it with `g.route()`; only after a boss is `shop` a phase, so that it opens by itself. Call `refreshShelf(run)` before showing it: it takes off what the player got elsewhere and updates the prices.
 
-A pack (`src/data/packs.js`, `src/engine/packs.js`) is drawn when you buy it or win the match, and lies in `run.pack` until `takePack(run, picks)`. It is part of the saved run, so a reload shows the same cards. The phase is already the next one; whoever drives a run (UI, autopilot, tests) deals with `run.pack` first.
+A pack (`src/data/packs.js`, `src/engine/packs.js`) is drawn when you buy it or beat a boss, and lies in `run.pack` until `takePack(run, picks)`. It is part of the saved run, so a reload shows the same cards. The phase is already the next one; whoever drives a run (UI, autopilot, tests) deals with `run.pack` first.
 
 ### Match
 
@@ -263,7 +263,8 @@ node --test tests/*.test.js
 | `depth.test.js` | habits, team talks, matches stopped early |
 | `formations.test.js` | 5 to 8 players, formation editions, bench seats, growing opponents |
 | `run.test.js` | run flow, buying and selling, lineup |
-| `packs.test.js` | what is inside a pack, packs of won matches, who may sign, no profit from reselling |
+| `packs.test.js` | what is inside a pack, the pack of a boss, who may sign, no profit from reselling |
+| `reroll.test.js` | new stock fills only the places that were not bought |
 | `shop.test.js` | the shop that is always open, new stock per room and its price, Skill Coach, skill slots, raised skills in a match, runs saved before it |
 | `squad_perks.test.js` | nationality and rarity perks, unique ids |
 | `roster.test.js` | rarity odds, nations and names, signature skills: rolled, locked, learned from the coach |
@@ -321,8 +322,8 @@ The auto-pilot is a simple player that repeats itself and does not lead runners,
 | Corners | `CORNER` in `match.js` |
 | Passes: who can cut them out, height of a lob | `FLIGHT` in `match.js` (used by `passCutters` for the match, the previews, the AI and the autopilot) |
 | How eagerly the AI passes and shoots | weights in `aiAttack` (`match.js`); how soon: `aiT` / `SHOOT_P` in `field.js` |
-| How fast opponents grow | `OPP_SIZE` in `tactics.js` (data), the step per stage in `opponentLevel`, and `GROWTH` (their answer to the packs you win) |
-| What a win pays | `PAY` in `run.js`, the packs `match`, `elite`, `boss` in `data/packs.js` |
+| How fast opponents grow | `OPP_SIZE` in `tactics.js` (data), the step per stage in `opponentLevel`, and `GROWTH` (their answer to the packs) |
+| What a win pays | `PAY` in `run.js`, the pack `boss` in `data/packs.js` |
 | Value of an extra man | `MEN` in `match.js` |
 | Prices of formations and bench seats | `FORMATION_PRICE` in `tactics.js` (data), `formations.js` |
 | Strength of an opponent formation | `POWER` in `tactics.js` (data) |

@@ -94,8 +94,6 @@ Chances of each card before Club upgrades. No legendaries in stage 1.
 | Scout | 55 | 3 | 1 | 24% | 62% | 13% | 1% | - |
 | Position | 60 | 3 | 1 | 18% | 64% | 17% | 1% | - |
 | Star | 150 | 5 | 2 | 0% | 74% | 23% | 3% | 1 epic or better |
-| Match | won | 3 | 1 | 52% | 43% | 5% | 0% | - |
-| Elite | won | 3 | 1 | 16% | 62% | 20% | 2% | - |
 | Boss | won | 5 | 2 | 0% | 64% | 31% | 5% | 1 epic or better |
 
 ### Rarity odds of players on direct offer

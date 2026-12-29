@@ -218,13 +218,13 @@ export const PROFILE = {
 
 // Extra strength in the first stages, where the starting squad used to walk over ordinary teams. Elites and
 // bosses get a little less of it.
-const EARLY = [1.1, 0.55];
+const EARLY = [0.6, 0.4];
 export const OPP_BASE = 6.6;
 export const OPP_STEP = 1.75; // per stage
 export const SPEARHEAD = 0.9; // share of a striker's Shot and Power for the front man of a team that has none
 export const OPP_KEEPER = [1.12, 1.09, 1.09, 1.09, 1.09]; // keepers, by stage
 
-export const GROWTH = [1, 1.12, 1.2, 1.25, 1.28]; // by stage: they grow with what the packs of won matches give you
+export const GROWTH = [1, 1.12, 1.2, 1.25, 1.28]; // by stage: they grow with what shop and boss packs give you
 
 export function opponentLevel(stageIdx, kind, floor = 0, level = 1) {
   const early = (EARLY[stageIdx] ?? 0) * (kind === 'match' || kind === 'wager' ? 1 : kind === 'boss' ? 0.8 : 0.75);
@@ -326,7 +326,7 @@ export function startMatch(run) {
 
 export const TIRED = 0.65; // Guts at kick-off after a brutal boot camp
 
-export const PAY = { match: 40, elite: 60, boss: 80 }; // coins of a win; the pack comes on top
+export const PAY = { match: 40, elite: 60, boss: 80 }; // coins of a win; a boss leaves a pack on top
 
 // What a won match pays, before the bet: { coins, base, goals, extra (relics, perks, interest) }. Changes nothing.
 export function matchPay(run, m, info = currentMatch(run)) {
@@ -352,7 +352,7 @@ export function finishMatch(run, m) {
   }
   const { coins } = matchPay(run, m, info);
   run.coins += coins;
-  if (!info.isBoss || run.stageIdx + 1 < STAGES.length) run.pack = { ...drawPack(run, prizeOf(info)), won: { kind: prizeOf(info), coins } }; // opened before the run goes on
+  if (info.isBoss && run.stageIdx + 1 < STAGES.length) run.pack = { ...drawPack(run, 'boss'), won: { kind: 'boss', coins } }; // only a boss leaves one; opened before the run goes on
   const wager = settleWager(run, m);
   run.matchesWon++;
   if (info.isBoss) {
