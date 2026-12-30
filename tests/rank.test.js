@@ -1,5 +1,6 @@
 // Ranks of skills, who may learn them, the risk of big shots, and how a repeated shot is learned.
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import { SKILLS, SKILL_LIST, RANKS, RANK_ORDER, rankNo, canLearn, classOf, isShotSkill, SHOT_CLASS } from '../src/data/skills.js';
@@ -73,7 +74,7 @@ test('a repeated shot is learned in steps, by anybody who takes it, and half for
   assert.equal(readLevel(t.m.home, SKILLS.drive_shot), 2);
 });
 
-test('big shots go wide now and then; an Ultimate the keeper holds starts a counter that is played on', () => {
+test('big shots go wide now and then; an Ultimate the keeper holds starts a counter that is played on', slow, () => {
   let wide = 0, n = 0, counters = 0;
   for (let s = 0; s < 1500; s++) {
     const { m, i } = match('meteor_strike', 1 + (s % 5));

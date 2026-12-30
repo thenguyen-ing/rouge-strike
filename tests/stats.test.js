@@ -1,6 +1,7 @@
 // The nine stats (five for a keeper), the coefficients, and what depends on them in the box: skills for high and low
 // balls, crosses, the 1-2 the player starts himself, and the keeper who comes out.
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import { PLAYERS } from '../src/data/players.js';
@@ -148,7 +149,7 @@ test('the keeper who comes out clears the ball or leaves an empty goal', () => {
   assert.equal(step(stay, { cmd: 'air', gk: 'stay' }, makeRng(2)).rush, null);
 });
 
-test('coming out is a real choice: right for a close ball, wrong for a far one, better against a volley and with good fists', () => {
+test('coming out is a real choice: right for a close ball, wrong for a far one, better against a volley and with good fists', slow, () => {
   const stop = (cmd, gk, d, fists) => rate(700, (rng) => {
     const m = inTheBox('high', { side: 'away', marked: false }), c = m.f.p.away[m.carrier];
     Object.assign(m.f.p.home[0], { x: c.x - d, y: c.y });

@@ -1,5 +1,6 @@
 // Packs of players: what is inside, what a beaten boss gives, who may stay, and the price of opening one.
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { newRun, chooseStarter, startStage, finishMatch, maxSquad } from '../src/engine/run.js';
 import { drawPack, takePack, packRoom, packOdds } from '../src/engine/packs.js';
@@ -154,7 +155,7 @@ test('holding the button turns every card at once: one flight for all balls, and
   } finally { performance.now = real; }
 });
 
-test('buying packs to sell the players loses money', () => {
+test('buying packs to sell the players loses money', slow, () => {
   for (const stage of [0, 2, 4]) for (const id of SHOP_PACKS) {
     let gain = 0;
     for (let s = 1; s <= 250; s++) {

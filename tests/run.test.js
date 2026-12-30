@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import {
@@ -170,7 +171,7 @@ test('training adds less to a high stat', () => {
   }
 });
 
-test('auto runs terminate in over/won and keep invariants', () => {
+test('auto runs terminate in over/won and keep invariants', slow, () => {
   let won = 0;
   for (let seed = 1; seed <= 40; seed++) {
     const r = newRun(seed);

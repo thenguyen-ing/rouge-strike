@@ -1,5 +1,6 @@
 // Saving a run in progress, the collection and the key bindings.
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { newRun, chooseStarter, availableNodes, pickNode, startMatch, finishMatch, choosePerk, chooseReward, leaveShop, completeNode, train } from '../src/engine/run.js';
 import { newDailyRun } from '../src/engine/daily.js';
@@ -35,7 +36,7 @@ const NEXT = {
   event: (r) => { applyEvent(r, 1); completeNode(r); },
   perk: (r) => choosePerk(r, r.perkChoices[0]), reward: (r) => chooseReward(r, r.rewardChoices[0]),
 };
-test('a run that is saved and loaded before every step plays out the same', () => {
+test('a run that is saved and loaded before every step plays out the same', slow, () => {
   for (const [seed, level] of [[11, 1], [12, 5], [13, 8]]) {
     const a = start(seed, level);
     let b = start(seed, level), n = 0;

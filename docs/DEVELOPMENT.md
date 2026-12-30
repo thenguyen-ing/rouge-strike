@@ -12,7 +12,7 @@
 ```
 index.html, style.css, serve.sh
 assets/fonts/            Barlow Condensed (WOFF2) and its licence
-docs/                    GAMEPLAY, CONTENT (generated), DEVELOPMENT
+docs/                    GAMEPLAY, CONTENT (generated), DEVELOPMENT; ai/ = details for AI assistants
 src/
   main.js                game loop, `g` object, music per screen
   rng.js  save.js  audio.js
@@ -245,8 +245,12 @@ Run `node tools/sim.js 8000 <level>` for the new level and the one below. The au
 ## Tests
 
 ```bash
-node --test tests/*.test.js
+node tools/test.js packs shop   # these files, without the slow tests
+node tools/test.js              # all files, without the slow tests
+node tools/test.js --all        # everything
 ```
+
+A test over about 2 seconds is marked `slow` (`tests/slow.js`). The runner works on a copy in the temp folder and prints only failures. `node --test tests/*.test.js` still runs everything in place. Tests build runs with `newRun(seed)` and set `run.node` manually for match helpers.
 
 | File | Covers |
 |---|---|
@@ -279,6 +283,16 @@ node --test tests/*.test.js
 | `features.test.js` | editions, map, Club, events, old saves |
 | `levels.test.js` | difficulty rules, elite rules, unlocking, rewards |
 | `save.test.js` | saved runs and matches play on identically, collection, key bindings |
+| `interface.test.js` | collection order, unknown cards give nothing away, map places and paths, scrolling, notices, winnings on the last screen |
+| `stage.test.js` | camera, clicks through it, fans do not spoil, ball glide |
+| `opponents.test.js` | mystery teams, AI choices, gait, Fame of the lessons |
+| `controls.test.js` | controller buttons and stick, two taps, dragging lists, help per way to play |
+| `hype.test.js` | who gets holds, the clock, nothing tells the result early |
+| `figure.test.js` | poses fit the stamp, feet on the ground, frames, a unique look for each of the first 64 players |
+| `icons.test.js` | every content id has a drawing |
+| `tips.test.js` | every icon has a tip, help or harm |
+| `shot.test.js` | lane, blockers, force, timing of a shot |
+| `music.test.js` | songs and the music player |
 | `roguelike.test.js` | synergies, rule relics, wagers, market, curses, daily, scores |
 
 `tests/match_screen.js` runs the match screen in Node with a canvas that draws nothing (`openMatch(seed)`: `key`, `frame`, `pose`). The other screens have no tests (the timing files aside); check them in the browser. `window.__game` is the `g` object, so `__game.go('squad')` or `__game.run.coins = 500` works in the console. Clear a test profile with `localStorage.removeItem('rogue-strikers-v1')`.
@@ -351,9 +365,13 @@ The auto-pilot is a simple player that repeats itself and does not lead runners,
 
 Wager odds are set near break-even for the auto-pilot.
 
+Newer reference (2026-12-30, national squads and three packs): `tools/sim.js` clears about 6% at level 1 and 3% at level 4 (8% before, same seeds; with a pack from every match 16%). The auto-pilot only picks open teammates. The second player of the boss pack carries a run: with `keep: 1` it clears 0.3%. `GROWTH` (opponents by stage) and `PAY` in `run.js` are the levers.
+
 ## Known gaps
 
 - Boots per nation / rarity are planned, not built.
 - The music and sound effects have only been checked for errors, never judged by ear.
 - Movement and AI are tuned by simulation, with little human playtesting.
-- Ideas: difficulty levels, shot aiming, shorter matches.
+- A World Cup mode with the national squads is planned (the user designs it).
+- Ideas: aiming shots at a corner, defenders who run to cut lanes while a pass is aimed, shorter matches, tuning of the AI carrier and contact odds by playtest, more stages and players.
+- `music_demo/build_page.js` builds a listening page.

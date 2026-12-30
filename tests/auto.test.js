@@ -1,6 +1,7 @@
 // The match screen itself, played in Node (match_screen.js): Auto Mode, the switch in the middle of everything, and stunned men who stay down
 // while somebody chooses where to pass.
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { openMatch } from './match_screen.js';
 import { makeRng } from '../src/rng.js';
@@ -78,7 +79,7 @@ test('... and while the ball flies: the pass gets nobody up, only the clock of t
   }
 });
 
-test('Auto Mode plays a match from the first whistle to the last, with every decision made once', () => {
+test('Auto Mode plays a match from the first whistle to the last, with every decision made once', slow, () => {
   for (const seed of [2, 5]) {
     const q = openMatch(seed), seen = new Set();
     q.key('t');
@@ -248,7 +249,7 @@ test('a new key does not cost anybody the keys he has chosen before', () => {
   assert.equal(keyOf('auto'), 'T');
 });
 
-test('a spectator sees the play, the score and the switch, nothing else; switched off, everything is back', () => {
+test('a spectator sees the play, the score and the switch, nothing else; switched off, everything is back', slow, () => {
   const q = withStunned(2), { screen, g } = q, texts = [], rects = [];
   const { text, rect } = g.r;
   g.r.text = (s, ...a) => { texts.push(String(s)); return text.call(g.r, s, ...a); };
@@ -278,7 +279,7 @@ test('a spectator sees the play, the score and the switch, nothing else; switche
   assert.ok(seen.some((s) => /%$/.test(s)) && seen.some((s) => /Tackle|Dribble/i.test(s)), 'cards and odds are back');
 });
 
-test('nobody goes back to where he stood before: everybody stays where the play has left him', () => {
+test('nobody goes back to where he stood before: everybody stays where the play has left him', slow, () => {
   const kinds = new Set();
   for (let seed = 1; seed <= 9; seed++) {
     const q = openMatch(seed);

@@ -88,15 +88,16 @@ The first tap chooses and shows the details, a second tap on the same thing conf
 | [docs/GAMEPLAY.md](docs/GAMEPLAY.md) | Players: every rule of the run and the match |
 | [docs/CONTENT.md](docs/CONTENT.md) | Tables of players, skills, relics, tactics and more (generated from the data) |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Developers: architecture, adding content, testing, balance |
-| [AGENTS.md](AGENTS.md) | Compact context for AI assistants |
+| [AGENTS.md](AGENTS.md) | Compact context for AI assistants, with details in [docs/ai](docs/ai) |
 
 ## Development
 
 ```bash
-node --test tests/*.test.js
+node tools/test.js         # quick
+node tools/test.js --all   # everything
 ```
 
-Needs Node 18 or newer. More tools are described in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#tools).
+Needs Node 18.15 or newer. More tools are described in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#tools).
 
 ## Known limits
 
