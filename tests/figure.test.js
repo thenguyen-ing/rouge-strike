@@ -9,7 +9,8 @@ import { STYLES, JAW, EYES, BROWS, NOSES, MOUTHS, BEARDS } from '../src/ui/parts
 
 test('every pose the screens ask for exists', () => {
   const dir = new URL('../src/ui/', import.meta.url), used = new Set();
-  for (const f of readdirSync(dir)) for (const [, expr] of readFileSync(new URL(f, dir), 'utf8').matchAll(/pose(?: =|:) ([^,;}]+)/g)) for (const [, name] of expr.matchAll(/(?:^|[?:(] ?)'([a-z]+)'/g)) used.add(name);
+  const files = [...readdirSync(dir), ...readdirSync(new URL('match/', dir)).map((f) => `match/${f}`)].filter((f) => f.endsWith('.js'));
+  for (const f of files) for (const [, expr] of readFileSync(new URL(f, dir), 'utf8').matchAll(/pose(?: =|:) ([^,;}]+)/g)) for (const [, name] of expr.matchAll(/(?:^|[?:(] ?)'([a-z]+)'/g)) used.add(name);
   assert.ok(used.has('kick') && used.has('down') && used.size >= 8);
   for (const name of used) assert.ok(POSES[name], `no pose "${name}"`);
 });

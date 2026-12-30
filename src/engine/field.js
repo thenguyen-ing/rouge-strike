@@ -2,7 +2,7 @@
 //
 // Pitch units: x 0..100 (home attacks toward x=100), y 0..32. "p" is attack progress for a side
 // (0 = own goal line, 100 = the goal it attacks). Zones are derived from p: 0-25, 25-50, 50-75, 75-100.
-// The turn-based exchange rules live in match.js; this file only moves bodies and detects contact.
+// The turn-based exchange rules live in match/; this file only moves bodies and detects contact.
 
 import { eff } from '../data/stats.js';
 import { SKILLS } from '../data/skills.js';

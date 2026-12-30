@@ -1,6 +1,6 @@
 // mods: { key: { mul | add | flag } }. Keys read by the engine:
 // shoot pass dribble def gk skillPower skillCost gutsMax gutsRegen halfRestore rebound coinsMul revealTell tell priceMul
-// Rule changers (read in match.js / run.js): hotStreak longRange lastGasp freeDribble freeRun passChain stopGuts underdog
+// Rule changers (read in engine/match/ and run.js): hotStreak longRange lastGasp freeDribble freeRun passChain stopGuts underdog
 // freeSkill hatTrick commonBoost pensHead goalCoins interest cursePower. `tag` counts towards synergies (tags.js).
 export const RELICS = {
   lucky_boots:   { id: 'lucky_boots',   tag: 'swift', name: 'Lucky Boots',     price: 55, desc: 'Shot power +10%.',                 mods: { shoot: { mul: 1.1 } } },
