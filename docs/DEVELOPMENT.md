@@ -20,7 +20,7 @@ src/
   data/                  plain content tables
   engine/
     field.js             positions, real-time movement, pressing, contact
-    match.js             exchange rules, half time, penalties
+    match.js             the door to the exchange rules, half time, penalties; the code is in match/ (table in docs/ai/match.md)
     preview.js           win-chance estimates
     tactics.js           lineup rules, formation, ratings
     talks.js             half-time plans of both teams
@@ -61,7 +61,8 @@ src/
     screens_squad.js     tactics board
     screens_extra.js     wager, black market, leaderboard
     screens_system.js    settings, pause overlay, collection
-    screens_match.js tutorial.js
+    screens_match.js     the match: state, clock, order of drawing; menus, input, drawing in match/ (table in docs/ai/match.md)
+    tutorial.js
 tests/  tools/
 ```
 
@@ -154,17 +155,17 @@ State lives in the run, so a reload never gives another try: `run.drill` (`engin
 | `roleSpot` | live refinement: space for FW, support and lanes for MF, marking for DF. `isLead`: the front man of a formation without strikers moves like one |
 | `pressCost` | who leaves their spot to chase: distance × role × lane × tendency |
 
-The numbers are in `ROLES` and `TENDENCIES` in `src/data/tactics.js`. `aiAttack` in `match.js` weights opponent commands by role and tendency.
+The numbers are in `ROLES` and `TENDENCIES` in `src/data/tactics.js`. `aiAttack` in `match/mind.js` weights opponent commands by role and tendency.
 
 ### Team size
 
 The formation decides it: `sizeOf(id)` is 5 to 8, so never assume five players; use `T.field.length` in a match and `starterCount(run)` / `startersOf(run)` outside. `run.formations` is `{ id: edition }`, `run.seats` the bench seats bought. `oppSize` in `data/tactics.js` is the size of opponents by stage and round.
 
-`MEN` in `match.js` keeps sizes comparable: each extra man (sendings-off included) gives his team +4% power, and with more than 8 outfield players in total each defender covers a little less (`crowd`), or goals would dry up.
+`MEN` in `match/numbers.js` keeps sizes comparable: each extra man (sendings-off included) gives his team +4% power, and with more than 8 outfield players in total each defender covers a little less (`crowd`), or goals would dry up.
 
 ### Habits and team talks
 
-`READ` / `readLevel(T, skill)` in `match.js`: how well the other side knows a skill shot. Counted per skill for the whole team in `T.reads`, up after each use, down one at half time; it takes away part of the bonus of the skill (`skillForce`), never more, so a skill is not worse than an ordinary shot. `VIEW` / `viewOf`: what distance and angle leave of a shot (`ctx.view`, both sides); `LANE.plain` / `LANE.drain`: what a beaten blocker takes off an ordinary / a skill shot. `res.counter` = an Ultimate the keeper held: no goal kick, play goes on.
+`READ` / `readLevel(T, skill)` in `match/habits.js`: how well the other side knows a skill shot. Counted per skill for the whole team in `T.reads`, up after each use, down one at half time; it takes away part of the bonus of the skill (`skillForce`), never more, so a skill is not worse than an ordinary shot. `VIEW` / `viewOf`: what distance and angle leave of a shot (`ctx.view`, both sides); `LANE.plain` / `LANE.drain`: what a beaten blocker takes off an ordinary / a skill shot. `res.counter` = an Ultimate the keeper held: no goal kick, play goes on.
 
 `T.habit = { near, far }` holds the counters to the player's last commands. `guessOdds(m)` turns it into the split of the opponent's guesses, used by `aiDefense` and the previews alike, and `expects(m)` names the counter they lean towards. A talk sits in `T.talk` (`undefined` = not chosen yet, `null` = none) and joins the mods through `withTalk` (`engine/talks.js`). It only lasts for the match, so `runMods` does not know it: use `withTalk` whenever you rebuild the mods of a match team.
 
@@ -231,7 +232,7 @@ Most content is one entry in `src/data`. Afterwards run the tests and `node tool
 | Event | Add to `events.js`. An option returns a message (over) or `{ state }`; then `next(state, run)` gives the text and options of the following step (`safe` = what the autopilot picks). Everything in `state` must be plain data. |
 | Ground of a boss | Add to `ARENAS` (`data/arenas.js`), special rules in `engine/arena.js`, colours and weather in `ui/arena_fx.js`. |
 | Boss skill | `boss: true` in `skills.js` (never in `SKILL_LIST` or the collection), an icon, and `skill` in `stages.js` or `MYSTERY` in `run.js`. |
-| Stage | Add to `stages.js`. A new boss gimmick needs a rule in `match.js` and tactics in `BOSS_TACTICS`. |
+| Stage | Add to `stages.js`. A new boss gimmick needs a rule in `src/engine/match/` (mostly `evaluate.js`) and tactics in `BOSS_TACTICS`. |
 | Map node | Weights and label in `map.js`, phase in `pickNode`, a screen, `PHASE_SCREEN`, `KIND_COLOR`, `KIND_DESC`, a `node_<kind>` icon, and handling in `ai.js`. |
 
 To lock content behind The Club, list its id in the `grants` of an entry in `UNLOCKS` (`src/data/meta.js`).
@@ -255,6 +256,7 @@ A test over about 2 seconds is marked `slow` (`tests/slow.js`). The runner works
 | File | Covers |
 |---|---|
 | `match.test.js` | exchange rules |
+| `structure.test.js` | who may import whom, no circles in the match engine, no method of the match screen twice, size of the files in `match/` |
 | `field.test.js` | movement, contact, passes and who can cut them, AI that never stands waiting, preview accuracy |
 | `open_play.test.js` | skills of men in the path of the ball, the keeper's answer to a shot, do nothing, the countdown, teams without strikers, lanes |
 | `combat.test.js` | tackle first, intercept and block after the ball, which stat resists, pace the ball loses, no stun without an action |
@@ -324,44 +326,44 @@ The auto-pilot is a simple player that repeats itself and does not lead runners,
 | To change | Where |
 |---|---|
 | Overall difficulty | `OPP_BASE`, `OPP_STEP` (per stage), `OPP_KEEPER` (keepers from stage 2) in `run.js` |
-| How fast opponents learn habits | `HABIT` in `match.js` |
-| When a match is stopped | `MERCY` in `match.js` |
+| How fast opponents learn habits | `HABIT` in `match/numbers.js` |
+| When a match is stopped | `MERCY` in `match/numbers.js` |
 | Difficulty of the first two stages | `EARLY` in `run.js` (very sensitive: +0.25 costs the auto-pilot about 10 points of win rate in stage 1) |
-| Pace of the running game, without touching the balance | `PACE` in `screens_match.js` |
+| Pace of the running game, without touching the balance | `PACE` in `src/ui/match/words.js` |
 | Length of the slow motion | `buildSegs` in `shot_timeline.js`, `passTimeline` / `CHARGE` in `duel_timeline.js` |
 | Fouls and cards | `src/data/discipline.js` |
 | What a point of Speed / Power / Technique is worth | `COEF` in `src/data/stats.js` |
 | How much points above 14 are worth | `SOFT` in `src/data/stats.js` |
-| Miracle saves | `MIRACLE` in `match.js` |
+| Miracle saves | `MIRACLE` in `match/numbers.js` |
 | What training adds to a high stat | `trainCap` in `drill.js` |
 | How often epics and legendaries appear | `rarityWeights`, `LEGENDARY_WEIGHT` in `src/data/players.js`; the Club upgrades on top: `epicOdds`, `legendOdds` in `src/data/meta.js` |
-| Keeper coming out | `RUSH`, `rushOdds` in `match.js` |
-| Catch against Punch | `REBOUND`, `PALM`, `CORNER` in `match.js` |
-| Tackling a man who passes or shoots | `TACKLE` in `match.js` |
-| Block in a face-off, power a shot loses | `LANE.face`, `called`, `plain`, `drain` in `match.js` |
+| Keeper coming out | `RUSH` in `match/numbers.js`, `rushOdds` in `match/options.js` |
+| Catch against Punch | `REBOUND`, `PALM`, `CORNER` in `match/numbers.js` |
+| Tackling a man who passes or shoots | `TACKLE` in `match/numbers.js` |
+| Block in a face-off, power a shot loses | `LANE.face`, `called`, `plain`, `drain` in `match/numbers.js` |
 | How well Auto Mode plays | `AUTO_MODE` in `auto.js` (keep it level with `IQ.base`: `tools/auto_check.js`) |
-| How well opponents choose a counter | `SENSE` in `match.js`, `IQ` in `run.js` |
-| How far beaten men fly | `THROW`, `FELLED`, `HOP` in `match.js` |
-| Reactions to a ball played without a face-off | `AUTO` in `match.js` |
+| How well opponents choose a counter | `SENSE` in `match/mind.js`, `IQ` in `run.js` |
+| How far beaten men fly | `THROW`, `FELLED`, `HOP` in `match/landing.js` |
+| Reactions to a ball played without a face-off | `AUTO` in `match/numbers.js` |
 | Longest time for a turn | `TURN_TIME` in `field.js` (field seconds: real ones × `PACE`) |
-| How long the AI passes in front of goal before it shoots | `URGE` in `match.js` |
+| How long the AI passes in front of goal before it shoots | `URGE` in `match/mind.js` |
 | Shot of the front man in a team without strikers | `SPEARHEAD` in `run.js` |
 | How strictly players keep their lane | `LANE_Y`, `laneCost` in `field.js` |
-| Corners | `CORNER` in `match.js` |
-| Passes: who can cut them out, height of a lob | `FLIGHT` in `match.js` (used by `passCutters` for the match, the previews, the AI and the autopilot) |
-| How eagerly the AI passes and shoots | weights in `aiAttack` (`match.js`); how soon: `aiT` / `SHOOT_P` in `field.js` |
+| Corners | `CORNER` in `match/numbers.js` |
+| Passes: who can cut them out, height of a lob | `FLIGHT` in `match/numbers.js` (used by `passCutters` for the match, the previews, the AI and the autopilot) |
+| How eagerly the AI passes and shoots | weights in `aiAttack` (`match/mind.js`); how soon: `aiT` / `SHOOT_P` in `field.js` |
 | How fast opponents grow | `OPP_SIZE` in `tactics.js` (data), the step per stage in `opponentLevel`, and `GROWTH` (their answer to the packs) |
 | What a win pays | `PAY` in `run.js`, the pack `boss` in `data/packs.js` |
-| Value of an extra man | `MEN` in `match.js` |
+| Value of an extra man | `MEN` in `match/numbers.js` |
 | Prices of formations and bench seats | `FORMATION_PRICE` in `tactics.js` (data), `formations.js` |
 | Strength of an opponent formation | `POWER` in `tactics.js` (data) |
 | Opponent movement and pressing | `ROLES`, `TENDENCIES`, `pressCost` |
 | How often face-offs happen | `PRESS` in `field.js` (reach and time per role) |
-| How clever opponents are | `IQ` in `run.js`, how they weigh ideas: `MIND` in `match.js` |
+| How clever opponents are | `IQ` in `run.js`, how they weigh ideas: `MIND` in `match/mind.js` |
 | Types, skills and box bonus of mystery players | `src/data/mystery.js` |
-| Keeper in a face-off | `KEEPER_DUEL` in `match.js` |
+| Keeper in a face-off | `KEEPER_DUEL` in `match/numbers.js` |
 | Fame of the tutorial | `src/data/lessons.js` |
-| Guts costs | `BASE_COST` in `match.js`, `cost` in `skills.js`; the level 6 multiplier is `actionCost` in `levels.js` |
+| Guts costs | `BASE_COST` in `match/numbers.js`, `cost` in `skills.js`; the level 6 multiplier is `actionCost` in `levels.js` |
 
 Wager odds are set near break-even for the auto-pilot.
 

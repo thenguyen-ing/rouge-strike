@@ -33,7 +33,7 @@ export const levelRules = (n) => Object.assign({}, ...LEVELS.slice(0, levelOf(n)
 // Fame and score are worth 15% more per level.
 export const rewardMul = (n) => 1 + 0.15 * (levelOf(n).id - 1);
 
-// Special rules an elite can have at level 5+ (the ids are the boss rules read by engine/match.js).
+// Special rules an elite can have at level 5+ (the ids are the boss rules read by engine/match/).
 export const ELITE_MODS = {
   gkWall: { name: 'SAFE HANDS', desc: 'Ordinary shots -20%. Use shoot skills.' },
   dribbleWall: { name: 'BRICK WALL', desc: 'Hard to dribble past. Pass the ball.' },

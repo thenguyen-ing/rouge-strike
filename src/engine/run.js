@@ -244,7 +244,7 @@ export function teamLevel(run) {
 }
 
 // How clever they are. `aiSmart`: how often they see through your command and pick the right counter. `iq` (0..1): how well they
-// choose their own move and their counter: 0 = by habit, 1 = always what promises most (aiAttack, guessOdds in match.js). An ordinary team is
+// choose their own move and their counter: 0 = by habit, 1 = always what promises most (aiAttack, guessOdds in match/mind.js). An ordinary team is
 // about as good as Auto Mode (user's wish: with equal players each wins half of the matches; tools/auto_check.js), elites and bosses are in another class.
 export const IQ = { base: 0.28, stage: 0.04, elite: 0.5, boss: 0.65, top: 0.03 };
 function minds(run, info) {
