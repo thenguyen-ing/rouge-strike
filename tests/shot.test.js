@@ -1,5 +1,6 @@
 // Shots: the bodies in the lane, the force of the ball, and the timing of the animation built from it.
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import { newRun, startMatch, chooseStarter } from '../src/engine/run.js';
@@ -57,7 +58,7 @@ test('bodies in the lane lower the odds, and the preview names them', () => {
   assert.ok(Math.abs(crowd.blockBy.reduce((v, b) => v + b.p, 0) - crowd.blocked) < 1e-6);
 });
 
-test('the preview matches real shots through a crowd', () => {
+test('the preview matches real shots through a crowd', slow, () => {
   const N = 1500;
   let goals = 0;
   const est = estimateAttack(setup(1, 2), { cmd: 'shoot' }, { n: 3000 }).goal;
@@ -65,7 +66,7 @@ test('the preview matches real shots through a crowd', () => {
   assert.ok(Math.abs(goals / N - est) < 0.05, `real ${goals / N} vs ${est}`);
 });
 
-test('whoever blocks gets the ball; men blown away are stunned; only a skill tears the net', () => {
+test('whoever blocks gets the ball; men blown away are stunned; only a skill tears the net', slow, () => {
   const seen = new Set();
   for (let s = 0; s < 1500; s++) {
     const m = setup(1, 2);

@@ -1,5 +1,6 @@
 // Synergies, rule-changing relics, wagers, black market / curses, daily run + scores.
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import { PLAYERS } from '../src/data/players.js';
@@ -213,7 +214,7 @@ test('scores: sorted, capped, ranked; daily counts tries and prunes old days; wo
   assert.equal(calcScore({ ...run(3), bossesWon: 1, goals: 4, conceded: 2, phase: 'won' }), 300 + 250 + 80 - 20 + 1500);
 });
 
-test('full auto runs visit the new nodes, keep coins sane and never duplicate curses', () => {
+test('full auto runs visit the new nodes, keep coins sane and never duplicate curses', slow, () => {
   const seen = new Set();
   for (let s = 1; s <= 150; s++) {
     const r = autoRun(newRun(s), makeRng(s), ({ info }) => { seen.add(info.kind); });

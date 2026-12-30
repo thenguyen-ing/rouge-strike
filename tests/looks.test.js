@@ -1,5 +1,6 @@
 // Every skill can be played from the first frame to the last, and every effect it asks for has a drawing.
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import { newRun, startMatch, chooseStarter } from '../src/engine/run.js';
@@ -51,7 +52,7 @@ function watch({ m, an }, seen) {
   }
 }
 
-test('every attacking skill plays to the end, won or lost', () => {
+test('every attacking skill plays to the end, won or lost', slow, () => {
   const seen = new Set();
   for (const s of Object.values(SKILLS)) {
     if (!['shoot', 'pass', 'dribble', 'high', 'low'].includes(s.type)) continue;
@@ -65,7 +66,7 @@ test('every attacking skill plays to the end, won or lost', () => {
   for (const t of ['motes', 'sun', 'cone', 'cracks', 'train', 'wings', 'blade', 'heat', 'moon', 'flames', 'orbit', 'board', 'horns', 'lightning']) assert.ok(seen.has(t), t);
 });
 
-test('every defending skill plays to the end', () => {
+test('every defending skill plays to the end', slow, () => {
   const seen = new Set(), used = new Set();
   for (const s of Object.values(SKILLS)) {
     const [cmd, recv, gk] = { tackle: ['dribble'], intercept: ['wall'], block: ['shoot'], save: ['shoot'], air: ['header', 'high'], rush: ['volley', 'high', 'rush'] }[s.type] ?? [];

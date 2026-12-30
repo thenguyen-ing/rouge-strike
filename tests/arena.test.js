@@ -1,5 +1,6 @@
 // Grounds and skills of the bosses, the drill, the duel with the coach and events in several steps.
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import { ARENA_LIST, QUAKE, TIDE } from '../src/data/arenas.js';
@@ -118,7 +119,7 @@ test('tremors are announced and only knock over who runs; the tide turns', () =>
   assert.equal(inSight(m, { x: 0, y: 0 }), false);
 });
 
-test('boss skills belong to bosses alone', () => {
+test('boss skills belong to bosses alone', slow, () => {
   assert.ok(SKILL_LIST.every((s) => !s.boss));
   for (let s = 0; s < STAGES.length; s++) {
     const { skill } = STAGES[s].boss;

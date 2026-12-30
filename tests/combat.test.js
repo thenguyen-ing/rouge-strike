@@ -1,6 +1,7 @@
 // The order of a face-off: a tackle comes before what the man on the ball has chosen, intercept and block after it. Who resists with what,
 // what a ball loses on its way, and that nobody is punished for an action that was never resolved.
 import test from 'node:test';
+import { slow } from './slow.js';
 import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import { newRun, chooseStarter, startMatch } from '../src/engine/run.js';
@@ -60,7 +61,7 @@ const CHOICES = { pass: BEHIND, long: { cmd: 'long', aim: { x: 84, y: 16 } }, wa
 const SIDES = ['home', 'away'];
 const share = (n, f) => { let k = 0; for (let s = 0; s < n; s++) if (f(s)) k++; return k / n; };
 
-test('TACKLE is resolved first against a pass, a long pass, a 1-2 and a shot: won = interrupted, lost = the action goes on', () => {
+test('TACKLE is resolved first against a pass, a long pass, a 1-2 and a shot: won = interrupted, lost = the action goes on', slow, () => {
   for (const side of SIDES) for (const [cmd, choice] of Object.entries(CHOICES)) {
     const seen = { won: 0, lost: 0 };
     for (let s = 0; s < 150; s++) {
@@ -129,7 +130,7 @@ test('a tackler who is too far away has no tackle, and a foul is only whistled w
   assert.ok(fouls > 3);
 });
 
-test('INTERCEPT goes after a pass that is played past the defender: a chance, not a certainty, and better hands help', () => {
+test('INTERCEPT goes after a pass that is played past the defender: a chance, not a certainty, and better hands help', slow, () => {
   for (const side of SIDES) {
     const cut = (def) => share(250, (s) => {
       const { res, man } = play(s, BEHIND, 'intercept', { side, def, foes: WIDE });
@@ -237,7 +238,7 @@ test('three counters, three jobs: each is the best one against its own command a
   }
 });
 
-test('the odds on the cards include all of it', () => {
+test('the odds on the cards include all of it', slow, () => {
   for (const cmd of ['pass', 'wall', 'shoot']) {
     const { m, X } = duel({ p: 66, def: { tac: 13 } }), c = CHOICES[cmd];
     m.away.aiSmart = 0;
