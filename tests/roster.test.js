@@ -28,9 +28,9 @@ test('player data is complete and every position has all four rarities', () => {
   for (const p of PLAYERS) {
     assert.ok(p.skills.every((s) => SKILLS[s] && skillFits(p.pos, SKILLS[s])), p.id);
     assert.equal(p.stats.cat > 0, p.pos === 'GK', p.id);
-    assert.equal(!!p.nation, p.rarity >= 3, p.id);
+    assert.equal(!!p.nation, p.rarity >= 3 || p.id.includes('_'), p.id); // archetypes get theirs per run
     if (p.nation) assert.ok(NATIONS[p.nation], p.id);
-    if (p.pos !== 'GK') assert.ok(AGGRESSION[p.id], p.id);
+    if (p.pos !== 'GK') assert.ok(AGGRESSION[p.id] ?? p.agg, p.id);
   }
 });
 
@@ -42,8 +42,8 @@ test('better rarities are stronger in the key stat of their position', () => {
   }
 });
 
-test('every epic has 2 signature skills of his own and every legendary 4; they never enter a pool', () => {
-  for (const p of PLAYERS) assert.equal(signaturesOf(p.id).length, { 1: 0, 2: 0, 3: 2, 4: 4 }[p.rarity], p.id);
+test('the first epics have 2 signature skills of their own and the legendaries 4, those of the national squads 1 and 2; they never enter a pool', () => {
+  for (const p of PLAYERS) assert.equal(signaturesOf(p.id).length, (p.id.includes('_') ? { 1: 0, 2: 0, 3: 1, 4: 2 } : { 1: 0, 2: 0, 3: 2, 4: 4 })[p.rarity], p.id);
   const own = PLAYERS.flatMap((p) => signaturesOf(p.id));
   for (const p of PLAYERS) for (const id of signaturesOf(p.id)) assert.ok(skillFits(p.pos, SKILLS[id]) && canLearn(p, SKILLS[id]), id);
   assert.equal(new Set(own).size, own.length);

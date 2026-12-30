@@ -1123,6 +1123,7 @@ export const match = {
     }
     if (this.wait && !an) spots.push({ ...this.wait.spot, ref: true });
     spots.sort((a, b) => a.y - b.y);
+    drawSkillFx(r, O?.fxs?.filter((f) => f.rise || f.behind), this.t); // the signs of the national signatures: behind the players, whom they must not hide
     for (const s of spots) {
       const X = px(s.x), Y = py(s.y);
       if (s.ref) { this.drawRef(g, r, X, Y); continue; }
@@ -1150,7 +1151,7 @@ export const match = {
       const s = drawn[`${gh.side}${gh.idx}`];
       drawPlayer(r, px(gh.x), py(gh.y), { col: s.col, pose: gh.pose, dir: gh.dir, alpha: Math.max(0.1, gh.alpha), frame: frameN, look: lookOf(s.p), edition: s.p.edition, rot: gh.rot || 0 });
     }
-    drawSkillFx(r, O?.fxs, this.t);
+    drawSkillFx(r, O?.fxs?.filter((f) => !f.rise && !f.behind), this.t);
     for (const a of O?.auras || []) {
       r.ctx.globalAlpha = a.a;
       r.circle(px(a.x), py(a.y) - 6, a.r, a.color, false);

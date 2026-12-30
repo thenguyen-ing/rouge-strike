@@ -1,10 +1,10 @@
 // Canvas renderer. All drawing uses logical units (480x270); the backing store follows the real size of the
 // canvas on screen (CSS size x devicePixelRatio), so text and shapes are drawn at native resolution.
 import { keyText } from './keys.js';
+import { quality } from './quality.js';
 
 export const W = 480;
 export const H = 270;
-const MAX_W = 2880;
 export const FONT = '"Barlow Condensed", "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", "Segoe UI", Arial, sans-serif';
 
 export class Renderer {
@@ -18,8 +18,9 @@ export class Renderer {
 
   // match the backing store to the displayed size
   fit(cssW = this.canvas.clientWidth) {
-    const w = Math.min(MAX_W, Math.max(960, Math.round((cssW || 960) * (window.devicePixelRatio || 1))));
+    const w = Math.min(quality().cap, Math.max(960, Math.round((cssW || 960) * (window.devicePixelRatio || 1))));
     if (this.scale && this.canvas.width === w) return;
+    this.fresh = true; // the canvas is empty now: draw, whatever a screen says about standing still
     this.canvas.width = w;
     this.canvas.height = Math.round((w * H) / W);
     this.scale = w / W;
@@ -27,6 +28,9 @@ export class Renderer {
     this.ctx.textBaseline = 'top';
     this.ctx.imageSmoothingEnabled = false;
   }
+
+  // The same pen on another canvas: for pictures that are painted once and kept.
+  on(ctx) { ctx.textBaseline = 'top'; return Object.assign(Object.create(this), { ctx }); }
 
   clear(c = '#070b18') {
     this.ctx.fillStyle = c;

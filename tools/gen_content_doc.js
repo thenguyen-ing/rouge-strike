@@ -37,7 +37,7 @@ Generated from \`src/data\`. After changing content, run \`node tools/gen_conten
 
 ## Players (${PLAYERS.length})
 
-Commons and rares are archetypes: their nationality and name are rolled for each run. Epics and legendaries are always the same person.
+Commons and rares without a name are archetypes: their nationality and name are rolled for each run. Everybody else is always the same person: the first stars, and 20 players for each nation (ids with a \`_\`).
 
 Base price: ${[1, 2, 3, 4].map((r) => `${RARITY[r].toLowerCase()} ${RARITY_PRICE[r]}`).join(', ')} coins, times the edition multiplier.
 
@@ -53,7 +53,7 @@ ${playerTable(KEEPER_STATS, PLAYERS.filter((p) => p.pos === 'GK'))}
 
 Chances of each card before Club upgrades. No legendaries in stage 1.
 
-${table(['Pack', 'Price', 'Inside', 'Keep', ...RARITY.slice(1), 'Sure'], Object.values(PACKS).map((k) => { const t = k.odds.reduce((a, b) => a + b, 0); return [k.name, k.price ?? 'won', k.slots, k.keep, ...k.odds.map((v) => `${Math.round((v / t) * 100)}%`), k.sure ? `1 ${RARITY[k.sure].toLowerCase()} or better` : '-']; }))}
+${table(['Pack', 'How often in the shop', 'Price', 'Inside', 'Keep', ...RARITY.slice(1), 'Sure'], Object.values(PACKS).map((k) => { const t = k.odds.reduce((a, b) => a + b, 0); return [k.name, k.weight ?? '-', k.price ?? 'won', k.slots, k.keep, ...k.odds.map((v) => `${Math.round((v / t) * 100)}%`), k.sure ? `1 ${RARITY[k.sure].toLowerCase()} or better` : '-']; }))}
 
 ### Rarity odds of players on direct offer
 
@@ -65,7 +65,7 @@ ${table(['Stage', ...RARITY.slice(1)], [0, 1, 2, 3, 4].map((s) => [s + 1, ...odd
 
 ## Nations (${NATION_LIST.length})
 
-${NATION_LIST.map((n) => n.name).join(', ')}.
+${table(['Nation', 'Tier', 'All stats', 'Single stats', 'Stars'], NATION_LIST.map((n) => { const { all, ...plus } = n.play; return [n.name, n.tier, `x${all}`, Object.entries(plus).map(([k, v]) => `${STAT_NAME[k] ?? 'Guts'} ${v > 0 ? '+' : ''}${v}`).join(', '), PLAYERS.filter((p) => p.nation === n.id && p.rarity >= 3).map((p) => p.name).join(', ')]; }))}
 
 ## Editions
 

@@ -41,19 +41,20 @@ test('the shop is open from the start, and its goods stay until a reroll', () =>
   }
 });
 
-test('one Star pack per stage: new stock does not bring another, the next stage does', () => {
-  const r = start(5), star = () => waresOf(r, 'players').find((i) => i.id === 'star'), take = () => buy(r, r.shop.items.indexOf(star()));
+test('one pack of a kind per stage: new stock does not bring one you bought, the next stage may', () => {
+  const r = start(5), first = waresOf(r, 'players').find((i) => i.kind === 'pack');
   r.coins = 9999;
-  assert.ok(take().ok);
+  assert.ok(buy(r, r.shop.items.indexOf(first)).ok);
   r.pack = null;
   for (let i = 0; i < 3; i++) {
     assert.ok(reroll(r, 'players').ok);
-    assert.equal(star().sold, true);
-    assert.equal(take().ok, false);
-    assert.ok(waresOf(r, 'players').filter((i) => i.id !== 'star').every((i) => !i.sold), 'only the Star pack');
+    const same = waresOf(r, 'players').filter((it) => it.id === first.id);
+    assert.ok(same.length === 1 && same[0].sold);
+    assert.equal(buy(r, r.shop.items.indexOf(same[0])).ok, false);
+    assert.ok(waresOf(r, 'players').filter((it) => it.id !== first.id).every((it) => !it.sold), 'only that one');
   }
   boss(r);
-  assert.ok(take().ok);
+  assert.ok(waresOf(r, 'players').every((it) => !it.sold));
 });
 
 test('choosing a path makes rerolls cheap again, once per round and without new goods', () => {

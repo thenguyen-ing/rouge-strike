@@ -8,7 +8,7 @@ const empty = () => ({
   fame: 0, totalFame: 0, unlocks: [], upgrades: {},
   scores: { runs: [], daily: {} }, tutorialDone: false, lessons: {}, // lessons: { id: 1 }, each paid its Fame
   maxLevel: 1, level: 1, // highest open difficulty level, last one played
-  mute: false, volume: 0.6, music: 1, sfx: 1, speed: 1, keys: {}, // settings
+  mute: false, volume: 0.6, music: 1, sfx: 1, speed: 1, graphics: 'auto', keys: {}, // settings
   seen: {}, // collection: { id: 1 new | 2 looked at }
 });
 

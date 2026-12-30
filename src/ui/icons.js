@@ -1,5 +1,5 @@
 // Icons on screen: the tiles they sit in, rows of owned relics. The drawings are in icon_art.js.
-import { stamp } from './manga.js';
+import { stamp, baseW } from './manga.js';
 import { W } from './renderer.js';
 import { tip, skillTip } from './tips.js';
 import { editionFrame } from './common.js';
@@ -23,7 +23,8 @@ export function drawIcon(r, name, x, y, size = 24) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 48, size / 48);
-  stamp(ctx, `icon ${name}`, 0, 0, 48, 48, ((px / 48) * W) / ctx.canvas.width, (c) => paintIcon(c, name, px));
+  if (ctx.canvas.base) paintIcon(ctx, name, px); // part of a picture that is kept as a whole
+  else stamp(ctx, `icon ${name}`, 0, 0, 48, 48, ((px / 48) * W) / baseW(ctx), (c) => paintIcon(c, name, px));
   ctx.restore();
 }
 

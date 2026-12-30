@@ -92,7 +92,7 @@ export function shotFrame(an, O, te, dt, set) {
       O.ball = { ...O.ball, h: 7 + Math.sin(wu * Math.PI) * 62, spin: true, style: 'fire', trail: [color] };
       O.fxs.push({ type: 'swirl', x: car0.x, y: car0.y, r: 10 + wu * 10, color, a: wu });
     }
-    if (L.wind) effect(L.wind, car0.x, car0.y, { a: L.wind.type === 'lightning' ? up : wu, r: (L.wind.r ?? 10) * (L.wind.inward ? 1.15 - wu : 0.4 + wu * 0.6) });
+    for (const w of [L.wind, L.wind2]) if (w) effect(w, car0.x, car0.y, { a: w.type === 'lightning' ? up : wu, r: (w.r ?? 10) * (w.inward ? 1.15 - wu : 0.4 + wu * 0.6) });
     if (an.look === 'storm' && up > 0) O.fxs.push({ type: 'lightning', x: car0.x + 1.1 * dir, y: car0.y, color, a: up });
     if (an.look === 'howitzer') O.fxs.push({ type: 'shock', x: car0.x, y: car0.y, r: 34 * (1 - wu) + 5, color, a: wu }); // all the air is drawn in
     if (an.look === 'ram') { O.players[`${a}${res.carrierIdx}`].x -= dir * 2.5 * Math.sin(wu * Math.PI); fx.dust(px(car0.x), py(car0.y) + 5, dir); } // paws the ground like a bull
@@ -118,8 +118,8 @@ export function shotFrame(an, O, te, dt, set) {
   if (ts >= 0) {
     const h = ballHeight(an, b.u);
     O.ball = { x: p.x, y: p.y, h, spin: true, trail: [color], style: sk ? TRAIL[an.look] ?? L.trail ?? 'ribbon' : 'plain' };
-    if (L.fly && b.mode !== 'done') effect(L.fly, p.x, p.y, { h, a: 1, r: L.fly.r * (L.fly.grow ? 0.6 + b.u * 1.5 : 1) });
-    if (L.clash && b.mode === 'clash') effect(L.clash, p.x, p.y, { a: 1 - b.k * 0.6, r: L.clash.r * (0.3 + b.k * 0.7) });
+    if (b.mode !== 'done') for (const f of [L.fly2, L.fly]) if (f) effect(f, p.x, p.y, { h, a: 1, r: f.r * (f.grow ? 0.6 + b.u * (f.grow === true ? 1.5 : f.grow) : 1) });
+    if (L.clash && b.mode === 'clash') effect(L.clash, p.x, p.y, { a: 1 - b.k * 0.6, r: (L.clash.r ?? 10) * (0.3 + b.k * 0.7) });
     for (let q = 1; q <= (b.mode === 'done' ? 0 : L.balls ?? 0); q++) O.fxs.push({ type: 'ghostball', x: p.x - dir * 0.6, y: p.y - Math.sin(Math.min(1, b.u) * Math.PI) * 6 * q, h, a: 0.5, color });
     if ((['howitzer', 'anvil'].includes(an.look) || L.start) && ts < 0.35) O.fxs.push({ type: 'shock', x: tl.from.x, y: tl.from.y, r: 6 + ts * 110, color, a: 1 - ts / 0.35 });
     if (an.look === 'storm' && b.mode === 'clash') O.fxs.push({ type: 'lightning', x: p.x, y: p.y, color, a: 1 - b.k * 0.5 });

@@ -6,6 +6,9 @@ import { shade, display } from './chrome.js';
 import { layer } from './layers.js';
 import { football } from './common.js';
 import { kindGlyph } from './kind_icons.js';
+import { drawFlag } from './flags.js';
+import { stamp } from './manga.js';
+import { NATIONS } from '../data/nations.js';
 import { slotsOf } from '../data/tactics.js';
 import { PACKS, POS_WORD } from '../data/packs.js';
 import { waresOf } from '../engine/shop.js';
@@ -90,7 +93,29 @@ function role(r, pos, cx, y, w, h, tone) {
   display(r, word, 0, -size * 0.52, size, { fill: [WHITE, tone[0]], align: 'center', max: w * 0.94, edge: '#06231f' });
   c.restore();
 }
-export function pack(r, it, cx, cy, h, { t = 0, lit = false, off = false, tear = 0, shadow = true } = {}) {
+// A country pack: its flag across the band, its name on a strip.
+function country(r, id, cx, y, w, h) {
+  const c = r.ctx, { name } = NATIONS[id], fw = w * 0.62, fh = fw * 0.64;
+  c.save(); c.translate(cx, y + h * 0.4); c.rotate(-0.17);
+  drawFlag(r, id, -fw / 2, -fh / 2, fw, fh);
+  poly(c, [[-fw * 0.3, -fh / 2], [-fw * 0.08, -fh / 2], [-fw * 0.3, fh / 2], [-fw * 0.5, fh / 2], [-fw * 0.5, fh * 0.3]], 'rgba(255,255,255,0.18)');
+  c.restore();
+  display(r, name, cx, y + h * 0.61, h * 0.13, { fill: [WHITE, '#ffe9d8'], align: 'center', max: w * 0.9, edge: '#3a0a14' });
+}
+// Packs stand still most of the time: painted once, then only the light runs over them.
+const PACK_ZOOM = [0.75, 1, 1.6];
+export function pack(r, it, cx, cy, h, o = {}) {
+  const { t = 0, lit = false, off = false, tear = 0, shadow = true } = o, c = r.ctx;
+  if (tear || !globalThis.document?.createElement || !r.on) { paintPack(r, it, cx, cy, h, o); return; }
+  const H = 100, w = H * 0.68, k = h / H;
+  c.save(); if (off) c.globalAlpha *= 0.25;
+  c.translate(cx, cy); c.scale(k, k);
+  stamp(c, `pack ${it.id} ${it.pos ?? ''} ${it.nation ?? ''} ${shadow}`, -40, -56, 80, 116, PACK_ZOOM.find((z) => z >= k * 0.95) ?? 1.6, (q) => paintPack(r.on(q), it, 0, 0, H, { shadow }));
+  if (lit) { c.beginPath(); c.rect(-w / 2, -H / 2 + 9, w, H - 9); c.clip(); shimmer(c, -w / 2, -H / 2, w, H, t); }
+  c.restore();
+}
+const shimmer = (c, x, y, w, h, t) => { const q = ((t * 0.7) % 1.8) * w * 1.6 - w * 0.5; poly(c, [[x + q, y], [x + q + w * 0.2, y], [x + q - w * 0.1, y + h], [x + q - w * 0.3, y + h]], 'rgba(255,255,255,0.4)'); };
+function paintPack(r, it, cx, cy, h, { t = 0, lit = false, off = false, tear = 0, shadow = true } = {}) {
   const c = r.ctx, k = PACKS[it.id], w = h * 0.68, x = cx - w / 2, y = cy - h / 2, n = 11, z = w / n, crimp = h * 0.09;
   const body = (y0, y1) => { c.beginPath(); for (let i = 0; i <= n * 2; i++) c.lineTo(x + (i * z) / 2, y0 + (i % 2 ? 0 : z * 0.4)); for (let i = n * 2; i >= 0; i--) c.lineTo(x + (i * z) / 2, y1 - (i % 2 ? 0 : z * 0.4)); c.closePath(); };
   const metal = () => { const g = c.createLinearGradient(x, y, x + w, y + h * 0.2); [[0, 2], [0.12, 1], [0.32, 0], [0.5, 1], [0.86, 1], [1, 2]].forEach(([p, i]) => g.addColorStop(p, k.tone[i])); return g; };
@@ -110,8 +135,9 @@ export function pack(r, it, cx, cy, h, { t = 0, lit = false, off = false, tear =
   poly(c, [[x, y + h * 0.3], [x + w, y + h * 0.14], [x + w, y + h * 0.62], [x, y + h * 0.76]], 'rgba(6,10,26,0.55)');
   poly(c, [[x, y + h * 0.3], [x + w, y + h * 0.14], [x + w, y + h * 0.16], [x, y + h * 0.32]], k.tone[0]);
   poly(c, [[x, y + h * 0.75], [x + w, y + h * 0.61], [x + w, y + h * 0.63], [x, y + h * 0.77]], k.tone[0]);
-  const m = it.pos ? 0 : k.slots, s = h * 0.24;
+  const m = it.pos || it.nation ? 0 : k.slots, s = h * 0.24;
   if (it.pos) role(r, it.pos, cx, y, w, h, k.tone);
+  if (it.nation) country(r, it.nation, cx, y, w, h);
   // a fan with as many cards as there are inside
   for (let i = 0; i < m; i++) {
     c.save(); c.translate(cx, y + h * 0.64); c.rotate((i - (m - 1) / 2) * 0.27); c.translate(0, -s * 1.18);
@@ -120,7 +146,7 @@ export function pack(r, it, cx, cy, h, { t = 0, lit = false, off = false, tear =
     c.restore();
   }
   const g = c.createLinearGradient(0, y + h * 0.7, 0, y + h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.35)'); c.fillStyle = g; c.fillRect(x, y + h * 0.7, w, h * 0.3);
-  if (lit) { const q = ((t * 0.7) % 1.8) * w * 1.6 - w * 0.5; poly(c, [[x + q, y], [x + q + w * 0.2, y], [x + q - w * 0.1, y + h], [x + q - w * 0.3, y + h]], 'rgba(255,255,255,0.4)'); }
+  if (lit) shimmer(c, x, y, w, h, t);
   for (let i = 1; i < 14; i++) box(c, x + (i * w) / 14, y + h - crimp, 0.5, crimp, 'rgba(0,0,0,0.22)');
   c.restore();
   r.text(k.name, cx, y + h * 0.765, { c: brightness(k.tone[1]) < 0.2 ? k.tone[0] : '#0a1022', bold: true, size: h * 0.115, align: 'center', max: w * 0.9 });
@@ -211,7 +237,7 @@ function mystery(r, kind, x, y, z, t, k, i) {
 }
 
 const INSIDE = {
-  // the four packs, spread like a hand of cards; the hand opens when you point at it
+  // the packs, spread like a hand of cards; the hand opens when you point at it
   players(r, run, x, y, w, h, t, k) {
     const c = r.ctx, list = waresOf(run, 'players').filter((i) => i.kind === 'pack'), px = x + w / 2, py = y + 150, a = 0.17 + 0.07 * k;
     for (let j = 0; j < 7; j++) for (let i = 0; i < 6; i++) mark(c, x + 8 + i * 20 + (j % 2) * 10, y + 9 + j * 17, 3.6, 0.09);
@@ -219,7 +245,7 @@ const INSIDE = {
     glow(c, px, y + 78, 66, '#b48cff', 0.45 + 0.35 * k);
     c.fillStyle = '#241a58'; c.fillRect(x, y + 138, w, h); box(c, x, y + 137, w, 1.2, '#8a72dc'); // a stage under them
     c.fillStyle = '#4a38a0'; c.beginPath(); c.ellipse(px, y + 143, 43, 9, 0, 0, 7); c.fill(); c.fillStyle = '#7d66d8'; c.beginPath(); c.ellipse(px, y + 140.5, 43, 9, 0, 0, 7); c.fill(); c.fillStyle = '#5a46b8'; c.beginPath(); c.ellipse(px, y + 140.5, 36, 6.6, 0, 0, 7); c.fill();
-    list.forEach((it, i) => { c.save(); c.translate(px, py); c.rotate((i - 1.5) * a); pack(r, it, 0, -55 - 3 * k, 67, { t: t + i * 0.25, lit: k > 0.5, off: it.sold, shadow: false }); c.restore(); });
+    list.forEach((it, i) => { c.save(); c.translate(px, py); c.rotate((i - (list.length - 1) / 2) * a * 1.25); pack(r, it, 0, -55 - 3 * k, 70, { t: t + i * 0.25, lit: k > 0.5, off: it.sold, shadow: false }); c.restore(); });
   },
   tactics(r, run, x, y, w, h, t, k) {
     const c = r.ctx, f = waresOf(run, 'tactics').filter((i) => i.kind === 'formation');

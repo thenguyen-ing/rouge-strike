@@ -3,6 +3,7 @@
 // Every icon is a function that draws into a 48x48 box with the pen `k` below; icons.js paints and keeps them.
 import { INK, WHITE } from './theme.js';
 import { ball } from './manga.js';
+import { EMBLEMS } from './emblems.js';
 
 const PALE = '#f1f3ee', SHADE = 'rgba(38,18,58,0.34)';
 const RED = '#e2463a', ORANGE = '#f0862e', GOLD = '#f2bf3c', GREEN = '#4fa565', DARK = '#2b6a48', BLUE = '#3f7fd6', SKY = '#8fd0ee';
@@ -316,14 +317,17 @@ const ART = {
 const guardAt = (k, x, y, s) => k.at(x, y, 0, s, () => guard(k));
 function guard(k) { k.s('M-9 -18 Q0 -23 9 -18 Q12 4 5 19 Q0 23 -5 19 Q-12 4 -9 -18Z', STEEL); k.l('M-5 -13 Q0 -16 5 -13 M0 -14 V15', 2); k.l('M-9 -5 H9.5 M-7.6 8 H8', 3, RED); k.shine('M-5 -9 L-4.6 -1'); }
 
+for (const [id, draw] of Object.entries(EMBLEMS)) ART[id] = (k) => { draw(k); k.star(6.5, 6.5, 6.4, GOLD); };
+
 export const hasArt = (name) => Object.hasOwn(ART, name);
 
 // Paints one icon into the box 0..48. `px` = real pixels it covers: small icons get bolder lines.
-export function paintIcon(ctx, name, px) {
+// `bare`: an emblem without the star of a signature, for the pitch.
+export function paintIcon(ctx, name, px, bare = false) {
   const bold = px < 26 ? 1.45 : px < 44 ? 1.2 : 1, size = Math.max(48, Math.ceil(px * 1.15)), PAD = 4;
   const layer = () => { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.scale(size / (48 + PAD * 2), size / (48 + PAD * 2)); g.translate(PAD, PAD); g.lineCap = g.lineJoin = 'round'; return [c, g]; };
   const [back, backCtx] = layer(), [front, frontCtx] = layer(), [edge, edgeCtx] = layer();
-  ART[name](pen(frontCtx, bold, backCtx));
+  (bare ? EMBLEMS : ART)[name](pen(frontCtx, bold, backCtx));
   const w = 1.7 * bold, box = [-PAD, -PAD, 48 + PAD * 2, 48 + PAD * 2];
   for (let i = 0; i < 16; i++) edgeCtx.drawImage(front, box[0] + Math.cos((i / 8) * Math.PI) * w, box[1] + Math.sin((i / 8) * Math.PI) * w, box[2], box[3]);
   edgeCtx.globalCompositeOperation = 'source-in'; edgeCtx.fillStyle = PALE; edgeCtx.fillRect(...box);

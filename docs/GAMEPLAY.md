@@ -49,13 +49,14 @@ A stage has a rhythm: a match, a round to grow in (coach, training, event, marke
 
 The shop is always open. Its button is at the bottom right of the map (or press V), and it is on the menu before a match. It is a hall with four rooms:
 
-- **Transfer market**: three players to sign directly, and four packs. A player you choose yourself costs a quarter more than his value.
+- **Transfer market**: three players to sign directly, and three packs. A player you choose yourself costs a quarter more than his value.
 - **Tactics room**: four formations and a bench seat. The big board shows your own players in the formation you look at.
 - **Club store**: four relics and three perks. A perk costs 90.
 - **Training centre**: four skills, which you teach to a player on the spot, and a coach.
 
+- There are **five kinds of packs** for the three places, never two of a kind: Academy, Scout, Position, **Nation** (three players of one country, whose flag is on the pack) and Star. Which ones come is luck: the better the players inside, the rarer the pack, so an Academy pack is nearly always there and a Star pack seldom. Strong countries come up less often than weak ones.
 - The goods of a room **stay the same** until you buy new stock for it or reach the next stage. Something you get elsewhere is taken off the shelf.
-- **New stock** replaces what you have not bought. What you bought is **sold out** in its place until the next stage. It costs 10 coins, +10 for each further time in the same room. The other rooms keep their goods and their price. **Choosing your next place on the map** makes it cheap again, once per round; the goods stay.
+- **New stock** replaces what you have not bought, packs too: other kinds may come. What you bought is **sold out** in its place until the next stage. It costs 10 coins, +10 for each further time in the same room. The other rooms keep their goods and their price. **Choosing your next place on the map** makes it cheap again, once per round; the goods stay.
 - Beating a boss brings new goods and opens the shop once by itself. After that it waits behind its door as before.
 
 ### Packs
@@ -158,7 +159,9 @@ Some players are **made for the box**: a tag such as `High balls +20%` raises ev
 
 Players are **Common** (grey), **Rare** (blue), **Epic** (purple) or **Legendary** (gold); the name has the colour of the rarity. Better rarities have better stats and Guts, cost more, and are offered more often in later stages (no legendaries in stage 1, not even on the Black Market). Every epic has **2 signature skills** of his own and every legendary **4**. He comes with one of them, picked at random each time he is offered, and never forgets that one. The others he can learn from a Skill Coach. Nobody else can learn them, and they are never for sale.
 
-The flag shows a player's nationality. Commons and rares get a new nationality and a matching name in every run; epics and legendaries are always the same person. Nationality and rarity matter through perks.
+The flag shows a player's nationality. Commons and rares without a country in the collection get a new nationality and a matching name in every run. Everybody else is always the same person.
+
+**National squads.** Each of the 20 nations has 20 players: 3 goalkeepers, 6 defenders, 6 midfielders and 5 forwards, of every rarity. How a country plays shows in their stats and their bodies: Germans and Norwegians are big and strong, Nigerians fast, Spaniards pass, Koreans run all day, Vietnamese are small, quick and light, and weaker than a German of the same rarity. Strong countries have more stars. Every epic of a squad has a signature skill of his own, every legendary two, named after animals, old gods, planets and what the country is known for: Tiger Shot, Odin's Punishment, Ultimate Mars. Its sign rushes along with the ball or stands up behind the player. Nationality and rarity matter through perks.
 
 ### Nationality and rarity perks
 
@@ -497,5 +500,6 @@ Fame per run: 5 per win, 15 per boss, 1 per 2 goals, 60 for a clear. **Unlocks**
 - There is **one saved run**. Starting another one (or a daily run) asks first; ending the old one pays its Fame and score like a defeat.
 - `P` opens the pause menu in a run: play on, settings, save and quit.
 - Everything is stored in this browser (localStorage) on this computer. Clearing the site's data deletes it, and a private window forgets it when closed.
-- **Collection** shows everything you have ever had in a run: players, relics, perks, skills, coaches and curses. Seeing something in the shop is not enough. Players are sorted by position and skills by type, the best first; what you have not found keeps its place and shows only its position or type and its rarity or rank. New finds carry a **New** tag until you look at them. The tutorial does not count.
+- **Collection** shows everything you have ever had in a run: players, relics, perks, skills, coaches and curses. Seeing something in the shop is not enough. Players are shown one position at a time (the keys at the left), skills one type at a time, the best first. **All countries** (or V) shows the squad of one country; what you have not found keeps its place and shows only its position or type and its rarity or rank. New finds carry a **New** tag until you look at them. The tutorial does not count.
+- **Graphics**: auto, high, medium or low. Auto starts with a guess and goes down a level when the game does not keep up. Lower levels have fewer pixels, and foil, holo and poly cards stand still.
 - **Match speed** (x0.5 to x2) changes running and animations. Odds, turns and Guts stay the same, but faster running leaves you less time to react.

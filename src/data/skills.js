@@ -11,6 +11,8 @@
 // cost = Guts spent. mult = power multiplier on top of the stat.
 // rank: how good it is (RANKS), and who may learn it (LEARN). Shots, saves, blocks, air duels and keepers coming out have
 // exactly the power of their rank, and shots its Guts too; the other types keep numbers of their own.
+import { nationalSkills } from './national_skills.js';
+
 export const RANKS = {
   C:   { mult: 1.1,  cost: 13, color: '#aeb6b0' },
   B:   { mult: 1.17, cost: 15, color: '#7fd08a' },
@@ -158,6 +160,7 @@ export const SKILLS = {
   haunting_step: { id: 'haunting_step', name: 'Haunting Step', type: 'dribble', rank: 'SS', cost: 10, mult: 1.65, owner: 'fw16', signature: true, anim: 'haunt', color: '#90f0d0', desc: 'SIGNATURE. Something cold just went past (x1.65).' },
   poltergeist: { id: 'poltergeist', name: 'Poltergeist', type: 'low', rank: 'SSS', cost: 35, mult: 1.51, cmds: ['first'], gkResist: 0.95, owner: 'fw16', signature: true, anim: 'polter', color: '#b0ffd8', desc: 'SIGNATURE. Low ball: it moves by itself (x1.51), the keeper is 5% weaker.' },
   ghost_train: { id: 'ghost_train', name: 'Ghost Train', type: 'shoot', rank: 'UR', cost: 45, mult: 1.6, blockResist: 0.8, owner: 'fw16', signature: true, anim: 'train', color: '#a0c8b8', desc: 'SIGNATURE. Does not stop at any station (x1.6): blocks are 20% weaker.' },
+  ...nationalSkills(RANKS), // the stars of the national squads
   // ---- only bosses and mystery players know these: never sold, taught or collected ----
   iron_palm:     { id: 'iron_palm',     name: 'Iron Palm',     type: 'save', rank: 'SS',    cost: 18, mult: 1.42, boss: true, hold: true, anim: 'save', color: '#c9d2dc', desc: 'BOSS SKILL. A save (x1.42) that never lets the ball go.' },
   rising_wall:   { id: 'rising_wall',   name: 'Rising Wall',   type: 'block', rank: 'SS',   cost: 14, mult: 1.42,  boss: true, anim: 'wall', color: '#d8a26a', desc: 'BOSS SKILL. A wall grows out of the pitch in front of the shot (x1.42).' },
@@ -167,6 +170,10 @@ export const SKILLS = {
   shadow_swap:   { id: 'shadow_swap',   name: 'Shadow Swap',   type: 'pass', rank: 'SS', cmd: 'wall', cost: 11, mult: 1.6, boss: true, anim: 'swap', color: '#8a7dff', desc: 'BOSS SKILL. A 1-2 with his own shadow (x1.6).' },
   phantom_curl:  { id: 'phantom_curl',  name: 'Phantom Curl',  type: 'shoot', rank: 'SSS',    cost: 35, mult: 1.51, signature: true, blockResist: 0.8, gkResist: 0.95, anim: 'phantom', color: '#ffc84a', desc: 'SIGNATURE. Bends past blockers and keeper alike.' },
 };
+
+// Signature skills by the star they belong to
+export const OWNED = {};
+for (const s of Object.values(SKILLS)) if (s.owner) (OWNED[s.owner] ??= []).push(s.id);
 
 // The pool for shops, events, free skills and opponents.
 export const SKILL_LIST = Object.values(SKILLS).filter((s) => !s.signature && !s.boss);

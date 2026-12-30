@@ -60,6 +60,7 @@ function slotPos(s) {
 }
 
 export const squad = {
+  still: true,
   enter(g, data = {}) {
     this.g = g;
     this.panel = false;

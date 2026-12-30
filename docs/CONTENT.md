@@ -4,9 +4,9 @@
 
 Generated from `src/data`. After changing content, run `node tools/gen_content_doc.js`.
 
-## Players (64)
+## Players (443)
 
-Commons and rares are archetypes: their nationality and name are rolled for each run. Epics and legendaries are always the same person.
+Commons and rares without a name are archetypes: their nationality and name are rolled for each run. Everybody else is always the same person: the first stars, and 20 players for each nation (ids with a `_`).
 
 Base price: common 30, rare 60, epic 110, legendary 180 coins, times the edition multiplier.
 
@@ -66,6 +66,330 @@ Base price: common 30, rare 60, epic 110, legendary 180 coins, times the edition
 | fw19 | King of the Air | Magnus Storhaug | Norway | FW | Epic | 10 | 15 | 9 | 5 | 9 | 5 | 11 | 14 | 12 | 100 | Falling Anvil, Bicycle Kick | High balls +35% | Power, Flair |
 | fw15 | The Meteor | Thiago Relampo | Brazil | FW | Legendary | 13.5 | 18 | 10 | 6 | 6 | 6 | 14 | 18 | 12 | 116 | Meteor Strike | High balls +20% | Power, Swift |
 | fw16 | The Phantom Foot | Santiago Ibarrondo | Mexico | FW | Legendary | 17 | 17 | 13.5 | 5 | 4 | 5.5 | 15 | 12 | 17 | 112 | Phantom Curl | Low balls +25% | Flair, Maestro |
+| df_bra1 | River Snake | Ubirajara Penha | Brazil | DF | Epic | 8.5 | 6 | 7.5 | 17 | 16 | 12.5 | 11.5 | 16 | 10.5 | 97 | Anaconda Coil, Iron Wall | - | Guardian, Power |
+| mf_bra1 | Drummer | Teo Marambaia | Brazil | MF | Epic | 15.5 | 10 | 16.5 | 10 | 8 | 12 | 12.5 | 9 | 17.5 | 99 | Samba Storm, Through Pass | - | Maestro, Flair |
+| fw_bra1 | Jungle Cat | Wendel Araguaia | Brazil | FW | Epic | 13 | 17 | 8.5 | 6 | 4 | 5 | 12.5 | 15.5 | 12.5 | 102 | Jaguar Shot, Step Over | Low balls +15% | Power, Swift |
+| df_bra2 | Interceptor | Tiago Vilela | Brazil | DF | Rare | 7.5 | 3.5 | 10 | 10 | 10 | 14 | 8 | 7 | 13 | 76 | Sixth Sense | - | Guardian, Maestro |
+| mf_bra2 | Crossing Ace | Raul Queiroz | Brazil | MF | Rare | 11 | 6 | 13 | 6 | 5.5 | 7 | 12.5 | 7.5 | 13 | 82 | Rising Cross | - | Maestro, Swift |
+| fw_bra2 | Second Striker | Vitor Barreto | Brazil | FW | Rare | 12.5 | 10.5 | 12.5 | 5 | 3 | 5 | 10.5 | 10 | 12.5 | 84 | - | - | Maestro, Flair |
+| df_bra3 | Wing Back | Joao Duarte | Brazil | DF | Rare | 11 | 6 | 8.5 | 11 | 8 | 10 | 13 | 7 | 9.5 | 87 | Body Feint | - | Swift, Flair |
+| mf_bra3 | Trickster | Luan Peixoto | Brazil | MF | Rare | 14.5 | 8 | 10.5 | 5.5 | 5 | 6 | 11 | 6.5 | 11.5 | 82 | Body Feint | - | Flair, Swift |
+| fw_bra3 | Dribbler | Murilo Cardoso | Brazil | FW | Rare | 14 | 10 | 7.5 | 4 | 3.5 | 4.5 | 12.5 | 9 | 11.5 | 83 | Step Over | - | Flair, Swift |
+| df_bra4 | Sky Marshal | Otavio Sampaio | Brazil | DF | Rare | 5 | 5.5 | 6.5 | 10.5 | 13 | 11 | 9 | 11.5 | 8.5 | 80 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_bra4 | Wall Passer | Yago Lacerda | Brazil | MF | Common | 8 | 5 | 8 | 5.5 | 4.5 | 6.5 | 9 | 5 | 10.5 | 69 | One-Two | - | Maestro |
+| fw_bra4 | Sprinter | Igor Farias | Brazil | FW | Common | 8.5 | 9.5 | 4 | 2.5 | 2 | 3 | 11 | 9 | 7.5 | 65 | - | - | Swift |
+| df_bra5 | Street Defender | Caio Veloso | Brazil | DF | Common | 8 | 4 | 6.5 | 10.5 | 7 | 8 | 8 | 7 | 8.5 | 65 | Shoulder Charge | - | Flair |
+| mf_bra5 | Long Ranger | Vitor Arruda | Brazil | MF | Common | 7 | 8.5 | 8.5 | 4.5 | 6 | 5.5 | 6 | 9.5 | 9 | 66 | - | - | Power |
+| df_bra6 | Full Back | Igor Teles | Brazil | DF | Common | 7.5 | 3.5 | 6.5 | 10 | 7 | 9 | 10.5 | 6 | 7.5 | 73 | - | - | Swift |
+| df_arg1 | High Flyer | Ezequiel Maldona | Argentina | DF | Epic | 10.5 | 8 | 13.5 | 12 | 13.5 | 17 | 10.5 | 10 | 15.5 | 99 | Andes Condor, Shoulder Charge | - | Maestro, Guardian |
+| mf_arg1 | Gaucho | Leandro Quirque | Argentina | MF | Epic | 11.5 | 15 | 14 | 9 | 8.5 | 7.5 | 10 | 16.5 | 13 | 100 | Gaucho Lasso, Laser Pass | - | Power, Maestro |
+| mf_arg2 | The Sun | Valentino Arriaga | Argentina | MF | Legendary | 20 | 13.5 | 14.5 | 8.5 | 7.5 | 9.5 | 18 | 10.5 | 17 | 116 | Sun of May | - | Flair, Swift |
+| fw_arg1 | The Star | Maximo Estrella | Argentina | FW | Legendary | 18.5 | 17.5 | 14 | 5 | 4.5 | 5.5 | 15 | 12 | 18 | 114 | Southern Cross | Low balls +20% | Flair, Maestro |
+| df_arg2 | Sky Marshal | Ramiro Funes | Argentina | DF | Rare | 5 | 4.5 | 7 | 10.5 | 14 | 11 | 8 | 12 | 8.5 | 80 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_arg3 | Trickster | Facundo Ferreyra | Argentina | MF | Rare | 14 | 7 | 10 | 6 | 4.5 | 6 | 11.5 | 7 | 11 | 80 | Body Feint | - | Flair, Swift |
+| fw_arg2 | Aerial Threat | Gaspar Cabral | Argentina | FW | Rare | 6.5 | 11.5 | 6 | 5.5 | 7 | 2.5 | 10 | 12 | 8.5 | 83 | Diving Header | High balls +30% | Power, Guardian |
+| df_arg3 | Tough Tackler | Ivan Lucero | Argentina | DF | Rare | 4.5 | 5.5 | 6.5 | 14.5 | 12 | 8.5 | 9.5 | 12 | 8 | 82 | Shoulder Charge | - | Guardian, Power |
+| mf_arg4 | Crossing Ace | Lautaro Roldan | Argentina | MF | Rare | 10.5 | 6.5 | 12.5 | 7 | 5 | 7 | 11 | 7 | 13.5 | 84 | Rising Cross | - | Maestro, Swift |
+| fw_arg3 | Dribbler | Nahuel Villalba | Argentina | FW | Rare | 14.5 | 9.5 | 7 | 4 | 3 | 4.5 | 11.5 | 8.5 | 11 | 79 | Step Over | - | Flair, Swift |
+| df_arg4 | Set Piece Tower | Ciro Quiroga | Argentina | DF | Rare | 5 | 10 | 7 | 10.5 | 14 | 10 | 6.5 | 12.5 | 10.5 | 80 | Diving Header | High balls +25% | Power, Maestro |
+| mf_arg5 | Wall Passer | Joaquin Godoy | Argentina | MF | Common | 8 | 5.5 | 9 | 5 | 4.5 | 6.5 | 9 | 5 | 9.5 | 71 | One-Two | - | Maestro |
+| fw_arg4 | Poacher | Bruno Ojeda | Argentina | FW | Common | 6.5 | 10.5 | 4 | 2.5 | 2 | 2 | 8.5 | 8.5 | 8 | 62 | - | Low balls +20% | Power |
+| df_arg5 | Centre Back | Dante Zapata | Argentina | DF | Common | 5 | 3.5 | 5 | 8.5 | 11 | 8.5 | 6.5 | 9 | 7 | 71 | - | High balls +10% | Guardian |
+| mf_arg6 | Street Dribbler | Tobias Sosa | Argentina | MF | Common | 12 | 6.5 | 7.5 | 4.5 | 3 | 4.5 | 10 | 5 | 9.5 | 68 | - | - | Flair |
+| df_arg6 | Full Back | Gaspar Arce | Argentina | DF | Common | 6 | 4 | 7 | 10 | 6 | 8.5 | 10 | 6 | 7.5 | 73 | - | - | Swift |
+| df_usa1 | Quarterback Hunter | Tyrell Knox | United States | DF | Epic | 6.5 | 6 | 8 | 15 | 16 | 11.5 | 10.5 | 15.5 | 7.5 | 98 | Linebacker, Iron Wall | - | Guardian, Power |
+| fw_usa1 | The Astronaut | Chase Holloway | United States | FW | Legendary | 13 | 18 | 9 | 5.5 | 6 | 5.5 | 14.5 | 18.5 | 11.5 | 121 | Moon Landing | High balls +25% | Power, Swift |
+| df_usa2 | Tough Tackler | Logan Barnes | United States | DF | Rare | 4 | 5.5 | 6 | 13 | 12 | 9 | 9.5 | 12.5 | 6.5 | 86 | Shoulder Charge | - | Guardian, Power |
+| mf_usa1 | Trickster | Wyatt Harlow | United States | MF | Rare | 12 | 7.5 | 9 | 5 | 3.5 | 6 | 11.5 | 7 | 10 | 83 | Body Feint | - | Flair, Swift |
+| fw_usa2 | Speedster | Mason Sutton | United States | FW | Rare | 9.5 | 11 | 6.5 | 3 | 2 | 2.5 | 16 | 9.5 | 5.5 | 87 | - | - | Swift, Power |
+| df_usa3 | Fast Stopper | Austin Tucker | United States | DF | Rare | 5.5 | 4 | 6.5 | 12 | 10.5 | 10.5 | 12 | 8.5 | 8 | 82 | - | - | Guardian, Swift |
+| mf_usa2 | Visionary | Jace Foster | United States | MF | Rare | 8.5 | 7 | 13.5 | 6 | 6 | 8.5 | 8.5 | 7.5 | 11.5 | 85 | Through Pass | - | Maestro, Flair |
+| fw_usa3 | Fox in the Box | Hunter Crawford | United States | FW | Rare | 8 | 11 | 5 | 2.5 | 2.5 | 4.5 | 11.5 | 9.5 | 8 | 81 | Sliding Finish | Low balls +30% | Swift, Flair |
+| df_usa4 | Set Piece Tower | Ryder Ellis | United States | DF | Rare | 4 | 10 | 6.5 | 9 | 13 | 9 | 6.5 | 13.5 | 8.5 | 79 | Diving Header | High balls +25% | Power, Maestro |
+| mf_usa3 | Long Ranger | Dylan Abbott | United States | MF | Common | 6 | 8.5 | 7.5 | 4.5 | 5.5 | 5 | 7.5 | 9.5 | 6 | 72 | - | - | Power |
+| fw_usa4 | Winger | Blake Porter | United States | FW | Common | 9 | 9 | 6 | 3 | 2 | 4 | 12 | 8 | 7 | 68 | - | - | Flair |
+| df_usa5 | Centre Back | Carter Nash | United States | DF | Common | 4.5 | 3.5 | 5 | 9 | 10 | 8 | 6.5 | 8.5 | 7 | 70 | - | High balls +10% | Guardian |
+| mf_usa4 | Wall Passer | Austin Bishop | United States | MF | Common | 7 | 4.5 | 8.5 | 4.5 | 4 | 5.5 | 9.5 | 6 | 8.5 | 73 | One-Two | - | Maestro |
+| fw_usa5 | False Nine | Mason Griffin | United States | FW | Common | 7.5 | 9 | 7.5 | 2.5 | 3 | 4.5 | 8.5 | 8.5 | 9 | 70 | - | - | Maestro |
+| df_usa6 | Full Back | Ryder Hayes | United States | DF | Common | 6 | 3 | 5.5 | 9.5 | 6.5 | 7.5 | 10.5 | 6 | 6.5 | 79 | - | - | Swift |
+| mf_usa5 | Street Dribbler | Logan Randall | United States | MF | Common | 10 | 6 | 6.5 | 4.5 | 3 | 4 | 10.5 | 5.5 | 7.5 | 69 | - | - | Flair |
+| df_mex1 | Temple Guard | Temoc Rios | Mexico | DF | Epic | 7 | 6 | 8.5 | 15.5 | 15.5 | 12 | 10.5 | 14 | 9 | 92 | Sun Stone, Iron Wall | - | Guardian, Power |
+| mf_mex1 | Serpent | Adan Quetzal | Mexico | MF | Epic | 14 | 10 | 15.5 | 9 | 8 | 11.5 | 12 | 8 | 15.5 | 95 | Feathered Serpent, Through Pass | - | Maestro, Flair |
+| df_mex2 | Interceptor | Ulises Beltran | Mexico | DF | Rare | 6.5 | 4.5 | 9 | 9 | 8.5 | 13 | 8 | 6.5 | 11.5 | 79 | Sixth Sense | - | Guardian, Maestro |
+| mf_mex2 | All-Rounder | Fermin Escobedo | Mexico | MF | Rare | 10.5 | 8.5 | 10.5 | 9 | 8.5 | 8.5 | 10.5 | 9 | 10 | 83 | - | - | Maestro, Swift |
+| fw_mex1 | Fox in the Box | Beto Montoya | Mexico | FW | Rare | 9 | 11 | 5.5 | 3 | 2 | 4.5 | 11 | 8 | 9.5 | 76 | Sliding Finish | Low balls +30% | Swift, Flair |
+| df_mex3 | Wing Back | Lalo Duran | Mexico | DF | Rare | 9.5 | 5.5 | 8 | 10 | 8 | 9 | 12.5 | 6.5 | 9.5 | 85 | Body Feint | - | Swift, Flair |
+| mf_mex3 | Box to Box | Rodrigo Aguirre | Mexico | MF | Rare | 9.5 | 8.5 | 8 | 10 | 10 | 10 | 11.5 | 10.5 | 8 | 92 | - | High balls +10%, Low balls +10% | Swift, Power |
+| fw_mex2 | Aerial Threat | Emilio Cordova | Mexico | FW | Rare | 7.5 | 10 | 6 | 4 | 6.5 | 3 | 9.5 | 10.5 | 6.5 | 78 | Diving Header | High balls +30% | Power, Guardian |
+| df_mex4 | Tough Tackler | Alonso Renteria | Mexico | DF | Rare | 5 | 5 | 6.5 | 12.5 | 11.5 | 9 | 8.5 | 11 | 7 | 84 | Shoulder Charge | - | Guardian, Power |
+| mf_mex4 | Runner | Hector Barrera | Mexico | MF | Common | 8 | 5.5 | 7 | 6.5 | 4.5 | 6.5 | 10 | 6 | 7.5 | 70 | - | - | Swift |
+| fw_mex3 | Poacher | Memo Tovar | Mexico | FW | Common | 5 | 10 | 4 | 2.5 | 2.5 | 2 | 8 | 8.5 | 7 | 57 | - | Low balls +20% | Power |
+| df_mex5 | Centre Back | Gael Zavala | Mexico | DF | Common | 4 | 3 | 4.5 | 7.5 | 9.5 | 8 | 6.5 | 8.5 | 8 | 68 | - | High balls +10% | Guardian |
+| mf_mex5 | Long Ranger | Memo Lozada | Mexico | MF | Common | 5.5 | 8.5 | 7.5 | 5 | 6 | 5.5 | 6.5 | 9 | 8.5 | 65 | - | - | Power |
+| fw_mex4 | Pressing Forward | Paco Galindo | Mexico | FW | Common | 5 | 8.5 | 4.5 | 7.5 | 5 | 6.5 | 9 | 7 | 7 | 73 | - | - | Guardian |
+| df_mex6 | Enforcer | Hector Cano | Mexico | DF | Common | 4 | 5 | 5 | 10.5 | 10 | 7.5 | 7 | 9.5 | 5.5 | 69 | - | - | Power |
+| mf_mex6 | Passer | Rodrigo Luna | Mexico | MF | Common | 8.5 | 5.5 | 9 | 5 | 4.5 | 6.5 | 7 | 5.5 | 9.5 | 69 | - | - | Maestro |
+| df_eng1 | Bulldog | Duncan Ashworth | England | DF | Epic | 7 | 6 | 8 | 16.5 | 16 | 12.5 | 11 | 16 | 9.5 | 96 | Bulldog Bite, Iron Wall | High balls +20% | Guardian, Power |
+| mf_eng1 | Knight | Rhys Calloway | England | MF | Epic | 10 | 9.5 | 13.5 | 15.5 | 12.5 | 13.5 | 15.5 | 13.5 | 11.5 | 111 | Round Table, Lane Reader | - | Guardian, Swift |
+| mf_eng2 | The Chosen | Arthur Penhaligon | England | MF | Legendary | 15.5 | 12 | 19 | 10 | 10.5 | 13 | 12.5 | 12.5 | 18 | 119 | Excalibur | - | Maestro, Flair |
+| fw_eng1 | The Lion | Percy Fairfax | England | FW | Legendary | 14 | 19 | 10 | 5.5 | 6.5 | 6 | 14.5 | 19.5 | 11.5 | 122 | Three Lions | High balls +20% | Power, Swift |
+| df_eng2 | Interceptor | Toby Dunmore | England | DF | Rare | 6 | 4 | 9.5 | 10 | 9.5 | 14 | 8 | 7.5 | 11.5 | 81 | Sixth Sense | - | Guardian, Maestro |
+| mf_eng3 | Trickster | George Crowther | England | MF | Rare | 12.5 | 7.5 | 10.5 | 5.5 | 5 | 5.5 | 12 | 7.5 | 10.5 | 81 | Body Feint | - | Flair, Swift |
+| fw_eng2 | Second Striker | Elliot Hadley | England | FW | Rare | 11 | 11 | 11.5 | 4 | 4 | 5 | 9.5 | 10 | 11 | 86 | - | - | Maestro, Flair |
+| df_eng3 | Fast Stopper | Reece Bramley | England | DF | Rare | 5 | 5 | 7.5 | 13 | 12 | 10.5 | 13 | 9.5 | 8.5 | 84 | - | - | Guardian, Swift |
+| mf_eng4 | Box to Box | Ollie Thorne | England | MF | Rare | 9 | 10 | 9.5 | 11 | 10.5 | 9.5 | 12.5 | 12.5 | 8.5 | 99 | - | High balls +10%, Low balls +10% | Swift, Power |
+| fw_eng3 | Speedster | Alfie Pemberton | England | FW | Rare | 10 | 11.5 | 5.5 | 3.5 | 2.5 | 3.5 | 16 | 10 | 7 | 86 | - | - | Swift, Power |
+| df_eng4 | Set Piece Tower | Wes Fenwick | England | DF | Rare | 4 | 10 | 7 | 10 | 13 | 10 | 6.5 | 13.5 | 9.5 | 83 | Diving Header | High balls +25% | Power, Maestro |
+| mf_eng5 | Wall Passer | Liam Lockwood | England | MF | Common | 8 | 5.5 | 9 | 5.5 | 4 | 5.5 | 9.5 | 6.5 | 9 | 71 | One-Two | - | Maestro |
+| fw_eng4 | Pressing Forward | Callum Barlow | England | FW | Common | 5 | 9 | 5 | 8 | 5.5 | 6.5 | 10.5 | 8.5 | 6 | 78 | - | - | Guardian |
+| df_eng5 | Ball Player | Jamie Kirkby | England | DF | Common | 5 | 3.5 | 8.5 | 7.5 | 8 | 9.5 | 7.5 | 6 | 10 | 68 | - | - | Maestro |
+| mf_eng6 | Long Ranger | Alfie Garside | England | MF | Common | 7 | 9.5 | 8 | 5 | 5.5 | 5.5 | 6 | 11 | 7.5 | 68 | - | - | Power |
+| df_eng6 | Street Defender | Liam Oakes | England | DF | Common | 6 | 4.5 | 5 | 10 | 8 | 8 | 9 | 7 | 6.5 | 72 | Shoulder Charge | - | Flair |
+| df_fra1 | Musketeer | Moussa Delacroix | France | DF | Epic | 11.5 | 6.5 | 11.5 | 15.5 | 10 | 13 | 17 | 10 | 12 | 103 | Musketeer Lunge, Slide Tackle | - | Swift, Flair |
+| mf_fra1 | Early Bird | Theo Garance | France | MF | Epic | 11.5 | 9 | 14 | 15.5 | 13.5 | 14.5 | 16 | 14.5 | 11 | 107 | Rooster Rush, Lane Reader | - | Guardian, Swift |
+| fw_fra1 | Tower | Kylan Mercier | France | FW | Epic | 10 | 16.5 | 9.5 | 5.5 | 9.5 | 5.5 | 12 | 15.5 | 12 | 102 | Tower of Light, Bicycle Kick | High balls +25% | Power, Flair |
+| fw_fra2 | The King | Raphael Soleil | France | FW | Legendary | 14 | 18.5 | 10 | 6 | 6.5 | 6.5 | 16 | 19 | 13 | 116 | Sun King | - | Power, Swift |
+| df_fra2 | Interceptor | Gaspard Garnier | France | DF | Rare | 6 | 4 | 10 | 9.5 | 10 | 14 | 10 | 8 | 13 | 78 | Sixth Sense | - | Guardian, Maestro |
+| mf_fra2 | Trickster | Lucien Poirier | France | MF | Rare | 13.5 | 7.5 | 9.5 | 5.5 | 4.5 | 6 | 13.5 | 7 | 11.5 | 84 | Body Feint | - | Flair, Swift |
+| fw_fra3 | Dribbler | Mathis Arnaud | France | FW | Rare | 14 | 10 | 8 | 4.5 | 4 | 4.5 | 12.5 | 9 | 10 | 83 | Step Over | - | Flair, Swift |
+| df_fra3 | Tough Tackler | Clement Duval | France | DF | Rare | 4 | 6 | 6 | 13.5 | 12.5 | 9 | 10.5 | 12.5 | 8 | 80 | Shoulder Charge | - | Guardian, Power |
+| mf_fra3 | Anchor | Jules Tessier | France | MF | Rare | 7.5 | 5.5 | 10.5 | 12 | 12 | 14 | 10 | 11.5 | 12 | 85 | Lane Reader | - | Guardian, Maestro |
+| fw_fra4 | Second Striker | Adrien Leclair | France | FW | Rare | 10.5 | 11 | 12 | 5 | 4.5 | 6 | 11.5 | 10 | 12.5 | 81 | - | - | Maestro, Flair |
+| df_fra4 | Set Piece Tower | Remy Pelletier | France | DF | Rare | 4 | 10.5 | 7.5 | 10 | 13.5 | 11 | 7.5 | 14.5 | 9.5 | 79 | Diving Header | High balls +25% | Power, Maestro |
+| mf_fra4 | Runner | Etienne Delorme | France | MF | Common | 7.5 | 5.5 | 7.5 | 7 | 5 | 7 | 11.5 | 8 | 7 | 73 | - | - | Swift |
+| fw_fra5 | Pressing Forward | Florian Marchal | France | FW | Common | 5 | 9 | 5.5 | 9 | 5.5 | 6.5 | 10.5 | 9 | 6.5 | 77 | - | - | Guardian |
+| df_fra5 | Full Back | Bastien Carpentier | France | DF | Common | 6 | 4 | 6.5 | 9.5 | 6.5 | 9 | 11.5 | 6.5 | 7 | 76 | - | - | Swift |
+| mf_fra5 | Passer | Jules Chevalier | France | MF | Common | 7.5 | 5.5 | 9 | 5.5 | 5 | 6.5 | 8.5 | 5.5 | 10 | 70 | - | - | Maestro |
+| df_fra6 | Street Defender | Clement Renaud | France | DF | Common | 6.5 | 4.5 | 6 | 11 | 8 | 9 | 10 | 8 | 7.5 | 65 | Shoulder Charge | - | Flair |
+| df_ger1 | Eagle | Matthias Kron | Germany | DF | Epic | 10 | 7.5 | 13.5 | 12.5 | 14 | 16 | 10 | 12 | 16.5 | 103 | Iron Eagle, Shoulder Charge | - | Maestro, Guardian |
+| mf_ger1 | Clockmaker | Jannik Reuter | Germany | MF | Epic | 14 | 10.5 | 16.5 | 9.5 | 9.5 | 11.5 | 13 | 10.5 | 16.5 | 101 | Clockwork Pass, Through Pass | - | Maestro, Flair |
+| mf_ger2 | The Express | Maximilian Adler | Germany | MF | Legendary | 15.5 | 12 | 19 | 11 | 10.5 | 13 | 13 | 12.5 | 19.5 | 121 | Autobahn Express | - | Maestro, Flair |
+| fw_ger1 | Wolf | Lennart Bachwald | Germany | FW | Epic | 9 | 16 | 8 | 9 | 11.5 | 7 | 10 | 19 | 9 | 107 | Black Forest Wolf, Power Volley | High balls +15% | Power, Guardian |
+| df_ger2 | Tough Tackler | Oskar Vogt | Germany | DF | Rare | 4 | 5.5 | 6.5 | 13.5 | 13.5 | 9 | 9 | 13 | 7.5 | 90 | Shoulder Charge | - | Guardian, Power |
+| mf_ger3 | Trickster | Konrad Kessel | Germany | MF | Rare | 13.5 | 7.5 | 10 | 4.5 | 5 | 6 | 11.5 | 8 | 12 | 85 | Body Feint | - | Flair, Swift |
+| fw_ger2 | Curler | Bastian Steiner | Germany | FW | Rare | 9 | 13.5 | 7.5 | 4.5 | 4 | 4 | 9 | 11 | 11.5 | 86 | Curve Shot | - | Power, Flair |
+| df_ger3 | Fast Stopper | Jonas Bergmann | Germany | DF | Rare | 5 | 4.5 | 7.5 | 13 | 12 | 12 | 12 | 10 | 9 | 84 | - | - | Guardian, Swift |
+| mf_ger4 | Box to Box | Dieter Keller | Germany | MF | Rare | 9.5 | 9.5 | 9.5 | 11 | 10.5 | 10 | 12 | 13 | 9 | 95 | - | High balls +10%, Low balls +10% | Swift, Power |
+| fw_ger3 | Fox in the Box | Moritz Eckert | Germany | FW | Rare | 8 | 12 | 5.5 | 4 | 3.5 | 3.5 | 11 | 10 | 10 | 83 | Sliding Finish | Low balls +30% | Swift, Flair |
+| df_ger4 | Sky Marshal | Felix Hartmann | Germany | DF | Rare | 5 | 5.5 | 7 | 10 | 14.5 | 11 | 7.5 | 13.5 | 8.5 | 86 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_ger5 | Runner | Till Seidel | Germany | MF | Common | 7.5 | 6 | 8 | 6.5 | 5.5 | 6.5 | 10.5 | 8 | 8 | 74 | - | - | Swift |
+| fw_ger4 | Poacher | Emil Brandt | Germany | FW | Common | 6 | 10.5 | 4 | 2.5 | 2.5 | 3 | 9 | 10.5 | 7 | 63 | - | Low balls +20% | Power |
+| df_ger5 | Street Defender | Anton Lindner | Germany | DF | Common | 6.5 | 3.5 | 5.5 | 10 | 9 | 8 | 9 | 8.5 | 8 | 72 | Shoulder Charge | - | Flair |
+| mf_ger6 | Passer | Bastian Falk | Germany | MF | Common | 7.5 | 5.5 | 9 | 6 | 5.5 | 6 | 7.5 | 6.5 | 10.5 | 75 | - | - | Maestro |
+| fw_ger5 | Pressing Forward | Anton Engel | Germany | FW | Common | 6.5 | 9 | 5 | 8.5 | 6 | 6.5 | 9.5 | 9 | 7 | 78 | - | - | Guardian |
+| mf_ita1 | Masked Man | Sandro Vesperi | Italy | MF | Epic | 13 | 10 | 16 | 9 | 10 | 12.5 | 12 | 8.5 | 15 | 96 | Venetian Mask, Through Pass | - | Maestro, Flair |
+| fw_ita1 | The Volcano | Marco Vesuviani | Italy | FW | Legendary | 13 | 18.5 | 10 | 6.5 | 7.5 | 6.5 | 14 | 18 | 12.5 | 117 | Vesuvius | High balls +20% | Power, Swift |
+| df_ita1 | Wing Back | Carlo Lombardi | Italy | DF | Rare | 8.5 | 6 | 8.5 | 10.5 | 9 | 10 | 13 | 7 | 9 | 87 | Body Feint | - | Swift, Flair |
+| mf_ita2 | Visionary | Luca Testa | Italy | MF | Rare | 9 | 7.5 | 12.5 | 7.5 | 7.5 | 9 | 8.5 | 7 | 12.5 | 83 | Through Pass | - | Maestro, Flair |
+| fw_ita2 | Dribbler | Renzo Basile | Italy | FW | Rare | 13 | 10 | 6.5 | 4.5 | 4 | 4.5 | 12 | 8.5 | 10.5 | 80 | Step Over | - | Flair, Swift |
+| df_ita2 | Tough Tackler | Matteo Caruso | Italy | DF | Rare | 4.5 | 5.5 | 6 | 14 | 13.5 | 10.5 | 9.5 | 12 | 6.5 | 81 | Shoulder Charge | - | Guardian, Power |
+| mf_ita3 | Crossing Ace | Nico Pagani | Italy | MF | Rare | 9.5 | 7 | 12.5 | 7 | 6 | 7.5 | 12 | 7 | 12 | 83 | Rising Cross | - | Maestro, Swift |
+| fw_ita3 | Aerial Threat | Tommaso Moretti | Italy | FW | Rare | 6.5 | 11 | 6 | 4 | 8.5 | 4 | 9 | 12 | 6.5 | 80 | Diving Header | High balls +30% | Power, Guardian |
+| df_ita3 | Sky Marshal | Elio Ferrante | Italy | DF | Rare | 4.5 | 5 | 6.5 | 11 | 14 | 12 | 8 | 13 | 8.5 | 82 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_ita4 | Runner | Dario Greco | Italy | MF | Common | 7 | 5.5 | 7 | 7 | 5.5 | 6.5 | 10.5 | 7 | 7 | 69 | - | - | Swift |
+| fw_ita4 | Sprinter | Fabio Galli | Italy | FW | Common | 7 | 9 | 4 | 3 | 2.5 | 4 | 10.5 | 9 | 6.5 | 68 | - | - | Swift |
+| df_ita4 | Centre Back | Gino Marchetti | Italy | DF | Common | 4 | 3 | 5.5 | 9.5 | 11 | 9.5 | 6 | 9.5 | 7.5 | 71 | - | High balls +10% | Guardian |
+| mf_ita5 | Street Dribbler | Aldo Bellini | Italy | MF | Common | 9.5 | 5.5 | 7 | 5 | 4 | 5.5 | 9.5 | 5 | 8 | 65 | - | - | Flair |
+| fw_ita5 | Winger | Elio Santoro | Italy | FW | Common | 8 | 9 | 7 | 3 | 3 | 4.5 | 10.5 | 6.5 | 8.5 | 64 | - | - | Flair |
+| df_ita5 | Street Defender | Tommaso Rinaldi | Italy | DF | Common | 6 | 4 | 5 | 11 | 9 | 8.5 | 9 | 6.5 | 7 | 69 | Shoulder Charge | - | Flair |
+| mf_ita6 | Wall Passer | Fabio Colombo | Italy | MF | Common | 6.5 | 4.5 | 8.5 | 6 | 5.5 | 6.5 | 8 | 6 | 9 | 64 | One-Two | - | Maestro |
+| df_esp1 | Bull | Alvaro Montenegro | Spain | DF | Epic | 6 | 6 | 9.5 | 17 | 16.5 | 13.5 | 11 | 14.5 | 10.5 | 99 | Toro Charge, Iron Wall | - | Guardian, Power |
+| mf_esp1 | Dancer | Iago Belmonte | Spain | MF | Epic | 14 | 10.5 | 17.5 | 10 | 9 | 12.5 | 11.5 | 8 | 16.5 | 102 | Flamenco Turn, Through Pass | - | Maestro, Flair |
+| mf_esp2 | The Admiral | Cristobal Navarro | Spain | MF | Legendary | 15 | 12 | 20 | 10 | 9.5 | 13.5 | 13 | 11 | 20 | 116 | Silver Armada | - | Maestro, Flair |
+| fw_esp1 | Matador | Ruben Zafra | Spain | FW | Epic | 16.5 | 14 | 12.5 | 4.5 | 3.5 | 4 | 13.5 | 9 | 17.5 | 98 | Matador's Veil, Curve Shot | Low balls +20% | Flair, Maestro |
+| fw_esp2 | The Horns | Leon Cazador | Spain | FW | Legendary | 13.5 | 18.5 | 11 | 5.5 | 7 | 5.5 | 15 | 17 | 12.5 | 115 | Taurus Strike | High balls +20% | Power, Swift |
+| df_esp2 | Set Piece Tower | Cesar Herrero | Spain | DF | Rare | 4 | 10.5 | 8.5 | 10.5 | 13.5 | 11 | 6 | 13 | 9.5 | 81 | Diving Header | High balls +25% | Power, Maestro |
+| mf_esp3 | All-Rounder | Gonzalo Vallejo | Spain | MF | Rare | 10.5 | 8 | 13 | 8.5 | 9 | 8.5 | 10 | 9 | 11 | 83 | - | - | Maestro, Swift |
+| fw_esp3 | Fox in the Box | Iker Ferrer | Spain | FW | Rare | 8.5 | 11 | 6.5 | 2.5 | 2.5 | 4 | 12 | 9 | 11.5 | 78 | Sliding Finish | Low balls +30% | Swift, Flair |
+| df_esp3 | Wing Back | Borja Pascual | Spain | DF | Rare | 9.5 | 5 | 10 | 11 | 8.5 | 10 | 14 | 6 | 10 | 83 | Body Feint | - | Swift, Flair |
+| mf_esp4 | Visionary | Dario Ibarguen | Spain | MF | Rare | 9 | 7 | 14.5 | 7 | 6 | 8.5 | 9 | 6.5 | 13.5 | 80 | Through Pass | - | Maestro, Flair |
+| fw_esp4 | Curler | Adrian Arrieta | Spain | FW | Rare | 8.5 | 13.5 | 8.5 | 3.5 | 3 | 4 | 10 | 9.5 | 13 | 78 | Curve Shot | - | Power, Flair |
+| df_esp4 | Fast Stopper | Oriol Escudero | Spain | DF | Rare | 6 | 4.5 | 8.5 | 13 | 11.5 | 11.5 | 13 | 8.5 | 9.5 | 82 | - | - | Guardian, Swift |
+| mf_esp5 | Ball Winner | Eneko Serrano | Spain | MF | Common | 6 | 5.5 | 8.5 | 9 | 8.5 | 8 | 8 | 7.5 | 7.5 | 77 | - | - | Guardian |
+| fw_esp5 | Pressing Forward | Javi Gallego | Spain | FW | Common | 5.5 | 8 | 5 | 8.5 | 5.5 | 7 | 10 | 7 | 7 | 74 | - | - | Guardian |
+| df_esp5 | Centre Back | Eneko Blanco | Spain | DF | Common | 4 | 3.5 | 6 | 9 | 10.5 | 8 | 6.5 | 9 | 8.5 | 71 | - | High balls +10% | Guardian |
+| mf_esp6 | Runner | Gonzalo Carmona | Spain | MF | Common | 7 | 5 | 8.5 | 7 | 5.5 | 5.5 | 10 | 7 | 8.5 | 73 | - | - | Swift |
+| df_esp6 | Ball Player | Cesar Cuesta | Spain | DF | Common | 5.5 | 4 | 9.5 | 7.5 | 8.5 | 10 | 7.5 | 5 | 11 | 69 | - | - | Maestro |
+| df_por1 | Navigator | Goncalo Serpa | Portugal | DF | Epic | 9.5 | 7 | 14 | 12 | 12 | 16.5 | 9.5 | 10.5 | 15 | 97 | Navigator's Eye, Shoulder Charge | - | Maestro, Guardian |
+| fw_por1 | The Wave | Vasco Monforte | Portugal | FW | Legendary | 13.5 | 19 | 10.5 | 6.5 | 5.5 | 6 | 14 | 18 | 12 | 118 | Nazare Wave | High balls +25% | Power, Swift |
+| df_por2 | Interceptor | Martim Vasco | Portugal | DF | Rare | 7.5 | 4.5 | 10 | 9 | 9 | 13 | 8 | 7 | 12.5 | 81 | Sixth Sense | - | Guardian, Maestro |
+| mf_por1 | Trickster | Henrique Matos | Portugal | MF | Rare | 13.5 | 7.5 | 9 | 5 | 5 | 5.5 | 11 | 7.5 | 12 | 79 | Body Feint | - | Flair, Swift |
+| fw_por2 | Curler | Tomas Meireles | Portugal | FW | Rare | 10 | 13.5 | 7 | 4.5 | 3 | 4.5 | 9.5 | 9.5 | 11 | 79 | Curve Shot | - | Power, Flair |
+| df_por3 | Sky Marshal | Nelson Pacheco | Portugal | DF | Rare | 5 | 4.5 | 6.5 | 10 | 13.5 | 10 | 8.5 | 11.5 | 8.5 | 82 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_por2 | All-Rounder | Lourenco Seabra | Portugal | MF | Rare | 11 | 8.5 | 10.5 | 9 | 8.5 | 8 | 10.5 | 9.5 | 10.5 | 82 | - | - | Maestro, Swift |
+| fw_por3 | Aerial Threat | Bento Esteves | Portugal | FW | Rare | 7.5 | 11.5 | 6.5 | 4 | 6.5 | 3 | 9.5 | 11.5 | 7 | 78 | Diving Header | High balls +30% | Power, Guardian |
+| df_por4 | Fast Stopper | Simao Leitao | Portugal | DF | Rare | 6 | 4 | 7 | 13.5 | 11 | 11 | 12 | 9.5 | 9.5 | 82 | - | - | Guardian, Swift |
+| mf_por3 | Ball Winner | Goncalo Azevedo | Portugal | MF | Common | 5.5 | 4 | 7.5 | 9 | 7.5 | 8.5 | 8 | 8 | 7.5 | 72 | - | - | Guardian |
+| fw_por4 | Target Man | Duarte Cabrita | Portugal | FW | Common | 6 | 9 | 5 | 4 | 5 | 2 | 6 | 10.5 | 7 | 67 | - | High balls +20% | Power |
+| df_por5 | Street Defender | Rafael Coelho | Portugal | DF | Common | 7 | 4.5 | 5.5 | 10.5 | 8 | 8 | 9 | 6.5 | 7 | 68 | Shoulder Charge | - | Flair |
+| mf_por4 | Long Ranger | Afonso Abrantes | Portugal | MF | Common | 7 | 8.5 | 7.5 | 5 | 5 | 5.5 | 6 | 9 | 7.5 | 69 | - | - | Power |
+| fw_por5 | Sprinter | Lourenco Branco | Portugal | FW | Common | 7 | 9 | 4 | 3 | 2.5 | 3.5 | 11.5 | 9 | 6 | 69 | - | - | Swift |
+| df_por6 | Centre Back | Nelson Rocha | Portugal | DF | Common | 5 | 3.5 | 6 | 9 | 10 | 9.5 | 6 | 9 | 8 | 66 | - | High balls +10% | Guardian |
+| mf_por5 | Runner | Martim Figueira | Portugal | MF | Common | 8 | 5.5 | 6.5 | 7 | 4.5 | 6.5 | 10 | 7.5 | 7 | 71 | - | - | Swift |
+| df_ned1 | Miller | Joost van Rijn | Netherlands | DF | Epic | 11 | 6 | 11.5 | 14 | 10 | 13 | 16.5 | 9 | 11 | 103 | Windmill Sweep, Slide Tackle | - | Swift, Flair |
+| mf_ned1 | The Captain | Sander Leeuwen | Netherlands | MF | Legendary | 19.5 | 14 | 15.5 | 9.5 | 7 | 9 | 17.5 | 11 | 16.5 | 115 | Flying Dutchman | - | Flair, Swift |
+| df_ned2 | Wing Back | Ruben Boersma | Netherlands | DF | Rare | 9 | 5 | 9 | 11 | 8 | 9 | 13.5 | 7.5 | 9 | 85 | Body Feint | - | Swift, Flair |
+| mf_ned2 | Box to Box | Sven Visser | Netherlands | MF | Rare | 9 | 9 | 9.5 | 10.5 | 9.5 | 10.5 | 11.5 | 12.5 | 9 | 94 | - | High balls +10%, Low balls +10% | Swift, Power |
+| fw_ned1 | Aerial Threat | Pim Dijkstra | Netherlands | FW | Rare | 7 | 11 | 6.5 | 4.5 | 7 | 3 | 9.5 | 13.5 | 7 | 78 | Diving Header | High balls +30% | Power, Guardian |
+| df_ned3 | Sky Marshal | Gijs Mulder | Netherlands | DF | Rare | 4.5 | 5 | 7.5 | 10.5 | 13.5 | 10 | 8 | 12.5 | 8.5 | 82 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_ned3 | Visionary | Daan Schouten | Netherlands | MF | Rare | 9.5 | 6.5 | 13 | 6 | 5.5 | 8.5 | 8.5 | 7 | 13.5 | 79 | Through Pass | - | Maestro, Flair |
+| fw_ned2 | Free Kick Ace | Bas Wouters | Netherlands | FW | Rare | 8 | 12 | 10.5 | 4 | 4 | 4 | 7.5 | 11.5 | 13 | 81 | Knuckle Shot | - | Maestro, Power |
+| df_ned4 | Full Back | Thijs Terpstra | Netherlands | DF | Common | 5.5 | 4 | 7 | 8.5 | 7 | 8.5 | 9.5 | 6.5 | 7 | 75 | - | - | Swift |
+| mf_ned4 | Wall Passer | Luuk Bakker | Netherlands | MF | Common | 7.5 | 5 | 9.5 | 5 | 4.5 | 5 | 8.5 | 5.5 | 10 | 68 | One-Two | - | Maestro |
+| fw_ned3 | Poacher | Koen Haan | Netherlands | FW | Common | 5.5 | 10 | 4.5 | 2 | 2.5 | 2.5 | 7.5 | 9.5 | 8 | 60 | - | Low balls +20% | Power |
+| df_ned5 | Street Defender | Pim Jansma | Netherlands | DF | Common | 6.5 | 4 | 6.5 | 10.5 | 8 | 8 | 8.5 | 8 | 7 | 66 | Shoulder Charge | - | Flair |
+| mf_ned5 | Passer | Jelle Smit | Netherlands | MF | Common | 8 | 5 | 10 | 5 | 5 | 6.5 | 6.5 | 6.5 | 10 | 69 | - | - | Maestro |
+| fw_ned4 | Sprinter | Ruben Postma | Netherlands | FW | Common | 7.5 | 9 | 4 | 3 | 3 | 3 | 11 | 8.5 | 6 | 69 | - | - | Swift |
+| df_ned6 | Enforcer | Koen Veenstra | Netherlands | DF | Common | 4.5 | 5 | 5 | 9.5 | 10 | 7.5 | 7.5 | 11 | 5.5 | 69 | - | - | Power |
+| mf_nor1 | Spearman | Sindre Ulvang | Norway | MF | Epic | 10.5 | 15 | 13 | 8 | 10 | 7.5 | 9 | 17 | 11 | 102 | Odin's Punishment, Laser Pass | - | Power, Maestro |
+| df_nor1 | Wing Back | Bjorn Solberg | Norway | DF | Rare | 9.5 | 5.5 | 8 | 10.5 | 8.5 | 10 | 13 | 9 | 9 | 89 | Body Feint | - | Swift, Flair |
+| mf_nor2 | Box to Box | Nils Vik | Norway | MF | Rare | 9 | 9.5 | 9.5 | 11 | 10 | 9.5 | 12 | 12 | 7.5 | 92 | - | High balls +10%, Low balls +10% | Swift, Power |
+| fw_nor1 | Free Kick Ace | Sindre Fjeld | Norway | FW | Rare | 8 | 12 | 10 | 3.5 | 5 | 4.5 | 8 | 12.5 | 11.5 | 78 | Knuckle Shot | - | Maestro, Power |
+| df_nor2 | Set Piece Tower | Finn Rask | Norway | DF | Rare | 4 | 9.5 | 7 | 9.5 | 14 | 10 | 6 | 14.5 | 8 | 81 | Diving Header | High balls +25% | Power, Maestro |
+| mf_nor3 | Crossing Ace | Haakon Holte | Norway | MF | Rare | 9 | 7 | 11.5 | 6 | 5 | 7 | 11 | 8 | 11.5 | 84 | Rising Cross | - | Maestro, Swift |
+| fw_nor2 | Fox in the Box | Trygve Bakken | Norway | FW | Rare | 7.5 | 11 | 5.5 | 3.5 | 3 | 3.5 | 11 | 10 | 9 | 83 | Sliding Finish | Low balls +30% | Swift, Flair |
+| df_nor3 | Fast Stopper | Magnus Sandvik | Norway | DF | Rare | 5 | 4 | 7 | 13 | 12 | 11 | 11.5 | 10.5 | 7.5 | 80 | - | - | Guardian, Swift |
+| mf_nor4 | Runner | Eirik Haugen | Norway | MF | Common | 7.5 | 5 | 7 | 7 | 4.5 | 6 | 9.5 | 7.5 | 6.5 | 72 | - | - | Swift |
+| fw_nor3 | Target Man | Jorn Berg | Norway | FW | Common | 6 | 8.5 | 5.5 | 3 | 5 | 2 | 6.5 | 12 | 6 | 69 | - | High balls +20% | Power |
+| df_nor4 | Enforcer | Odd Eide | Norway | DF | Common | 3.5 | 6 | 5 | 9.5 | 10 | 7.5 | 6 | 11.5 | 5 | 74 | - | - | Power |
+| mf_nor5 | Long Ranger | Nils Aasen | Norway | MF | Common | 6.5 | 9 | 7.5 | 5 | 5 | 5 | 6 | 10.5 | 7 | 69 | - | - | Power |
+| fw_nor4 | Winger | Magnus Tveit | Norway | FW | Common | 9.5 | 9 | 6.5 | 3 | 3.5 | 3.5 | 10 | 8.5 | 7.5 | 70 | - | - | Flair |
+| df_nor5 | Ball Player | Jorn Foss | Norway | DF | Common | 5.5 | 3 | 9 | 8 | 9 | 9 | 6 | 8 | 9.5 | 71 | - | - | Maestro |
+| mf_nor6 | Ball Winner | Eirik Dahl | Norway | MF | Common | 5.5 | 4.5 | 6.5 | 9.5 | 8.5 | 8.5 | 7.5 | 9 | 6 | 78 | - | - | Guardian |
+| df_rus1 | Bear | Potap Medvezhin | Russia | DF | Epic | 6.5 | 6.5 | 8.5 | 15.5 | 16.5 | 13 | 10.5 | 15.5 | 9 | 96 | Bear Hug, Iron Wall | High balls +15% | Guardian, Power |
+| mf_rus1 | First Dancer | Kirill Lebedin | Russia | MF | Epic | 13.5 | 9 | 16 | 9 | 9 | 11.5 | 11 | 10 | 14.5 | 102 | Swan Lake, Through Pass | - | Maestro, Flair |
+| fw_rus1 | The Flame | Ruslan Zvezdin | Russia | FW | Legendary | 13.5 | 17 | 10 | 6 | 6.5 | 5 | 13.5 | 18 | 11.5 | 116 | Firebird | High balls +25% | Power, Swift |
+| df_rus2 | Wing Back | Maxim Drozdov | Russia | DF | Rare | 8.5 | 4.5 | 8 | 10 | 8 | 9.5 | 12.5 | 8 | 8.5 | 89 | Body Feint | - | Swift, Flair |
+| mf_rus2 | All-Rounder | Lev Vetrov | Russia | MF | Rare | 10 | 8.5 | 11 | 8.5 | 8 | 8.5 | 8.5 | 10.5 | 10 | 85 | - | - | Maestro, Swift |
+| fw_rus2 | Second Striker | Arseny Belov | Russia | FW | Rare | 10 | 11 | 10.5 | 3.5 | 3.5 | 5 | 8.5 | 11 | 10.5 | 86 | - | - | Maestro, Flair |
+| df_rus3 | Set Piece Tower | Fyodor Rybakov | Russia | DF | Rare | 4 | 9 | 7.5 | 9 | 13.5 | 9.5 | 4.5 | 13.5 | 8.5 | 82 | Diving Header | High balls +25% | Power, Maestro |
+| mf_rus3 | Trickster | Pavel Chernov | Russia | MF | Rare | 13 | 8 | 9.5 | 4.5 | 4.5 | 5 | 11 | 7.5 | 11 | 84 | Body Feint | - | Flair, Swift |
+| fw_rus3 | Free Kick Ace | Gleb Fokin | Russia | FW | Rare | 8 | 11 | 8.5 | 3.5 | 4 | 4 | 7.5 | 10.5 | 12 | 78 | Knuckle Shot | - | Maestro, Power |
+| df_rus4 | Interceptor | Vadim Kalugin | Russia | DF | Rare | 6 | 3 | 9 | 10 | 9.5 | 12.5 | 7.5 | 7.5 | 12 | 81 | Sixth Sense | - | Guardian, Maestro |
+| mf_rus4 | Wall Passer | Boris Pankov | Russia | MF | Common | 7.5 | 5 | 8 | 5.5 | 5 | 5 | 7 | 6.5 | 9 | 68 | One-Two | - | Maestro |
+| fw_rus4 | Pressing Forward | Timofey Baranov | Russia | FW | Common | 5 | 8 | 5.5 | 7 | 6 | 5.5 | 8.5 | 9 | 5.5 | 79 | - | - | Guardian |
+| df_rus5 | Centre Back | Roman Sorokin | Russia | DF | Common | 3.5 | 3.5 | 5.5 | 9 | 10.5 | 8 | 5.5 | 10 | 6 | 70 | - | High balls +10% | Guardian |
+| mf_rus5 | Runner | Roman Larin | Russia | MF | Common | 6.5 | 5.5 | 6.5 | 6.5 | 4.5 | 5.5 | 10 | 8.5 | 6.5 | 75 | - | - | Swift |
+| fw_rus5 | Poacher | Fyodor Zhdanov | Russia | FW | Common | 5 | 9 | 4 | 2 | 2 | 2 | 6.5 | 9.5 | 6 | 65 | - | Low balls +20% | Power |
+| df_rus6 | Full Back | Boris Gromov | Russia | DF | Common | 5.5 | 3.5 | 6 | 9.5 | 6.5 | 8 | 9.5 | 7.5 | 7 | 76 | - | - | Swift |
+| mf_rus6 | Ball Winner | Gleb Isakov | Russia | MF | Common | 4.5 | 4.5 | 6.5 | 8.5 | 8 | 7 | 8 | 9.5 | 7.5 | 76 | - | - | Guardian |
+| df_gre1 | Hoplite | Leonidas Arkas | Greece | DF | Epic | 6 | 6 | 8 | 15.5 | 16.5 | 12 | 10 | 14.5 | 8 | 94 | Spartan Shield, Iron Wall | - | Guardian, Power |
+| fw_gre1 | The God of War | Alexandros Dimaras | Greece | FW | Legendary | 12 | 17 | 9 | 7 | 6.5 | 6.5 | 12.5 | 17 | 12 | 115 | Ultimate Mars | Low balls +15% | Power, Swift |
+| df_gre2 | Interceptor | Nikos Lekkas | Greece | DF | Rare | 5 | 3.5 | 8.5 | 9 | 10 | 12.5 | 7 | 6 | 11 | 78 | Sixth Sense | - | Guardian, Maestro |
+| mf_gre1 | Visionary | Ilias Drakos | Greece | MF | Rare | 8.5 | 6.5 | 13 | 6 | 6 | 8.5 | 7.5 | 7 | 12.5 | 77 | Through Pass | - | Maestro, Flair |
+| fw_gre2 | Dribbler | Christos Stathis | Greece | FW | Rare | 12 | 10 | 6.5 | 3.5 | 3 | 4 | 10 | 8.5 | 10 | 83 | Step Over | - | Flair, Swift |
+| df_gre3 | Sky Marshal | Spyros Petrou | Greece | DF | Rare | 4.5 | 4.5 | 6 | 10.5 | 13.5 | 10.5 | 7.5 | 11 | 8 | 79 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_gre2 | Anchor | Petros Kouris | Greece | MF | Rare | 6.5 | 4.5 | 10 | 11.5 | 11.5 | 12.5 | 8 | 9.5 | 11 | 87 | Lane Reader | - | Guardian, Maestro |
+| fw_gre3 | Speedster | Thanos Zervas | Greece | FW | Rare | 9.5 | 10.5 | 5.5 | 4 | 2 | 3.5 | 14.5 | 9 | 6 | 85 | - | - | Swift, Power |
+| df_gre4 | Centre Back | Kostas Pappas | Greece | DF | Common | 3 | 3.5 | 4.5 | 8.5 | 10 | 8 | 5.5 | 8 | 7 | 68 | - | High balls +10% | Guardian |
+| mf_gre3 | Wall Passer | Fotis Fotiou | Greece | MF | Common | 7.5 | 4.5 | 8.5 | 4.5 | 5 | 5 | 7.5 | 5.5 | 8.5 | 68 | One-Two | - | Maestro |
+| fw_gre4 | Sprinter | Manolis Marinos | Greece | FW | Common | 6.5 | 8 | 3.5 | 3.5 | 3 | 3 | 9.5 | 8 | 6 | 69 | - | - | Swift |
+| df_gre5 | Full Back | Yannis Doukas | Greece | DF | Common | 5 | 3 | 6 | 9 | 7 | 8.5 | 9 | 5.5 | 6 | 75 | - | - | Swift |
+| mf_gre4 | Street Dribbler | Kostas Raptis | Greece | MF | Common | 9.5 | 6.5 | 7 | 4.5 | 3.5 | 5 | 8 | 6 | 7.5 | 68 | - | - | Flair |
+| fw_gre5 | Winger | Yannis Galanis | Greece | FW | Common | 8.5 | 7.5 | 6.5 | 3 | 3.5 | 3 | 9.5 | 6.5 | 7.5 | 69 | - | - | Flair |
+| df_gre6 | Street Defender | Nikos Vlachos | Greece | DF | Common | 5.5 | 3 | 5 | 10 | 8 | 8 | 8 | 7 | 7 | 65 | Shoulder Charge | - | Flair |
+| mf_gre5 | Ball Winner | Christos Manos | Greece | MF | Common | 5 | 4 | 6 | 9.5 | 7.5 | 8 | 7.5 | 8 | 6.5 | 74 | - | - | Guardian |
+| mf_gre6 | Runner | Manolis Kazan | Greece | MF | Common | 6 | 5 | 7.5 | 6 | 5 | 7 | 8.5 | 6.5 | 6 | 70 | - | - | Swift |
+| mf_nga1 | Messenger | Tobi Falade | Nigeria | MF | Epic | 13 | 10.5 | 16 | 9 | 8 | 11.5 | 13 | 10 | 15 | 96 | Talking Drum, Through Pass | - | Maestro, Flair |
+| fw_nga1 | The Storm | Olu Shangode | Nigeria | FW | Legendary | 12.5 | 18 | 10 | 5 | 6 | 5.5 | 15.5 | 18 | 12 | 116 | Shango's Thunder | High balls +15% | Power, Swift |
+| df_nga1 | Fast Stopper | Emeka Olawale | Nigeria | DF | Rare | 5 | 3.5 | 7 | 13 | 10.5 | 10.5 | 13.5 | 10 | 8 | 77 | - | - | Guardian, Swift |
+| mf_nga2 | Trickster | Nnamdi Obiora | Nigeria | MF | Rare | 12.5 | 7 | 8.5 | 4.5 | 4.5 | 6 | 12 | 7 | 10.5 | 77 | Body Feint | - | Flair, Swift |
+| fw_nga2 | Second Striker | Dayo Lawal | Nigeria | FW | Rare | 11 | 10 | 10.5 | 4 | 4 | 5 | 11.5 | 9.5 | 10 | 82 | - | - | Maestro, Flair |
+| df_nga2 | Tough Tackler | Ade Chukwu | Nigeria | DF | Rare | 4 | 4.5 | 6 | 13 | 11 | 9 | 10.5 | 12.5 | 7 | 79 | Shoulder Charge | - | Guardian, Power |
+| mf_nga3 | Box to Box | Ikenna Nwosu | Nigeria | MF | Rare | 8 | 9.5 | 9.5 | 11 | 9.5 | 10 | 13.5 | 11 | 8.5 | 91 | - | High balls +10%, Low balls +10% | Swift, Power |
+| fw_nga3 | Free Kick Ace | Kelechi Eze | Nigeria | FW | Rare | 7.5 | 11.5 | 9 | 3.5 | 4 | 4.5 | 9.5 | 11.5 | 11 | 79 | Knuckle Shot | - | Maestro, Power |
+| df_nga3 | Sky Marshal | Chidi Ekong | Nigeria | DF | Rare | 5 | 5 | 6 | 9.5 | 12 | 10 | 8.5 | 12 | 6.5 | 80 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_nga4 | Runner | Obi Abiola | Nigeria | MF | Common | 7 | 5.5 | 6.5 | 6 | 5 | 5.5 | 11.5 | 8 | 6.5 | 68 | - | - | Swift |
+| fw_nga4 | Pressing Forward | Tunde Adeyemi | Nigeria | FW | Common | 5.5 | 8.5 | 5 | 7.5 | 5 | 7 | 10.5 | 9 | 5 | 74 | - | - | Guardian |
+| df_nga4 | Full Back | Segun Bankole | Nigeria | DF | Common | 5.5 | 3 | 6 | 8.5 | 7 | 8 | 11.5 | 6.5 | 6 | 71 | - | - | Swift |
+| mf_nga5 | Wall Passer | Chidi Igwe | Nigeria | MF | Common | 8 | 5.5 | 8 | 4.5 | 4 | 5.5 | 10 | 6.5 | 8 | 66 | One-Two | - | Maestro |
+| fw_nga5 | Sprinter | Nnamdi Umeh | Nigeria | FW | Common | 6.5 | 8.5 | 3.5 | 3 | 2 | 3 | 12 | 8.5 | 5 | 68 | - | - | Swift |
+| df_nga5 | Centre Back | Tunde Onuoha | Nigeria | DF | Common | 4 | 3.5 | 5.5 | 9 | 10 | 8.5 | 7.5 | 10.5 | 6.5 | 66 | - | High balls +10% | Guardian |
+| mf_nga6 | Street Dribbler | Dayo Ibekwe | Nigeria | MF | Common | 10.5 | 6 | 6 | 3.5 | 3 | 4 | 10.5 | 6 | 7 | 65 | - | - | Flair |
+| df_sen1 | Old Tree | Khadim Sarrane | Senegal | DF | Epic | 6 | 5.5 | 7 | 15 | 15.5 | 12.5 | 12 | 15.5 | 9 | 99 | Baobab, Iron Wall | High balls +20% | Guardian, Power |
+| mf_sen1 | Rally Driver | Moctar Diagne | Senegal | MF | Epic | 10.5 | 9 | 12 | 14.5 | 12.5 | 14 | 15 | 13 | 10.5 | 109 | Dakar Rally, Lane Reader | - | Guardian, Swift |
+| fw_sen1 | The King of Home | Assane Terangue | Senegal | FW | Legendary | 13.5 | 17.5 | 9.5 | 6.5 | 6 | 5 | 15 | 19 | 11.5 | 118 | Lion of Teranga | - | Power, Swift |
+| df_sen2 | Interceptor | Fallou Kasse | Senegal | DF | Rare | 5.5 | 3.5 | 9.5 | 9 | 9.5 | 12.5 | 9 | 7 | 12 | 78 | Sixth Sense | - | Guardian, Maestro |
+| mf_sen2 | Trickster | Cheikh Gaye | Senegal | MF | Rare | 13 | 8 | 8.5 | 5.5 | 4 | 6 | 12.5 | 6.5 | 11 | 80 | Body Feint | - | Flair, Swift |
+| fw_sen2 | Fox in the Box | Ousmane Faye | Senegal | FW | Rare | 8 | 11.5 | 5.5 | 3.5 | 2.5 | 4 | 11 | 10 | 8.5 | 79 | Sliding Finish | Low balls +30% | Swift, Flair |
+| df_sen3 | Sky Marshal | Demba Wade | Senegal | DF | Rare | 4.5 | 4.5 | 6 | 9.5 | 12.5 | 10 | 8.5 | 13 | 8 | 84 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_sen3 | Anchor | Lamine Seck | Senegal | MF | Rare | 7.5 | 4.5 | 9.5 | 11 | 12 | 12.5 | 8.5 | 10.5 | 11 | 85 | Lane Reader | - | Guardian, Maestro |
+| fw_sen3 | Dribbler | Ibou Lo | Senegal | FW | Rare | 12.5 | 9 | 7 | 4 | 3.5 | 4 | 12 | 9.5 | 9.5 | 84 | Step Over | - | Flair, Swift |
+| df_sen4 | Tough Tackler | Mamadou Badji | Senegal | DF | Rare | 4 | 5 | 6.5 | 14 | 12 | 8.5 | 9.5 | 13.5 | 7 | 82 | Shoulder Charge | - | Guardian, Power |
+| mf_sen4 | Ball Winner | Pape Barry | Senegal | MF | Common | 6 | 5 | 7 | 8.5 | 6.5 | 8.5 | 9 | 9 | 6.5 | 75 | - | - | Guardian |
+| fw_sen4 | Winger | Elimane Ndoye | Senegal | FW | Common | 8.5 | 8 | 5.5 | 2.5 | 3 | 3.5 | 11.5 | 8 | 7.5 | 70 | - | - | Flair |
+| df_sen5 | Enforcer | Serigne Sow | Senegal | DF | Common | 3.5 | 4.5 | 5.5 | 9.5 | 10 | 6.5 | 8.5 | 10 | 5.5 | 74 | - | - | Power |
+| mf_sen5 | Runner | Lamine Thiam | Senegal | MF | Common | 7 | 5 | 6.5 | 7 | 4.5 | 6.5 | 11 | 8 | 6.5 | 72 | - | - | Swift |
+| fw_sen5 | Target Man | Elimane Diatta | Senegal | FW | Common | 6 | 8.5 | 5.5 | 4 | 5.5 | 2 | 7.5 | 11.5 | 5.5 | 66 | - | High balls +20% | Power |
+| df_sen6 | Street Defender | Serigne Fall | Senegal | DF | Common | 5.5 | 4.5 | 5 | 10 | 7.5 | 7.5 | 10 | 8 | 7.5 | 69 | Shoulder Charge | - | Flair |
+| mf_sen6 | Passer | Ibou Dieng | Senegal | MF | Common | 7 | 4.5 | 8.5 | 4.5 | 4 | 6 | 7.5 | 5.5 | 9 | 71 | - | - | Maestro |
+| df_egy1 | Judge | Sherif Halim | Egypt | DF | Epic | 11 | 6.5 | 9.5 | 14.5 | 10.5 | 12 | 16 | 8 | 10 | 101 | Anubis' Judgement, Slide Tackle | - | Swift, Flair |
+| fw_egy1 | The Eye | Ramses Fahmy | Egypt | FW | Legendary | 16 | 16.5 | 12.5 | 5.5 | 4 | 4.5 | 15.5 | 11.5 | 16 | 111 | Eye of Ra | High balls +15% | Flair, Maestro |
+| df_egy2 | Fast Stopper | Sameh Helmy | Egypt | DF | Rare | 5 | 4 | 6.5 | 12 | 10.5 | 11 | 12.5 | 8 | 8 | 77 | - | - | Guardian, Swift |
+| mf_egy1 | Visionary | Farid Shaker | Egypt | MF | Rare | 9 | 7 | 12 | 6 | 5.5 | 7.5 | 8.5 | 6 | 12.5 | 76 | Through Pass | - | Maestro, Flair |
+| fw_egy2 | Dribbler | Nader Yassin | Egypt | FW | Rare | 12 | 9 | 7 | 4 | 3.5 | 4 | 11.5 | 8.5 | 10 | 80 | Step Over | - | Flair, Swift |
+| df_egy3 | Interceptor | Magdy Zaki | Egypt | DF | Rare | 6 | 3 | 9 | 9 | 9.5 | 12 | 9 | 6 | 12 | 76 | Sixth Sense | - | Guardian, Maestro |
+| mf_egy2 | Crossing Ace | Hany Ezzat | Egypt | MF | Rare | 10 | 6 | 12 | 6 | 4.5 | 6.5 | 12 | 7 | 12 | 80 | Rising Cross | - | Maestro, Swift |
+| fw_egy3 | Aerial Threat | Bassem Mokhtar | Egypt | FW | Rare | 7 | 10 | 5.5 | 4.5 | 6.5 | 2.5 | 9.5 | 11.5 | 7 | 77 | Diving Header | High balls +30% | Power, Guardian |
+| df_egy4 | Ball Player | Tamer Darwish | Egypt | DF | Common | 6 | 3 | 8 | 7 | 7 | 9 | 7.5 | 6 | 9.5 | 65 | - | - | Maestro |
+| mf_egy3 | Long Ranger | Kamal Rashad | Egypt | MF | Common | 6.5 | 8.5 | 8 | 5.5 | 5.5 | 4.5 | 7.5 | 8.5 | 6.5 | 62 | - | - | Power |
+| fw_egy4 | Poacher | Adel Ashour | Egypt | FW | Common | 6 | 9 | 3 | 2.5 | 2 | 2.5 | 8 | 8 | 6.5 | 59 | - | Low balls +20% | Power |
+| df_egy5 | Full Back | Amr Nabil | Egypt | DF | Common | 5.5 | 3.5 | 6 | 8 | 5.5 | 8.5 | 10 | 5 | 7.5 | 69 | - | - | Swift |
+| mf_egy4 | Passer | Farid Badawi | Egypt | MF | Common | 7.5 | 5 | 9 | 4.5 | 4.5 | 5 | 7 | 5.5 | 8.5 | 69 | - | - | Maestro |
+| fw_egy5 | Target Man | Bassem Hamdy | Egypt | FW | Common | 5.5 | 9 | 5 | 3.5 | 4.5 | 3 | 7 | 10 | 6 | 64 | - | High balls +20% | Power |
+| df_egy6 | Enforcer | Nader Kandil | Egypt | DF | Common | 3.5 | 5 | 4 | 9 | 10 | 6.5 | 7 | 10 | 4.5 | 70 | - | - | Power |
+| mf_egy5 | Wall Passer | Walid Osman | Egypt | MF | Common | 8 | 4.5 | 8.5 | 4.5 | 3.5 | 6 | 8.5 | 5 | 9 | 67 | One-Two | - | Maestro |
+| mf_egy6 | Street Dribbler | Amr Labib | Egypt | MF | Common | 10.5 | 6 | 6 | 5 | 4 | 4 | 9.5 | 6 | 8.5 | 66 | - | - | Flair |
+| df_jpn1 | Samurai | Raizo Kurogane | Japan | DF | Epic | 11 | 6 | 11.5 | 14.5 | 10 | 13 | 17 | 7.5 | 11 | 104 | Samurai Cut, Slide Tackle | - | Swift, Flair |
+| mf_jpn1 | Ninja | Hayate Mochizuki | Japan | MF | Epic | 13.5 | 10.5 | 16 | 9 | 8 | 11 | 12 | 7.5 | 16.5 | 104 | Ninja Shadow, Through Pass | - | Maestro, Flair |
+| fw_jpn1 | Dragon | Ryuji Tatsumine | Japan | FW | Epic | 15.5 | 12.5 | 11.5 | 4 | 3 | 4 | 14.5 | 7 | 16.5 | 104 | Ryujin Shot, Curve Shot | - | Flair, Maestro |
+| df_jpn2 | Sky Marshal | Takumi Aoki | Japan | DF | Rare | 4.5 | 5 | 7 | 10 | 13.5 | 10.5 | 8.5 | 11 | 8 | 82 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_jpn2 | Anchor | Akira Shibata | Japan | MF | Rare | 7 | 4.5 | 11 | 11 | 12 | 12.5 | 8 | 8.5 | 11 | 92 | Lane Reader | - | Guardian, Maestro |
+| fw_jpn2 | Second Striker | Kenji Hamada | Japan | FW | Rare | 10 | 10.5 | 12 | 4 | 3 | 5 | 10.5 | 8 | 12 | 88 | - | - | Maestro, Flair |
+| df_jpn3 | Tough Tackler | Itsuki Hoshino | Japan | DF | Rare | 5 | 6 | 7.5 | 13.5 | 12.5 | 8.5 | 9.5 | 10.5 | 7.5 | 86 | Shoulder Charge | - | Guardian, Power |
+| mf_jpn3 | Crossing Ace | Naoki Inoue | Japan | MF | Rare | 10 | 6.5 | 13 | 7 | 5 | 6.5 | 11.5 | 5 | 12.5 | 82 | Rising Cross | - | Maestro, Swift |
+| fw_jpn3 | Curler | Daichi Mori | Japan | FW | Rare | 8 | 13 | 7.5 | 4 | 3.5 | 4.5 | 10 | 7.5 | 12.5 | 86 | Curve Shot | - | Power, Flair |
+| df_jpn4 | Wing Back | Shun Ueno | Japan | DF | Rare | 9.5 | 6 | 9 | 9.5 | 8 | 8.5 | 14 | 5.5 | 10 | 90 | Body Feint | - | Swift, Flair |
+| mf_jpn4 | Ball Winner | Makoto Matsuda | Japan | MF | Common | 5.5 | 4.5 | 7 | 8.5 | 6.5 | 8 | 8.5 | 7 | 8 | 78 | - | - | Guardian |
+| fw_jpn4 | Poacher | Haruto Takeda | Japan | FW | Common | 5 | 10 | 4.5 | 2.5 | 2.5 | 2 | 9 | 8 | 7.5 | 63 | - | Low balls +20% | Power |
+| df_jpn5 | Centre Back | Riku Watari | Japan | DF | Common | 3.5 | 4 | 6 | 8.5 | 10.5 | 8 | 7.5 | 7 | 8 | 72 | - | High balls +10% | Guardian |
+| mf_jpn5 | Long Ranger | Kenji Arai | Japan | MF | Common | 6 | 8.5 | 8.5 | 5.5 | 5.5 | 4 | 8 | 7.5 | 8.5 | 70 | - | - | Power |
+| fw_jpn5 | False Nine | Naoki Kudo | Japan | FW | Common | 8.5 | 9.5 | 8.5 | 3.5 | 3 | 3.5 | 9 | 7 | 10 | 74 | - | - | Maestro |
+| df_jpn6 | Full Back | Riku Okada | Japan | DF | Common | 5.5 | 3.5 | 7 | 8 | 6 | 8 | 11 | 5 | 8 | 76 | - | - | Swift |
+| mf_jpn6 | Wall Passer | Ren Kimura | Japan | MF | Common | 8 | 4.5 | 9.5 | 5.5 | 4 | 5.5 | 9.5 | 4.5 | 10 | 71 | One-Two | - | Maestro |
+| df_kor1 | Black Belt | Ma Tae-gon | South Korea | DF | Epic | 11 | 6 | 10 | 14 | 10.5 | 12 | 16 | 9 | 11 | 106 | Taekwondo Kick, Slide Tackle | - | Swift, Flair |
+| mf_kor1 | Idol | Cha Do-yun | South Korea | MF | Epic | 13.5 | 10 | 16 | 9.5 | 8 | 11 | 12 | 8.5 | 15 | 101 | Idol Dance, Through Pass | - | Maestro, Flair |
+| fw_kor1 | The Tiger | Kang Ho-rang | South Korea | FW | Legendary | 12.5 | 17 | 10 | 6 | 6.5 | 5.5 | 14 | 16.5 | 11 | 120 | Tiger Shot | High balls +15% | Power, Swift |
+| df_kor2 | Sky Marshal | Yang Ha-jun | South Korea | DF | Rare | 4 | 5.5 | 6.5 | 11 | 12.5 | 10.5 | 9 | 12 | 8 | 87 | Sky Guard | High balls +25% | Guardian, Swift |
+| mf_kor2 | Box to Box | Jang Jun-seo | South Korea | MF | Rare | 7.5 | 8.5 | 9.5 | 10 | 9 | 10 | 12.5 | 10 | 8.5 | 97 | - | High balls +10%, Low balls +10% | Swift, Power |
+| fw_kor2 | Second Striker | Gu Min-jae | South Korea | FW | Rare | 9.5 | 11 | 12 | 3.5 | 4 | 5 | 10.5 | 8.5 | 10.5 | 88 | - | - | Maestro, Flair |
+| df_kor3 | Wing Back | Jung Ji-ho | South Korea | DF | Rare | 9 | 5.5 | 7.5 | 11 | 8 | 8.5 | 13.5 | 7 | 9 | 90 | Body Feint | - | Swift, Flair |
+| mf_kor3 | Trickster | Seo Si-woo | South Korea | MF | Rare | 13 | 7 | 10 | 5 | 4 | 5.5 | 12.5 | 6 | 10.5 | 85 | Body Feint | - | Flair, Swift |
+| fw_kor3 | Curler | Hong Seo-jun | South Korea | FW | Rare | 8 | 12.5 | 7 | 4.5 | 4 | 3.5 | 10 | 9.5 | 11.5 | 87 | Curve Shot | - | Power, Flair |
+| df_kor4 | Set Piece Tower | Yoon Gun-woo | South Korea | DF | Rare | 4 | 9.5 | 6 | 9 | 13 | 9.5 | 7 | 12.5 | 9 | 87 | Diving Header | High balls +25% | Power, Maestro |
+| mf_kor4 | Wall Passer | Shin Dong-hyun | South Korea | MF | Common | 8 | 5 | 8 | 4.5 | 4 | 5.5 | 9.5 | 4.5 | 9 | 71 | One-Two | - | Maestro |
+| fw_kor4 | Pressing Forward | Noh Young-ho | South Korea | FW | Common | 4.5 | 7.5 | 5 | 8 | 5 | 6.5 | 9.5 | 6.5 | 6 | 80 | - | - | Guardian |
+| df_kor5 | Ball Player | Han Tae-yang | South Korea | DF | Common | 5 | 3 | 7.5 | 8 | 8 | 10 | 7 | 6 | 9 | 72 | - | - | Maestro |
+| mf_kor5 | Passer | Baek Ji-ho | South Korea | MF | Common | 8 | 4.5 | 9.5 | 5.5 | 5 | 6 | 7.5 | 5 | 9 | 75 | - | - | Maestro |
+| fw_kor5 | Winger | Bae Si-woo | South Korea | FW | Common | 9 | 9 | 5.5 | 3.5 | 2 | 3 | 11 | 6.5 | 7.5 | 73 | - | - | Flair |
+| df_kor6 | Centre Back | Oh Min-jae | South Korea | DF | Common | 3.5 | 3 | 4.5 | 9 | 10 | 8.5 | 7 | 8 | 7.5 | 75 | - | High balls +10% | Guardian |
+| mf_kor6 | Ball Winner | Nam Woo-bin | South Korea | MF | Common | 6 | 4.5 | 7.5 | 9.5 | 7.5 | 8 | 9 | 7 | 7 | 78 | - | - | Guardian |
+| mf_vie1 | Lotus | Ly Gia Huy | Vietnam | MF | Epic | 13.5 | 9 | 14 | 8 | 7.5 | 10 | 11.5 | 6.5 | 15.5 | 94 | Lotus Step, Through Pass | - | Maestro, Flair |
+| fw_vie1 | Village Hero | Dinh Thien Phong | Vietnam | FW | Epic | 11.5 | 14.5 | 7.5 | 5 | 3.5 | 4.5 | 12 | 12 | 10.5 | 97 | Giong's Iron Horse, Step Over | Low balls +20% | Power, Swift |
+| df_vie1 | Interceptor | Luong Quoc Phong | Vietnam | DF | Rare | 6.5 | 4 | 8.5 | 9.5 | 8 | 12.5 | 8.5 | 4 | 12 | 79 | Sixth Sense | - | Guardian, Maestro |
+| mf_vie2 | Box to Box | Pham Ngoc Dung | Vietnam | MF | Rare | 7.5 | 7.5 | 7.5 | 9 | 8 | 9 | 12.5 | 9 | 9 | 90 | - | High balls +10%, Low balls +10% | Swift, Power |
+| fw_vie2 | Speedster | Vu Xuan Khoa | Vietnam | FW | Rare | 10 | 10.5 | 6 | 3 | 2 | 3 | 14.5 | 6 | 7.5 | 82 | - | - | Swift, Power |
+| df_vie2 | Set Piece Tower | Do Ngoc Hieu | Vietnam | DF | Rare | 4 | 8 | 7 | 8.5 | 11.5 | 10 | 6 | 10 | 8.5 | 76 | Diving Header | High balls +25% | Power, Maestro |
+| mf_vie3 | Trickster | Phan Trong Bao | Vietnam | MF | Rare | 12 | 6.5 | 9.5 | 5 | 4 | 5.5 | 11.5 | 4.5 | 10 | 77 | Body Feint | - | Flair, Swift |
+| fw_vie3 | Free Kick Ace | Nguyen Xuan Hung | Vietnam | FW | Rare | 8 | 10.5 | 8.5 | 3.5 | 3 | 4.5 | 8 | 8 | 11 | 79 | Knuckle Shot | - | Maestro, Power |
+| df_vie3 | Street Defender | Cao Trong Minh | Vietnam | DF | Common | 5.5 | 4 | 5.5 | 9 | 6.5 | 8 | 8 | 4.5 | 7.5 | 67 | Shoulder Charge | - | Flair |
+| mf_vie4 | Ball Winner | Ho Ngoc Son | Vietnam | MF | Common | 5 | 5 | 7 | 7.5 | 6 | 7.5 | 8.5 | 6 | 6.5 | 71 | - | - | Guardian |
+| fw_vie4 | Winger | Ngo Quoc Quan | Vietnam | FW | Common | 9 | 8 | 5.5 | 3 | 2 | 3 | 10.5 | 5 | 8 | 66 | - | - | Flair |
+| df_vie4 | Ball Player | Dang Quoc Phong | Vietnam | DF | Common | 4.5 | 4 | 8 | 7 | 6.5 | 8 | 7 | 3.5 | 8.5 | 68 | - | - | Maestro |
+| mf_vie5 | Street Dribbler | Bui Van Dung | Vietnam | MF | Common | 10 | 5 | 7 | 4.5 | 3 | 5 | 9.5 | 4.5 | 8.5 | 65 | - | - | Flair |
+| fw_vie5 | Sprinter | Trinh Van Hung | Vietnam | FW | Common | 6 | 8.5 | 3.5 | 2.5 | 2.5 | 3 | 11.5 | 6 | 5.5 | 68 | - | - | Swift |
+| df_vie5 | Full Back | Duong Ngoc Bao | Vietnam | DF | Common | 6.5 | 3 | 6.5 | 9 | 5 | 7.5 | 9.5 | 4 | 6.5 | 71 | - | - | Swift |
+| mf_vie6 | Wall Passer | Mai Thanh Khoa | Vietnam | MF | Common | 8 | 4 | 7.5 | 4.5 | 3 | 5.5 | 8.5 | 4 | 9.5 | 64 | One-Two | - | Maestro |
 
 ### Goalkeepers
 
@@ -83,18 +407,74 @@ Base price: common 30, rare 60, epic 110, legendary 180 coins, times the edition
 | gk9 | Launcher | Unai Lasarte | Spain | GK | Epic | 14 | 13.5 | 9 | 12 | 16 | 90 | Vacuum Grip, Flying Punch | - | Maestro, Guardian |
 | gk10 | The Titan | Haakon Storli | Norway | GK | Legendary | 17 | 18 | 11 | 18 | 13 | 110 | Titan Hands | High balls +15% | Guardian, Power |
 | gk11 | The Cat | Shun Amagawa | Japan | GK | Legendary | 18 | 14 | 17 | 11 | 15 | 112 | Cat Reflex | Low balls +15% | Guardian, Swift |
+| gk_bra1 | Rainforest Keeper | Caua Monteiro | Brazil | GK | Epic | 14.5 | 13.5 | 14 | 9.5 | 12.5 | 97 | Macaw Dive, Quick Hands | - | Swift, Flair |
+| gk_bra2 | Flying Fist | Davi Falcone | Brazil | GK | Rare | 9.5 | 13.5 | 10.5 | 13 | 10 | 81 | Flying Punch | High balls +15% | Power, Swift |
+| gk_bra3 | Playmaking Keeper | Enzo Mourao | Brazil | GK | Rare | 11 | 10 | 9 | 8 | 13.5 | 83 | - | - | Maestro, Flair |
+| gk_arg1 | Man of Ice | Horacio Villagra | Argentina | GK | Epic | 15.5 | 13.5 | 10 | 13.5 | 13.5 | 92 | Glacier Wall, Quick Hands | - | Guardian, Flair |
+| gk_arg2 | Flying Fist | Santino Pereyra | Argentina | GK | Rare | 9 | 13 | 9.5 | 12 | 10 | 80 | Flying Punch | High balls +15% | Power, Swift |
+| gk_arg3 | Big Frame | Tobias Bustos | Argentina | GK | Rare | 11.5 | 12.5 | 8 | 12.5 | 10 | 82 | - | - | Guardian, Power |
+| gk_usa1 | Bison | Boone Whitaker | United States | GK | Epic | 14 | 13 | 10 | 11.5 | 14.5 | 92 | Bison Charge, Flying Punch | - | Maestro, Guardian |
+| gk_usa2 | Big Frame | Parker Dawson | United States | GK | Rare | 11 | 12 | 8.5 | 12.5 | 7.5 | 81 | - | - | Guardian, Power |
+| gk_usa3 | Playmaking Keeper | Trevor Mercer | United States | GK | Rare | 10.5 | 8.5 | 9.5 | 8.5 | 11.5 | 85 | - | - | Maestro, Flair |
+| gk_mex1 | Luchador | Teo Barragan | Mexico | GK | Epic | 14 | 12 | 13.5 | 7.5 | 12 | 95 | Lucha Mask, Quick Hands | - | Swift, Flair |
+| gk_mex2 | Reflex Keeper | Chuy Pineda | Mexico | GK | Rare | 11.5 | 9.5 | 12 | 6 | 9.5 | 77 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_mex3 | Flying Fist | Paco Olvera | Mexico | GK | Rare | 8.5 | 12 | 9.5 | 11.5 | 8.5 | 81 | Flying Punch | High balls +15% | Power, Swift |
+| gk_eng1 | Raven | Barnaby Locke | England | GK | Epic | 16 | 13 | 10.5 | 13.5 | 11.5 | 95 | Tower Raven, Quick Hands | - | Guardian, Flair |
+| gk_eng2 | Big Frame | Freddie Wexford | England | GK | Rare | 11.5 | 13 | 9 | 13.5 | 9.5 | 82 | - | - | Guardian, Power |
+| gk_eng3 | Playmaking Keeper | Harvey Hartley | England | GK | Rare | 11 | 10 | 9.5 | 9.5 | 13 | 85 | - | - | Maestro, Flair |
+| gk_fra1 | Cathedral Guard | Yohan Castelain | France | GK | Epic | 15 | 14.5 | 10 | 13.5 | 17 | 91 | Gargoyle Perch, Flying Punch | - | Maestro, Guardian |
+| gk_fra2 | Playmaking Keeper | Yannick Vidal | France | GK | Rare | 12 | 9.5 | 9.5 | 9.5 | 13 | 84 | - | - | Maestro, Flair |
+| gk_fra3 | Flying Fist | Damien Besson | France | GK | Rare | 10 | 14 | 10.5 | 12.5 | 9 | 81 | Flying Punch | High balls +15% | Power, Swift |
+| gk_ger1 | Flying Fist | Henrik Hoffner | Germany | GK | Rare | 9.5 | 13 | 10.5 | 13 | 8.5 | 87 | Flying Punch | High balls +15% | Power, Swift |
+| gk_ger2 | Reflex Keeper | Lars Winkler | Germany | GK | Rare | 13 | 10 | 12 | 7.5 | 10 | 85 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_ita1 | Gladiator | Emanuele Roccaforte | Italy | GK | Epic | 15 | 14 | 9 | 12.5 | 15.5 | 92 | Colosseum Stand, Flying Punch | - | Maestro, Guardian |
+| gk_ita2 | Playmaking Keeper | Pietro Amato | Italy | GK | Rare | 11 | 10 | 9 | 8 | 14 | 83 | - | - | Maestro, Flair |
+| gk_ita3 | Reflex Keeper | Aldo Donati | Italy | GK | Rare | 13 | 10 | 13 | 7 | 8.5 | 78 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_esp1 | Reflex Keeper | Hugo Mendizabal | Spain | GK | Rare | 12.5 | 10 | 11.5 | 6.5 | 9.5 | 80 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_esp2 | Flying Fist | Unai Rubio | Spain | GK | Rare | 9 | 13.5 | 10 | 11 | 9.5 | 79 | Flying Punch | High balls +15% | Power, Swift |
+| gk_por1 | Eight Arms | Nuno Albarran | Portugal | GK | Epic | 14 | 13 | 14.5 | 9 | 13 | 98 | Kraken Arms, Quick Hands | - | Swift, Flair |
+| gk_por2 | Reflex Keeper | Filipe Salgado | Portugal | GK | Rare | 12 | 10 | 12.5 | 7 | 10 | 81 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_por3 | Flying Fist | Afonso Falcao | Portugal | GK | Rare | 8.5 | 13 | 10.5 | 12.5 | 9.5 | 81 | Flying Punch | High balls +15% | Power, Swift |
+| gk_ned1 | Playmaking Keeper | Jelle Dekker | Netherlands | GK | Rare | 12 | 9 | 9 | 8 | 13 | 81 | - | - | Maestro, Flair |
+| gk_ned2 | Big Frame | Floris Zijlstra | Netherlands | GK | Rare | 11 | 12.5 | 8.5 | 13 | 9 | 77 | - | - | Guardian, Power |
+| gk_ned3 | Reflex Keeper | Niels Hoekstra | Netherlands | GK | Rare | 12.5 | 9.5 | 12 | 8 | 9 | 80 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_nor1 | Flying Fist | Leif Lien | Norway | GK | Rare | 8.5 | 12.5 | 9.5 | 13.5 | 8.5 | 85 | Flying Punch | High balls +15% | Power, Swift |
+| gk_nor2 | Big Frame | Aksel Lund | Norway | GK | Rare | 11 | 12 | 7 | 13 | 9 | 79 | - | - | Guardian, Power |
+| gk_rus1 | Snowman | Yegor Zimin | Russia | GK | Epic | 15.5 | 13 | 9 | 14 | 11 | 93 | General Winter, Quick Hands | - | Guardian, Flair |
+| gk_rus2 | Playmaking Keeper | Ilya Morozov | Russia | GK | Rare | 10 | 9.5 | 8.5 | 8.5 | 12.5 | 82 | - | - | Maestro, Flair |
+| gk_rus3 | Reflex Keeper | Dmitri Antipov | Russia | GK | Rare | 11 | 8.5 | 11.5 | 8 | 9 | 84 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_gre1 | Stone Eyes | Stavros Kalamaris | Greece | GK | Epic | 14 | 13.5 | 8.5 | 12 | 15 | 91 | Medusa Gaze, Flying Punch | - | Maestro, Guardian |
+| gk_gre2 | Flying Fist | Aris Bakas | Greece | GK | Rare | 9 | 12 | 9.5 | 11 | 7.5 | 83 | Flying Punch | High balls +15% | Power, Swift |
+| gk_gre3 | Reflex Keeper | Giorgos Tsakiris | Greece | GK | Rare | 11 | 8.5 | 11.5 | 6 | 8.5 | 81 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_nga1 | Elephant | Obinna Akande | Nigeria | GK | Epic | 15 | 12.5 | 11 | 13.5 | 11 | 94 | Elephant Stand, Quick Hands | - | Guardian, Flair |
+| gk_nga2 | Big Frame | Femi Balogun | Nigeria | GK | Rare | 10.5 | 11.5 | 9.5 | 12.5 | 9 | 76 | - | - | Guardian, Power |
+| gk_nga3 | Flying Fist | Uche Danjuma | Nigeria | GK | Rare | 8.5 | 12.5 | 11.5 | 13 | 7.5 | 79 | Flying Punch | High balls +15% | Power, Swift |
+| gk_sen1 | Reflex Keeper | Babacar Mbengue | Senegal | GK | Rare | 11.5 | 9.5 | 12.5 | 8.5 | 9 | 79 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_sen2 | Big Frame | Alioune Ndao | Senegal | GK | Rare | 11.5 | 11.5 | 8.5 | 12 | 8.5 | 81 | - | - | Guardian, Power |
+| gk_egy1 | Sphinx | Karim Mansouri | Egypt | GK | Epic | 13 | 12.5 | 9.5 | 11.5 | 16 | 89 | Sphinx Riddle, Flying Punch | - | Maestro, Guardian |
+| gk_egy2 | Playmaking Keeper | Walid Gamal | Egypt | GK | Rare | 11 | 9.5 | 9 | 8 | 12 | 80 | - | - | Maestro, Flair |
+| gk_egy3 | Big Frame | Ihab Abdou | Egypt | GK | Rare | 11 | 12 | 8.5 | 12 | 8.5 | 79 | - | - | Guardian, Power |
+| gk_jpn1 | Reflex Keeper | Yuto Yamane | Japan | GK | Rare | 11.5 | 10 | 13 | 5.5 | 10 | 86 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_jpn2 | Big Frame | Ren Sakai | Japan | GK | Rare | 11.5 | 11 | 9 | 10.5 | 10 | 80 | - | - | Guardian, Power |
+| gk_kor1 | Admiral | Baek Seung-ri | South Korea | GK | Epic | 14 | 12.5 | 15 | 8 | 11.5 | 103 | Turtle Ship, Quick Hands | - | Swift, Flair |
+| gk_kor2 | Flying Fist | Kwon Ye-jun | South Korea | GK | Rare | 8 | 12.5 | 10.5 | 11 | 8 | 83 | Flying Punch | High balls +15% | Power, Swift |
+| gk_kor3 | Playmaking Keeper | Kang Woo-bin | South Korea | GK | Rare | 10.5 | 9.5 | 10.5 | 6.5 | 12.5 | 87 | - | - | Maestro, Flair |
+| gk_vie1 | Reflex Keeper | Huynh Van Long | Vietnam | GK | Rare | 10.5 | 9 | 11.5 | 5 | 8.5 | 78 | Quick Hands | Low balls +15% | Guardian, Swift |
+| gk_vie2 | Big Frame | Dinh Trong Dat | Vietnam | GK | Rare | 10.5 | 11.5 | 8 | 9.5 | 9.5 | 75 | - | - | Guardian, Power |
+| gk_vie3 | Sweeper Keeper | Tran Ngoc Tuan | Vietnam | GK | Common | 8 | 8.5 | 9.5 | 5 | 8 | 65 | - | - | Swift |
 
 ### Packs
 
 Chances of each card before Club upgrades. No legendaries in stage 1.
 
-| Pack | Price | Inside | Keep | Common | Rare | Epic | Legendary | Sure |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Academy | 35 | 2 | 1 | 62% | 36% | 2% | 0% | - |
-| Scout | 55 | 3 | 1 | 24% | 62% | 13% | 1% | - |
-| Position | 60 | 3 | 1 | 18% | 64% | 17% | 1% | - |
-| Star | 150 | 5 | 2 | 0% | 74% | 23% | 3% | 1 epic or better |
-| Boss | won | 5 | 2 | 0% | 64% | 31% | 5% | 1 epic or better |
+| Pack | How often in the shop | Price | Inside | Keep | Common | Rare | Epic | Legendary | Sure |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Academy | 34 | 35 | 2 | 1 | 62% | 36% | 2% | 0% | - |
+| Scout | 25 | 55 | 3 | 1 | 24% | 62% | 13% | 1% | - |
+| Position | 20 | 60 | 3 | 1 | 18% | 64% | 17% | 1% | - |
+| Nation | 14 | 70 | 3 | 1 | 12% | 62% | 24% | 2% | - |
+| Star | 7 | 150 | 5 | 2 | 0% | 74% | 23% | 3% | 1 epic or better |
+| Boss | - | won | 5 | 2 | 0% | 64% | 31% | 5% | 1 epic or better |
 
 ### Rarity odds of players on direct offer
 
@@ -116,9 +496,30 @@ With Talent Scouts and Star Agents (Club upgrades) at their highest level:
 | 4 | 7.9% | 62.1% | 24.6% | 5.4% |
 | 5 | 6.4% | 58.8% | 27.9% | 6.8% |
 
-## Nations (17)
+## Nations (20)
 
-Brazil, Argentina, United States, Mexico, England, France, Germany, Italy, Spain, Portugal, Netherlands, Norway, Nigeria, Senegal, Japan, South Korea, Vietnam.
+| Nation | Tier | All stats | Single stats | Stars |
+| --- | --- | --- | --- | --- |
+| Brazil | A | x1.03 | Dribble +1, Technique +0.8, Block -0.5 | Joao Ventania, Thiago Relampo, Caua Monteiro, Ubirajara Penha, Teo Marambaia, Wendel Araguaia |
+| Argentina | A | x1.03 | Dribble +0.6, Technique +0.6, Tackle +0.4, Power -0.3, Guts +1 | Nahuel Carranzo, Horacio Villagra, Ezequiel Maldona, Leandro Quirque, Valentino Arriaga, Maximo Estrella |
+| United States | B | x0.97 | Speed +0.6, Power +0.5, Technique -0.6, Guts +5 | Hana Brooks, Boone Whitaker, Tyrell Knox, Chase Holloway |
+| Mexico | B | x0.97 | Dribble +0.6, Technique +0.4, Speed +0.2, Power -0.6 | Santiago Ibarrondo, Teo Barragan, Temoc Rios, Adan Quetzal |
+| England | A | x1.02 | Power +0.7, Shot +0.4, Block +0.4, Guts +3 | Alfie Thornbury, Barnaby Locke, Duncan Ashworth, Rhys Calloway, Arthur Penhaligon, Percy Fairfax |
+| France | A | x1.04 | Speed +0.8, Power +0.6 | Lucien Moreaux, Yohan Castelain, Moussa Delacroix, Theo Garance, Kylan Mercier, Raphael Soleil |
+| Germany | A | x1.04 | Power +0.9, Block +0.5, Technique +0.2, Guts +4 | Ilya Voss, Konrad Eisler, Matthias Kron, Jannik Reuter, Maximilian Adler, Lennart Bachwald |
+| Italy | B | x1.01 | Block +0.9, Intercept +0.8, Tackle +0.4, Dribble -0.4 | Fabio Serrani, Emanuele Roccaforte, Sandro Vesperi, Marco Vesuviani |
+| Spain | A | x1.03 | Pass +1.2, Technique +0.9, Power -0.8 | Unai Lasarte, Alvaro Montenegro, Iago Belmonte, Cristobal Navarro, Ruben Zafra, Leon Cazador |
+| Portugal | B | x1.01 | Dribble +0.6, Technique +0.6, Shot +0.2 | Mateus Corvo, Nuno Albarran, Goncalo Serpa, Vasco Monforte |
+| Netherlands | B | x1.01 | Pass +0.6, Power +0.5, Technique +0.3 | Koen Verhaart, Kai Storm, Joost van Rijn, Sander Leeuwen |
+| Norway | B | x0.99 | Power +1.4, Block +0.7, Speed -0.3, Technique -0.5, Guts +3 | Haakon Storli, Nox Valen, Magnus Storhaug, Sindre Ulvang |
+| Russia | B | x0.97 | Power +1.2, Block +0.6, Speed -0.5, Guts +3 | Yegor Zimin, Potap Medvezhin, Kirill Lebedin, Ruslan Zvezdin |
+| Greece | C | x0.95 | Block +1, Intercept +0.5, Tackle +0.4, Speed -0.4, Dribble -0.5, Guts +2 | Stavros Kalamaris, Leonidas Arkas, Alexandros Dimaras |
+| Nigeria | B | x0.98 | Speed +1.2, Power +0.8, Technique -0.5 | Emeka Oduwole, Obinna Akande, Tobi Falade, Olu Shangode |
+| Senegal | B | x0.98 | Speed +1, Power +0.9, Pass -0.4, Guts +2 | Lamine Diarro, Khadim Sarrane, Moctar Diagne, Assane Terangue |
+| Egypt | C | x0.95 | Speed +0.6, Dribble +0.4, Technique +0.2, Power -0.2 | Karim Mansouri, Sherif Halim, Ramses Fahmy |
+| Japan | B | x0.98 | Technique +0.9, Speed +0.7, Pass +0.6, Power -1.2, Guts +5 | Shun Amagawa, Raizo Kurogane, Hayate Mochizuki, Ryuji Tatsumine |
+| South Korea | B | x0.97 | Speed +0.9, Tackle +0.4, Power -0.4, Guts +7 | Baek Seung-ri, Ma Tae-gon, Cha Do-yun, Kang Ho-rang |
+| Vietnam | C | x0.92 | Speed +0.9, Technique +0.5, Dribble +0.3, Block -0.7, Power -1.6, Guts +1 | Tran Quoc Bao, Ly Gia Huy, Dinh Thien Phong |
 
 ## Editions
 
@@ -129,7 +530,7 @@ Brazil, Argentina, United States, Mexico, England, France, Germany, Italy, Spain
 | HOLO | x1.08 | x1.8 | 1 |
 | POLY | x1.08 | x2.8 | 2 |
 
-## Skills (116)
+## Skills (202)
 
 | Name | Rank | Type | Guts | Power | Price | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -242,6 +643,92 @@ Brazil, Argentina, United States, Mexico, England, France, Germany, Italy, Spain
 | Haunting Step | SS | dribble | 10 | x1.65 | - | SIGNATURE. Something cold just went past (x1.65). |
 | Poltergeist | SSS | low | 35 | x1.51 | - | SIGNATURE. Low ball: it moves by itself (x1.51), the keeper is 5% weaker. |
 | Ghost Train | UR | shoot | 45 | x1.6 | - | SIGNATURE. Does not stop at any station (x1.6): blocks are 20% weaker. |
+| Macaw Dive | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42). All colours, all over the goal. |
+| Anaconda Coil | SS | tackle | 13 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). The river has closed around you. |
+| Samba Storm | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). The drums decide where he goes. |
+| Jaguar Shot | SS | shoot | 28 | x1.42 | - | SIGNATURE. A shot (x1.42): blocks are 15% weaker. One leap out of the jungle. |
+| Glacier Wall | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42): the ball never comes back into play. Patagonia moves for nobody. |
+| Andes Condor | SS | intercept | 11 | x1.6 | - | SIGNATURE. Auto-used when intercepting (x1.6). He circles above the valley, and sees it all. |
+| Gaucho Lasso | SS | pass | 11 | x1.42 | - | SIGNATURE. A long ball (x1.42): in the box the receiver is 15% stronger. The rope always finds its horn. |
+| Sun of May | SSS | shoot | 35 | x1.51 | - | SIGNATURE. A shot (x1.51): the keeper is 5% weaker. The face of the flag looks at the keeper. |
+| Milonga Step | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). Two steps, a pause, and you are on the floor. |
+| Southern Cross | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): blocks are 15% weaker. Five stars that point at the goal. |
+| Puma Pounce | SS | low | 28 | x1.42 | - | SIGNATURE. Low ball: a first-time shot (x1.42): the keeper is 5% weaker. Nobody hears it coming. |
+| Gargoyle Perch | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42). Stone wakes up at night. |
+| Musketeer Lunge | SS | tackle | 13 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). All for one, and one for the ball. |
+| Rooster Rush | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). Up before the defence is awake. |
+| Tower of Light | SS | high | 28 | x1.42 | - | SIGNATURE. High ball: a header (x1.42): blocks are 15% weaker. From the top of Paris. |
+| Sun King | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): the keeper is 5% weaker. The pitch, it is he. |
+| Fleur Royale | SS | pass | 11 | x1.6 | - | SIGNATURE. A 1-2 (x1.6): in the box the receiver is 15% stronger. By order of the court. |
+| Iron Eagle | SS | intercept | 11 | x1.6 | - | SIGNATURE. Auto-used when intercepting (x1.6). The shadow is there before the ball. |
+| Clockwork Pass | SS | pass | 11 | x1.42 | - | SIGNATURE. A pass (x1.42): in the box the receiver is 15% stronger. On time, to the millimetre. |
+| Black Forest Wolf | SS | shoot | 28 | x1.42 | - | SIGNATURE. A shot (x1.42): blocks are 15% weaker. It comes out of the trees at full speed. |
+| Autobahn Express | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): works from midfield. No speed limit. |
+| Quadriga Charge | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). The horses of the gate come down. |
+| Toro Charge | SS | tackle | 13 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). You waved the red shirt yourself. |
+| Flamenco Turn | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). A stamp, a turn, silence. |
+| Matador's Veil | SS | low | 10 | x1.7 | - | SIGNATURE. Low ball: a dummy (x1.7). The bull runs through the cape. |
+| Silver Armada | UR | pass | 11 | x1.45 | - | SIGNATURE. A pass (x1.45): it finds the gap for a runner. A fleet of one ball, straight through the line. |
+| Guitar Solo | SS | pass | 11 | x1.6 | - | SIGNATURE. A 1-2 (x1.6): in the box the receiver is 15% stronger. Six strings, two men. |
+| Taurus Strike | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): blocks are 20% weaker. The bull among the stars lowers its horns. |
+| Estoque Volley | SS | high | 28 | x1.42 | - | SIGNATURE. High ball: a volley (x1.42): the keeper is 5% weaker. The last thrust of the afternoon. |
+| Tower Raven | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42). While it stays, the goal stands. |
+| Bulldog Bite | SS | tackle | 13 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). It does not let go. |
+| Round Table | SS | pass | 11 | x1.6 | - | SIGNATURE. A 1-2 (x1.6): in the box the receiver is 15% stronger. Every knight has his seat. |
+| Excalibur | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): blocks are 15% weaker. Only one could pull it out of the stone. |
+| Big Ben Cross | SS | pass | 11 | x1.42 | - | SIGNATURE. A long ball (x1.42): always arrives HIGH, in the box the receiver is 20% stronger. It arrives on the stroke. |
+| Three Lions | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): the keeper is 5% weaker. One for the ball, two for the keeper. |
+| Sherwood Arrow | SS | shoot | 28 | x1.42 | - | SIGNATURE. A shot (x1.42): works from midfield. Splits the arrow that is already there. |
+| Colosseum Stand | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42). It has seen harder fights. |
+| Venetian Mask | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). Who was that man? |
+| Vesuvius | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): blocks are 15% weaker. It was only asleep. |
+| Jupiter Rising | SSS | high | 35 | x1.51 | - | SIGNATURE. High ball: a volley (x1.51). The king of the gods, and of the planets. |
+| Windmill Sweep | SS | tackle | 13 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). Four sails, one leg. |
+| Flying Dutchman | UR | pass | 11 | x1.45 | - | SIGNATURE. A pass (x1.45): it finds the gap for a runner. A ghost ship sails through them all. |
+| Tulip Waltz | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). A field in bloom, and he is behind it. |
+| Kraken Arms | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42): the ball never comes back into play. Eight of them. |
+| Navigator's Eye | SS | intercept | 11 | x1.6 | - | SIGNATURE. Auto-used when intercepting (x1.6). He had it on the map before it was played. |
+| Nazare Wave | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): blocks are 20% weaker. Thirty metres high. |
+| Adamastor | SS | high | 28 | x1.42 | - | SIGNATURE. High ball: a header (x1.42): blocks are 15% weaker. The giant of the cape rises from the storm. |
+| Odin's Punishment | SS | shoot | 28 | x1.42 | - | SIGNATURE. A shot (x1.42): the keeper is 5% weaker. The spear that never misses. |
+| Samurai Cut | SS | tackle | 13 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). The blade is back before you feel it. |
+| Ninja Shadow | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). Smoke, and four of him. |
+| Ryujin Shot | SS | shoot | 28 | x1.42 | - | SIGNATURE. A shot (x1.42): blocks are 15% weaker. The dragon god leaves the sea. |
+| Turtle Ship | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42). An iron roof with spikes on it. |
+| Taekwondo Kick | SS | tackle | 13 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). A black belt, and he only touches the ball. |
+| Idol Dance | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). The whole crowd knows the steps. |
+| Tiger Shot | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): blocks are 15% weaker. The tiger comes down from Mount Baekdu. |
+| Encore | SS | high | 28 | x1.42 | - | SIGNATURE. High ball: a volley (x1.42): the keeper is 5% weaker. Lights, camera, volley. |
+| General Winter | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42). Every attack freezes in the end. |
+| Bear Hug | SS | tackle | 13 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). He only wants the ball. |
+| Swan Lake | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). Thirty-two turns on one leg. |
+| Firebird | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): the keeper is 5% weaker. One feather lights up the night. |
+| Cosmonaut Leap | SS | high | 28 | x1.42 | - | SIGNATURE. High ball: a header (x1.42): blocks are 15% weaker. First man up there. |
+| Elephant Stand | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42). Try to walk past it. |
+| Talking Drum | SS | pass | 11 | x1.6 | - | SIGNATURE. A 1-2 (x1.6): in the box the receiver is 15% stronger. Only his partner understands the message. |
+| Shango's Thunder | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): blocks are 15% weaker. The double axe of the god of storms. |
+| Cheetah Sprint | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). From nothing to gone in three steps. |
+| Baobab | SS | block | 14 | x1.42 | - | SIGNATURE. Auto-used when blocking (x1.42). A thousand years, and never moved. |
+| Dakar Rally | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). Dust is all you see of him. |
+| Lion of Teranga | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): the keeper is 5% weaker. The king is at home here. |
+| Harmattan | SS | shoot | 28 | x1.42 | - | SIGNATURE. A shot (x1.42): blocks are 15% weaker. The desert wind bends it twice. |
+| Bison Charge | SS | rush | 11 | x1.42 | - | SIGNATURE. Auto-used when he comes out for a ball in the box (x1.42). The prairie shakes. |
+| Linebacker | SS | tackle | 13 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). Wrong kind of football, right kind of tackle. |
+| Moon Landing | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): works from midfield. One small step for him. |
+| Slam Dunk | SS | high | 28 | x1.42 | - | SIGNATURE. High ball: a header (x1.42): blocks are 15% weaker. He hangs up there and waits. |
+| Lucha Mask | SS | rush | 11 | x1.42 | - | SIGNATURE. Auto-used when he comes out for a ball in the box (x1.42). From the top rope. |
+| Sun Stone | SS | block | 14 | x1.42 | - | SIGNATURE. Auto-used when blocking (x1.42). Twenty-four tons with a face. |
+| Feathered Serpent | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). Quetzalcoatl never moves in a straight line. |
+| Lotus Step | SS | dribble | 11 | x1.65 | - | SIGNATURE. A dribble (x1.65). Where he treads, the mud stays behind. |
+| Giong's Iron Horse | SS | shoot | 28 | x1.42 | - | SIGNATURE. A shot (x1.42): blocks are 15% weaker. It breathes fire and rides up to the sky. |
+| Sphinx Riddle | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42). Answer it, or go home. |
+| Anubis' Judgement | SS | tackle | 13 | x1.6 | - | SIGNATURE. Auto-used when tackling (x1.6). He weighs the heart, and takes the ball. |
+| Eye of Ra | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): the keeper is 5% weaker. The sun looks once, and burns. |
+| Pyramid Drop | SS | high | 28 | x1.42 | - | SIGNATURE. High ball: a volley (x1.42): blocks are 15% weaker. Four thousand years of weight behind it. |
+| Medusa Gaze | SS | save | 14 | x1.42 | - | SIGNATURE. A save (x1.42): the ball never comes back into play. The shot turns to stone. |
+| Spartan Shield | SS | block | 14 | x1.42 | - | SIGNATURE. Auto-used when blocking (x1.42). Three hundred would be too many. |
+| Ultimate Mars | UR | shoot | 45 | x1.6 | - | SIGNATURE. A shot (x1.6): blocks are 20% weaker. Ares throws his own planet. |
+| Pegasus Flight | SSS | dribble | 12 | x1.75 | - | SIGNATURE. A dribble (x1.75). Four hooves and none of them on the grass. |
 | Iron Palm | SS | save | 18 | x1.42 | boss only | BOSS SKILL. A save (x1.42) that never lets the ball go. |
 | Rising Wall | SS | block | 14 | x1.42 | boss only | BOSS SKILL. A wall grows out of the pitch in front of the shot (x1.42). |
 | Life Drain | S | tackle | 8 | x1.3 | boss only | BOSS SKILL. A tackle (x1.3) that takes 14 Guts from its victim. |
@@ -316,9 +803,9 @@ Only the best tier you reach applies.
 | Rebound Hunter | Saved shots fall to you 25% more often. |
 | Tiki-Taka | Pass +20%, dribble -10%. |
 | Samba School | Players from Americas (BRA, ARG, USA, MEX): Dribble +2, Shot +1, keepers Catch and Punch +1.5. Every shop offers one of them. |
-| Northern Steel | Players from Northern Europe (ENG, GER, NED, NOR): Tackle, Block and Intercept +2, Power +1, keepers Catch and Punch +1.5. Every shop offers one of them. |
-| Latin Touch | Players from Southern Europe (FRA, ITA, ESP, POR): Pass +2, Technique +1, keepers Catch and Punch +1.5. Every shop offers one of them. |
-| Lions' Roar | Players from Africa (NGA, SEN): Speed +2.5, Shot +1.5, keepers Catch and Punch +1.5. Every shop offers one of them. |
+| Northern Steel | Players from Northern Europe (ENG, GER, NED, NOR, RUS): Tackle, Block and Intercept +2, Power +1, keepers Catch and Punch +1.5. Every shop offers one of them. |
+| Latin Touch | Players from Southern Europe (FRA, ITA, ESP, POR, GRE): Pass +2, Technique +1, keepers Catch and Punch +1.5. Every shop offers one of them. |
+| Lions' Roar | Players from Africa (NGA, SEN, EGY): Speed +2.5, Shot +1.5, keepers Catch and Punch +1.5. Every shop offers one of them. |
 | Rising Tigers | Players from Asia (JPN, KOR, VIE): Speed +2, Pass +1.5, keepers Catch and Punch +1.5. Every shop offers one of them. |
 | National Core | Starters who share their nationality with another starter get +1.2 to all stats. |
 | World Tour | Shots, passes, dribbles, defending and goalkeeping +1% for each different nationality in your starting line-up. |

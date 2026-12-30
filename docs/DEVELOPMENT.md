@@ -221,6 +221,9 @@ Most content is one entry in `src/data`. Afterwards run the tests and `node tool
 | Nation | Add to `nations.js` with a flag and name pools. A new flag `mark` needs code in `ui/flags.js`. |
 | Skill type | Add to `SKILL_KINDS` (`data/skill_kinds.js`) and a sign in `GLYPH` (`ui/kind_icons.js`). |
 | Skill | Add to `skills.js` with a `type` (a `high` / `low` skill also needs `cmds`), `cost`, `mult` and `anim`, plus an icon. Attacking skills each need their own `anim`: a shot needs `bend` / `SPEED` in `shot_timeline.js` and a `TRAIL` in `shot_anim.js`; a dribble or pass needs a branch in `match_anim.js`. Trails and shapes are in `skill_fx.js`. |
+| National player | A star: a line in `STARS` (`data/squads.js`), a line per signature in `data/national_skills.js` (`owner` = his id, which counts per nation and position), a drawing in `ui/emblems.js`, how it plays in `ui/looks.js`, his face in `FAMOUS` (`ui/folk.js`). Everybody else in a squad is made from the archetypes and `play` of his nation. Changing the order of `STARS`, or the name pools, renames people in saved runs. |
+| Nation | Flag, name pools and `PLAY` in `data/nations.js`, a region, `STARS`, `FOLK`. `tests/nations.test.js` says what is missing. |
+| Pack | `PACKS` with a `weight` (the better, the smaller) and `SHOP_PACKS`; its print in `paintPack` (`ui/shop_art.js`). |
 | Skill rules | `SKILL_SLOTS` (4) and `PLUS` in `skills.js`. A player's skill is `skillOf(p, id)`, never `SKILLS[id]`, wherever its power or name counts: `p.plus` lists what the Skill Coach raised. `skillLocked` = the signature he came with (`bornWith`). Signatures: `signaturesOf(playerId)`, `rollSignature` when he is offered (`sig` on shop, market and pack items, `signature` on the instance), `lab.sig` at the Skill Coach. How a newer skill looks is a line in `src/ui/looks.js`, with shapes in `skill_fx.js`; its icon goes into `icon_art.js`. `RANKS`, `LEARN` / `canLearn` (best rank by rarity), `SHOT_CLASS` / `classOf` (risk, follows from the rank), `OPP_RANK` in `mystery.js` (best rank of opponents by stage). Automatic skills go through `autoSkill` (strongest affordable). `hold: true` = a save without a rebound. |
 | Team talk (half-time plan) | Add to `src/data/talks.js`: `mods`, one `good` and one `bad` line, a short `tag`. `when: 'behind'` limits it to losing teams. |
 | Formation | Add to `FORMATIONS`: 5 to 8 slots from back to front, id `DF-MF-FW`. For opponents, also add it to `STYLES` (by size) and `POWER`; measure `POWER` with `tools/formation_check.js`. |
@@ -264,6 +267,8 @@ node --test tests/*.test.js
 | `formations.test.js` | 5 to 8 players, formation editions, bench seats, growing opponents |
 | `run.test.js` | run flow, buying and selling, lineup |
 | `packs.test.js` | what is inside a pack, the pack of a boss, who may sign, no profit from reselling |
+| `nations.test.js` | national squads, their signatures, the five kinds of packs in three places, country packs, runs saved before them |
+| `quality.test.js` | levels of graphics, painting a little per frame, collection by position and country |
 | `reroll.test.js` | new stock fills only the places that were not bought |
 | `shop.test.js` | the shop that is always open, new stock per room and its price, Skill Coach, skill slots, raised skills in a match, runs saved before it |
 | `squad_perks.test.js` | nationality and rarity perks, unique ids |
@@ -277,6 +282,15 @@ node --test tests/*.test.js
 | `roguelike.test.js` | synergies, rule relics, wagers, market, curses, daily, scores |
 
 `tests/match_screen.js` runs the match screen in Node with a canvas that draws nothing (`openMatch(seed)`: `key`, `frame`, `pose`). The other screens have no tests (the timing files aside); check them in the browser. `window.__game` is the `g` object, so `__game.go('squad')` or `__game.run.coins = 500` works in the console. Clear a test profile with `localStorage.removeItem('rogue-strikers-v1')`.
+
+## Performance
+
+The game has to run on cheap phones. What costs time is painting something for the first time (a face is about 300 paths) and pixels. So:
+
+- `ui/quality.js`: levels of graphics (`save.graphics`): width of the canvas, pixels kept as stamps, ms per frame for new ones, `lite()` = nothing shimmers and menus are drawn at half speed. `auto` guesses, then watches the frames (`Watch`) and goes down as long as that helps.
+- `stampIfTime` (`ui/manga.js`): new pictures only while there is `budget` in this frame. Whole cards (`cards.js`) and packs (`shop_art.js`) are one stamp each. Inside a stamp measure with `baseW(ctx)`, never `ctx.canvas.width`, and draw with `r.on(ctx)`.
+- `still: true` on a screen: nothing on it moves by itself, so `main.js` draws it only after an input, or while something is on its way (`restless()`; what shimmers uses `now()` of `common.js`, which says so). A screen with a clock of its own must not have it.
+- Runs are written to disk 400 ms after the last input, or when the page goes away (`flush` in `main.js`).
 
 ## Tools
 

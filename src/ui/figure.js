@@ -1,9 +1,9 @@
 // Full-body players: moments of the shared clips (rig.js) drawn on a body (body.js) and kept as stamps.
 // Everybody looks to the right (callers mirror him). One unit here = one sprite unit (common.js `sprite`):
 // the soles stand on y 6, the hair of a normal player ends near y -12.
-import { clothes } from './parts.js';
+import { clothes, kitId } from './parts.js';
 import { W } from './renderer.js';
-import { stamp } from './manga.js';
+import { stamp, baseW } from './manga.js';
 import { CLIPS, pose as joints } from './rig.js';
 import { drawBody } from './body.js';
 
@@ -55,10 +55,10 @@ function paint(ctx, look, kit, pose, frame, px) {
   if (look.flat) { ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = look.flat; ctx.fillRect(-2000, -2000, 4000, 4000); } // a silhouette
 }
 
-const SIZES = [4, 8, 16, 32, 64, 96]; // pixels per sprite unit that are kept
+const SIZES = [4, 8, 16, 32, 48, 64, 96]; // pixels per sprite unit that are kept
 // Draws a player at (0, 0) of the current transform, one sprite unit = 1.
 export function figure(ctx, look, kit, pose = 'stand', n = 0, age = null) {
   if (look.gloves && pose === 'stand') pose = 'ready';
   const t = ctx.getTransform(), now = Math.hypot(t.a, t.b), px = SIZES.find((v) => v >= now * 0.8) ?? SIZES.at(-1), frame = frameOf(pose, n, age);
-  stamp(ctx, `fig|${look.key}|${typeof kit === 'string' ? kit : JSON.stringify(kit)}|${pose}|${frame}`, BOX.x, BOX.y, BOX.w, BOX.h, (px * W) / ctx.canvas.width, (c) => paint(c, look, kit, pose, frame, px));
+  stamp(ctx, `fig|${look.key}|${kitId(kit)}|${pose}|${frame}`, BOX.x, BOX.y, BOX.w, BOX.h, (px * W) / baseW(ctx), (c) => paint(c, look, kit, pose, frame, px));
 }

@@ -1,6 +1,9 @@
 // Pixel effects that make each skill look like itself: ball trails and the shapes drawn on the pitch
 // (barriers, giant hands, swirls, beams). Positions come in field units; no words here, ever.
 import { px, py, drawBall } from './pitch.js';
+import { stamp, baseW } from './manga.js';
+import { paintIcon } from './icon_art.js';
+import { W } from './renderer.js';
 
 const RAINBOW = ['#ff5a5a', '#ffb24a', '#ffe14a', '#7aff8a', '#6ad0ff', '#c08aff'];
 const FIRE = ['#a82a1a', '#ff5a2a', '#ff9a3a', '#ffd24a', '#fff6c0'];
@@ -65,7 +68,7 @@ export function drawTrail(r, pts, style, color, t) {
 }
 
 // ---- shapes of the looks in looks.js. (X, Y) = the man's middle or the ball, `r` = size in pixels, `dir` = the way it goes. ----
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, EMBLEM_PX = 192;
 const poly = (ctx, pts, fill) => { ctx.beginPath(); pts.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
 const PARTY = ['#ff5a5a', '#ffd24a', '#7aff8a', '#6ad0ff', '#c08aff'];
 // one small thing in the air, drawn round 0,0
@@ -140,6 +143,18 @@ const SHAPES = {
   hole(r, ctx, f, X, Y, t) { // everything bends towards it
     ctx.fillStyle = '#06040e'; ctx.beginPath(); ctx.arc(X, Y - 4, f.r * 0.62, 0, TAU); ctx.fill();
     for (let i = 0; i < 3; i++) { ctx.strokeStyle = i ? f.color : '#ffffff'; ctx.lineWidth = 2 - i * 0.5; const a = t * (5 - i) + i * 2; ctx.beginPath(); ctx.ellipse(X, Y - 4, f.r * (0.75 + i * 0.2), f.r * (0.45 + i * 0.12), 0.3, a, a + 4); ctx.stroke(); }
+  },
+  // The sign of a national signature (emblems.js), see-through, over a glow of its colour. `rise`: it stands up behind the man; `behind`: it
+  // follows the ball, which stays free in front of it; `spin`: turns (radians a second).
+  emblem(r, ctx, f, X, Y, t) {
+    const own = Math.max(0, Math.min(1, f.a ?? 1)), z = f.r * 2 * (1 + Math.sin(t * 13) * 0.03), x = f.behind ? X - f.dir * f.r * 0.8 : X - f.dir * f.r * 0.25, y = f.rise ? Y - f.r * (0.35 + 0.45 * own) : Y - 1;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, f.r * 1.35);
+    g?.addColorStop(0, f.color); g?.addColorStop(1, `${f.color}00`);
+    ctx.globalAlpha = own * 0.6; ctx.fillStyle = g ?? f.color; ctx.fillRect(x - f.r * 1.4, y - f.r * 1.4, f.r * 2.8, f.r * 2.8);
+    if (!globalThis.document?.createElement) return;
+    ctx.globalAlpha = own * (f.behind ? 0.88 : 0.72);
+    ctx.translate(x, y); ctx.scale((f.dir < 0 ? -z : z) / 48, z / 48); ctx.rotate(f.spin ? t * f.spin : Math.sin(t * 9) * 0.05); ctx.translate(-24, -24);
+    stamp(ctx, `emblem ${f.art}`, 0, 0, 48, 48, ((EMBLEM_PX / 48) * W) / baseW(ctx), (c) => paintIcon(c, f.art, EMBLEM_PX, true));
   },
   jaws(r, ctx, f, X, Y) { // iron teeth from above and below
     const gap = f.r * (1.15 - (f.a ?? 1) * 0.75);

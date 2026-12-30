@@ -30,6 +30,7 @@ export function drawFlag(r, id, x, y, w = 12, h = 8) {
       for (const [c, t] of [[f.c, 0.34], [f.c2, 0.16]]) { r.rect(x + w * 0.36 - (h * t) / 2, y, h * t, h, c); r.rect(x, cy - (h * t) / 2, w, h * t, c); }
       break;
     case 'canton': r.rect(x, y, w * 0.45, h * 0.6, f.c); break;
+    case 'cross_canton': { const a = w * 0.42, b = h * 0.6; r.rect(x, y, a, b, f.c); r.rect(x + a * 0.4, y, a * 0.2, b, f.c2); r.rect(x, y + b * 0.39, a, b * 0.22, f.c2); break; }
     case 'taegeuk': {
       const ctx = r.ctx, q = h * 0.28;
       for (const [c, a] of [[f.c, Math.PI], [f.c2, 0]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx, cy, q, a, a + Math.PI); ctx.fill(); }

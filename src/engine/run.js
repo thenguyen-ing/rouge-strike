@@ -67,7 +67,8 @@ export function newRun(seed, meta = defaultMeta(), level = 1) {
 
 function makeStarterPacks(run) {
   const rng = makeRng(hashSeed('starters', run.seed));
-  const commons = (pos) => PLAYERS.filter((p) => p.pos === pos && p.rarity === 1);
+  // archetypes only: a squad must not begin weaker because its men come from a weaker country (squads.js)
+  const commons = (pos) => PLAYERS.filter((p) => p.pos === pos && p.rarity === 1 && !p.nation);
   const basic = ['step_over', 'one_two', 'curve_shot', 'sixth_sense', 'slide_tackle'];
   const names = ['SQUAD ALPHA', 'SQUAD BRAVO', 'SQUAD CHARLIE'];
   const open = (id) => contentOpen(run.meta, id);

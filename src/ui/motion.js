@@ -4,7 +4,7 @@ import { MOTION } from './theme.js';
 
 const calm = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const springs = new Map(); // name -> { v, vel, seen }
-let still = false, dt = 0, at = 0;
+let still = false, dt = 0, at = 0, moving = false;
 export const pointer = { x: -99, y: -99, down: false, ok: false }; // `down`: mouse or finger, `ok`: the confirm key or button
 
 // Once per frame, before anything is drawn.
@@ -12,6 +12,7 @@ export function tickMotion(input, now = performance.now()) {
   dt = Math.min(0.05, Math.max(0, (now - at) / 1000));
   at = now;
   still = calm();
+  moving = false;
   const { press, mouse, finger } = input, by = press && !press.used ? press.src : null;
   pointer.down = by === 'mouse' || by === 'finger';
   pointer.ok = !!by && !pointer.down;
@@ -19,6 +20,9 @@ export function tickMotion(input, now = performance.now()) {
   if (springs.size > 160) for (const [k, s] of springs) if (now - s.seen > 1500) springs.delete(k);
 }
 export const reduced = () => still;
+// Whether this frame drew something that is still on its way. Whatever moves by the clock says so with `stir`.
+export const restless = () => moving;
+export const stir = () => { moving = true; };
 
 const over = (b) => pointer.x >= b.x && pointer.x < b.x + b.w && pointer.y >= b.y && pointer.y < b.y + b.h;
 export const heldOn = (b, focus = false) => (pointer.down && over(b)) || (focus && pointer.ok);
@@ -35,6 +39,7 @@ export function spring(name, to, { settle = MOTION.hover, bounce = 0 } = {}) {
     s.vel += (-w * w * (s.v - to) - 2 * z * w * s.vel) * h;
     s.v += s.vel * h;
   }
+  if (Math.abs(s.v - to) < 0.002 && Math.abs(s.vel) < 0.02) { s.v = to; s.vel = 0; } else moving = true;
   return s.v;
 }
 
@@ -58,6 +63,6 @@ export function moved(ctx, b, f, inside, { lift = 1.2, sink = 1.6, grow = 0.018 
 }
 
 // 0..1 for something that has just appeared: `t` seconds ago
-export const enter = (t, dur = MOTION.open) => (still ? 1 : 1 - (1 - Math.max(0, Math.min(1, t / dur))) ** 3);
+export const enter = (t, dur = MOTION.open) => { if (t < dur) moving = true; return still ? 1 : 1 - (1 - Math.max(0, Math.min(1, t / dur))) ** 3; };
 // ... and one that overshoots a little before it settles
 export const pop = (t, dur = MOTION.reveal) => { if (still) return 1; const k = Math.max(0, Math.min(1, t / dur)) - 1; return 1 + 2.4 * k ** 3 + 1.4 * k * k; };

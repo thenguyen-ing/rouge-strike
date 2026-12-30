@@ -1,6 +1,6 @@
 // One icon per type of skill, so that you see what a skill does before you read its name: flat white signs in a 48x48 box, made to
 // be read at 10 units. The drawing of the single skill (icon_art.js) stays its portrait, where there is room for it.
-import { stamp } from './manga.js';
+import { stamp, baseW } from './manga.js';
 import { W } from './renderer.js';
 import { SKILL_KINDS } from '../data/skill_kinds.js';
 import { UI, WHITE, mixed } from './theme.js';
@@ -56,7 +56,7 @@ export function kindGlyph(r, kind, x, y, size, alpha = 1) {
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.translate(x, y); ctx.scale(size / 48, size / 48);
-  stamp(ctx, `kind ${kind}`, 0, 0, 48, 48, ((px / 48) * W) / ctx.canvas.width, (c) => GLYPH[kind](pen(c)));
+  stamp(ctx, `kind ${kind}`, 0, 0, 48, 48, ((px / 48) * W) / baseW(ctx), (c) => GLYPH[kind](pen(c)));
   ctx.restore();
 }
 

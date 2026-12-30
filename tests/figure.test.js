@@ -44,9 +44,9 @@ test('every player has a look of his own made of parts that exist, always the sa
     assert.equal(l.gloves, p.pos === 'GK');
     assert.ok(STYLES[l.look.hair] && l.look.tone && JAW[l.look.jaw] && EYES[l.look.eyes] && BROWS[l.look.brows] && NOSES[l.look.nose] && MOUTHS[l.look.mouth], p.id);
     assert.ok(!l.look.beard || BEARDS[l.look.beard], p.id);
-    seen.add(`${l.look.hair}${l.look.tone}`);
+    if (!p.id.includes('_')) seen.add(`${l.look.hair}${l.look.tone}`); // the national squads: nations.test.js
   }
-  assert.equal(seen.size, PLAYERS.length);
+  assert.equal(seen.size, PLAYERS.filter((p) => !p.id.includes('_')).length);
   const opp = { id: 'opp1', name: 'Somebody', pos: 'GK' };
   assert.equal(lookOf(opp), lookOf({ ...opp }));
   assert.ok(lookOf(opp).gloves);

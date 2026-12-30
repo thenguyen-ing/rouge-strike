@@ -2,6 +2,7 @@
 // slanted panels. The people are in manga_people.js.
 import { INK, WHITE, C, mixed, slab, ease } from './theme.js';
 import { W, H, FONT } from './renderer.js';
+import { quality } from './quality.js';
 
 export const PANEL_Y = 208; // the lower third starts here
 const TAU = Math.PI * 2;
@@ -49,16 +50,20 @@ export function speedLines(ctx, x, y, w, h, t, color = INK, n = 26) {
 
 // Ink drawings are slow to draw and mostly stand still, so each one is painted once at screen resolution and
 // kept: `draw` paints into the box x, y, w, h (in the caller's units), `zoom` = the largest scale it is shown at.
+// Inside a stamp the canvas is a small one: `baseW` is the width of the picture on the screen that everything is measured by.
 const stamps = new Map();
 let kept = 0; // pixels
+export const baseW = (ctx) => ctx.canvas.base ?? ctx.canvas.width;
+const idOf = (ctx, key, zoom) => `${Math.max(1, baseW(ctx) / W) * zoom}|${key}`;
 export function stamp(ctx, key, x, y, w, h, zoom, draw) {
-  const s = Math.max(1, ctx.canvas.width / W) * zoom, id = `${s}|${key}`;
+  const s = Math.max(1, baseW(ctx) / W) * zoom, id = idOf(ctx, key, zoom);
   let img = stamps.get(id);
   if (img) { stamps.delete(id); stamps.set(id, img); } // the most recent ones are at the end
   else {
     img = document.createElement('canvas');
     img.width = Math.ceil(w * s);
     img.height = Math.ceil(h * s);
+    img.base = baseW(ctx);
     kept += img.width * img.height;
     const c = img.getContext('2d');
     c.scale(s, s);
@@ -66,7 +71,7 @@ export function stamp(ctx, key, x, y, w, h, zoom, draw) {
     draw(c);
     stamps.set(id, img);
     for (const [k, old] of stamps) { // full: the longest unused go first (other kits, players, window sizes)
-      if (kept <= 40e6 || old === img) break;
+      if (kept <= quality().kept || old === img) break;
       kept -= old.width * old.height;
       stamps.delete(k);
     }
@@ -76,6 +81,21 @@ export function stamp(ctx, key, x, y, w, h, zoom, draw) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, x, y, img.width / s, img.height / s);
   ctx.imageSmoothingEnabled = smooth;
+}
+
+// Painting many things at once makes a picture late. `budget` (once per frame, main.js) says how many ms may go into new stamps;
+// `stampIfTime` paints and returns true, or returns false when there is no time left: draw something simple, and ask again next time.
+let time = Infinity, late = false;
+export function budget(ms) { time = ms; late = false; }
+export const paintingLeft = () => late; // somebody was turned away in this frame
+export function stampIfTime(ctx, key, x, y, w, h, zoom, draw) {
+  if (!stamps.has(idOf(ctx, key, zoom))) {
+    if (time <= 0) { late = true; return false; }
+    const t = performance.now();
+    stamp(ctx, key, x, y, w, h, zoom, draw);
+    time -= Math.max(1, performance.now() - t);
+  } else stamp(ctx, key, x, y, w, h, zoom, draw);
+  return true;
 }
 
 // Screentone: dots that grow downwards (or upwards) inside a box.
