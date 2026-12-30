@@ -21,6 +21,8 @@ const build = (u, times = {}) => { const b = { ...between(SLIM, GIANT, u) }; for
 export const BUILDS = {
   slim: build(0),
   petite: build(0, { thigh: 0.92, shin: 0.9, torso: 0.9, upper: 0.9, fore: 0.9, shoulder: 0.86, chest: 0.96, waist: 0.88, hem: 1.02, neckW: 0.86, hand: 0.92, shoeS: 0.94 }),
+  small: build(0.1, { thigh: 0.88, shin: 0.86, torso: 0.9, upper: 0.89, fore: 0.89, shoulder: 0.94, shoeS: 0.94, hand: 0.94 }),
+  compact: build(0.36, { thigh: 0.89, shin: 0.87, torso: 0.92, upper: 0.91, fore: 0.9, waist: 0.92, hand: 0.96 }), // short and sturdy
   normal: build(0.26),
   athletic: build(0.42, { waist: 0.9, thigh: 1.03, shin: 1.03 }),
   tall: build(0.3, { thigh: 1.13, shin: 1.13, torso: 1.1, upper: 1.13, fore: 1.13, waist: 0.92 }),
@@ -166,10 +168,12 @@ export const BEARDS = { // `tint`: only a shadow on the skin
 // ---- kits ----  pattern: null | stripes | hoops | sash, painted in `alt`
 const mix = (a, b, u) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - u) + parseInt(b.slice(i, i + 2), 16) * u).toString(16).padStart(2, '0')).join('');
 export const shadeOf = (c) => mix(c, '#24123c', 0.33);
-const worn = new Map();
+const worn = new Map(), kitIds = new WeakMap();
+// A kit as a string: what a stamp of somebody who wears it is called.
+export const kitId = (kit) => { if (typeof kit !== 'object') return kit; let id = kitIds.get(kit); if (!id) kitIds.set(kit, id = JSON.stringify(kit)); return id; };
 // A shirt of the game (kits.js: an object or one plain colour) with all its shadows.
 export function clothes(kit, gloves = false) {
-  const id = `${typeof kit === 'string' ? kit : JSON.stringify(kit)}${gloves}`; let k = worn.get(id);
+  const id = `${kitId(kit)}${gloves}`; let k = worn.get(id);
   if (!k) {
     const own = typeof kit === 'object' ? kit : { main: kit, alt: '#ffffff', shorts: '#1c2540', socks: '#e8ecff' }, trim = own.alt === own.main ? '#ffffff' : own.alt;
     k = { main: own.main, dark: shadeOf(own.main), shorts: own.shorts, shortsD: shadeOf(own.shorts), socks: own.socks, socksD: shadeOf(own.socks), band: own.socks === own.main ? trim : own.main, side: own.shorts === own.main ? trim : own.main, trim, trimD: shadeOf(trim), alt: own.alt, altD: shadeOf(own.alt), pattern: ['stripes', 'hoops', 'sash'].includes(own.pattern) ? own.pattern : null, gloves };

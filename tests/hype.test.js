@@ -19,6 +19,7 @@ function anim(seed, cmd, { skill = null, x = 78, keeper = null } = {}) {
   m.carrier = 4;
   m.home.field[4].skills = skill ? [skill] : [];
   for (const p of m.away.field) p.skills = [];
+  Object.assign(m.home.field[4].stats, { sho: 10, pow: 11 }); // whoever the seed puts there
   if (keeper) Object.assign(m.away.field[0].stats, keeper);
   Object.assign(m.f.p.home[4], { x, y: 16 });
   m.f.p.away.forEach((p, i) => { if (i) Object.assign(p, { x: 30, y: 2 + i }); });

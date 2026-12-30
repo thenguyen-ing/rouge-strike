@@ -30,6 +30,9 @@ export class Fx {
     }
   }
 
+  // whether anything of it is on the screen right now
+  get busy() { return this.parts.length > 0 || this.floaters.length > 0 || this.shakeT > 0 || this.flashT > 0 || this.fadeT > 0; }
+
   confetti(x, y) {
     this.burst(x, y, {
       n: 46, colors: ['#ffd24a', '#ff5a4a', '#4aa8ff', '#7aff8a', '#ffffff', '#d28aff'],

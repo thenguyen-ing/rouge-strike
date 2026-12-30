@@ -1,8 +1,8 @@
 // People from the chest up, for avatars and cutscenes: the same body as on the pitch (body.js), seen from close
 // by. They look to the right, flip them with person(..., { flip }). Eyes near (0,0), chin near y 41, cut off at y 135.
 import { INK, WHITE } from './theme.js';
-import { clothes } from './parts.js';
-import { path, stamp } from './manga.js';
+import { clothes, kitId } from './parts.js';
+import { path, stamp, baseW } from './manga.js';
 import { CLIPS, pose } from './rig.js';
 import { drawBody, drawArm } from './body.js';
 
@@ -37,13 +37,15 @@ export function shoulder(look, d) { const { J, at } = placed(look); return at((d
 // Painted once per size class (`stamp`): the smaller he is shown, the bolder the lines.
 // mood: set (at rest) | stern | blow | shock | sad | shout | joy | pain
 export function bust(ctx, look, mood, kit, { arms = false } = {}) { // arms: the caller draws them
-  const t = ctx.getTransform(), q = (Math.hypot(t.a, t.b) * 480) / ctx.canvas.width;
+  const t = ctx.getTransform(), q = (Math.hypot(t.a, t.b) * 480) / baseW(ctx);
   const [zoom, bold] = q < 0.32 ? [0.32, 2] : q < 0.62 ? [0.62, 1.35] : [1.4, 1];
-  stamp(ctx, `bust|${look.key}|${mood}|${typeof kit === 'string' ? kit : JSON.stringify(kit)}|${arms}`, -118, -116, 236, 251, zoom, (c) => {
+  const paint = (c) => {
     const { s, at } = placed(look), [x, y] = at([0, 0]);
     c.translate(x, y); c.scale(s, s);
     drawBody(c, look, CLIPS.bust, 0, { kit: clothes(kit, look.gloves), mood, arms: !arms, bold });
-  });
+  };
+  if (ctx.canvas.base) { ctx.save(); paint(ctx); ctx.restore(); } // part of a picture that is kept as a whole
+  else stamp(ctx, `bust|${look.key}|${mood}|${kitId(kit)}|${arms}`, -118, -116, 236, 251, zoom, paint);
 }
 
 // ---- arms and hands ----

@@ -266,7 +266,7 @@ const Room = {
   stampAt: (n) => [n.x + n.w / 2, n.y + n.h * 0.45, Math.min(66, n.w - 8)],
   about(g, r, n) {
     r.text(n.label, X, 40, { bold: true, size: 15 });
-    wrapped(r, { reroll: waresOf(g.run, this.id).every(soldOut) ? 'You bought everything in this room. New goods arrive in the next stage.' : `New goods for everything you have not bought here, for ${rerollCost(g.run, this.id)} coins. What you bought stays sold out until the next stage. Each further time costs 10 more here, until you choose your next place on the map.`, sell: 'Sell spare players for half of what they are worth.', squad: 'Check and reorder your line-up before you buy.', hub: 'The shop stays open: come back at any time, from the map or before a match. New goods arrive in every stage.' }[n.action], X, 60, 32, C.dim);
+    wrapped(r, { reroll: waresOf(g.run, this.id).every(soldOut) ? 'You bought everything in this room. New goods arrive in the next stage.' : `New goods for everything you have not bought here, for ${rerollCost(g.run, this.id)} coins. ${this.id === 'players' ? 'Other kinds of packs may come: the better the players inside, the rarer the pack. ' : ''}What you bought stays sold out until the next stage. Each further time costs 10 more here, until you choose your next place on the map.`, sell: 'Sell spare players for half of what they are worth.', squad: 'Check and reorder your line-up before you buy.', hub: 'The shop stays open: come back at any time, from the map or before a match. New goods arrive in every stage.' }[n.action], X, 60, 33, C.dim, 9.6);
   },
   buyKey(g, r, it, label) {
     const short = it.price - g.run.coins;
@@ -291,7 +291,7 @@ export const players = {
   ...Room, id: 'players',
   layout(g) {
     const list = waresOf(g.run, 'players');
-    return [...list.filter((i) => i.kind === 'player').map((it, i) => ({ it, x: 12 + i * 102, y: 46, w: 97, h: 84 })), ...list.filter((i) => i.kind === 'pack').map((it, i) => ({ it, x: 12 + i * 76, y: 146, w: 71, h: 93 }))];
+    return [...list.filter((i) => i.kind === 'player').map((it, i) => ({ it, x: 12 + i * 102, y: 46, w: 97, h: 84 })), ...list.filter((i) => i.kind === 'pack').map((it, i, { length: n }) => ({ it, x: 12 + (i * 306) / n, y: 146, w: 306 / n - 5, h: 93 }))];
   },
   deal(g, n) {
     const { it } = n;
@@ -302,9 +302,9 @@ export const players = {
   thing(g, r, n, f, h) {
     const { it } = n;
     if (it.kind === 'player') { this.drawPlayerCard(g, r, n, f); if (h && !f) chosen(r, n.x, n.y, n.w, n.h, { color: WHITE, line: 0.8 }); return; }
-    const k = spring(`pack ${it.id}`, f ? 1 : h ? 0.5 : 0), cx = n.x + n.w / 2, c = r.ctx;
+    const k = spring(`pack ${n.x}`, f ? 1 : h ? 0.5 : 0), cx = n.x + n.w / 2, c = r.ctx;
     if (k > 0.02) glow(c, cx, 184, 52, PACKS[it.id].tone[1], 0.75 * k);
-    drawPack(r, it, cx, 182 - k * 4, 70 + k * 3, { t: now(), lit: f, off: it.sold });
+    drawPack(r, it, cx, 182 - k * 4, 72 + k * 3, { t: now(), lit: f, off: it.sold });
     if (f) poly(c, [[cx - 26, 218.5], [cx + 26, 218.5], [cx + 22, 221], [cx - 22, 221]], C.gold);
     tag(r, g.run, it, cx, 225, { h: 13 });
   },
@@ -363,6 +363,7 @@ export const players = {
     r.text(`${k.slots} players inside`, X + 48, 57, { size: 9, bold: true });
     r.text(`Keep up to ${k.keep}`, X + 48, 69, { size: 9, bold: true, c: C.gold });
     if (it.pos) r.text(`Only ${POS_WORD[it.pos].toLowerCase()}s`, X + 48, 81, { size: 8.5, c: inkOf(k.tone[1]) });
+    if (it.nation) { drawFlag(r, it.nation, X + 49, 83.5, 12, 8); r.text(NATIONS[it.nation].name, X + 65, 81.5, { size: 8.5, bold: true, max: WD - 66 }); }
     let y = wrapped(r, k.desc, X, 104, 34, C.dim) + 4;
     r.text(k.sure ? 'Chances of the other cards' : 'Chances of each card', X, y, { bold: true, size: 8 }); y += 12;
     odds.forEach((v, i) => {
@@ -379,6 +380,7 @@ export const players = {
 
 // ---- tactics room ----
 export const tactics = {
+  still: true,
   ...Room, id: 'tactics',
   layout(g) {
     const list = waresOf(g.run, 'tactics');
@@ -448,6 +450,7 @@ export const tactics = {
 // ---- club store ----
 const dataOf = (it) => ({ relic: RELICS, perk: PERKS })[it.kind][it.id];
 export const store = {
+  still: true,
   ...Room, id: 'store',
   layout(g) {
     const list = waresOf(g.run, 'store');

@@ -8,7 +8,7 @@ import { D, D as C, OPP, slab } from './theme.js';
 import { rays, shade, sideTone } from './chrome.js';
 import { lookOf } from './look.js';
 import { homeKit, keeperKit } from './kits.js';
-import { iconTile } from './icons.js';
+import { iconTile, drawIcon } from './icons.js';
 import { fx } from './fx.js';
 import { audio } from '../audio.js';
 import { px, py } from './pitch.js';
@@ -305,7 +305,7 @@ function play(an, m, dt, te) {
         fall = { pose: t < 0.5 ? 'hit' : 'down', x: B.x - n.x * 2, y: B.y, h: Math.sin(clamp01(t / 0.5) * Math.PI) * 12, rot: clamp01(t / 0.5) * Math.PI * 4 };
       }
       if (own.trail) O.ball.style = own.trail;
-      effect(own.run, p, 1.3 - u);
+      for (const e of [own.run, own.run2]) effect(e, p, 1.3 - u);
       if (t < 0.45) effect(own.hit, B, 1 - t / 0.45, { r: (own.hit?.r ?? 10) * (0.3 + t * 1.6) });
       set(a, res.carrierIdx, o);
       set(d, res.defIdx, { ...fall, x: lerp(fall.x, defEnd.x, settle), y: lerp(fall.y, defEnd.y, settle) });
@@ -597,5 +597,6 @@ export function drawCutIn(r, an) {
   // his face fills the band, the hair breaks out of it
   face(r, lookOf(p), kit, x + 90, y - 30, 170, h + 30, { s: 0.68, cy: 0.68, mood: 'shout', flip: side !== 'home' });
   const z = 44 * (0.8 + 0.2 * Math.min(1, k * 6)); // his skill: the portrait of it with the badge of its kind
-  iconTile(r, sk.id, x + 352 - z / 2, y + h / 2 - z / 2, z, sk.color, { tip: false, art: true });
+  if (sk.national) drawIcon(r, sk.id, x + 352 - z * 0.8, y + h / 2 - z * 0.8, z * 1.6); // the sign of his country breaks out of the band
+  else iconTile(r, sk.id, x + 352 - z / 2, y + h / 2 - z / 2, z, sk.color, { tip: false, art: true });
 }

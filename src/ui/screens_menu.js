@@ -161,6 +161,7 @@ export const title = {
 // ---- tutorial: the lessons and what they pay ---------------------------------------------------
 
 export const lessons = {
+  still: true,
   enter(g) {
     g.run = null; // coming back from a lesson
     g.m = null;
@@ -199,6 +200,7 @@ export const lessons = {
 };
 
 export const help = {
+  still: true,
   event(g, ev) {
     if (ev.type === 'click' || (ev.type === 'key' && (ev.action === 'ok' || ev.action === 'cancel'))) g.go('title');
   },
@@ -374,6 +376,7 @@ export const starter = {
 
 const BUY = { x: 266, y: 138, w: 190, h: 24 };
 export const club = {
+  still: true,
   touch: () => [['back', 'Back']],
   enter(g) {
     this.msg = '';

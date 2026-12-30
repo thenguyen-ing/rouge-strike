@@ -26,6 +26,7 @@ const inBox = (ev, b) => ev.x >= b.x && ev.x < b.x + b.w && ev.y >= b.y && ev.y 
 // ---- wager -----------------------------------------------------------------------------------
 
 export const wager = {
+  still: true,
   touch: () => [['back', 'Back']],
   enter(g) {
     this.stake = 0;
@@ -89,6 +90,7 @@ export const wager = {
 // ---- black market ------------------------------------------------------------------------------
 
 export const market = {
+  still: true,
   enter(g, data) {
     if (!data?.keep) { this.foc = 0; this.msg = 'Half price. Every deal has a catch.'; }
     this.armed = null;
@@ -175,6 +177,7 @@ export const market = {
 const TABS = ['Today', 'Past dailies', 'Best runs'];
 
 export const scores = {
+  still: true,
   touch: () => [['back', 'Back']],
   enter(g, data) { this.tab = data?.tab ?? 0; },
   tabBox: (i) => ({ x: 12 + i * 80, y: 41, w: 76, h: 16 }),

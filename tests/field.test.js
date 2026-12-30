@@ -335,6 +335,8 @@ test('pass: a lob cut on the way is taken where the defender stands', () => {
     m.f.p.away.forEach((p) => { p.x = 95; p.y = 1; });
     Object.assign(m.f.p.home[m.carrier], { x: 30, y: 16 });
     Object.assign(m.f.p.away[2], { x: 33, y: 16 });
+    Object.assign(m.home.field[m.carrier].stats, { pas: 8, tec: 8 }); // whoever the seed puts there
+    Object.assign(m.away.field[2].stats, { int: 9, tec: 9 });
     m.live = true;
     const res = step(m, { cmd: 'long', aim: { x: 70, y: 16 } }, makeRng(s));
     if (res.why === 'cut' && res.cutIdx === 2) { cut++; assert.ok(res.cutAt.x < 36); }

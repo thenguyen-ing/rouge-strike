@@ -80,6 +80,8 @@ test('an unmarked trap keeps the ball; a marker can block or win it', () => {
   const seen = new Set();
   for (let s = 1; s <= 200; s++) {
     const { m } = received('long', true);
+    Object.assign(m.home.field[4].stats, { sho: 8, pow: 8, dri: 7, spd: 8 }); // whoever the seed puts there
+    Object.assign(m.away.field[1].stats, { blk: 9, pow: 9 });
     const res = step(m, { cmd: s % 2 ? 'header' : 'trap' }, makeRng(s));
     assert.equal(res.defIdx, 1);
     seen.add(res.outcome);

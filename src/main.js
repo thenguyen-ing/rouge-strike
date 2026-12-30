@@ -8,7 +8,9 @@ import { isTouch, modeOf, coarse, upright, canFull, goFull } from './ui/device.j
 import { setHomeKit } from './ui/kits.js';
 import { fx } from './ui/fx.js';
 import { D, UI, sent } from './ui/theme.js';
-import { tickMotion, enter } from './ui/motion.js';
+import { tickMotion, enter, restless } from './ui/motion.js';
+import { budget, paintingLeft } from './ui/manga.js';
+import { quality, lite, setGraphics, keepUp } from './ui/quality.js';
 import { panel } from './ui/chrome.js';
 import { clearTips, drawTip } from './ui/tips.js';
 import { audio } from './audio.js';
@@ -17,15 +19,26 @@ import { loadSave, writeSave, writeRun } from './save.js';
 import { snapshotRun } from './engine/snapshot.js';
 import { discover } from './engine/collection.js';
 
-const canvas = document.getElementById('game');
+const canvas = document.getElementById('game'), profile = loadSave();
+setGraphics(profile.graphics);
 const r = new Renderer(canvas);
 const input = new Input(canvas);
 const bar = new TouchBar(input);
 
+const SAVE_AFTER = 400, AWAKE = 500; // ms; AWAKE: after an input everything is drawn for so long
+let saveAt = null, awake = 0;
+function flush() {
+  if (saveAt === null) return;
+  saveAt = null;
+  if (g.run && !g.run.tutorial && IN_RUN.has(g.screenName)) writeRun(snapshotRun(g.run, g.m));
+}
+
 const g = {
-  r, input, overlay: null, run: null, m: null, screen: null, screenName: '', save: loadSave(), coinsShown: 0, toasts: [],
+  r, input, overlay: null, run: null, m: null, screen: null, screenName: '', save: profile, coinsShown: 0, toasts: [],
   go(name, data) {
+    flush(); // what belongs to the screen before, while it is still there
     this.screenName = name;
+    awake = performance.now() + AWAKE;
     if (input.mouse.tap) input.mouse.t = 0; // the tip of a tap belongs to the screen before
     // menus show the last level picked; the tutorial is always level 1
     setHomeKit(data?.tutorial ? 1 : name === 'title' || !this.run ? this.save.level : this.run.level);
@@ -38,12 +51,15 @@ const g = {
     this.autosave();
   },
   // Keeps the run (and the match) on disk, and the collection up to date. Called after every input and by
-  // the match after every exchange, so closing the tab never loses more than the current run on the ball.
+  // the match after every exchange. Writing a whole run takes a phone a few ms, so taps in quick succession are written once, a moment
+  // later (`flush`), and at once when the page goes away: closing the tab never loses more than the current run on the ball.
   autosave() {
     if (!this.run || this.run.tutorial || !IN_RUN.has(this.screenName)) return;
     if (discover(this.save, this.run).length) writeSave(this.save);
-    writeRun(snapshotRun(this.run, this.m));
+    saveAt ??= performance.now() + SAVE_AFTER;
   },
+  // the setting on the Settings screen
+  graphics(id) { this.save.graphics = id; setGraphics(id); r.fit(); writeSave(this.save); },
   // go to the screen that matches where the run is
   route() {
     this.go(screenOf(this.run));
@@ -60,7 +76,7 @@ window.__game = g; // handy for debugging in the console
 audio.init(g.save);
 loadBinds(g.save.keys);
 
-for (const w of [500, 700]) document.fonts?.load(`${w} 12px "Barlow Condensed"`); // canvas text alone does not fetch it
+for (const w of [500, 700]) document.fonts?.load(`${w} 12px "Barlow Condensed"`)?.then?.(() => { r.fresh = true; }); // canvas text alone does not fetch it
 g.go('title');
 canvas.focus();
 
@@ -68,7 +84,7 @@ canvas.focus();
 const unlock = () => audio.unlock();
 window.addEventListener('keydown', unlock);
 for (const t of ['pointerdown', 'pointerup']) window.addEventListener(t, unlock); // for a finger only lifting it counts
-window.addEventListener('pagehide', () => g.autosave());
+for (const [who, t] of [[window, 'pagehide'], [document, 'visibilitychange']]) who.addEventListener(t, () => { if (t === 'pagehide' || document.visibilityState === 'hidden') { g.autosave(); flush(); } });
 
 // phones and tablets: one tap for full screen (a browser refuses it without one)
 const start = document.getElementById('start');
@@ -104,14 +120,23 @@ function handle(ev) {
   if (!['move', 'drag', 'wheel'].includes(ev.type) && !ev.repeat) g.autosave();
 }
 
-let last = performance.now();
+// Not every picture has to be drawn. A screen that says `still` only changes when somebody does something or when a part of it is on its
+// way (motion.js): then the picture on the canvas stays. On a weak device the other menus are drawn at half speed while nobody touches them.
+let last = performance.now(), moved = true, odd = false, drew = 0;
+function resting(now) {
+  if (r.fresh || now < awake || g.overlay || g.toasts.length || fx.busy || g.input.press || (g.run && Math.round(g.coinsShown) !== g.run.coins)) return false;
+  if (g.screen.still) return !moved;
+  return lite() && !['match', 'pack', 'prize'].includes(g.screenName) && (odd = !odd);
+}
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min(0.05, (now - last) / 1000), gap = now - last;
   last = now;
   try {
     input.poll(now);
     const away = upright() || !start.hidden; // something covers the picture: the match waits
-    for (const ev of input.drain()) {
+    const evs = input.drain();
+    if (evs.length || (input.mouse.tap && now - input.mouse.t > 3900 && now - input.mouse.t < 4100)) awake = now + AWAKE;
+    for (const ev of evs) {
       if (!away) handle(ev);
       else if (ev.type === 'key' && ev.action === 'ok') start.hidden = true; // a controller plays on without full screen
     }
@@ -126,7 +151,12 @@ function frame(now) {
       const d = g.run.coins - g.coinsShown;
       g.coinsShown += Math.abs(d) < 1 ? d : d * Math.min(1, dt * 10);
     }
+    if (saveAt !== null && now > saveAt) flush();
+    if (resting(now)) { drew = 0; requestAnimationFrame(frame); return; }
+    const lively = fx.busy || g.toasts.length > 0; // the picture after its last one has to be drawn too
     tickMotion(input, now);
+    r.fresh = false;
+    budget(quality().paint);
     r.clear();
     clearTips();
     fx.begin(r);
@@ -149,6 +179,9 @@ function frame(now) {
     fx.drawOverlay(r);
     g.overlay?.draw(g, r, dt);
     bar.show(isTouch() ? barButtons() : []);
+    moved = lively || restless() || paintingLeft();
+    // slow because it paints something for the first time is not slow
+    if (keepUp(gap, drew++ > 30 && !paintingLeft() && document.visibilityState !== 'hidden')) r.fit();
     if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', 474, 259, { c: D.dim, align: 'right', size: 7 });
   } catch (err) {
     console.error(err);

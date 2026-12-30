@@ -1,4 +1,4 @@
-// The shop has four rooms: players (three to sign directly, and packs), tactics (formations, a bench seat), store (relics and perks)
+// The shop has four rooms: players (three to sign directly, and three packs out of five kinds), tactics (formations, a bench seat), store (relics and perks)
 // and training (skills and a coach). It belongs to the run: the goods stay until their room gets new stock or a new stage begins.
 // Every room has a stock and a price for new stock of its own. Deterministic per (seed, stage, room, stock of the room).
 import { slotsOf, sizeOf, ovr } from '../data/tactics.js';
@@ -9,13 +9,13 @@ import { RELIC_LIST, RELICS } from '../data/relics.js';
 import { PERKS, PERK_LIST } from '../data/perks.js';
 import { COACH_LIST } from '../data/coaches.js';
 import { priceOf, skillFits } from '../data/editions.js';
-import { PACKS, SHOP_PACKS, DIRECT, PERK_PRICE } from '../data/packs.js';
+import { PACK_SLOTS, DIRECT, PERK_PRICE } from '../data/packs.js';
 import { levelRules } from '../data/levels.js';
 import { contentOpen } from './meta.js';
 import { availablePlayers, drawPlayer } from './roster.js';
 import { formationOffers, buyFormation, formationBonus, starterCount, canField, ownedFormations } from './formations.js';
 import { scoutedRegions, perkUseful } from './squad_perks.js';
-import { offerPlayer, drawPack } from './packs.js';
+import { offerPlayer, drawPack, rollPacks } from './packs.js';
 import { inRegion } from '../data/nations.js';
 import { instantiate, maxSquad, START_SQUAD, runMods } from './run.js';
 
@@ -31,8 +31,7 @@ const FILL = {
       cand.splice(cand.indexOf(p), 1);
       items.push({ ...o, price: five(priceOf(p.rarity, o.edition) * DIRECT) });
     }
-    for (const id of SHOP_PACKS) items.push({ kind: 'pack', id, pos: id === 'line' ? rng.pick(['GK', 'DF', 'MF', 'FW']) : null, price: PACKS[id].price });
-    return items;
+    return [...items, ...rollPacks(rng)]; // all kinds in the order they were rolled: `shelve` keeps what fits
   },
   tactics: (run, rng) => formationOffers(run, rng),
   store(run, rng) {
@@ -56,8 +55,11 @@ export const waresOf = (run, room) => run.shop.items.filter((it) => it.room === 
 
 const fill = (run, room) => FILL[room](run, makeRng(hashSeed('shop', room, run.seed, run.stageIdx, run.stock[room]))).map((it) => ({ ...it, room, base: it.price, sold: false }));
 
+// Only so many places for packs: the first ones that were rolled.
+const shelve = (items) => { let n = 0; return items.filter((it) => it.kind !== 'pack' || n++ < PACK_SLOTS); };
+
 export function generateShop(run) {
-  const shop = { items: ROOMS.flatMap((room) => fill(run, room)) };
+  const shop = { items: ROOMS.flatMap((room) => shelve(fill(run, room))) };
   reprice(run, shop);
   return shop;
 }
@@ -99,7 +101,7 @@ export function reroll(run, room) {
   run.rerolls[room]++;
   run.stock[room]++;
   const fresh = fill(run, room).filter((n) => !old.some((it) => soldOut(it) && it.kind === n.kind && it.id === n.id));
-  const next = (it) => { const i = fresh.findIndex((n) => n.kind === it.kind && (n.kind !== 'pack' || n.id === it.id)); return i < 0 ? it : fresh.splice(i, 1)[0]; };
+  const next = (it) => { const i = fresh.findIndex((n) => n.kind === it.kind); return i < 0 ? it : fresh.splice(i, 1)[0]; };
   run.shop.items = ROOMS.flatMap((r) => (r === room ? old.map((it) => (soldOut(it) ? it : next(it))) : waresOf(run, r)));
   reprice(run, run.shop);
   return { ok: true, msg: 'NEW STOCK IN THIS ROOM' };
@@ -163,7 +165,7 @@ export function buy(run, idx, targetUid, forget = null) {
     run.perks.push(item.id);
     msg = `${PERKS[item.id].name} works from now on`;
   } else if (item.kind === 'pack') {
-    run.pack = drawPack(run, item.id, item.pos); // the UI opens it now
+    run.pack = drawPack(run, item.id, item.pos, item.nation); // the UI opens it now
   } else if (item.kind === 'coach') {
     run.coach = item.id;
   } else if (item.kind === 'formation') {

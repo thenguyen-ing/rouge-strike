@@ -26,7 +26,9 @@ const half = (perk) => (BY_RARITY.includes(perk.id) ? 'rarity' : perk.matches ||
 
 // How a page of the collection is laid out: groups (players by position, skills by kind, relics by tag, perks by what they look
 // at), the strongest first. Whether something was found makes no difference, so an unknown card keeps its place.
-export function groupsOf({ id, items }) {
+// `nation`: only the squad of that country (players).
+export function groupsOf({ id, items: all }, { nation = null } = {}) {
+  const items = nation ? all.filter((o) => o.nation === nation) : all;
   if (id === 'player') return Object.keys(POS).map((pos) => group(pos, POS[pos], by(items.filter((p) => p.pos === pos), (p) => p.rarity)));
   if (id === 'skill') return KIND_ORDER.map((k) => group(k, SKILL_KINDS[k].group, by(items.filter((s) => kindOf(s) === k), (s) => rankNo(s.rank)))).filter((g) => g.items.length);
   if (id === 'relic') return [...Object.keys(TAGS), null].map((t) => group(t ?? 'none', t ? TAGS[t].name : 'Without a tag', by(items.filter((o) => (o.tag ?? null) === t), (o) => o.price))).filter((g) => g.items.length);

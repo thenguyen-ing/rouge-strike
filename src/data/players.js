@@ -2,9 +2,12 @@
 //
 // Commons and rares are archetypes: `style`, stats, skills and tags are fixed, but nationality and name are
 // rolled once per run (engine/roster.js). Epics and legendaries are stars: always the same name and nation.
+// The other players of the national squads, 20 per country, come from squads.js: fixed people of every rarity.
 // Every one of these stars has a signature skill that nobody else can learn (skills.js, `signature: true`), and more of them
 // to roll and learn (`owner`).
-import { SKILLS } from './skills.js';
+import { SKILLS, OWNED } from './skills.js';
+import { nationalSquads } from './squads.js';
+import { AGGRESSION } from './discipline.js';
 import { FIELD_STATS, KEEPER_STATS } from './stats.js';
 
 const RARITIES = {
@@ -40,7 +43,7 @@ const P = (id, style, rarity, stats, guts, tags, skills = [], star = null, box =
   };
 };
 
-export const PLAYERS = [
+const FIRST = [
   // ---- goalkeepers ----
   P('gk1',  'Shot Stopper',    1, [[10, 7.5], [8, 7, 8]], 65, ['guardian']),
   P('gk4',  'Sweeper Keeper',  1, [[8.5, 9], [9.5, 7, 8]], 68, ['swift']),
@@ -113,11 +116,16 @@ export const PLAYERS = [
   P('fw15', 'The Meteor',      4, [[13.5, 18, 10], [6, 6, 6], [14, 18, 12]], 116, ['power', 'swift'], ['meteor_strike'], ['Thiago Relampo', 'BRA'], { high: 0.2 }),
   P('fw16', 'The Phantom Foot', 4, [[17, 17, 13.5], [5, 4, 5.5], [15, 12, 17]], 112, ['flair', 'maestro'], ['phantom_curl'], ['Santiago Ibarrondo', 'MEX'], { low: 0.25 }),
 ];
+// the archetypes and first stars above by id, with how rough they are
+const BASE = Object.fromEntries(FIRST.map((p) => [p.id, { ...p, agg: AGGRESSION[p.id] }]));
+const learned = (tpl) => tpl.skills.filter((id) => !SKILLS[id].signature);
+export const PLAYERS = [...FIRST, ...nationalSquads(BASE, (id, base) => [OWNED[id][0], ...learned(base)])];
 
 export const PLAYER_BY_ID = Object.fromEntries(PLAYERS.map((p) => [p.id, p]));
 
-// All signature skills of a star, the one of his template first: 2 for an epic, 4 for a legendary, none for the others.
-const SIGNATURES = Object.fromEntries(PLAYERS.filter((p) => p.nation).map((p) => [p.id, [...p.skills.filter((id) => SKILLS[id].signature), ...Object.values(SKILLS).filter((s) => s.owner === p.id).map((s) => s.id)]]));
+// All signature skills of a star, the one of his template first; none for commons and rares. The first stars have 2 (epic) or 4
+// (legendary), those of the national squads 1 or 2.
+const SIGNATURES = Object.fromEntries(PLAYERS.filter((p) => p.rarity >= 3).map((p) => [p.id, [...new Set([...p.skills.filter((id) => SKILLS[id].signature), ...(OWNED[p.id] ?? [])])]]));
 export const signaturesOf = (id) => SIGNATURES[id] ?? [];
 // the one he came with: `signature` on the instance (runs saved before there was a choice: that of the template)
 export const bornWith = (p) => p.signature ?? signaturesOf(p.id)[0] ?? null;

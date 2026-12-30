@@ -2,6 +2,9 @@
 // opponents are put together from the same parts, always the same way for the same id or name.
 // Pure data, no drawing here (body.js draws, figure.js and manga_people.js use it).
 import { BUILDS, SKIN, HAIR } from './parts.js';
+import { FRAME_OF, HAIRCUT, DYED, BEARDED, FOLK, FAMOUS, words } from './folk.js';
+import { PLAYERS, signaturesOf } from '../data/players.js';
+import { SKILLS } from '../data/skills.js';
 
 export const SKINS = Object.values(SKIN).map((s) => s[0]);
 export const HAIRS = Object.fromEntries(Object.entries(HAIR).map(([k, v]) => [k, v[0]]));
@@ -68,7 +71,7 @@ function mixed(key, build, gk) {
   const pick = dice(key), soft = pick([0, 0, 0, 0, 1]) === 1 && !['giant', 'barrel', 'broad'].includes(build);
   const hair = soft ? pick(['long', 'bob', 'tied', 'long', 'bob', 'curls']) : pick(PLAIN), extras = pick(WEAR);
   return {
-    build: soft && build !== 'slim' ? 'petite' : build, gk, hair: [hair, soft ? pick([...TONES, 'pink']) : pick(TONES)], skin: pick(Object.keys(SKIN)), boots: pick(Object.keys(BOOT)),
+    build: soft && !['slim', 'small'].includes(build) ? 'petite' : build, gk, hair: [hair, soft ? pick([...TONES, 'pink']) : pick(TONES)], skin: pick(Object.keys(SKIN)), boots: pick(Object.keys(BOOT)),
     jaw: soft ? 'soft' : ['giant', 'barrel', 'broad'].includes(build) ? 'square' : pick(['lean', 'lean', 'soft', 'long', 'square']),
     eyes: [soft ? 'round' : pick(['bright', 'fierce', 'cold', 'calm', 'open', 'open']), ...pick(IRISES)], brows: soft ? 'thin' : pick(['sharp', 'heavy', 'flat', 'arched', 'bushy', 'flat']),
     nose: soft ? 'small' : pick(['neat', 'strong', 'small', 'long', 'wide']), mouth: pick(['smirk', soft ? 'smile' : 'grim', 'smile', 'calm', soft ? 'calm' : 'cold', 'grin']),
@@ -89,6 +92,32 @@ export const LOOKS = Object.fromEntries(Object.entries(MADE).map(([id, o]) => [i
     taken.add(o.hair.join()); count[o.hair[0]] = (count[o.hair[0]] ?? 0) + 1;
     LOOKS[id] = man(id, o);
   }
+}
+
+// ---- the national squads (data/squads.js, folk.js) ----
+const HEAVY = ['giant', 'barrel', 'broad'], EXTRAS = { band: (c) => BAND[c], glasses: (c) => c, scar: () => true, plaster: () => true, earring: (c) => c };
+function national(p, taken) {
+  const [frame, skins, cut, tones] = FOLK[p.nation], star = FAMOUS[p.id], gk = p.pos === 'GK';
+  if (star) { // the glow of his moves is the colour of his skill
+    const [hair, tone, build, skin] = words(star[0]), more = star[1], fx = SKILLS[signaturesOf(p.id)[0]].color, o = mixed(p.id, build, gk);
+    const extras = Object.fromEntries(Object.keys(EXTRAS).filter((k) => more[k]).map((k) => [k, EXTRAS[k](more[k])]));
+    taken.add(hair + tone);
+    return man(p.id, { ...o, build, skin, hair: [hair, tone], extras, fx: [fx, fx, '#fff08a'], captain: more.captain, boots: p.rarity === 4 ? 'gold' : o.boots,
+      jaw: HEAVY.includes(build) ? 'square' : o.jaw === 'soft' ? 'lean' : o.jaw, brows: more.brows ?? (o.brows === 'thin' ? 'sharp' : o.brows), nose: more.nose ?? o.nose,
+      mouth: more.mouth ?? o.mouth, eyes: more.eyes ?? (o.eyes[0] === 'round' ? ['bright', ...o.eyes.slice(1)] : o.eyes), beard: more.beard ?? null });
+  }
+  for (let n = 0; ; n++) {
+    const pick = dice(`${p.id}/${n}`), one = (of) => pick(Array.from({ length: of }, (_, i) => i)) === 0, skin = pick(words(skins)), tone = one(7) ? pick(DYED) : pick(words(tones));
+    const hair = pick(words(HAIRCUT[['brown', 'dark'].includes(skin) ? 'coily' : cut === 'coily' ? 'wavy' : cut]));
+    if (n < 40 && taken.has(hair + tone)) continue; // no two of a squad share haircut and colour
+    taken.add(hair + tone);
+    const o = mixed(`${p.id}/${n}`, pick(words(FRAME_OF[frame]['GK DF MF FW'.split(' ').indexOf(p.pos)])), gk), bald = hair === 'bald';
+    return man(p.id, { ...o, skin, hair: [hair, bald ? 'coal' : tone], beard: o.jaw !== 'soft' && (bald || one(BEARDED[cut]) && !DYED.slice(0, 6).includes(tone) && tone !== 'pink') ? pick(['stubble', 'goatee', 'full', 'moustache']) : null, extras: o.extras.bandana && (NO_CLOTH.includes(hair) || one(2)) ? {} : o.extras });
+  }
+}
+{
+  const taken = {}, rest = PLAYERS.filter((p) => !LOOKS[p.id] && p.nation);
+  for (const star of [true, false]) for (const p of rest) if (star === !!FAMOUS[p.id]) LOOKS[p.id] = national(p, taken[p.nation] ??= new Set());
 }
 
 const FRAMES = { GK: ['tall', 'athletic', 'broad', 'normal'], DF: ['broad', 'tall', 'normal', 'giant', 'athletic'], MF: ['normal', 'athletic', 'slim', 'petite', 'normal'], FW: ['slim', 'athletic', 'normal', 'tall', 'broad'] };

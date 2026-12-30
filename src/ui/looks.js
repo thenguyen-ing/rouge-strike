@@ -80,3 +80,77 @@ export const DEFENCE_LOOKS = {
   hawk_eye: { lane: true, fx: { type: 'wings', r: 13 } }, shadow_step: { fx: motes('wisp', 13, 5) },
   cloud_breaker: { fx: motes('snow', 14, 7) }, portcullis: { fx: { type: 'jaws', r: 14 } },
 };
+
+// ---- the national signatures (data/national_skills.js) ----
+// Each brings its sign along: `emblem` = the drawing of ui/emblems.js, see-through, on the pitch. It stands up behind the man while he
+// winds up and then rushes on with the ball, bigger the further it goes; round a defender or a keeper it is his guard. What moves
+// the ball is written here per skill, so that no two feel the same.
+const sign = (art, r, more) => ({ type: 'emblem', art, r, ...more });
+const snake = (waves, amp) => (u, arc) => arc * Math.sin(u * Math.PI * waves) * amp;
+const side = (amp) => (u, arc, len) => arc * Math.min(amp, len * 0.22);
+const hop = (n, top) => (u) => 3 + Math.abs(Math.sin(u * Math.PI * n)) * top;
+const fall = (top) => (u) => top * (1 - u) ** 1.5 + 3;
+// trail, flight time, height, then what is special
+const SHOTS = {
+  jaguar_shot: ['fire', 0.72, arch(5, 3), { dust: true }],
+  sun_of_may: ['rings', 0.95, arch(8), { clash: { type: 'sun', r: 26 } }],
+  southern_cross: ['needle', 0.9, arch(12, 3), { bend: snake(5, 1.6), with: motes('star', 13, 5) }],
+  sun_king: ['fire', 0.8, arch(6, 4), { clash: { type: 'sun', r: 32 } }],
+  black_forest_wolf: ['plain', 0.68, () => 2, { bend: side(3), dust: true, with: motes('wisp', 13, 4) }],
+  autobahn_express: ['beam', 0.42, () => 2, { dust: true, with: { type: 'cone', r: 14 } }],
+  taurus_strike: ['needle', 0.75, arch(5, 4), { clash: { type: 'shock', r: 32 }, with: motes('star', 14, 6), dust: true }],
+  excalibur: ['beam', 0.55, () => 5, { with: { type: 'blade', r: 18 } }],
+  three_lions: ['fire', 0.8, arch(6, 3), { balls: 1, dust: true }],
+  sherwood_arrow: ['needle', 0.48, arch(7, 4), {}],
+  vesuvius: ['fire', 1.05, arch(26, 3), { clash: { type: 'cracks', r: 24 }, wind: { type: 'flames', r: 14 }, dust: true }],
+  nazare_wave: ['rings', 1, hop(2.5, 10), { grow: 1.9, with: motes('bubble', 14, 7) }],
+  odins_punishment: ['bolt', 0.6, () => 5, { wind: { type: 'lightning' }, clash: { type: 'lightning' } }],
+  ryujin_shot: ['ribbon', 0.95, arch(9, 3), { bend: snake(3, 2.2), with: motes('bubble', 10, 4) }],
+  tiger_shot: ['fire', 0.58, () => 3, { dust: true, grow: 1.8, clash: { type: 'shock', r: 30 } }],
+  firebird: ['fire', 0.9, fall(24), { air: true, bend: side(5), with: motes('feather', 14, 7) }],
+  shangos_thunder: ['bolt', 0.62, arch(8, 4), { bend: snake(6, 1), wind: { type: 'lightning' }, clash: { type: 'lightning' } }],
+  lion_of_teranga: ['rings', 0.72, arch(5, 3), { dust: true, clash: { type: 'shock', r: 34 } }],
+  harmattan: ['dots', 1.2, arch(6), { bend: snake(4, 3), with: motes('snow', 14, 9) }],
+  moon_landing: ['dots', 1.3, arch(34, 3), { with: motes('star', 16, 5), clash: { type: 'shock', r: 26 } }],
+  iron_horse: ['fire', 0.78, hop(5, 7), { dust: true, with: { type: 'flames', r: 9 } }],
+  eye_of_ra: ['beam', 0.6, () => 5, { clash: { type: 'sun', r: 30 }, wind: { type: 'sun', r: 30 } }],
+  ultimate_mars: ['fire', 0.85, arch(16, 4), { grow: 1.5, with: { type: 'orbit', r: 14 }, clash: { type: 'shock', r: 38 }, dust: true }],
+  // headers and volleys
+  tower_of_light: ['beam', 0.7, fall(28), { high: true, wind: { type: 'sun', r: 26 } }],
+  estoque_volley: ['needle', 0.55, fall(22), { air: true, with: { type: 'blade', r: 14 } }],
+  jupiter_rising: ['bolt', 0.8, fall(26), { air: true, high: true, grow: 1.9, with: { type: 'orbit', r: 16 }, clash: { type: 'lightning' } }],
+  adamastor: ['bolt', 0.72, fall(26), { high: true, wind: { type: 'lightning' }, clash: { type: 'shock', r: 26 } }],
+  encore: ['rainbow', 0.95, fall(24), { air: true, bend: snake(3, 1.2), with: motes('note', 14, 6) }],
+  cosmonaut_leap: ['fire', 0.6, fall(30), { high: true, wind: { type: 'flames', r: 12 } }],
+  slam_dunk: ['fire', 0.65, (u) => 30 * (1 - u) + 2, { high: true, clash: { type: 'cracks', r: 20 } }],
+  pyramid_drop: ['plain', 0.75, fall(28), { air: true, high: true, clash: { type: 'cracks', r: 24 }, dust: true }],
+  puma_pounce: ['ribbon', 0.62, hop(1.5, 5), { flat: true }],
+};
+for (const [id, [trail, speed, h, { with: along, wind, grow = 1.5, ...more }]] of Object.entries(SHOTS)) {
+  SHOT_LOOKS[id] = { trail, speed, h, ...more, start: true, wind: sign(id, 25, { rise: true }), wind2: wind, fly: sign(id, 13.5, { grow, behind: true }), fly2: along };
+}
+// whose feet, trail, what is round him while they run at each other, and as he goes past
+const RUNS = {
+  samba_storm: ['rainbow', 'rainbow', motes('petal', 16, 8)], milonga_step: ['feint', 'ribbon', motes('petal', 13, 5)], rooster_rush: ['jet', 'fire', motes('feather', 14, 6)],
+  quadriga_charge: ['jet', 'plain', { type: 'cracks', r: 13 }], flamenco_turn: ['whirl', 'ribbon', motes('petal', 15, 7)], venetian_mask: ['mirror', 'dots', motes('card', 14, 5)],
+  tulip_waltz: ['whirl', 'ribbon', motes('petal', 16, 9)], ninja_shadow: ['vanish', 'dots', motes('wisp', 14, 6)], idol_dance: ['stepover', 'rainbow', motes('note', 16, 7)],
+  swan_lake: ['whirl', 'ribbon', motes('feather', 15, 7)], cheetah_sprint: ['jet', 'beam', { type: 'cone', r: 12 }], dakar_rally: ['jet', 'dots', motes('snow', 15, 9)],
+  feathered_serpent: ['feint', 'ribbon', motes('feather', 15, 7)], lotus_step: ['stepover', 'ribbon', motes('petal', 14, 7)], pegasus_flight: ['jet', 'needle', { type: 'wings', r: 17 }],
+};
+for (const [id, [like, trail, run]] of Object.entries(RUNS)) DRIBBLE_LOOKS[id] = { like, trail, charge: sign(id, 20, { rise: true }), run, run2: sign(id, 16, { behind: true }), hit: { type: 'shock', r: 22 } };
+const PASSES = {
+  gaucho_lasso: ['ribbon', 1, motes('spark', 9, 4)], fleur_royale: ['needle', 1, motes('petal', 14, 6)], clockwork_pass: ['needle', 0.85, { type: 'orbit', r: 15 }],
+  silver_armada: ['beam', 0.95, motes('bubble', 13, 6)], guitar_solo: ['rainbow', 1, motes('note', 15, 6)], round_table: ['ribbon', 1, { type: 'board', r: 15 }],
+  big_ben_cross: ['rings', 1.05, motes('note', 13, 4)], flying_dutchman: ['dots', 1.05, motes('wisp', 14, 5)], talking_drum: ['rings', 1, { type: 'shock', r: 18 }],
+};
+for (const [id, [trail, speed, both]] of Object.entries(PASSES)) PASS_LOOKS[id] = { trail, speed, both, fly: sign(id, 11, { behind: true }) };
+CONTROL_LOOKS.matador_veil = { like: 'ghost', both: sign('matador_veil', 17, { rise: true }), spin: true };
+// tackles, interceptions and keepers who come out: the sign goes with him; blocks and saves: it stands behind the wall, the gloves
+for (const [id, more] of Object.entries({
+  anaconda_coil: {}, musketeer_lunge: {}, toro_charge: {}, bulldog_bite: {}, windmill_sweep: { spin: 7 }, samurai_cut: {}, taekwondo_kick: {}, bear_hug: {}, linebacker: {}, anubis_scale: {},
+  andes_condor: { lane: true }, iron_eagle: { lane: true }, navigators_eye: { lane: true }, bison_charge: {}, lucha_mask: {},
+  baobab: { big: true }, sun_stone: { big: true, spin: 0.8 }, spartan_shield: { big: true },
+  macaw_dive: { zig: 4 }, glacier_wall: { hands: [1, 2.6] }, gargoyle_perch: { hands: [1, 2.4] }, tower_raven: { zig: 3 }, colosseum_stand: { hands: [1, 3] }, kraken_arms: { hands: [8, 1.7] },
+  turtle_ship: { hands: [1, 2.8] }, general_winter: { hands: [1, 2.4] }, elephant_stand: { hands: [1, 3.4] }, sphinx_riddle: { hands: [1, 2.8] }, medusa_gaze: { hands: [1, 2.2] },
+})) { const { spin, ...how } = more; DEFENCE_LOOKS[id] = { ...how, fx: sign(id, how.hands || how.big || how.zig ? 23 : 17, { rise: true, spin }) }; }
+

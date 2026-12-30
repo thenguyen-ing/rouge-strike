@@ -39,13 +39,20 @@ test('what you have not found keeps its place, and no word on the screen says wh
   assert.deepEqual(veiled(SKILLS.drive_shot), { kind: 'shoot', rank: 'A' });
   const r = makeRenderer(), texts = [], g = { r, save: { seen: {}, unlocks: [] }, go() {} };
   r.ctx.fillText = (s) => texts.push(String(s));
+  const make = document.createElement; // cards are painted on canvases of their own
+  document.createElement = (t) => { const c = make(t); c.getContext('2d').fillText = r.ctx.fillText; return c; };
   collection.enter(g);
   COLLECTION.forEach((page, i) => {
     collection.open(g, i);
-    const order = collection.cells.map((c) => c.o.id);
+    const parts = collection.only === null ? [null] : collection.rail.map((_, k) => k), order = [];
+    for (const part of parts) { // the big pages show one group at a time
+      if (part !== null) collection.jump(g, part);
+      order.push(...collection.cells.map((c) => c.o.id));
+      for (let k = 0; k < collection.cells.length; k++) { collection.pick(g, k); collection.scroll.at = collection.scroll.to; collection.draw(g, r); }
+    }
     assert.deepEqual(order, groupsOf(page).flatMap((k) => k.items.map((o) => o.id)));
-    for (let k = 0; k < order.length; k++) { collection.pick(g, k); collection.scroll.at = collection.scroll.to; collection.draw(g, r); }
   });
+  document.createElement = make;
   const names = COLLECTION.flatMap((c) => c.items.map((o) => o.name)).filter((n) => n && !['Guardian'].includes(n));
   const said = texts.join('\n');
   assert.deepEqual(names.filter((n) => said.split('\n').includes(n)), []);
@@ -56,7 +63,7 @@ test('what you have not found keeps its place, and no word on the screen says wh
 test('the arrows reach every card, across the groups', () => {
   const g = { save: { seen: {}, unlocks: [] } };
   collection.enter(g);
-  collection.open(g, COLLECTION.findIndex((c) => c.id === 'skill'));
+  collection.open(g, COLLECTION.findIndex((c) => c.id === 'relic'));
   let steps = 0;
   while (collection.step(1) !== collection.sel && steps++ < 200) { const y = collection.cells[collection.sel].y; collection.pick(g, collection.step(1)); assert.ok(collection.cells[collection.sel].y > y); const c = collection.cells[collection.sel]; assert.ok(c.y >= collection.scroll.to && c.y + c.h <= collection.scroll.to + collection.scroll.h, 'in view'); }
   assert.ok(collection.cells[collection.sel].y > collection.scroll.max);

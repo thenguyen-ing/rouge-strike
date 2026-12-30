@@ -2,7 +2,8 @@
 import { W } from './renderer.js';
 import { C, D, UI, INK, WHITE, SLAB, LINE, FAINT, inkOf, slab } from './theme.js';
 import { header, button, night, panel, shade, cutPath, gauge } from './chrome.js';
-import { spring } from './motion.js';
+import { spring, stir } from './motion.js';
+import { lite } from './quality.js';
 import { RARITY_COLOR, RARITY_NAME } from '../data/players.js';
 import { drawFlag } from './flags.js';
 import { skillOf, RANKS } from '../data/skills.js';
@@ -28,7 +29,8 @@ export const KIND_COLOR = {
   match: '#e8ecff', elite: '#ff9a4a', lab: '#6ad0ff', rest: '#7aff8a', event: '#d28aff', wager: '#ff8ad8', market: '#c05aff', boss: '#ff5a5a',
 };
 
-export const now = () => performance.now() / 1000;
+// The clock of everything that shimmers. On a weak device it stands still, elsewhere it tells the loop to go on drawing.
+export const now = () => { if (lite()) return 0.6; stir(); return performance.now() / 1000; };
 
 // What you have to spend, in the top right corner of every screen of a run. The number swells for a moment when it changes.
 export function coinsBar(g, r) {
@@ -229,7 +231,7 @@ const CARD_BG = { 1: ['#8796b3', '#5c6b8a'], 2: ['#3f9bff', '#1d56cf'], 3: ['#b0
 // The colour behind a player. The moving effect of an edition is `editionSheen`, drawn over the figure.
 export function backdrop(r, x, y, w, h, { edition = 'base', rarity = 1 } = {}) {
   const ctx = r.ctx;
-  const t = now();
+  const t = !ctx.canvas.base && (edition === 'poly' || (edition === 'base' && rarity >= 4)) ? now() : 0.6;
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);

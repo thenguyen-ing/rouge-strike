@@ -122,7 +122,7 @@ export function autoShop(run) {
       if (it.kind === 'formation') return sizeOf(it.id) > biggest(run) ? (run.squad.length >= biggest(run) ? 60 : 20) : -1;
       if (it.kind === 'bench') return 2;
       if (it.kind === 'player' && short) return 55 + it.price / 10;
-      if (it.kind === 'pack') return short ? 57 - it.price / 100 : it.id === 'star' ? 44 : it.id === 'scout' && weakest < 60 ? 41 : -1;
+      if (it.kind === 'pack') return short ? 57 - it.price / 100 : it.id === 'star' ? 44 : (it.id === 'scout' || it.id === 'nation') && weakest < 60 ? (it.id === 'nation' ? 42 : 41) : -1;
       if (it.kind === 'perk') return 46;
       if (it.kind === 'relic') return 50 + (RELICS[it.id].mods.revealTell ? -30 : 0);
       if (it.kind === 'player') return it.price > weakest ? 40 + it.price / 10 : -1;

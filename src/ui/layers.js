@@ -18,7 +18,7 @@ export function bitmap(r, name, id, x, y, w, h, draw) {
   let e = kept.get(name);
   if (e?.id !== full) {
     const img = e?.img ?? document.createElement('canvas');
-    img.width = Math.ceil(w * s); img.height = Math.ceil(h * s); // this also wipes it
+    img.base = r.ctx.canvas.width; img.width = Math.ceil(w * s); img.height = Math.ceil(h * s); // this also wipes it
     const c = img.getContext('2d');
     c.setTransform(s, 0, 0, s, -x * s, -y * s);
     draw(c);
