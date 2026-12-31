@@ -46,7 +46,7 @@ export class Renderer {
     this.fresh = true; // the canvas is empty now: draw, whatever a screen says about standing still
     setView(wide, left / css, right / css);
     this.scale = base / W;
-    this.canvas.base = base;
+    this.canvas.stage = base; // (`base` marks a picture that is kept: on this canvas it would switch every stamp off)
     this.canvas.width = Math.round(wide * this.scale);
     this.canvas.height = Math.round(H * this.scale);
     this.ctx.setTransform(this.scale, 0, 0, this.scale, Math.round(-view.x0 * this.scale), 0);

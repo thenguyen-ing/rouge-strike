@@ -60,7 +60,7 @@ export class Stadium {
 
   // stands, fans, boards. `view` = the camera, to leave out what it cannot see.
   draw(r, view, skin) {
-    const tone = skin ? mix(skin.base, '#131a26', 0.8) : '#18202c', left = view.x + (screen.x0 - view.cx) / view.z, right = view.x + (screen.x1 - view.cx) / view.z;
+    const tone = skin ? mix(skin.base, '#131a26', 0.8) : '#18202c', { x0, x1 } = view.x1 ? view : screen, left = view.x + (x0 - view.cx) / view.z, right = view.x + (x1 - view.cx) / view.z; // (card mode shows it in a box of its own)
     const seesLeft = left < SIDE.left + 8, seesRight = right > SIDE.right - 8;
     if (!layer(r, 'stands', tone, X0, Y0, WIDE, Y1 - Y0, (c) => paintStands(c, tone))) return;
     this.fans(r, view, left, right, seesLeft, seesRight);

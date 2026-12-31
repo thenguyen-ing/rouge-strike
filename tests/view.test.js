@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import './match_screen.js';
 import { Renderer, view, setView } from '../src/ui/renderer.js';
 import { FIELD } from '../src/ui/turf.js';
+import { drawIcon } from '../src/ui/icons.js';
+import { face } from '../src/ui/common.js';
+import { lookOf } from '../src/ui/look.js';
+import { homeKit } from '../src/ui/kits.js';
 import { MID, WIDE } from '../src/ui/match_camera.js';
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { clientWidth: w, clientHeight: h });
@@ -36,4 +40,18 @@ test('the scene is painted as far as the camera sees on the longest screen', () 
   setView(648, 25, 0);
   assert.ok(MID.x + (view.x0 - MID.x) / WIDE.z >= FIELD.x0 && MID.x + (view.x1 - MID.x) / WIDE.z <= FIELD.x1);
   setView();
+});
+
+test('icons and faces are painted once and then copied, also on the canvas of the screen', () => {
+  const make = document.createElement, r = new Renderer(canvas(800, 360));
+  let made = 0;
+  document.createElement = (...a) => { made++; return make(...a); };
+  const frame = () => { drawIcon(r, 'node_shop', 10, 10, 20); face(r, lookOf({ id: 'x', name: 'Test' }), homeKit(), 0, 0, 40, 40); };
+  try {
+    frame();
+    const first = made;
+    assert.ok(first >= 2, 'both are kept');
+    for (let i = 0; i < 3; i++) frame();
+    assert.equal(made, first, 'nothing is painted again');
+  } finally { document.createElement = make; setView(); }
 });
