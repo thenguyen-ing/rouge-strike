@@ -57,7 +57,7 @@ export const title = {
       ...(left ? [{ id: 'lessons', text: 'Tutorial', right: `+${left} Fame`, rightColor: D.gold }] : []), // first in line while it still pays
       { id: 'run', text: 'New run' },
       { id: 'daily', text: 'Daily run', right: day ? `Best ${day.top[0].score}` : 'New', rightColor: day ? undefined : D.green },
-      { id: 'cards', text: 'Card mode', right: cardRun ? `Match ${cardRun.stage + 1} of 3` : 'New', rightColor: D.green },
+      { id: 'cards', text: 'Card mode', right: cardRun ? `Stage ${(cardRun.stageIdx ?? 0) + 1} of 3` : 'New', rightColor: D.green },
       { id: 'collection', text: 'Collection', right: fresh ? `${fresh} new` : '', rightColor: D.green },
       { id: 'club', text: 'The club', right: `${g.save.fame} Fame` },
       { id: 'scores', text: 'Leaderboard' },

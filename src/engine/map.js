@@ -28,11 +28,11 @@ function pickKind(rng, w) {
   return e[e.length - 1][0];
 }
 
-export function generateStageMap(seed, stageIdx, { eliteWeight = 1, eliteFloor = null } = {}) {
+export function generateStageMap(seed, stageIdx, { eliteWeight = 1, eliteFloor = null, kinds = KIND_WEIGHTS } = {}) { // `kinds`: another mix of places (card mode)
   const rng = makeRng(hashSeed('map', seed, stageIdx));
   const floors = [];
   const allElite = (f) => stageIdx > 0 && f === eliteFloor;
-  const weights = KIND_WEIGHTS.map((w) => (w.elite ? { ...w, elite: w.elite * eliteWeight } : w));
+  const weights = kinds.map((w) => (w.elite ? { ...w, elite: w.elite * eliteWeight } : w));
   for (let f = 0; f < FLOORS; f++) {
     const count = f === 0 ? 2 + rng.int(2) : rng.chance(0.4) ? 2 : 3;
     const lanes = rng.shuffle([0, 1, 2]).slice(0, count).sort((a, b) => a - b);

@@ -490,16 +490,32 @@ Boards keep the 10 best results, and the last 30 days of dailies.
 
 ## Card mode
 
-A separate game on the title screen: three matches (Park Rovers, Steel City, Iron Gloves Gus), no stats, no clock. Bring the HP of their goal to 0.
+A roguelike of its own on the title screen. Five players bring eight cards each: one deck of 40, one hand for the whole team. Every card is answered by a card, there are no stats.
 
-- Pick five players. Each brings a skill and eight cards; the 40 cards are one deck and one hand for the whole team.
-- A turn: start, judgement, draw 2, play cards (one Shoot, any number of others), pass the ball to a teammate. After a shot, or three turns without one, the ball is theirs.
-- Shoot is stopped by Block, Dribble by Tackle, 1-2 by Intercept. A stopped move loses the ball. Dribble and 1-2 bring the ball one area forward; you shoot near goal.
-- **Judgement**: the top card of a deck is turned over and its suit decides. **Duel of numbers**: both sides show a card, the higher number wins the ball. Both have a sheet of their own over the pitch.
-- The card with a player's face does more when he plays it himself. Gold cards always do more.
-- After a win: twice one of three gold cards for an old one, then a shop: gold cards, other suits, players, 1 HP more for your goal.
-- Tap your deck or your discards to look inside. The deck is shown shuffled, the discards with the latest first. Of the other side you see how many cards they hold, have left and have used.
-- The run is saved after every card, apart from the other run. It pays no Fame.
+**A match.** Each goal has HP; at 0 the match is over. A turn: start, judgement, draw 2, play as many cards as you like (one Shoot), pass the ball on. An attack has at most three turns. Shoot is stopped by Block, Dribble by Tackle, 1-2 by Intercept; whoever stops a move has the ball. After every turn a side keeps as many cards as its goal has HP (at least 2, an elite at most 3, a boss at most 4) and chooses what it puts down.
+
+**Judgement and duel.** Judgement: the top card of a deck is turned over and its suit decides (a Tackle can be a foul this way). Duel of numbers: both sides show a card, the higher number wins the ball, level keeps it with the man on the ball.
+
+**Cards.** The card with a player's face does more when he plays it himself; gold cards always do more. Tap your deck (shown shuffled) or your discards to look inside. The run is saved after every card, apart from the main run, and pays no Fame.
+
+**Stunned.** Who loses a challenge (stopped, beaten, a lost duel) takes no part until the next turn is over: no ball, no defending, no skill. Keepers are never stunned. When both sides line up again, everybody is back.
+
+**Go on.** A judgement, a duel of numbers, a player's own card and a skill of the other side stay on the screen until you press Go on. "Stops" at the top changes that: key, all or off.
+
+**Skills.** Everybody keeps the skill he comes with and can learn two more, whichever they are (a keeper only those that do not need the ball). They work with the ball, in the way of it, or always.
+
+**A run.** Three stages (Park Cup, Harbor League, Crown Final), each a map of five rounds and a boss. Goal HP is full before every match; lose one and the run is over.
+
+| Place | What you get |
+|---|---|
+| Match | 1 of 3 gold cards, 4 coins |
+| Elite | 1 of 3 gold cards, 1 of 3 skills, 6 coins |
+| Boss | twice 1 of 3 gold cards, 1 of 3 skills, 8 coins |
+| Skill coach | 1 of 3 skills (other ones for 1 coin) |
+| Training | a plain card becomes gold, or another suit for 3 cards, or 3 coins |
+| Event | a choice; some of them change how the next match begins |
+
+The shop is open all the time on the map: gold card 2, skill 4, make a card gold 3, another suit 1, sign another player 4, one HP more for your goal 5 (once a stage, up to 6), new goods 1. What you have won, bought or taught stays when a player is replaced.
 
 ## The Club
 

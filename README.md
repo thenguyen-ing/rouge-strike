@@ -81,7 +81,7 @@ The first tap chooses and shows the details, a second tap on the same thing conf
 - **Daily run** and a local leaderboard
 - **The Club**: earn Fame in every run and spend it on unlocks and upgrades
 
-- **Card mode** (title screen): five players put one deck together, every card is answered by a card, three matches with a better deck after each.
+- **Card mode** (title screen): five players put one deck together, every card is answered by a card. A run of three stages with a map, skills you teach to anybody, gold cards, suits to change and three bosses.
 
 ## Documentation
 

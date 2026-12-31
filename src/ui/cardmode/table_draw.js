@@ -3,14 +3,16 @@ import { C, COAL, WHITE, UI, LINE, OPP, accent, slab } from '../theme.js';
 import { panel, button, display, page, popup, veil, sideTone } from '../chrome.js';
 import { posTag } from '../cards.js';
 import { football } from '../common.js';
-import { enter, pointer } from '../motion.js';
-import { guards, N } from '../../engine/cardmode/rules.js';
+import { enter, pointer, reduced } from '../motion.js';
+import { guards, out, N } from '../../engine/cardmode/rules.js';
 import { SKILLS, SUITS, TYPES, cardName, extra } from '../../data/cardmode.js';
+import { WHEN, BOSS_RULES } from '../../data/cardskills.js';
+import { drawIcon } from '../icons.js';
 import { BOX } from './stage.js';
 import { drawCard, cardBack, turning, heart, mug } from './art.js';
 import { drawRules } from './help.js';
 import { PILES } from './flights.js';
-import { DONE, GOAL, TOPS } from './table_input.js';
+import { DONE, GOAL, GO_ON, TOPS } from './table_input.js';
 
 const HAND_X = 46;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -28,7 +30,7 @@ export const tableDraw = {
     this.drawTop(r); for (const s of this.seats()) this.drawSeat(r, s);
     this.drawText(r); this.drawPiles(r); this.drawShow(r); this.drawTable(r); this.drawHand(r);
     if (q) this.drawLaid(r);
-    this.drawKick(r); this.drawAir(r); this.drawCut(r);
+    this.drawKick(r); this.drawAir(r); this.drawCut(r); if (this.about) this.drawAbout(r, this.about);
     if (this.win !== null) this.drawOver(r);
     if (this.view) this.drawView(r);
     if (this.pop) { veil(r, 1); popup(r, 12, 8, 456, 254, enter(this.t - this.pop.t, 0.18), () => drawRules(r, this.pop.page, 3)); }
@@ -36,31 +38,40 @@ export const tableDraw = {
   drawTop(r) {
     const { M } = this;
     M.teams.forEach((T, s) => {
-      const x = s === 0 ? 3 : 236, w = 150, hit = clamp01(1 - (this.t - this.hurt[s]) / 0.7);
+      const x = s === 0 ? 3 : 236, w = s ? 131 : 150, gap = T.max > 4 ? 8 : 10.4, hit = clamp01(1 - (this.t - this.hurt[s]) / 0.7);
       panel(r, x, 2, w, 15, { tone: WHITE, edge: COAL, cut: 6, shadow: 1.2 }); slab(r, x + 2.6, 2.5, 4, 14, s === 0 ? accent() : OPP, { l: 3, rt: 3 });
       r.text(s === 0 ? 'Your goal' : T.name, x + 11, 5.6, { bold: true, size: 8.4, max: 62 });
-      for (let i = 0; i < T.max; i++) heart(r.ctx, x + 82 + i * 10.6 + (i === this.hp[s] ? Math.sin(hit * 30) * 2 * hit : 0), 9, 4.4 * (i >= this.hp[s] && hit > 0 ? 1 + hit * 0.5 : 1), i < this.hp[s] ? UI.main : '#d8d6ce', i < this.hp[s] ? COAL : '#a9a69c');
+      for (let i = 0; i < T.max; i++) heart(r.ctx, x + 80 + i * gap + (i === this.hp[s] ? Math.sin(hit * 30) * 2 * hit : 0), 9, (T.max > 4 ? 3.8 : 4.4) * (i >= this.hp[s] && hit > 0 ? 1 + hit * 0.5 : 1), i < this.hp[s] ? UI.main : '#d8d6ce', i < this.hp[s] ? COAL : '#a9a69c');
     });
     panel(r, 157, 2, 75, 15, { tone: M.side === 0 ? sideTone(true) : sideTone(false), edge: null, cut: 6, shadow: 0 });
     r.text(M.side === 0 ? 'Your ball' : 'Their ball', 164, 5.6, { c: WHITE, bold: true, size: 8 });
     for (let i = 0; i < N.turns; i++) { r.circle(206 + i * 8, 9.6, 2.8, WHITE, false); if (i < M.turn) r.circle(206 + i * 8, 9.6, 2.2, WHITE); }
-    for (const b of TOPS) button(r, b, { speed: `x${this.speed}`, rules: 'Rules', exit: 'Exit' }[b.id], { size: 7.4, on: b.id === 'speed' && this.speed > 1, focus: this.topBox?.id === b.id, name: `top ${b.id}` });
+    for (const b of TOPS) button(r, b, { speed: `x${this.speed}`, rules: 'Rules', exit: 'Exit', wait: `Stops: ${this.wait4}` }[b.id], { size: 7, on: (b.id === 'speed' && this.speed > 1) || (b.id === 'wait' && this.wait4 !== 'off'), focus: this.topBox?.id === b.id, name: `top ${b.id}` });
   },
   drawSeat(r, { man: m, x, y, w, h }) {
-    const on = this.M.car === m, glow = clamp01(1 - (this.clock - (this.glow.get(m) ?? -9)) / 1.1), down = this.M.beaten.has(m), ask = this.mine?.ask === 'next' && this.mine.men.includes(m), sees = this.info === m || this.topBox?.id === m;
+    const on = this.M.car === m, glow = clamp01(1 - (this.clock - (this.glow.get(m) ?? -9)) / 1.1), stunned = out(this.M, m), down = stunned || this.M.beaten.has(m), ask = this.mine?.ask === 'next' && this.mine.men.includes(m), sees = this.info === m || this.topBox?.id === m;
     r.ctx.save(); if (down) r.ctx.globalAlpha = 0.45;
     panel(r, x, y, w, h - 1.5, { tone: glow > 0 ? UI.sun : on ? UI.lit : WHITE, edge: ask || sees ? UI.main : on ? COAL : LINE, cut: 3, shadow: on || ask ? 1.8 : 0.8, line: ask || on || sees ? 1.3 : 0.8, drop: ask ? UI.main : UI.shadow });
     const right = m.side === 1, fx0 = right ? x + w - 21 : x + 2.5, tx = right ? x + 3.5 : x + 22.5;
     mug(r, m, fx0, y + 2.4, 18.5, right);
-    r.text(m.short, tx, y + 3.2, { bold: true, size: 7.2, max: 35 }); r.text(SKILLS[m.skill].name, tx, y + 13, { size: 6, c: right ? C.blue : C.red, max: 35, bold: true });
+    r.text(m.short, tx, y + 3.2, { bold: true, size: 7.2, max: 35 }); if (!stunned && m.skills.length > 1) m.skills.forEach((s, i) => drawIcon(r, SKILLS[s].icon, tx + i * 11, y + 12, 9.6)); else r.text(stunned ? 'Stunned' : SKILLS[m.skill].name, tx, y + 13, { size: stunned ? 7 : 6, c: stunned ? C.text : right ? C.blue : C.red, max: 35, bold: true });
     posTag(r, m.pos, fx0 - 1, y + 15.6, { w: 12.5, h: 6.4, size: 6 });
     if (!right && this.M.teams[0].hand.some((c) => c.sig === m.skill)) { const X = x + w - 8; r.rect(X, y + 14.6, 4.6, 6.4, UI.sun); r.outline(X, y + 14.6, 4.6, 6.4, COAL, 0.7); } // his own card is in your hand
     r.ctx.restore();
   },
+  // all he can do, over the pitch
+  drawAbout(r, m) {
+    const L = m.skills.map((s) => [SKILLS[s].name, SKILLS[s].icon, SKILLS[s].text, WHEN[SKILLS[s].when]]), T = this.M.teams[m.side], b = T.rule && BOSS_RULES[T.rule], w = 214, h = 26 + L.length * 29 + (b ? 27 : 0), x = m.side === 0 ? BOX.x + 4 : BOX.x + BOX.w - w - 5, y = 21;
+    panel(r, x, y, w, h, { tone: WHITE, edge: COAL, cut: 7, shadow: 3, drop: m.side === 0 ? UI.main : '#416f9f' });
+    mug(r, m, x + 8, y + 5, 16, m.side === 1); r.text(m.short, x + 29, y + 7, { bold: true, size: 10.4, max: 150 }); posTag(r, m.pos, x + w - 26, y + 8, { w: 16, h: 8.6 });
+    L.forEach(([name, icon, text, when], i) => { const Y = y + 24 + i * 29; drawIcon(r, icon, x + 8, Y + 2, 20); r.text(name, x + 33, Y, { bold: true, size: 8.8, c: m.side === 0 ? C.red : C.blue }); r.text(when, x + w - 9, Y + 1, { size: 7, c: C.dim, align: 'right' }); r.wrap(text, 52).slice(0, 2).forEach((t, k) => r.text(t, x + 33, Y + 10.4 + k * 8, { size: 7.2, c: C.text, max: w - 40 })); });
+    if (b) { const Y = y + 24 + L.length * 29; r.rect(x + 8, Y - 1.5, w - 18, 0.8, LINE); r.text(`The whole team: ${b.name}`, x + 8, Y + 1, { bold: true, size: 8.4 }); r.text(b.text, x + 8, Y + 12, { size: 7.4, c: C.text, max: w - 16 }); }
+  },
   drawText(r) {
     const y0 = 150, m = this.info ?? (typeof this.topBox?.id === 'object' ? this.topBox.id : null), y = 163;
     PHASES.forEach(([id, label], i) => { const on = this.phase === id, w = 66, x = 68 + i * 69.4; slab(r, x + 3, y0 + 1.6, w, 9, on ? (this.M.side === 0 ? UI.main : '#416f9f') : UI.deep, { l: 3, rt: 3 }); r.text(label, x + w / 2 + 1.5, y0 + 2.9, { c: on ? WHITE : C.dim, size: 6.4, bold: on, align: 'center' }); });
-    if (m) { r.text(`${m.short}: ${SKILLS[m.skill].name}`, 6, y, { bold: true, size: 9.4, max: 224 }); r.wrap(SKILLS[m.skill].text, 62).forEach((t, i) => r.text(t, 6, y + 14 + i * 9, { size: 7.6, c: C.text, max: 226 })); } else { r.text(this.say, 6, y, { bold: true, size: 11, max: 226 }); r.wrap(this.sub, 62).slice(0, 2).forEach((t, i) => r.text(t, 6, y + 15 + i * 9, { size: 7.8, c: C.dim, max: 226 })); }
+    if (m) this.about = m; else this.about = null;
+    { r.text(this.say, 6, y, { bold: true, size: 11, max: 226 }); r.wrap(this.sub, 62).slice(0, 2).forEach((t, i) => r.text(t, 6, y + 15 + i * 9, { size: 7.8, c: C.dim, max: 226 })); }
   },
   // the cards that were played, the latest at the right
   drawTable(r) {
@@ -91,6 +102,7 @@ export const tableDraw = {
   drawHand(r) {
     const { ctx } = r, q = this.mine, L = this.hand(), B = this.boxes(L), K = this.buttons(), num = q?.ask === 'duel', still = !!this.show && !num;
     r.band(202.6, 0.8, LINE);
+    if (this.win === null) { const over = this.over(); r.text(`Hand ${L.length}, you keep ${this.limit(0)} after your turn`, HAND_X, 194, { size: 7, bold: over > 0, c: over && this.M.side === 0 ? C.red : C.dim }); }
     L.forEach((c, i) => {
       const at = this.born.get(c) ?? -9, k = (this.clock - at) / 0.34, on = this.sel === c || this.many.includes(c), b = B[i];
       this.boxOf.set(c, b);
@@ -101,7 +113,7 @@ export const tableDraw = {
     if (!L.length) r.text('No cards in hand', HAND_X, 232, { c: C.dim, size: 9 });
     if (still) { const w = 176; panel(r, HAND_X + 82, 229, w, 17, { tone: UI.sun, edge: COAL, cut: 6, shadow: 1.6 }); r.text(this.show.kind === 'judge' ? 'Judgement: nothing to play' : 'Duel: nothing to play', HAND_X + 82 + w / 2, 233, { bold: true, size: 8.6, align: 'center' }); }
     K.forEach((b, i) => button(r, b.box, b.label, { primary: b.primary, disabled: b.off, focus: (this.top === null && this.focus === L.length + i) || (pointer.x >= b.box.x && pointer.y >= b.box.y && pointer.y < b.box.y + b.box.h), size: 8.4, name: `act ${b.label}` }));
-    if (!q) { r.text(this.M.side === 0 ? 'Your attack' : 'They attack', 433, 226, { size: 8.6, bold: true, align: 'center', c: this.M.side === 0 ? C.red : C.blue }); r.text('Tap to hurry', 433, 240, { size: 7, c: C.dim, align: 'center' }); }
+    if (this.held) { const k = reduced() ? 0 : 1 + Math.sin(this.t * 5); r.outline(GO_ON.x - 2 - k, GO_ON.y - 2 - k, GO_ON.w + 4 + k * 2, GO_ON.h + 4 + k * 2, UI.sun, 1.6); button(r, GO_ON, 'Go on', { primary: true, focus: true, size: 11, sub: '', name: 'go on' }); r.text('Take your time', 433, 224, { size: 7.4, c: C.dim, align: 'center' }); } else if (!q) { r.text(this.M.side === 0 ? 'Your attack' : 'They attack', 433, 226, { size: 8.6, bold: true, align: 'center', c: this.M.side === 0 ? C.red : C.blue }); r.text('Tap to hurry', 433, 240, { size: 7, c: C.dim, align: 'center' }); }
     ctx.globalAlpha = 1;
   },
   drawLaid(r) {

@@ -1,0 +1,353 @@
+diff --git a/src/data/cardmode.js b/src/data/cardmode.js
+index dddc7ee..9fbc10b 100755
+--- a/src/data/cardmode.js
++++ b/src/data/cardmode.js
+@@ -101,7 +101,7 @@ export const AREA_POS = ['DF', 'MF', 'FW'];
+ // The three matches of a run; `better` = cards of their deck that are more than plain (place in the deck: 8 to a player)
+ export const RIVALS = {
+   normal: { name: 'Park Rovers', label: 'Match', hp: 3, formation: '1-2-1', skills: ['gloves', 'wall', 'lob', 'conductor', 'cannon'], note: 'As many HP as you.' },
+-  elite: { name: 'Steel City', label: 'Elite', hp: 4, formation: '1-2-1', skills: ['reader', 'duel', 'lob', 'conductor', 'cannon'], better: { 10: { rare: 'clean' }, 18: { rare: 'longone' }, 33: { rare: 'power' } }, note: 'Three gold cards.' },
+-  boss: { name: 'Iron Gloves Gus', label: 'Boss', hp: 5, formation: '1-1-2', skills: ['gloves', 'wall', 'engine', 'silence', 'cannon'], rule: 'angry', better: { 1: { rare: 'double' }, 10: { rare: 'clean' }, 19: { rare: 'longone' }, 23: { rare: 'sprint' }, 30: { rare: 'slalom' }, 34: { rare: 'power' } }, note: 'Two forwards, six gold cards. At 2 HP or less he draws 1 more card every turn.' },
++  elite: { name: 'Steel City', label: 'Elite', hp: 4, cap: 3, formation: '1-2-1', skills: ['reader', 'duel', 'lob', 'conductor', 'cannon'], better: { 10: { rare: 'clean' }, 18: { rare: 'longone' }, 33: { rare: 'power' } }, note: 'Three gold cards.' },
++  boss: { name: 'Iron Gloves Gus', label: 'Boss', hp: 5, cap: 4, formation: '1-1-2', skills: ['gloves', 'wall', 'engine', 'silence', 'cannon'], rule: 'angry', better: { 1: { rare: 'double' }, 10: { rare: 'clean' }, 19: { rare: 'longone' }, 23: { rare: 'sprint' }, 30: { rare: 'slalom' }, 34: { rare: 'power' } }, note: 'Two forwards, six gold cards. At 2 HP or less he draws 1 more card every turn.' },
+ };
+ export const YOU = { hp: 3, formation: '1-2-1', skills: ['reflex', 'duel', 'engine', 'lob', 'cannon'] };
+diff --git a/src/engine/cardmode/ai.js b/src/engine/cardmode/ai.js
+index 8515eba..62985ba 100755
+--- a/src/engine/cardmode/ai.js
++++ b/src/engine/cardmode/ai.js
+@@ -1,9 +1,18 @@
+ // Card mode: how the other side answers the questions of rules.js. It knows its own hand, how many cards you hold and
+ // what lies open; never which cards you hold.
+-import { fxOf, guards, has, keeper, nextMen, zoneFor } from './rules.js';
++import { fxOf, guards, has, keeper, nextMen, zoneFor, limitOf, N } from './rules.js';
+ 
+ const count = (T, type) => T.hand.filter((c) => c.type === type).length;
+ const KEEP = { block: 6, shoot: 5.4, intercept: 4, tackle: 4.2, dribble: 4.4, onetwo: 4.6, coach: 3, fast: 5, restrict: 3.6 };
++// What to hold on to when the hand is cut: with the ball what brings a goal, without it what stops one.
++const HOLD = { block: 4.2, shoot: 7, intercept: 2.6, tackle: 2.6, dribble: 4.6, onetwo: 5, coach: 4, fast: 6, restrict: 3.4 }, WAIT = { block: 7, shoot: 5.4, intercept: 5.2, tackle: 5.4, dribble: 3.6, onetwo: 3.8, coach: 3, fast: 5, restrict: 3 };
++const LESS = { block: 1.4, shoot: 2.4, coach: 3 };
++function putDown(T, q) {
++  const W = q.lost ? WAIT : HOLD, left = T.hand.slice(), gone = [];
++  const val = (c) => W[c.type] + (c.rare ? 1 : 0) + (c.sig ? 0.6 : 0) - (left.filter((k) => k.type === c.type).length - 1) * (LESS[c.type] ?? 1.6);
++  while (gone.length < q.n) { const c = left.sort((a, b) => val(a) - val(b))[0]; left.splice(left.indexOf(c), 1); gone.push(c); }
++  return gone;
++}
+ // the same kind for the third time is worth less
+ const worth = (T, c) => KEEP[c.type] - Math.max(0, count(T, c.type) - 2) * 1.2 + (c.rare ? 1 : 0) + (c.sig ? 0.6 : 0);
+ 
+@@ -25,7 +34,7 @@ export function decide(M, q) {
+     }
+     case 'duel': { const L = T.hand.slice().sort((a, b) => b.n - a.n); return L.find((c) => c.type !== 'block' && c.n >= L[0].n - 1) ?? L[0]; }
+     case 'steal': return q.cards.sort((a, b) => a.n - b.n)[0];
+-    case 'discard': return T.hand.slice().sort((a, b) => worth(T, a) - worth(T, b)).slice(0, q.n);
++    case 'discard': if (N.byGoal) return putDown(T, q); return T.hand.slice().sort((a, b) => worth(T, a) - worth(T, b)).slice(0, q.n);
+     case 'take': return q.cards.slice().sort((a, b) => worth(T, b) - worth(T, a))[0];
+     case 'pick': return M.rng.int(q.n);
+     case 'corner': { const L = [0, 1, 2].filter((c) => c !== q.out); return L[M.rng.int(L.length)]; }
+@@ -45,6 +54,8 @@ function choose(M, list, T) {
+   if (M.z < 3) {
+     if (moves.length && !foes.length) return pure(moves); // nobody there: free ground
+     if (!M.used && of('restrict').length && hold) return of('restrict')[0]; // ... and the pass is safe after a card
++    const spare = N.byGoal && T.hand.length > limitOf(T) ? moves.filter((u) => u.card.type === u.as) : [];
++    if (spare.length) return pure(spare); // it would be put down anyway
+     // a pass costs a turn, a run may cost the ball
+     if (ahead && (3 - M.turn >= 3 - M.z || !moves.length) && (M.used || hold < 3 || !moves.length)) return null;
+     if (!moves.length || (!aim && M.used && M.turn < 3)) return null;
+diff --git a/src/engine/cardmode/rules.js b/src/engine/cardmode/rules.js
+index 822fd8f..bdeb3fc 100755
+--- a/src/engine/cardmode/rules.js
++++ b/src/engine/cardmode/rules.js
+@@ -7,7 +7,8 @@
+ import { makeRng } from '../../rng.js';
+ import { COUNTER, AREA_POS, RARES, OWN } from '../../data/cardmode.js';
+ 
+-export const N = { start: 4, draw: 2, guard: 1, guardEvery: false, turns: 3, hand: 8, full: 10 }; // cards at kick-off (one more for the side that waits), per turn, for the side without the ball at every attack; turns of an attack; most cards you may keep at the end of a turn, and hold at any time (no drawing in circles)
++export const N = { start: 4, draw: 2, guard: 1, guardEvery: false, turns: 3, hand: 8, full: 10, byGoal: true, floor: 2, caps: true, stun: 1 };
++// byGoal = after every turn a side keeps as many cards as its goal has HP, at least `floor`, a rival at most its own `cap` (caps); stun = turns that whoever loses a challenge sits out // cards at kick-off (one more for the side that waits), per turn, for the side without the ball at every attack; turns of an attack; most cards you may keep at the end of a turn, and hold at any time (no drawing in circles)
+ export const AREA = { 1: 'centre', 2: 'middle', 3: 'near goal' };
+ 
+ // What this card does beyond its type when one of `men` plays it (see cards.js).
+@@ -22,7 +23,7 @@ const hands = (M, foes) => [...foes, keeper(M.teams[1 - M.side])];
+ export function newMatch(seed, home, away) {
+   const rng = makeRng(seed);
+   const M = { rng, side: 0, z: 1, car: null, turn: 0, used: false, shot: false, coach: false, beaten: new Set(), dueled: new Set(), acted: new Set(), winner: null, count: 0, goals: 0,
+-    teams: [home, away].map((t, side) => ({ side, name: t.name, hp: t.hp, max: t.hp, rule: t.rule ?? null, formation: t.formation, hand: [], disc: [], draw: rng.shuffle(t.deck.map((c, i) => ({ ...c, id: `${side}${i}`, side }))), men: t.men.map((m, i) => ({ ...m, side, i, at: homeOf(m.pos, side) })) })), resets: 0 };
++    teams: [home, away].map((t, side) => ({ side, name: t.name, hp: t.hp, max: t.hp, rule: t.rule ?? null, cap: t.cap ?? 99, formation: t.formation, hand: [], disc: [], draw: rng.shuffle(t.deck.map((c, i) => ({ ...c, id: `${side}${i}`, side }))), men: t.men.map((m, i) => ({ ...m, side, i, stun: 0, at: homeOf(m.pos, side) })) })), resets: 0 };
+   for (const T of M.teams) for (let i = 0; i < N.start; i++) T.hand.push(take(M, T));
+   M.side = rng.next() < 0.5 ? 0 : 1;
+   M.teams[1 - M.side].hand.push(take(M, M.teams[1 - M.side])); // going second is worth a card
+@@ -33,14 +34,25 @@ export function take(M, T) { if (!T.draw.length) { T.draw = M.rng.shuffle(T.disc
+ // left him; only a goal and a ball in the keeper's hands send everybody back into the formation.
+ const homeOf = (pos, side) => (pos === 'GK' ? 0 : side === 0 ? AREA_POS.indexOf(pos) + 1 : 3 - AREA_POS.indexOf(pos));
+ export const zoneFor = (side, at) => (side === 0 ? at : 4 - at); // an area seen by the side that attacks: 1 centre .. 3 near goal
+-function lineUp(M) { M.resets++; for (const T of M.teams) for (const m of T.men) m.at = homeOf(m.pos, T.side); }
++function lineUp(M) { M.resets++; for (const T of M.teams) for (const m of T.men) { m.at = homeOf(m.pos, T.side); m.stun = 0; } }
+ export const keeper = (T) => T.men[0];
+ export const has = (m, s) => m.skill === s;
++export const out = (M, m) => m.stun > 0 && m.stun >= M.count; // he has lost a challenge: no part in this turn (m.stun = the last turn he misses)
++export const limitOf = (T) => (N.byGoal ? Math.min(N.caps ? T.cap : 99, Math.max(N.floor, T.hp)) : N.hand); // cards a side keeps when its turn is over
++function* stun(M, L, side) {
++  const men = N.stun ? L.filter((m) => m && m.pos !== 'GK') : [];
++  for (const m of men) m.stun = M.count + N.stun;
++  if (men.length) yield { ev: 'stun', side, men };
++}
++function* trim(M, side, lost) {
++  const T = M.teams[side], over = T.hand.length - limitOf(T);
++  if (over > 0) { const list = yield { ask: 'discard', side, n: over, lost }; for (const c of list) drop(T, c); yield { ev: 'discard', side, cards: list }; }
++}
+ 
+ // Who stands in the way: everybody of the other side who is in the area of the ball and has not been beaten this turn.
+-export const guards = (M) => M.teams[1 - M.side].men.filter((m) => m.at && zoneFor(M.side, m.at) === M.z && !M.beaten.has(m));
++export const guards = (M) => M.teams[1 - M.side].men.filter((m) => m.at && zoneFor(M.side, m.at) === M.z && !M.beaten.has(m) && !out(M, m));
+ // Who may take over, where he stands: this area or the next one, and only once in an attack. The ball goes to him, not he to the ball.
+-export const nextMen = (M) => M.teams[M.side].men.filter((m) => m.at && !M.acted.has(m) && Math.abs(zoneFor(M.side, m.at) - M.z) <= 1);
++export const nextMen = (M) => M.teams[M.side].men.filter((m) => m.at && !M.acted.has(m) && m.stun <= M.count && Math.abs(zoneFor(M.side, m.at) - M.z) <= 1);
+ const moveTo = (M, z) => { M.z = z; M.car.at = zoneFor(M.side, z); };
+ 
+ // What the man on the ball can do with his cards now.
+@@ -125,7 +137,7 @@ function* attack(M, side, first) {
+     }
+     // judgement
+     yield { ev: 'phase', phase: 'judge' };
+-    for (const m of T.men.filter((q) => has(q, 'engine'))) if (yield* judge(M, side, m, 'engine', ['green', 'purple'])) yield* draw(M, side, 1, 'engine');
++    for (const m of T.men.filter((q) => has(q, 'engine') && !out(M, q))) if (yield* judge(M, side, m, 'engine', ['green', 'purple'])) yield* draw(M, side, 1, 'engine');
+     // draw
+     yield { ev: 'phase', phase: 'draw' };
+     yield* draw(M, side, N.draw + (T.rule === 'angry' && T.hp <= 2 ? 1 : 0), 'turn');
+@@ -137,19 +149,18 @@ function* attack(M, side, first) {
+       if (!u) break;
+       const r = yield* use(M, u);
+       if (M.winner !== null) return {};
+-      if (r) return r;
++      if (r) { if (N.byGoal) yield* trim(M, side, true); return r; }
+     }
+     // end: the ball goes to a teammate
+     yield { ev: 'phase', phase: 'end' };
+-    const over = T.hand.length - N.hand;
+-    if (over > 0) { const list = yield { ask: 'discard', side, n: over }; for (const c of list) drop(T, c); yield { ev: 'discard', side, cards: list }; }
++    yield* trim(M, side, M.turn >= N.turns || !nextMen(M).length);
+     const men = nextMen(M);
+     if (M.turn >= N.turns || !men.length) { const by = guards(M)[0] ?? null; yield { ev: 'lost', side, why: 'time', by }; return { by }; }
+     const foes = guards(M), D = M.teams[1 - side], cuts = D.hand.filter((c) => c.type === 'intercept');
+     const to = men.length === 1 ? men[0] : yield { ask: 'next', side, men };
+     if (!M.used && foes.length && cuts.length) {
+       const c = yield { ask: 'steal', side: 1 - side, cards: cuts, by: foes[0], to };
+-      if (c) { const F = fxOf(c, foes), by = F.by ?? foes[0]; drop(D, c); yield { ev: 'answer', side: 1 - side, use: { card: c, as: 'intercept' }, who: by, steal: true }; yield* bonus(M, 1 - side, c, F); yield { ev: 'lost', side, why: 'steal', by }; return { by }; }
++      if (c) { const F = fxOf(c, foes), by = F.by ?? foes[0]; drop(D, c); yield { ev: 'answer', side: 1 - side, use: { card: c, as: 'intercept' }, who: by, steal: true }; yield* bonus(M, 1 - side, c, F); yield { ev: 'lost', side, why: 'steal', by }; yield* stun(M, [M.car], side); return { by }; }
+     }
+     M.car = to; M.z = zoneFor(side, to.at);
+     yield { ev: 'pass', side, to, z: M.z };
+@@ -175,7 +186,7 @@ function* use(M, u) {
+   const foes = guards(M), list = answers(M, as, foes, false, F.sure), a = list.length ? yield { ask: 'answer', side: 1 - side, uses: list, against: u, need: 1 } : null;
+   if (a?.skill) {
+     const won = yield* duel(M, a.who);
+-    if (won) { yield { ev: 'lost', side, why: 'duel', by: a.who }; return { by: a.who }; }
++    if (won) { yield { ev: 'lost', side, why: 'duel', by: a.who }; yield* stun(M, [M.car], side); return { by: a.who }; }
+   } else if (a) {
+     const A = fxOf(a.card, foes), by = A.by ?? foes[0];
+     drop(D, a.card); yield { ev: 'answer', side: 1 - side, use: a, who: by, stops: true };
+@@ -184,14 +195,17 @@ function* use(M, u) {
+     if (a.as === 'tackle' && !A.clean && (yield* judge(M, 1 - side, by, 'foul', M.z === 3 ? ['red', 'yellow'] : ['red']))) {
+       if (M.z === 3) return yield* penalty(M);
+       moveTo(M, M.z + 1); yield { ev: 'forward', side, z: M.z, why: 'freekick' };
++      yield* stun(M, [by], 1 - side);
+       return null;
+     }
+     yield { ev: 'lost', side, why: a.as === 'tackle' ? 'tackle' : 'cut', by }; // cancelled: the ball is his
++    yield* stun(M, [M.car], side);
+     return { by };
+   }
+-  if (M.z === 3) { const m = guards(M)[0]; if (m) { M.beaten.add(m); yield { ev: 'beaten', side, who: m, as }; } return null; }
++  if (M.z === 3) { const m = guards(M)[0]; if (m) { M.beaten.add(m); yield { ev: 'beaten', side, who: m, as }; yield* stun(M, [m], 1 - side); } return null; }
+   moveTo(M, Math.min(3, M.z + (as === 'onetwo' && (has(M.car, 'lob') || F.two) ? 2 : 1)));
+   yield { ev: 'forward', side, z: M.z, why: as };
++  yield* stun(M, foes, 1 - side);
+   return null;
+ }
+ 
+@@ -207,8 +221,8 @@ function* duel(M, by) {
+ }
+ 
+ function* shoot(M, u, F) {
+-  const { side } = M, D = M.teams[1 - side], foes = guards(M), silent = has(M.car, 'silence') || !!F.silent, K = keeper(D), dmg = 1 + (M.coach ? 1 : 0) + (F.dmg ?? 0);
+-  let need = (has(M.car, 'cannon') ? 2 : 1) + (F.need ?? 0), last = foes[0];
++  const { side } = M, D = M.teams[1 - side], silent = has(M.car, 'silence') || !!F.silent, K = keeper(D), dmg = 1 + (M.coach ? 1 : 0) + (F.dmg ?? 0);
++  let foes = guards(M), need = (has(M.car, 'cannon') ? 2 : 1) + (F.need ?? 0), last = foes[0];
+   M.shot = true; M.coach = false;
+   if (has(M.car, 'silence') || has(M.car, 'cannon')) yield { ev: 'skill', who: M.car };
+   // everybody in this area has a go: first the skills that work by themselves, then the cards
+@@ -216,13 +230,13 @@ function* shoot(M, u, F) {
+   while (need > 0) {
+     const list = answers(M, 'shoot', foes, silent), a = list.length ? yield { ask: 'answer', side: 1 - side, uses: list, against: u, need, dmg } : null;
+     if (!a) break;
+-    if (a.skill) { if (yield* duel(M, a.who)) { yield { ev: 'lost', side, why: 'duel', by: a.who }; return { by: a.who }; } continue; }
++    if (a.skill) { if (yield* duel(M, a.who)) { yield { ev: 'lost', side, why: 'duel', by: a.who }; yield* stun(M, [M.car], side); return { by: a.who }; } yield* stun(M, [a.who], 1 - side); foes = guards(M); continue; }
+     const A = fxOf(a.card, hands(M, foes)); last = A.by ?? foes[0]; need = Math.max(0, need - (A.worth ?? 1));
+     drop(D, a.card);
+     yield { ev: 'answer', side: 1 - side, use: a, who: last, stops: need === 0, need };
+     yield* bonus(M, 1 - side, a.card, A);
+   }
+-  if (need <= 0) { yield { ev: 'lost', side, why: last === K ? 'save' : 'block', by: last }; return last === K ? {} : { by: last }; }
++  if (need <= 0) { yield { ev: 'lost', side, why: last === K ? 'save' : 'block', by: last }; if (last !== K) yield* stun(M, [M.car], side); return last === K ? {} : { by: last }; }
+   // the keeper
+   if (!silent) {
+     const held = has(K, 'gloves') ? u.card.suit === 'yellow' : has(K, 'reader') ? u.card.n <= 4 : false;
+diff --git a/src/ui/cardmode/help.js b/src/ui/cardmode/help.js
+index 3d23673..60ce19f 100755
+--- a/src/ui/cardmode/help.js
++++ b/src/ui/cardmode/help.js
+@@ -1,6 +1,7 @@
+ // Card mode: the rules on two pages.
+ import { C, UI } from '../theme.js';
+ import { SUITS, SUIT_IDS } from '../../data/cardmode.js';
++import { N } from '../../engine/cardmode/rules.js';
+ import { drawCard, suitIcon } from './art.js';
+ 
+ const card = (type, suit, n) => ({ type, suit, n });
+@@ -25,6 +26,7 @@ export function drawRules(r, pageNo, pages = 2) {
+     line('A card with a gold frame', 'It always does more, whoever plays it.', 108);
+     line('After a win', 'Pick two gold cards, each takes the place of an old one. Then spend your coins on cards, players or your goal.', 142);
+     line('Three matches', 'Park Rovers, Steel City, and the boss. Your goal is whole again before each. The run is saved after every card.', 176);
++    if (N.stun) line('Lose a challenge, miss a turn', 'Stopped, beaten or a lost duel: he is stunned until the next turn is over. No ball, no defending, no skill.', 208);
+   } else {
+     line('A turn has five phases', 'Start, judgement, draw 2 cards, play as many as you like (one Shoot), then pass the ball to a teammate.', 40);
+     line('Stopped means the ball is gone', 'A cancelled Dribble, 1-2 or pass gives the ball to the man who stopped it. After a shot, or three turns without one, it is theirs too.', 67);
+@@ -32,7 +34,7 @@ export function drawRules(r, pageNo, pages = 2) {
+     line('Never pass without having played a card', 'If you do nothing in your turn, an Intercept steals your pass.', 121);
+     line('A Tackle can be a foul', 'Judgement of the man who tackled. Red: free kick, one area forward. Near goal red or yellow: penalty.', 148);
+     line('Every player has a skill', 'Tap a player at the side to read it. Defenders use it where they stand, forwards when they have the ball.', 175);
+-    line('One hand for the whole team', 'At most 8 cards at the end of your turn. When they start an attack you draw 1. Tap your deck or the discards to look inside.', 202);
++    line('One hand for the whole team', `${N.byGoal ? `After every turn you keep as many cards as your goal has HP${N.floor > 1 ? ` (at least ${N.floor})` : ''}. You choose.` : 'At most 8 cards at the end of your turn.'} When they start an attack you draw 1. Tap your deck or the discards to look inside.`, 202);
+   }
+   r.text(pageNo === pages - 1 ? 'Tap to close' : 'Tap for more', 240, 240, { c: UI.main, bold: true, size: 8.6, align: 'center' });
+ }
+diff --git a/src/ui/cardmode/stage.js b/src/ui/cardmode/stage.js
+index f052dc2..0770299 100755
+--- a/src/ui/cardmode/stage.js
++++ b/src/ui/cardmode/stage.js
+@@ -7,7 +7,7 @@ import { Stadium } from '../stadium.js';
+ import { pushTrail, drawTrail } from '../skill_fx.js';
+ import { fx } from '../fx.js';
+ import { reduced } from '../motion.js';
+-import { guards } from '../../engine/cardmode/rules.js';
++import { guards, out as sitsOut } from '../../engine/cardmode/rules.js';
+ 
+ export const BOX = { x: 66, y: 20, w: 348, h: 129 }; // where the pitch is on the screen
+ const S = BOX.w / 480, TOP = 9; // scale; the first line of the scene that is seen
+@@ -51,7 +51,7 @@ export class Stage {
+     for (const [m, q] of this.places(M)) {
+       const a = this.men.get(m) ?? { ...q, pose: 'stand', since: 0 };
+       this.men.set(m, a); a.at = q.at;
+-      if (jump) Object.assign(a, q); else if (Math.hypot(a.x - q.x, a.y - q.y) > 0.4) this.go(m, q, 0, d); else if (!M.beaten.has(m)) this.pose(m, 'stand');
++      if (jump) Object.assign(a, q); else if (Math.hypot(a.x - q.x, a.y - q.y) > 0.4) this.go(m, q, 0, d); else if (!M.beaten.has(m)) this.pose(m, sitsOut(M, m) ? 'down' : 'stand');
+     }
+     if (this.ball.by !== M.car) { if (jump) this.ball.by = M.car; else this.fly(M.car, 0, d, 4); }
+   }
+diff --git a/src/ui/cardmode/table.js b/src/ui/cardmode/table.js
+index c39749f..ec13737 100755
+--- a/src/ui/cardmode/table.js
++++ b/src/ui/cardmode/table.js
+@@ -3,7 +3,7 @@
+ // judgement, duel and cut-in: moments.js.
+ import { audio } from '../../audio.js';
+ import { fx } from '../fx.js';
+-import { newMatch, play, guards, nextMen, N, AREA } from '../../engine/cardmode/rules.js';
++import { newMatch, play, guards, nextMen, limitOf, N, AREA } from '../../engine/cardmode/rules.js';
+ import { decide } from '../../engine/cardmode/ai.js';
+ import { encode, catchUp } from '../../engine/cardmode/replay.js';
+ import { SKILLS, SUITS, TYPES, OWN, cardName, extra } from '../../data/cardmode.js';
+@@ -13,7 +13,7 @@ import { moments } from './moments.js';
+ import { tableInput } from './table_input.js';
+ import { tableDraw } from './table_draw.js';
+ 
+-const TIME = { kickoff: 1.1, attack: 0.75, turn: 0.3, phase: 0.09, draw: 0.6, bonus: 1.7, use: 0.8, answer: 0.95, judge: 2.5, duel: 2.4, skill: 0.6, forward: 0.65, beaten: 0.65, pass: 0.6, goal: 2.3, lost: 1.05, penalty: 1.1, kick: 1, discard: 0.75, over: 0.4 };
++const TIME = { kickoff: 1.1, attack: 0.75, turn: 0.3, phase: 0.09, draw: 0.6, bonus: 1.7, use: 0.8, answer: 0.95, judge: 2.5, duel: 2.4, skill: 0.6, forward: 0.65, beaten: 0.65, pass: 0.6, goal: 2.3, lost: 1.05, penalty: 1.1, kick: 1, discard: 0.75, stun: 0.75, over: 0.4 };
+ const QUICK = 1.7; // the judgement of Engine comes every turn and stops nobody
+ 
+ export const table = Object.assign({
+@@ -88,7 +88,8 @@ export const table = Object.assign({
+     if (e.ev === 'forward') { S.setUp(M, 0.6); tell({ freekick: 'Free kick', dribble: `${n(M.car)} is past them`, onetwo: 'The 1-2 works' }[e.why], `Ball: ${AREA[e.z]}`); }
+     if (e.ev === 'beaten') { S.pose(e.who, 'hit'); S.at(0.25, () => S.pose(e.who, 'down')); tell(`${n(e.who)} is beaten`, guards(M).length ? `${n(guards(M)[0])} is still there` : 'Only the keeper is left'); if (e.as === 'onetwo') S.fly(M.car, 0, 0.3); audio.play('dribble'); S.at(0.3, () => S.setUp(M, 0.3)); }
+     if (e.ev === 'pass') { S.fly(e.to, 0, 0.5, 6); audio.play('pass'); tell(`${n(e.to)} takes over`, `Ball: ${AREA[e.z]}`); }
+-    if (e.ev === 'discard') { this.throwAway(e.side, e.cards); tell(e.why ? `${who} lose ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}` : `${who} put ${e.cards.length} down`, e.why ? e.cards.map(cardName).join(', ') : `Nobody keeps more than ${N.hand}`); audio.play('cancel'); }
++    if (e.ev === 'discard') { this.throwAway(e.side, e.cards); tell(e.why ? `${who} lose ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}` : `${who} put ${e.cards.length} down`, e.why ? e.cards.map(cardName).join(', ') : this.keeps(e.side)); audio.play('cancel'); }
++    if (e.ev === 'stun') { for (const m of e.men) { this.mark(m); S.pose(m, 'down'); } tell(`${e.men.map(n).join(' and ')} ${e.men.length > 1 ? 'are' : 'is'} stunned`, 'Lost the challenge: no part in the next turn'); audio.play('cancel'); }
+     if (e.ev === 'lost') {
+       const by = e.by; tell({ time: us ? 'No shot: the ball is theirs' : 'No shot: your ball', steal: `${by && n(by)} steals the ball`, tackle: `${by && n(by)} wins the ball`, cut: `${by && n(by)} cuts it out`, duel: `${by && n(by)} has the ball`, block: 'Blocked', save: `${by && n(by)} holds it` }[e.why], e.why === 'time' ? `${N.turns} turns are over` : '');
+       if (e.why === 'block' || e.why === 'save') { S.pose(M.car, 'kick'); S.hot = true; audio.play('shoot'); if (e.why === 'save') { S.at(0.15, () => S.pose(by, 'dive')); } S.fly(by, 0.05, 0.32, 0); S.at(0.36, () => { audio.play(e.why === 'save' ? 'save' : 'block'); S.hot = false; }); } else if (by) S.fly(by, 0, 0.35);
+@@ -118,13 +119,15 @@ export const table = Object.assign({
+     if (q.ask === 'answer') say(`${M.car.short}: ${TYPES[q.against.as].name}${q.dmg > 1 ? ` for ${q.dmg} HP` : ''}`, q.need > 1 ? `It takes ${q.need} Blocks` : 'Answer it or let it go');
+     if (q.ask === 'steal') say(`${M.car.short} passes to ${q.to.short}`, 'He played no card: an Intercept steals the ball');
+     if (q.ask === 'duel') say('Show a number', 'Only the number counts: nothing on the card happens, and the card is gone afterwards.');
+-    if (q.ask === 'discard') say(`Put ${q.n} ${q.n === 1 ? 'card' : 'cards'} down`, `Nobody keeps more than ${N.hand}`);
++    if (q.ask === 'discard') say(`Put ${q.n} ${q.n === 1 ? 'card' : 'cards'} down`, this.keeps(0));
+     if (q.ask === 'next') say('Who gets the ball?', !M.used && guards(M).length ? 'You played no card: they may steal this pass' : 'The ball goes to where he stands');
+     if (q.ask === 'take') say(`${q.who.short}: Conductor`, 'Take one, the others stay on top');
+     if (q.ask === 'pick') say('Restrict', 'Pick one of their cards');
+     if (q.ask === 'corner') say(q.role === 'shoot' ? 'Penalty: where to?' : 'Penalty: which side?', q.out !== null ? 'Mind Reader has ruled one out' : '');
+     audio.play('move');
+   },
++  keeps(side) { return N.byGoal ? `${side ? 'They keep' : 'You keep'} ${limitOf(this.M.teams[side])} after a turn${side ? '' : `: your goal has ${this.M.teams[0].hp} HP`}` : `Nobody keeps more than ${N.hand}`; },
++  over() { return Math.max(0, this.M.teams[0].hand.length - limitOf(this.M.teams[0])); },
+   more() { return this.M.turn < N.turns && nextMen(this.M).length > 0; },
+ }, flights, moments, tableInput, tableDraw);
+ // the question that waits for you
+diff --git a/src/ui/cardmode/table_draw.js b/src/ui/cardmode/table_draw.js
+index c53d3d6..caa5e77 100755
+--- a/src/ui/cardmode/table_draw.js
++++ b/src/ui/cardmode/table_draw.js
+@@ -4,7 +4,7 @@ import { panel, button, display, page, popup, veil, sideTone } from '../chrome.j
+ import { posTag } from '../cards.js';
+ import { football } from '../common.js';
+ import { enter, pointer } from '../motion.js';
+-import { guards, N } from '../../engine/cardmode/rules.js';
++import { guards, limitOf, out, N } from '../../engine/cardmode/rules.js';
+ import { SKILLS, SUITS, TYPES, cardName, extra } from '../../data/cardmode.js';
+ import { BOX } from './stage.js';
+ import { drawCard, cardBack, turning, heart, mug } from './art.js';
+@@ -47,12 +47,12 @@ export const tableDraw = {
+     for (const b of TOPS) button(r, b, { speed: `x${this.speed}`, rules: 'Rules', exit: 'Exit' }[b.id], { size: 7.4, on: b.id === 'speed' && this.speed > 1, focus: this.topBox?.id === b.id, name: `top ${b.id}` });
+   },
+   drawSeat(r, { man: m, x, y, w, h }) {
+-    const on = this.M.car === m, glow = clamp01(1 - (this.clock - (this.glow.get(m) ?? -9)) / 1.1), down = this.M.beaten.has(m), ask = this.mine?.ask === 'next' && this.mine.men.includes(m), sees = this.info === m || this.topBox?.id === m;
++    const on = this.M.car === m, glow = clamp01(1 - (this.clock - (this.glow.get(m) ?? -9)) / 1.1), stunned = out(this.M, m), down = stunned || this.M.beaten.has(m), ask = this.mine?.ask === 'next' && this.mine.men.includes(m), sees = this.info === m || this.topBox?.id === m;
+     r.ctx.save(); if (down) r.ctx.globalAlpha = 0.45;
+     panel(r, x, y, w, h - 1.5, { tone: glow > 0 ? UI.sun : on ? UI.lit : WHITE, edge: ask || sees ? UI.main : on ? COAL : LINE, cut: 3, shadow: on || ask ? 1.8 : 0.8, line: ask || on || sees ? 1.3 : 0.8, drop: ask ? UI.main : UI.shadow });
+     const right = m.side === 1, fx0 = right ? x + w - 21 : x + 2.5, tx = right ? x + 3.5 : x + 22.5;
+     mug(r, m, fx0, y + 2.4, 18.5, right);
+-    r.text(m.short, tx, y + 3.2, { bold: true, size: 7.2, max: 35 }); r.text(SKILLS[m.skill].name, tx, y + 13, { size: 6, c: right ? C.blue : C.red, max: 35, bold: true });
++    r.text(m.short, tx, y + 3.2, { bold: true, size: 7.2, max: 35 }); r.text(stunned ? 'Stunned' : SKILLS[m.skill].name, tx, y + 13, { size: stunned ? 7 : 6, c: stunned ? C.text : right ? C.blue : C.red, max: 35, bold: true });
+     posTag(r, m.pos, fx0 - 1, y + 15.6, { w: 12.5, h: 6.4, size: 6 });
+     if (!right && this.M.teams[0].hand.some((c) => c.sig === m.skill)) { const X = x + w - 8; r.rect(X, y + 14.6, 4.6, 6.4, UI.sun); r.outline(X, y + 14.6, 4.6, 6.4, COAL, 0.7); } // his own card is in your hand
+     r.ctx.restore();
+@@ -91,6 +91,7 @@ export const tableDraw = {
+   drawHand(r) {
+     const { ctx } = r, q = this.mine, L = this.hand(), B = this.boxes(L), K = this.buttons(), num = q?.ask === 'duel', still = !!this.show && !num;
+     r.band(202.6, 0.8, LINE);
++    if (N.byGoal && this.win === null) { const over = this.over(); r.text(`Hand ${L.length}, you keep ${limitOf(this.M.teams[0])} after your turn`, HAND_X, 194, { size: 7, bold: over > 0, c: over && this.M.side === 0 ? C.red : C.dim }); }
+     L.forEach((c, i) => {
+       const at = this.born.get(c) ?? -9, k = (this.clock - at) / 0.34, on = this.sel === c || this.many.includes(c), b = B[i];
+       this.boxOf.set(c, b);
+diff --git a/src/ui/cardmode/table_input.js b/src/ui/cardmode/table_input.js
+index f437985..dc90fb6 100755
+--- a/src/ui/cardmode/table_input.js
++++ b/src/ui/cardmode/table_input.js
+@@ -1,6 +1,6 @@
+ // Card mode: how you answer on the table: cards, buttons, places to look at. Mouse, finger, keys and gamepad. Part of table.js.
+ import { audio } from '../../audio.js';
+-import { guards, fxOf } from '../../engine/cardmode/rules.js';
++import { guards, fxOf, N } from '../../engine/cardmode/rules.js';
+ import { TYPES, cardName, extra } from '../../data/cardmode.js';
+ import { HAND } from './flights.js';
+ 
+@@ -24,7 +24,8 @@ export const tableInput = {
+     const L = [], add = (label, act, o = {}) => L.push({ label, act, ...o }), c = this.sel;
+     if (q.ask === 'play') {
+       for (const u of q.uses.filter((k) => k.card === c)) add(u.as === c.type ? `Play ${TYPES[u.as].name}` : `As ${TYPES[u.as].name}`, () => this.reply(u), { primary: true });
+-      add(this.more() ? 'Pass it on' : 'End the attack', () => this.reply(null));
++      const over = N.byGoal ? this.over() : 0;
++      add(over ? `${this.more() ? 'Pass' : 'End'}, drop ${over}` : this.more() ? 'Pass it on' : 'End the attack', () => this.reply(null));
+     } else if (q.ask === 'answer') {
+       const u = q.uses.find((k) => k.card === c), d = q.uses.find((k) => k.skill);
+       if (u) add(u.as === c.type ? `Play ${TYPES[u.as].name}` : `As ${TYPES[u.as].name}`, () => this.reply(u), { primary: true });

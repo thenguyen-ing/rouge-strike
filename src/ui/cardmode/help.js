@@ -22,17 +22,18 @@ export function drawRules(r, pageNo, pages = 2) {
   } else if (pageNo === 2) {
     line('Five players, one deck', 'Every player brings eight cards. All five play from the same hand.', 44);
     line('The card with his face', 'Anybody may play it. When he plays it himself it does more. A yellow mark at his name: his card is in your hand.', 76);
-    line('A card with a gold frame', 'It always does more, whoever plays it.', 108);
-    line('After a win', 'Pick two gold cards, each takes the place of an old one. Then spend your coins on cards, players or your goal.', 142);
-    line('Three matches', 'Park Rovers, Steel City, and the boss. Your goal is whole again before each. The run is saved after every card.', 176);
+    line('Skills can be taught', 'Everybody keeps the skill he comes with and can learn two more, whichever they are. Tap a player at the side to read them.', 108);
+    line('After a win', 'Pick a gold card (it does more, whoever plays it) for an old one. An elite also teaches a skill. The shop is always open on the map.', 142);
+    line('Three stages, three bosses', 'Choose your way on the map. Your goal is whole again before each match. Lose one, and the run is over.', 176);
+    line('Lose a challenge, miss a turn', 'Stopped, beaten or a lost duel: he is stunned until the next turn is over. No ball, no defending, no skill.', 208);
   } else {
     line('A turn has five phases', 'Start, judgement, draw 2 cards, play as many as you like (one Shoot), then pass the ball to a teammate.', 40);
     line('Stopped means the ball is gone', 'A cancelled Dribble, 1-2 or pass gives the ball to the man who stopped it. After a shot, or three turns without one, it is theirs too.', 67);
     line('Everybody stays where the play has left him', 'The ball goes to a man in the same area or the next. Only who stands in the area of the ball can stop you. After a goal or a save all line up again.', 94);
     line('Never pass without having played a card', 'If you do nothing in your turn, an Intercept steals your pass.', 121);
     line('A Tackle can be a foul', 'Judgement of the man who tackled. Red: free kick, one area forward. Near goal red or yellow: penalty.', 148);
-    line('Every player has a skill', 'Tap a player at the side to read it. Defenders use it where they stand, forwards when they have the ball.', 175);
-    line('One hand for the whole team', 'At most 8 cards at the end of your turn. When they start an attack you draw 1. Tap your deck or the discards to look inside.', 202);
+    line('Every player has a skill', 'With the ball, in the way of it, or always: the skill says when. A judgement or a duel waits until you go on (Stops, at the top).', 175);
+    line('One hand for the whole team', 'After every turn you keep as many cards as your goal has HP (at least 2). You choose. When they start an attack you draw 1.', 202);
   }
   r.text(pageNo === pages - 1 ? 'Tap to close' : 'Tap for more', 240, 240, { c: UI.main, bold: true, size: 8.6, align: 'center' });
 }

@@ -3,25 +3,27 @@
 // judgement, duel and cut-in: moments.js.
 import { audio } from '../../audio.js';
 import { fx } from '../fx.js';
-import { newMatch, play, guards, nextMen, N, AREA } from '../../engine/cardmode/rules.js';
+import { newMatch, play, guards, nextMen, limitOf, N, AREA } from '../../engine/cardmode/rules.js';
 import { decide } from '../../engine/cardmode/ai.js';
 import { encode, catchUp } from '../../engine/cardmode/replay.js';
-import { SKILLS, SUITS, TYPES, OWN, cardName, extra } from '../../data/cardmode.js';
+import { SKILLS, TYPES, OWN, cardName, extra } from '../../data/cardmode.js';
 import { Stage } from './stage.js';
 import { flights } from './flights.js';
-import { moments } from './moments.js';
+import { moments, outcome } from './moments.js';
 import { tableInput } from './table_input.js';
 import { tableDraw } from './table_draw.js';
 
-const TIME = { kickoff: 1.1, attack: 0.75, turn: 0.3, phase: 0.09, draw: 0.6, bonus: 1.7, use: 0.8, answer: 0.95, judge: 2.5, duel: 2.4, skill: 0.6, forward: 0.65, beaten: 0.65, pass: 0.6, goal: 2.3, lost: 1.05, penalty: 1.1, kick: 1, discard: 0.75, over: 0.4 };
-const QUICK = 1.7; // the judgement of Engine comes every turn and stops nobody
+const TIME = { kickoff: 1.1, attack: 0.75, turn: 0.3, phase: 0.09, draw: 0.6, bonus: 1.7, use: 0.8, answer: 0.95, judge: 2.5, duel: 2.4, skill: 1, forward: 0.65, beaten: 0.65, pass: 0.6, goal: 2.3, lost: 1.05, penalty: 1.1, kick: 1, discard: 0.75, stun: 0.75, over: 0.4 };
+// Events that stay on the screen until you confirm them (his wish: nobody could read them in time). `wait` in the top bar: which ones.
+const STOPS = new Set(['judge', 'duel', 'bonus', 'kick']);
+const MORE = new Set([...STOPS, 'skill', 'penalty', 'use', 'answer', 'stun', 'discard', 'lost', 'goal', 'beaten', 'forward']);
 
 export const table = Object.assign({
-  speed: 1,
+  speed: 1, wait4: 'key',
   // match = { seed, log }: a match that goes on is played again up to your last answer
   begin(home, away, match) {
     this.M = newMatch(match.seed, home, away); this.G = play(this.M); this.stage = new Stage(); this.log = match.log;
-    Object.assign(this, { t: 0, clock: 0, ev: null, ask: null, wait: 0, et: 0, cards: [], air: [], show: null, cut: null, view: null, pop: null, phase: null, say: '', sub: '', sel: null, many: [], focus: 0, top: null, info: null, born: new Map(), boxOf: new Map(), hurt: [-9, -9], win: null, glow: new Map(), rush: false, later: null, kick: null });
+    Object.assign(this, { t: 0, clock: 0, ev: null, ask: null, wait: 0, et: 0, cards: [], air: [], show: null, cut: null, view: null, pop: null, phase: null, say: '', sub: '', sel: null, many: [], focus: 0, top: null, info: null, born: new Map(), boxOf: new Map(), hurt: [-9, -9], win: null, glow: new Map(), rush: false, later: null, kick: null, held: false });
     const back = match.log.length > 0, step = back ? catchUp(this.M, this.G, match.log) : null;
     if (!back) { this.M.car = this.M.teams[this.M.side].men.find((m) => m.pos === 'MF'); this.M.z = 2; }
     this.hp = this.M.teams.map((T) => T.hp); this.used = this.M.teams.map((T) => T.disc.length);
@@ -33,8 +35,8 @@ export const table = Object.assign({
     if (step.done) return;
     const v = step.value;
     if (this.show && !(v.ask === 'duel') && v.ev !== 'duel') this.endShow();
-    this.ask = this.ev = this.later = null; this.et = 0;
-    if (v.ev) { this.ev = v; this.wait = v.ev === 'judge' && v.reason === 'engine' ? QUICK : TIME[v.ev] ?? 0.4; this.happen(v); return; }
+    this.ask = this.ev = this.later = null; this.et = 0; this.held = false;
+    if (v.ev) { this.ev = v; this.wait = TIME[v.ev] ?? 0.4; this.happen(v); return; }
     this.ask = v; this.sel = null; this.many = []; this.focus = 0; this.rush = false;
     if (v.ask === 'duel') this.openDuel(v);
     this.wait = v.side === 1 ? { play: 0.55, answer: 0.6, next: 0.25, duel: 0.8 }[v.ask] ?? 0.45 : Infinity;
@@ -45,6 +47,11 @@ export const table = Object.assign({
     if (this.ask.ask === 'duel') this.showNumber(0, a);
     this.top = null; this.take(this.G.next(a)); this.onSave?.();
   },
+  // does what is on the screen wait for you? What you have just done yourself does not.
+  stops() { const e = this.ev; if (!e || this.wait4 === 'off') return false;
+    if (e.ev === 'skill') { const k = SKILLS[e.skill]; return !k.duel && !k.peek && (this.wait4 === 'all' || e.who.side === 1 || !!k.hold); } // a duel explains itself, after a look at the deck you choose anyway
+    return this.wait4 === 'all' ? MORE.has(e.ev) && !(e.ev === 'use' && e.side === 0) : STOPS.has(e.ev); },
+  goOn() { audio.play('ok'); if (this.cut) this.cut.at = this.clock - 1.42; this.held = false; this.rush = false; this.take(this.G.next()); },
   finish(winner) { this.win = winner; this.t0 = this.t; audio.play(winner === 0 ? 'win' : 'lose'); audio.setMusic(winner === 0 ? 'victory' : 'defeat', { then: 'menu' }); if (winner === 0) { fx.confetti(240, 40); fx.confetti(120, 60); fx.confetti(360, 60); } },
   update(g, dt) {
     this.t += dt;
@@ -52,7 +59,8 @@ export const table = Object.assign({
     const d = dt * this.speed * (this.rush && !this.mine ? 5 : 1);
     this.clock += d; this.stage.update(d); this.et += d; this.fly();
     if (this.later && this.et > (this.ev?.ev === 'judge' ? this.wait * 0.52 : this.ev?.ev === 'duel' ? 0.75 : 0.4)) { const f = this.later; this.later = null; f(); }
-    if (this.et < this.wait || this.win !== null) return;
+    if (this.et < this.wait || this.win !== null || this.held) return;
+    if (this.stops()) { this.held = true; this.focus = 0; this.top = null; return; }
     if (this.ev?.ev === 'over') { this.finish(this.ev.winner); return; }
     if (this.ask) { const a = decide(this.M, this.ask); if (this.ask.ask === 'duel') this.showNumber(1, a); this.take(this.G.next(a)); } else { if (this.ev.ev !== 'phase') this.rush = false; this.take(this.G.next()); }
   },
@@ -66,8 +74,8 @@ export const table = Object.assign({
     if (e.ev === 'attack') { this.clear(); S.setUp(M, 0.65); tell(us ? 'Your attack' : 'Their attack', `${n(e.car)} has the ball, ${AREA[e.z]}`); audio.play('node'); }
     if (e.ev === 'turn') { this.clear(); S.setUp(M, 0.3); tell(`${n(e.car)} has the ball`, `Turn ${e.turn} of ${N.turns}`); }
     if (e.ev === 'phase') this.phase = e.phase;
-    if (e.ev === 'draw') { this.deal(e.side, e.cards); audio.play('move'); if (e.why !== 'guard') tell(`${who} draw ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}`); }
-    if (e.ev === 'skill') { this.mark(e.who); tell(`${n(e.who)}: ${SKILLS[e.who.skill].name}`, SKILLS[e.who.skill].text); audio.play('shine'); }
+    if (e.ev === 'draw') { this.deal(e.side, e.cards); audio.play('move'); if (e.why !== 'guard' && e.why !== 'skill') tell(`${who} draw ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}`); }
+    if (e.ev === 'skill') { this.mark(e.who); tell(`${n(e.who)}: ${SKILLS[e.skill].name}`, SKILLS[e.skill].text); audio.play('shine'); }
     if (e.ev === 'bonus') { this.mark(e.who); this.cutIn(e.who, e.card); tell(`${n(e.who)}: ${OWN[e.card.sig].name}`, `His own card: ${OWN[e.card.sig].text}`); }
     if (e.ev === 'use') this.playCard(e);
     if (e.ev === 'answer') {
@@ -78,8 +86,8 @@ export const table = Object.assign({
       S.sparks(e.who);
     }
     if (e.ev === 'judge') {
-      this.mark(e.who); this.openJudge(e); tell(`Judgement: ${n(e.who)}`, 'The top card decides. You play nothing now.'); audio.play('move');
-      this.later = () => { const s = SUITS[e.card.suit].name; this.show.open = this.clock; this.sub = { engine: e.ok ? `${s}: one more card` : `${s}: nothing`, foul: e.ok ? `${s}: foul` : `${s}: clean tackle`, wall: e.ok ? `${s}: counts as a Block` : `${s}: no help`, reflex: e.ok ? `${s}: he holds it` : `${s}: beaten` }[e.reason]; audio.play(e.ok ? 'coin' : 'cancel'); if (e.reason === 'foul' && e.ok) audio.play('tweet'); };
+      this.mark(e.who); this.openJudge(e); tell(`Judgement: ${n(e.who)}`, SKILLS[e.reason]?.text ?? 'A Tackle can be a foul. Red: free kick. Near goal red or yellow: penalty.'); audio.play('move');
+      this.later = () => { this.show.open = this.clock; this.sub = outcome(e); audio.play(e.ok ? 'coin' : 'cancel'); if (e.reason === 'foul' && e.ok) audio.play('tweet'); };
     }
     if (e.ev === 'duel') {
       tell('Duel of numbers', 'Both cards are turned over'); audio.play('clash');
@@ -88,7 +96,8 @@ export const table = Object.assign({
     if (e.ev === 'forward') { S.setUp(M, 0.6); tell({ freekick: 'Free kick', dribble: `${n(M.car)} is past them`, onetwo: 'The 1-2 works' }[e.why], `Ball: ${AREA[e.z]}`); }
     if (e.ev === 'beaten') { S.pose(e.who, 'hit'); S.at(0.25, () => S.pose(e.who, 'down')); tell(`${n(e.who)} is beaten`, guards(M).length ? `${n(guards(M)[0])} is still there` : 'Only the keeper is left'); if (e.as === 'onetwo') S.fly(M.car, 0, 0.3); audio.play('dribble'); S.at(0.3, () => S.setUp(M, 0.3)); }
     if (e.ev === 'pass') { S.fly(e.to, 0, 0.5, 6); audio.play('pass'); tell(`${n(e.to)} takes over`, `Ball: ${AREA[e.z]}`); }
-    if (e.ev === 'discard') { this.throwAway(e.side, e.cards); tell(e.why ? `${who} lose ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}` : `${who} put ${e.cards.length} down`, e.why ? e.cards.map(cardName).join(', ') : `Nobody keeps more than ${N.hand}`); audio.play('cancel'); }
+    if (e.ev === 'discard') { this.throwAway(e.side, e.cards); tell(e.why ? `${who} lose ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}` : `${who} put ${e.cards.length} down`, e.why ? e.cards.map(cardName).join(', ') : this.keeps(e.side)); audio.play('cancel'); }
+    if (e.ev === 'stun') { for (const m of e.men) { this.mark(m); S.pose(m, 'down'); } tell(`${e.men.map(n).join(' and ')} ${e.men.length > 1 ? 'are' : 'is'} stunned`, 'Lost the challenge: no part in the next turn'); audio.play('cancel'); }
     if (e.ev === 'lost') {
       const by = e.by; tell({ time: us ? 'No shot: the ball is theirs' : 'No shot: your ball', steal: `${by && n(by)} steals the ball`, tackle: `${by && n(by)} wins the ball`, cut: `${by && n(by)} cuts it out`, duel: `${by && n(by)} has the ball`, block: 'Blocked', save: `${by && n(by)} holds it` }[e.why], e.why === 'time' ? `${N.turns} turns are over` : '');
       if (e.why === 'block' || e.why === 'save') { S.pose(M.car, 'kick'); S.hot = true; audio.play('shoot'); if (e.why === 'save') { S.at(0.15, () => S.pose(by, 'dive')); } S.fly(by, 0.05, 0.32, 0); S.at(0.36, () => { audio.play(e.why === 'save' ? 'save' : 'block'); S.hot = false; }); } else if (by) S.fly(by, 0, 0.35);
@@ -118,13 +127,16 @@ export const table = Object.assign({
     if (q.ask === 'answer') say(`${M.car.short}: ${TYPES[q.against.as].name}${q.dmg > 1 ? ` for ${q.dmg} HP` : ''}`, q.need > 1 ? `It takes ${q.need} Blocks` : 'Answer it or let it go');
     if (q.ask === 'steal') say(`${M.car.short} passes to ${q.to.short}`, 'He played no card: an Intercept steals the ball');
     if (q.ask === 'duel') say('Show a number', 'Only the number counts: nothing on the card happens, and the card is gone afterwards.');
-    if (q.ask === 'discard') say(`Put ${q.n} ${q.n === 1 ? 'card' : 'cards'} down`, `Nobody keeps more than ${N.hand}`);
+    if (q.ask === 'discard') say(`Put ${q.n} ${q.n === 1 ? 'card' : 'cards'} down`, this.keeps(0));
     if (q.ask === 'next') say('Who gets the ball?', !M.used && guards(M).length ? 'You played no card: they may steal this pass' : 'The ball goes to where he stands');
-    if (q.ask === 'take') say(`${q.who.short}: Conductor`, 'Take one, the others stay on top');
+    if (q.ask === 'take') say(`${q.who.short}: ${SKILLS[q.skill].name}`, 'Take one, the others stay on top');
     if (q.ask === 'pick') say('Restrict', 'Pick one of their cards');
-    if (q.ask === 'corner') say(q.role === 'shoot' ? 'Penalty: where to?' : 'Penalty: which side?', q.out !== null ? 'Mind Reader has ruled one out' : '');
+    if (q.ask === 'corner') say(q.role === 'shoot' ? 'Penalty: where to?' : 'Penalty: which side?', q.out !== null ? 'A skill of the keeper has ruled one out' : '');
     audio.play('move');
   },
+  limit(side) { return limitOf(this.M, this.M.teams[side]); },
+  keeps(side) { return `${side ? 'They keep' : 'You keep'} ${this.limit(side)} after a turn${side ? '' : `: your goal has ${this.M.teams[0].hp} HP`}`; },
+  over() { return Math.max(0, this.M.teams[0].hand.length - this.limit(0)); },
   more() { return this.M.turn < N.turns && nextMen(this.M).length > 0; },
 }, flights, moments, tableInput, tableDraw);
 // the question that waits for you

@@ -1,62 +1,66 @@
-// Card mode: its four screens (pick your five, match, between two matches, the end) and the run on disk.
+// Card mode: its screens (pick your five, map, match, deck and shop, teaching, event, the end), which one is next (`route`), and the run on disk.
 import { W } from '../renderer.js';
 import { C, COAL, UI, WHITE } from '../theme.js';
 import { page, banner, button, panel, popup, tab, heading, display, veil } from '../chrome.js';
 import { posTag } from '../cards.js';
 import { enter } from '../motion.js';
+import { drawIcon } from '../icons.js';
 import { loadCards, writeCards } from '../../save.js';
 import { makeRng } from '../../rng.js';
-import { cardName, extra, FORMATIONS, GENERALS, RIVALS, SKILLS, SUIT_IDS, TYPES, YOU } from '../../data/cardmode.js';
+import { cardName, extra, FORMATIONS, GENERALS, SKILLS, STAGES, SUIT_IDS, TYPES, YOU } from '../../data/cardmode.js';
 import * as R from '../../engine/cardmode/run.js';
+import { homeSide, awaySide, posOf } from '../../engine/cardmode/rivals.js';
 import { general, faces, tapScreen } from './people.js';
 import { table } from './table.js';
 import { club } from './club.js';
+import { learn } from './learn.js';
+import { event } from './event.js';
+import { cardMap } from './map.js';
 import { drawCard, heart, mug, suitIcon } from './art.js';
 
 // ---- the run: now = { run, match: { seed, log } | null } ----
 let now = null;
-const save = () => { const { rng, ...run } = now.run; writeCards({ run: { ...run, rs: rng.state() }, match: now.match }); };
-function load() {
-  const d = loadCards();
-  if (!d?.run?.seats) return null;
-  const { rs, ...run } = d.run;
-  return { run: { ...run, rng: makeRng(0, rs) }, match: d.match ?? null };
-}
+const save = () => { if (now) writeCards({ run: R.pack(now.run), match: now.match }); };
+function load() { const d = loadCards(), run = R.unpack(d?.run); return run && !['over', 'won'].includes(run.phase) ? { run, match: d.match ?? null } : null; }
 const seed = () => Math.floor(Math.random() * 1e9);
 const EXIT = { id: 'exit', x: 434, y: 5, w: 38, h: 15, label: 'Exit', back: true };
+const SCREEN = { card: 'cards_club', free: 'cards_club', skill: 'cards_learn', event: 'cards_event' };
+// The run says where you are: what still waits for you first, then the match or the map.
+function route(g) { const { run } = now, t = run.todo[0]; save(); g.go(t ? SCREEN[t.kind] : run.phase === 'match' ? 'cards_match' : 'cards_map'); }
+const song = () => `map${now.run.stageIdx + 1}`;
+const ways = (g) => ({ leave: () => route(g), exit: () => { save(); g.go('title'); }, save });
 
 // ---- the match ----
 export const cards_match = Object.assign(table, {
-  song: () => ['match', 'elite', 'boss'][now.run.stage],
+  song: () => now.run.map.byId[now.run.cur].kind,
   touch: () => [],
   enter(g) {
-    const { run } = now, id = R.PATH[run.stage], f = RIVALS[id], first = !now.match;
+    const { run } = now, f = R.rival(run), first = !now.match, away = awaySide(run, f);
     now.match ??= { seed: seed(), log: [] };
-    this.begin({ name: 'You', hp: run.hp, formation: run.formation, men: run.seats.map((s) => general(s.skill, 0)), deck: faces(R.deckOf(run), 0) },
-      { ...f, men: f.skills.map((s) => general(s, 1)), deck: faces(R.rivalDeck(id), 1) }, now.match);
+    this.wait4 = run.wait4 ?? 'key'; this.onWait = (v) => { run.wait4 = v; save(); };
+    this.begin({ ...homeSide(run), men: run.seats.map((s) => ({ ...general(s.skill, 0), skills: [s.skill, ...s.learned] })), deck: faces(R.deckOf(run), 0) },
+      { ...away, men: f.skills.map((s, i) => ({ ...general(s, 1), skills: [s, ...f.learned[i]] })), deck: faces(away.deck, 1) }, now.match);
     this.onSave = save;
-    this.onExit = () => g.go('title');
+    this.onExit = () => { save(); g.go('title'); };
     this.onEnd = (won) => {
       now.match = null;
-      if (won) R.win(run);
-      const done = run.stage >= R.PATH.length;
-      if (done) writeCards(null); else save();
-      if (won && !done) g.go('cards_club', { fresh: true }); else g.go('cards_over', { won });
+      if (won) R.win(run); else R.lost(run);
+      if (run.phase === 'map') { route(g); return; }
+      writeCards(null); g.go('cards_over', { won });
     };
-    if (first && !run.stage && !run.told) { run.told = true; this.pop = { page: 0, t: 0 }; }
+    if (first && !run.told) { run.told = true; this.pop = { page: 0, t: 0 }; }
     save();
   },
 });
 
-// ---- between two matches ----
-export const cards_club = Object.assign(club, {
-  touch: () => [['back', 'Back']],
-  enter(g) { this.open(now.run, () => g.go('cards_match'), () => g.go('title'), save); },
-});
+// ---- on the way ----
+export const cards_map = Object.assign(cardMap, { song, enter(g) { this.open(now.run, { go: () => route(g), shop: () => g.go('cards_club'), exit: ways(g).exit }); } });
+export const cards_club = Object.assign(club, { touch: () => [['back', 'Back']], enter(g) { this.open(now.run, ways(g)); } });
+export const cards_learn = Object.assign(learn, { song, touch: () => [], enter(g) { this.open(now.run, now.run.todo[0]?.from === 'shop' ? { ...ways(g), leave: () => g.go('cards_club') } : ways(g)); } }); // a skill bought in the shop leads back there
+export const cards_event = Object.assign(event, { song, touch: () => [], enter(g) { this.open(now.run, ways(g)); } });
 
 // ---- pick your five ----
 const SEAT = (i) => ({ x: 12 + i * 92, y: 50, w: 88, h: 88 }), CARD = (i) => ({ x: 12 + i * 43, y: 162, w: 40, h: 53 });
-const posOf = (f) => ['GK', ...FORMATIONS[f].flatMap((n, i) => Array(n).fill(['DF', 'MF', 'FW'][i]))];
 const others = (skills, i) => GENERALS.filter((q) => q.pos === SKILLS[skills[i]].pos && !skills.includes(q.skill)).map((q) => q.skill);
 export const cards = tapScreen({
   touch: () => [['back', 'Back']],
@@ -72,7 +76,7 @@ export const cards = tapScreen({
     if (this.saved) {
       const b = (id, y, label, act, o = {}) => ({ id, x: 170, y, w: 140, h: 23, label, act, ...o });
       return [
-        b('on', 126, 'Continue', () => { now = this.saved; g.go(now.run.prizes?.length || (!now.match && now.run.stage) ? 'cards_club' : 'cards_match'); }, { main: true }),
+        b('on', 126, 'Continue', () => { now = this.saved; route(g); }, { main: true }),
         b('new', 154, 'New run', () => { this.saved = null; this.focus = null; }),
         b('exit', 182, 'Back', () => g.go('title'), { back: true }),
       ];
@@ -81,7 +85,7 @@ export const cards = tapScreen({
     this.skills.forEach((s, i) => L.push({ id: `s${i}`, ...SEAT(i), act: () => { this.man = i; this.card = 0; } }));
     if (others(this.skills, this.man).length) L.push({ id: 'other', x: 262, y: 143, w: 94, h: 16, act: () => this.another() });
     for (let i = 0; i < 8; i++) L.push({ id: `c${i}`, ...CARD(i), act: () => { this.card = i; } });
-    L.push({ id: 'go', x: 366, y: 236, w: 102, h: 26, main: true, act: () => { now = { run: R.newRun(this.skills, this.formation, seed()), match: null }; g.go('cards_match'); } });
+    L.push({ id: 'go', x: 366, y: 236, w: 102, h: 26, main: true, act: () => { now = { run: R.newRun(this.skills, this.formation, seed()), match: null }; route(g); } });
     L.push({ ...EXIT, act: () => g.go('title') });
     return L;
   },
@@ -99,8 +103,7 @@ export const cards = tapScreen({
     heading(p, `${m.short} brings eight cards`, 12, 146, 240); if (box('other')) button(p, box('other'), `Another ${m.pos}`, { focus: lit('other'), size: 8 });
     own.forEach((k, i) => drawCard(p, k.sig ? { ...k, man: m } : k, CARD(i), { on: this.card === i, lit: lit(`c${i}`), name: `brings ${i}` }));
     T(cardName(c), 12, 222, { bold: true, size: 9.4 }); T(extra(c, m.short) || TYPES[c.type].text, 12, 234, { c: C.text, max: 344, size: 8 });
-    // the path
-    let x = 12; R.PATH.forEach((id) => { const f = RIVALS[id], w = T(f.name, x, 252, { bold: true, size: 8, measure: true }); x += w + 8; for (let i = 0; i < f.hp; i++) heart(p.ctx, x + i * 8.6, 257, 3.5, UI.main); x += f.hp * 8.6 + 12; });
+    T(`Three stages: ${STAGES.map((q) => q.name).join(', ')}. ${SKILLS[s].name} stays with him, he can learn two more skills.`, 12, 252, { c: C.dim, max: 344, size: 7.6 });
     // the whole deck
     const all = this.skills.flatMap(R.packOf), n = (f) => all.filter(f).length;
     panel(p, 366, 146, 102, 84, { tone: WHITE, edge: COAL, cut: 6, shadow: 2 }); T('Deck of 40', 373, 149, { bold: true, size: 8.6 });
@@ -111,7 +114,7 @@ export const cards = tapScreen({
     if (!this.saved) return;
     veil(p, 1);
     popup(p, 140, 66, 200, 150, enter(this.t, 0.2), () => {
-      const r = this.saved.run; p.text('You have a run in progress', 240, 78, { bold: true, size: 12, align: 'center', max: 184 }); T(`${RIVALS[R.PATH[r.stage]].name} is next, match ${r.stage + 1} of 3`, 240, 98, { align: 'center', c: C.dim, max: 184 });
+      const r = this.saved.run; p.text('You have a run in progress', 240, 78, { bold: true, size: 12, align: 'center', max: 184 }); T(`${STAGES[r.stageIdx].name}, stage ${r.stageIdx + 1} of ${STAGES.length}, ${r.won} won`, 240, 98, { align: 'center', c: C.dim, max: 184 });
       if (this.saved.match) T('The match goes on where you left it.', 240, 109, { align: 'center', c: C.dim, max: 184 });
       L.forEach((b, i) => button(p, b, b.label, { primary: b.main, focus: lit(b.id) || (!this.focus && !i), size: 10 }));
     });
@@ -124,14 +127,13 @@ export const cards_over = tapScreen({
   enter(g, d) { this.t = 0; this.won = d.won; this.run = now.run; this.focus = null; },
   spots(g) {
     const b = (id, x, label, act, o = {}) => ({ id, x, y: 226, w: 100, h: 24, label, act, ...o });
-    return this.won ? [b('new', 134, 'New run', () => g.go('cards'), { main: true }), b('exit', 246, 'To the title', () => g.go('title'), { back: true })]
-      : [b('again', 78, 'Play it again', () => g.go('cards_match'), { main: true }), b('new', 190, 'New run', () => { writeCards(null); g.go('cards'); }), b('exit', 302, 'To the title', () => g.go('title'), { back: true })];
+    return [b('new', 134, 'New run', () => g.go('cards'), { main: true }), b('exit', 246, 'To the title', () => g.go('title'), { back: true })];
   },
   draw(g, p) {
     const col = this.won ? UI.main : '#416f9f', L = this.spots(g), F = L.find((s) => s.id === this.focus) ?? L[0];
-    page(p, col); display(p, this.won ? 'All three beaten' : 'Run over', 240, 14, 32, { align: 'center', fill: col });
-    p.text(this.won ? 'The deck that did it' : `${RIVALS[R.PATH[this.run.stage]].name} stopped you. The deck so far:`, 240, 56, { align: 'center', c: C.dim, size: 9 });
-    this.run.seats.forEach((s, i) => { const m = general(s.skill, 0), y = 72 + i * 29; mug(p, m, 96, y, 25); s.cards.forEach((c, j) => drawCard(p, c.sig ? { ...c, man: m } : c, { x: 130 + j * 32, y, w: 20, h: 26 }, {})); });
+    page(p, col); display(p, this.won ? 'All three cups' : 'Run over', 240, 14, 32, { align: 'center', fill: col });
+    p.text(this.won ? 'The deck that did it' : `${R.rival(this.run).name} stopped you in the ${STAGES[this.run.stageIdx].name}, after ${this.run.won} wins. The deck so far:`, 240, 56, { align: 'center', c: C.dim, size: 9 });
+    this.run.seats.forEach((s, i) => { const m = general(s.skill, 0), y = 72 + i * 29; mug(p, m, 60, y, 25); [s.skill, ...s.learned].forEach((k, n) => drawIcon(p, SKILLS[k].icon, 89 + n * 13, y + 7, 12)); s.cards.forEach((c, j) => drawCard(p, c.sig ? { ...c, man: m } : c, { x: 130 + j * 32, y, w: 20, h: 26 }, {})); });
     for (const s of L) button(p, s, s.label, { primary: s.main, focus: F === s, size: 10 });
     p.text('Card mode', W - 12, 8, { size: 8, c: C.dim, align: 'right' });
   },

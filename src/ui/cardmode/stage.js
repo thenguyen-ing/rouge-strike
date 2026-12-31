@@ -7,7 +7,7 @@ import { Stadium } from '../stadium.js';
 import { pushTrail, drawTrail } from '../skill_fx.js';
 import { fx } from '../fx.js';
 import { reduced } from '../motion.js';
-import { guards } from '../../engine/cardmode/rules.js';
+import { guards, out as sitsOut } from '../../engine/cardmode/rules.js';
 
 export const BOX = { x: 66, y: 20, w: 348, h: 129 }; // where the pitch is on the screen
 const S = BOX.w / 480, TOP = 9; // scale; the first line of the scene that is seen
@@ -51,7 +51,7 @@ export class Stage {
     for (const [m, q] of this.places(M)) {
       const a = this.men.get(m) ?? { ...q, pose: 'stand', since: 0 };
       this.men.set(m, a); a.at = q.at;
-      if (jump) Object.assign(a, q); else if (Math.hypot(a.x - q.x, a.y - q.y) > 0.4) this.go(m, q, 0, d); else if (!M.beaten.has(m)) this.pose(m, 'stand');
+      if (jump) Object.assign(a, q); else if (Math.hypot(a.x - q.x, a.y - q.y) > 0.4) this.go(m, q, 0, d); else if (!M.beaten.has(m)) this.pose(m, sitsOut(M, m) ? 'down' : 'stand');
     }
     if (this.ball.by !== M.car) { if (jump) this.ball.by = M.car; else this.fly(M.car, 0, d, 4); }
   }

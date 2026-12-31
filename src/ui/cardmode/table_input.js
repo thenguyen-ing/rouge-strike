@@ -3,11 +3,15 @@ import { audio } from '../../audio.js';
 import { guards, fxOf } from '../../engine/cardmode/rules.js';
 import { TYPES, cardName, extra } from '../../data/cardmode.js';
 import { HAND } from './flights.js';
+import { SHEET } from './moments.js';
+
+export const WAITS = ['key', 'all', 'off'];
 
 export const inside = (e, b, m = 0) => e.x >= b.x - m && e.x < b.x + b.w + m && e.y >= b.y - m && e.y < b.y + b.h + m;
 const BTN = [0, 1, 2].map((i) => ({ x: 392, y: 203 + i * 22, w: 82, h: 20 }));
 const ORDER = ['shoot', 'dribble', 'onetwo', 'coach', 'fast', 'restrict', 'block', 'tackle', 'intercept'];
-export const TOPS = [{ id: 'rules', x: 390, y: 2, w: 32, h: 14 }, { id: 'speed', x: 425, y: 2, w: 20, h: 14 }, { id: 'exit', x: 448, y: 2, w: 27, h: 14 }];
+export const TOPS = [{ id: 'rules', x: 370, y: 2, w: 27, h: 14 }, { id: 'wait', x: 399, y: 2, w: 35, h: 14 }, { id: 'speed', x: 436, y: 2, w: 16, h: 14 }, { id: 'exit', x: 454, y: 2, w: 23, h: 14 }];
+export const GO_ON = { x: 392, y: 236, w: 82, h: 26 };
 const PILE_BOX = { deck: { x: 3, y: 204, w: 36, h: 31 }, disc: { x: 3, y: 236, w: 36, h: 32 } };
 export const GOAL = { x: 150, y: 62, w: 180, h: 70 }, DONE = { x: 176, y: 214, w: 128, h: 24 };
 
@@ -24,7 +28,8 @@ export const tableInput = {
     const L = [], add = (label, act, o = {}) => L.push({ label, act, ...o }), c = this.sel;
     if (q.ask === 'play') {
       for (const u of q.uses.filter((k) => k.card === c)) add(u.as === c.type ? `Play ${TYPES[u.as].name}` : `As ${TYPES[u.as].name}`, () => this.reply(u), { primary: true });
-      add(this.more() ? 'Pass it on' : 'End the attack', () => this.reply(null));
+      const over = this.over();
+      add(over ? `${this.more() ? 'Pass' : 'End'}, drop ${over}` : this.more() ? 'Pass it on' : 'End the attack', () => this.reply(null));
     } else if (q.ask === 'answer') {
       const u = q.uses.find((k) => k.card === c), d = q.uses.find((k) => k.skill);
       if (u) add(u.as === c.type ? `Play ${TYPES[u.as].name}` : `As ${TYPES[u.as].name}`, () => this.reply(u), { primary: true });
@@ -54,7 +59,7 @@ export const tableInput = {
 
   // everything that can be looked at or pressed besides the cards: up / down leads there
   extras() {
-    const press = { rules: () => { this.pop = { page: 0, t: this.t }; }, speed: () => { this.speed = this.speed === 1 ? 2 : 1; }, exit: () => { this.onSave?.(); this.onExit(); } };
+    const press = { wait: () => { this.wait4 = WAITS[(WAITS.indexOf(this.wait4) + 1) % WAITS.length]; this.tell(...{ key: ['Stops: key', 'Judgements, duels, skills, own cards and penalties wait for you.'], all: ['Stops: all', 'Everything that happens waits for you.'], off: ['Stops: off', 'Nothing waits, the match runs on by itself.'] }[this.wait4]); if (this.held && !this.stops()) this.goOn(); this.onWait?.(this.wait4); }, rules: () => { this.pop = { page: 0, t: this.t }; }, speed: () => { this.speed = this.speed === 1 ? 2 : 1; }, exit: () => { this.onSave?.(); this.onExit(); } };
     return [...['deck', 'disc'].map((id) => ({ id, box: PILE_BOX[id], act: () => this.look(id) })), ...this.seats().map((s) => ({ id: s.man, box: s, act: () => this.tapSeat(s.man) })), ...TOPS.map((b) => ({ id: b.id, box: b, act: press[b.id] }))];
   },
   tapSeat(m) { if (this.mine?.ask === 'next' && this.mine.men.includes(m)) this.reply(m); else this.info = this.info === m ? null : m; },
@@ -78,12 +83,13 @@ export const tableInput = {
     if (this.view) { this.viewEvent(ev); return; }
     if (this.win !== null) { if (key === 'ok' || (tap && inside(ev, DONE, 6))) this.onEnd(this.win === 0); return; }
     const X = this.extras();
-    if (tap) { this.top = null; const b = X.findLast((k) => inside(ev, k.box)); if (b) { audio.play('ok'); b.act(); return; } }
+    if (tap) { this.top = null; const b = X.findLast((k) => inside(ev, k.box)); if (b) { audio.play('ok'); b.act(); return; } this.info = null; }
     if (key && this.top !== null) { // up there
       if (key === 'left' || key === 'right') { this.top = (this.top + (key === 'left' ? X.length - 1 : 1)) % X.length; audio.play('move'); } else if (key === 'ok') { audio.play('ok'); X[this.top].act(); } else { this.top = null; this.info = null; audio.play('move'); }
       return;
     }
     if (key === 'up' || key === 'down') { this.top = 0; audio.play('move'); return; }
+    if (this.held) { if (key === 'ok' || (tap && (inside(ev, GO_ON, 5) || (this.show && inside(ev, SHEET))))) this.goOn(); return; } // only a button or the sheet itself: no tap by accident
     if (!this.mine) { if (tap || key === 'ok') this.rush = true; return; }
     const P = this.popCards() ?? this.corners(), L = this.hand(), B = this.boxes(L), K = this.buttons();
     if (tap) {

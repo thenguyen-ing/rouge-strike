@@ -1,0 +1,30 @@
+// Card mode: what can happen on the way. An event = a text and two or three choices; a choice is data that engine/cardmode/run.js carries out:
+//   need: { coins } you must have (and pay)   coins: you get   free: { gold | suit: n } cards you improve for nothing, on the deck screen
+//   gain: 'card' (one of three gold cards) | 'skill' (one of three skills to teach) | 'random' (a gold card in place of a plain one, by chance)
+//   next: { you, foe, hp } for the next match: cards more or less you begin with, cards more or less they begin with, HP of their goal
+export const WORKSHOP = { id: 'workshop', name: 'Training ground', text: 'A free afternoon with the ball. What do you work on?', options: [
+  { label: 'One card, over and over', note: 'Make 1 plain card gold.', free: { gold: 1 } },
+  { label: 'New tricks', note: 'Change the suit of up to 3 cards.', free: { suit: 3 } },
+  { label: 'A friendly for the crowd', note: 'Get 3 coins.', coins: 3 },
+] };
+export const EVENTS = [
+  { id: 'legend', name: 'The old captain', text: 'An old man watches you train. "I know that move", he says. "I invented it."', options: [
+    { label: 'Buy him lunch', note: 'Pay 3 coins, learn 1 of 3 skills.', need: { coins: 3 }, gain: 'skill' },
+    { label: 'Ask for a card trick', note: 'A plain card turns into a gold card, by chance.', gain: 'random' },
+    { label: 'Thank him and go on', note: 'Get 1 coin he found on the pitch.', coins: 1 } ] },
+  { id: 'sponsor', name: 'A loud sponsor', text: 'He wants his name on your shirts, and he wants a show: the other team hears about everything.', options: [
+    { label: 'Sign the contract', note: 'Get 7 coins. The next rival begins with 2 cards more.', coins: 7, next: { foe: 2 } },
+    { label: 'Only a small logo', note: 'Get 2 coins.', coins: 2 } ] },
+  { id: 'painter', name: 'The shirt painter', text: 'She paints everything that stands still for a minute. Cards too.', options: [
+    { label: 'Let her paint', note: 'Pay 1 coin, change the suit of up to 4 cards.', need: { coins: 1 }, free: { suit: 4 } },
+    { label: 'Pose for a picture', note: 'Get 2 coins.', coins: 2 } ] },
+  { id: 'night', name: 'Floodlights', text: 'Somebody has left the floodlights on. The ball lies in the middle circle.', options: [
+    { label: 'Play until midnight', note: 'Pick 1 of 3 gold cards. You begin the next match with 1 card less.', gain: 'card', next: { you: -1 } },
+    { label: 'Go to bed', note: 'You begin the next match with 2 cards more.', next: { you: 2 } } ] },
+  { id: 'scout', name: 'A nosy scout', text: 'He has watched your next rival for weeks and would love to talk about it.', options: [
+    { label: 'Buy his notes', note: 'Pay 3 coins. The goal of the next rival has 1 HP less.', need: { coins: 3 }, next: { hp: -1 } },
+    { label: 'Listen for a while', note: 'The next rival begins with 1 card less.', next: { foe: -1 } } ] },
+  { id: 'cup', name: 'A dusty cup', text: 'In the cellar of the club house stands a cup nobody remembers. It rattles.', options: [
+    { label: 'Turn it over', note: 'A plain card turns into a gold card, by chance.', gain: 'random' },
+    { label: 'Sell it', note: 'Get 4 coins. They begin the next match with 1 card more.', coins: 4, next: { foe: 1 } } ] },
+];

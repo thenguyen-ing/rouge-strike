@@ -55,7 +55,7 @@ const SQUAD = { x: 320, y: 243, w: 74, h: 21 }, SHOP = { x: 399, y: 243, w: 75, 
 export const map = {
   touch: () => [['back', 'Squad']],
   enter(g) {
-    const { run } = g, stage = `${run.seed} ${run.stageIdx}`, place = `${stage} ${run.cur}`;
+    const run = this.runOf(g), stage = `${run.seed} ${run.stageIdx}`, place = `${stage} ${run.cur}`;
     this.armed = null;
     this.t = 0;
     this.hover = null;
@@ -72,12 +72,18 @@ export const map = {
   // the window with you a little below its middle, so that the choices ahead are in it
   home(run) { return (run.cur ? placeOf(run.map.byId[run.cur]).y : KICK.y) - VIEW.h * 0.7; },
   nodes: (g) => availableNodes(g.run),
+  // what the card mode does its own way (cardmode/map.js)
+  runOf: (g) => g.run,
+  label: (kind) => KIND_LABEL[kind],
+  ground: (run) => ARENAS[arenaOf(run)].short,
+  toShop(g) { openShop(g, 'map'); },
+  toSquad(g) { g.go('squad', { back: 'map' }); },
   event(g, ev) {
     const av = this.nodes(g), onMap = (e) => e.x < VIEW.w && e.y > TOP;
     if (!av.length) return;
     if (this.sel >= av.length) this.sel = 0;
     if (this.scroll.handle(ev, onMap)) { this.hover = null; return; }
-    if (menuKey(ev)) { openShop(g, 'map'); return; }
+    if (menuKey(ev)) { this.toShop(g); return; }
     const choose = (i) => { this.sel = i; const p = placeOf(av[i]); this.scroll.show(p.y - p.r - TOP, p.r * 2 + TOP + 14); };
     if (ev.type === 'key') {
       this.hover = null;
@@ -85,7 +91,7 @@ export const map = {
       if (ev.action === 'left' || ev.action === 'right') { choose((this.sel + (ev.action === 'left' ? av.length - 1 : 1)) % av.length); audio.play('move'); }
       else if (ev.action === 'up' || ev.action === 'down') this.scroll.by(ev.action === 'up' ? -ROW : ROW);
       else if (ev.action === 'ok') this.go(g, av[this.sel]);
-      else if (ev.action === 'cancel') g.go('squad', { back: 'map' });
+      else if (ev.action === 'cancel') this.toSquad(g);
     } else if (ev.type === 'move' || ev.type === 'click') {
       const press = ev.type === 'click', was = this.over;
       this.over = inBox(ev, PLAY) ? 'play' : inBox(ev, SHOP) ? 'shop' : inBox(ev, SQUAD) ? 'squad' : null;
@@ -93,11 +99,11 @@ export const map = {
         this.hover = null;
         if (this.over !== was) audio.play('move');
         if (!press) return;
-        if (this.over === 'play') this.go(g, av[this.sel]); else if (this.over === 'shop') openShop(g, 'map'); else { audio.play('ok'); g.go('squad', { back: 'map' }); }
+        if (this.over === 'play') this.go(g, av[this.sel]); else if (this.over === 'shop') this.toShop(g); else { audio.play('ok'); this.toSquad(g); }
         return;
       }
       const at = { x: ev.x, y: ev.y + this.scroll.at };
-      const n = onMap(ev) ? g.run.map.floors.flat().find((k) => { const p = placeOf(k); return Math.hypot(at.x - p.x, at.y - p.y) < p.r + 5; }) : null;
+      const n = onMap(ev) ? this.runOf(g).map.floors.flat().find((k) => { const p = placeOf(k); return Math.hypot(at.x - p.x, at.y - p.y) < p.r + 5; }) : null;
       this.hover = n ?? null;
       const hit = av.indexOf(n);
       if (hit >= 0) {
@@ -188,7 +194,7 @@ export const map = {
     const z = rad * 1.25;
     drawIcon(r, `node_${n.kind}`, p.x - z / 2, p.y - z / 2, z);
     ctx.globalAlpha = missed ? 0.45 : 1;
-    const text = sent(KIND_LABEL[n.kind]), w = text.length * 3.9 + 10, ly = p.y + rad + 3;
+    const text = sent(this.label(n.kind)), w = text.length * 3.9 + 10, ly = p.y + rad + 3;
     cutPath(ctx, p.x - w / 2, ly, w, 9.6, 5); ctx.fillStyle = sel ? UI.main : avail ? COAL : 'rgba(255,255,255,0.88)'; ctx.fill();
     r.text(text, p.x, ly + 0.8, { c: sel || avail ? WHITE : C.dim, size: 7.2, bold: true, align: 'center', max: w - 4 });
     if (done) { // a tick
@@ -215,11 +221,12 @@ export const map = {
     const name = named(stage.boss.name), w = Math.max(86, name.length * 6 + 18), y = p.y + rad - 6;
     panel(r, p.x - w / 2, y, w, 17, { tone: avail ? UI.main : COAL, edge: null, cut: 9, drop: avail ? COAL : UI.main });
     r.text(name, p.x, y + 2.6, { c: WHITE, size: 10, bold: true, align: 'center', max: w - 10 });
-    chip(r, done ? 'Beaten' : ARENAS[arenaOf(run)].short, p.x, y + 18.5, { color: WHITE, c: C.dim, align: 'center', h: 9 });
+    chip(r, done ? 'Beaten' : this.ground(run), p.x, y + 18.5, { color: WHITE, c: C.dim, align: 'center', h: 9 });
   },
 
-  draw(g, r) {
-    const { run } = g, m = run.map, stage = STAGES[run.stageIdx], { ctx } = r;
+  // the sheet itself; returns what the board beside it needs
+  drawSheet(g, r, stage) {
+    const run = this.runOf(g), m = run.map, { ctx } = r;
     const av = this.nodes(g), sel = av[Math.min(this.sel, av.length - 1)], shown = this.hover ?? sel, path = sel ? this.ahead(m, sel) : new Set(), now = run.cur ? m.byId[run.cur].floor : -1;
     ctx.save();
     ctx.beginPath(); ctx.rect(view.x0, 0, VIEW.w - view.x0, VIEW.h); ctx.clip();
@@ -240,17 +247,21 @@ export const map = {
     fade(TOP, 18, 'rgba(248,247,242,0.95)', 'rgba(248,247,242,0)');
     if (this.scroll.at < this.scroll.max - 4) fade(H - 26, 26, 'rgba(248,247,242,0)', 'rgba(248,247,242,0.95)');
     this.drawTitle(g, r, stage);
-    // the board beside it
     ctx.save(); ctx.beginPath(); ctx.rect(VIEW.w, 0, view.x1 - VIEW.w, H); ctx.clip(); page(r); ctx.restore();
     r.rect(VIEW.w, 0, 1.4, H, COAL);
+    return { av, shown };
+  },
+  draw(g, r) {
+    const { run } = g, m = run.map, stage = STAGES[run.stageIdx], { av, shown } = this.drawSheet(g, r, stage);
     coinsBar(g, r);
     if (shown) this.drawInfo(r, run, stage, m, shown, av);
     this.drawRun(g, r, run);
   },
 
+  manOf: (run) => run.squad[4] ?? run.squad.at(-1),
   // you, beside the place you have reached
   drawYou(r, run, m) {
-    const p = run.cur ? placeOf(m.byId[run.cur]) : null, x = p ? p.x - p.r - 11 : KICK.x, y = p ? p.y : KICK.y, { ctx } = r, man = run.squad[4] ?? run.squad.at(-1);
+    const p = run.cur ? placeOf(m.byId[run.cur]) : null, x = p ? p.x - p.r - 11 : KICK.x, y = p ? p.y : KICK.y, { ctx } = r, man = this.manOf(run);
     ctx.fillStyle = 'rgba(41,41,41,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 12, 9, 2.6, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.translate(x, y); ctx.scale(1.9, 1.9); sprite(r, 0, 0, homeKit(), { pose: 'stand', look: lookOf(man), noShadow: true }); ctx.restore();
     if (!p) { r.circle(x + 12, y + 9, 3.6, COAL); r.circle(x + 12, y + 9, 2.8, WHITE); }

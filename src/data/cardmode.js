@@ -1,4 +1,6 @@
-// Card mode: the cards, the players with their skills and cards, and the teams you meet. The mode has no stats, only cards and skills.
+// Card mode: the cards, the players with their skills and cards, and the teams you meet. The mode has no stats, only cards and skills (cardskills.js).
+import { SKILLS, BOSS_RULES } from './cardskills.js';
+export { SKILLS };
 
 // Four suits, the tags of the game. `icon` = drawing in icon_art.js
 export const SUITS = {
@@ -72,21 +74,7 @@ export const goldOf = (type) => Object.keys(RARES).find((k) => RARES[k].type ===
 // What makes it more than its type ('' for a plain card)
 export const extra = (c, who = 'He') => [c.sig ? `${who} plays it: ${OWN[c.sig].text}` : '', c.rare ? RARES[c.rare].text : ''].filter(Boolean).join(' ');
 
-// Generals: `who` = a player of the game (looks and nation), pos = the area he belongs to, skill = key in SKILLS
-export const SKILLS = {
-  cannon: { name: 'Cannon', pos: 'FW', text: 'His Shoot needs 2 Blocks.' },
-  silence: { name: 'Ice Cold', pos: 'FW', text: 'When he shoots, no defender and no keeper can use a skill.' },
-  finisher: { name: 'Any Foot', pos: 'FW', text: 'He may play any red or yellow card as a Shoot.' },
-  engine: { name: 'Engine', pos: 'MF', text: 'Judgement at every turn of your team: green or purple, draw 1 more card.' },
-  lob: { name: 'Through Ball', pos: 'MF', text: 'His 1-2 goes forward two areas.' },
-  conductor: { name: 'Conductor', pos: 'MF', text: 'At the start of his turn: look at the top 3 cards of your deck, take 1.' },
-  wall: { name: 'Wall', pos: 'DF', text: 'A Shoot against him: judgement. Green counts as a Block.' },
-  duel: { name: 'Shoulder', pos: 'DF', text: 'Once a turn, against a Dribble or a Shoot: duel of numbers. Win it and he takes the ball.' },
-  allround: { name: 'Last Man', pos: 'DF', text: 'You may play a Tackle as a Block while he stands there.' },
-  gloves: { name: 'Iron Gloves', pos: 'GK', text: 'A yellow Shoot does nothing to him.' },
-  reader: { name: 'Mind Reader', pos: 'GK', text: 'Penalty: one wrong corner is ruled out.  A Shoot with number 1 to 4: held.' },
-  reflex: { name: 'Reflex', pos: 'GK', text: 'A Shoot that beats everybody: judgement. Green, and he holds it.' },
-};
+// Generals: `who` = a player of the game (looks and nation), skill = the one he comes with (and keeps) in SKILLS, pos = the area he belongs to
 export const GENERALS = [
   ['fw15', 'cannon'], ['fw5', 'silence'], ['fw16', 'finisher'], ['mf13', 'engine'], ['mf5', 'lob'], ['mf15', 'conductor'],
   ['df14', 'wall'], ['df4', 'duel'], ['df12', 'allround'], ['gk10', 'gloves'], ['gk3', 'reader'], ['gk11', 'reflex'],
@@ -98,10 +86,15 @@ export const bySkill = (s) => GENERALS.find((g) => g.skill === s);
 // men in [centre, middle, near goal]
 export const FORMATIONS = { '1-2-1': [1, 2, 1], '2-1-1': [2, 1, 1], '1-1-2': [1, 1, 2] };
 export const AREA_POS = ['DF', 'MF', 'FW'];
-// The three matches of a run; `better` = cards of their deck that are more than plain (place in the deck: 8 to a player)
-export const RIVALS = {
-  normal: { name: 'Park Rovers', label: 'Match', hp: 3, formation: '1-2-1', skills: ['gloves', 'wall', 'lob', 'conductor', 'cannon'], note: 'As many HP as you.' },
-  elite: { name: 'Steel City', label: 'Elite', hp: 4, formation: '1-2-1', skills: ['reader', 'duel', 'lob', 'conductor', 'cannon'], better: { 10: { rare: 'clean' }, 18: { rare: 'longone' }, 33: { rare: 'power' } }, note: 'Three gold cards.' },
-  boss: { name: 'Iron Gloves Gus', label: 'Boss', hp: 5, formation: '1-1-2', skills: ['gloves', 'wall', 'engine', 'silence', 'cannon'], rule: 'angry', better: { 1: { rare: 'double' }, 10: { rare: 'clean' }, 19: { rare: 'longone' }, 23: { rare: 'sprint' }, 30: { rare: 'slalom' }, 34: { rare: 'power' } }, note: 'Two forwards, six gold cards. At 2 HP or less he draws 1 more card every turn.' },
-};
+// The three stages of a run (engine/cardmode/rivals.js makes the teams). hp and cap (cards they keep) by kind of match, gold = gold cards in their
+// deck, taught = skills their players have learnt; boss: his team is always the same.
+export const STAGES = [
+  { name: 'Park Cup', teams: ['Park Rovers', 'Duck Pond FC', 'Old Mill Town'], hp: { match: 2, elite: 3, boss: 3 }, gold: { match: 0, elite: 2, boss: 4 }, taught: { match: 0, elite: 1, boss: 1 },
+    boss: { name: 'Iron Gloves Gus', formation: '1-1-2', skills: ['gloves', 'wall', 'engine', 'silence', 'cannon'], learned: { 1: ['launcher'] }, rule: 'angry' } },
+  { name: 'Harbor League', teams: ['Harbor United', 'Crane Street', 'Salt Lane FC'], hp: { match: 3, elite: 4, boss: 5 }, gold: { match: 5, elite: 7, boss: 9 }, taught: { match: 1, elite: 2, boss: 3 },
+    boss: { name: 'The Great Wall', formation: '2-1-1', skills: ['reflex', 'wall', 'allround', 'lob', 'cannon'], learned: { 0: ['wall'], 1: ['hardman'], 3: ['blind'] }, rule: 'squeeze' } },
+  { name: 'Crown Final', teams: ['Crown Royals', 'Velvet City', 'North Gate FC'], hp: { match: 4, elite: 5, boss: 6 }, gold: { match: 10, elite: 13, boss: 17 }, taught: { match: 3, elite: 4, boss: 6 },
+    boss: { name: 'The Phantom', formation: '1-2-1', skills: ['reader', 'duel', 'conductor', 'lob', 'finisher'], learned: { 0: ['reflex'], 1: ['hound'], 2: ['nutmeg'], 3: ['playmaker'], 4: ['cannon'] }, rule: 'phantom' } },
+];
+export const CAP = { match: 3, elite: 3, boss: 4 }; // cards a rival keeps at most
 export const YOU = { hp: 3, formation: '1-2-1', skills: ['reflex', 'duel', 'engine', 'lob', 'cannon'] };
