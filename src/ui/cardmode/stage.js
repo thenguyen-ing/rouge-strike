@@ -11,7 +11,7 @@ import { guards } from '../../engine/cardmode/rules.js';
 
 export const BOX = { x: 66, y: 20, w: 348, h: 129 }; // where the pitch is on the screen
 const S = BOX.w / 480, TOP = 9; // scale; the first line of the scene that is seen
-const VIEW = { x: 240, y: 93, z: 1, cx: 240, cy: 93 };
+const VIEW = { x: 240, y: 93, z: 1, cx: 240, cy: 93, x0: 0, x1: 480 };
 const AREA_X = [3, 21, 46, 71]; // keeper and the three areas, for the side that plays to the right
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k) => { const q = clamp(k, 0, 1); return q * q * (3 - 2 * q); }, lerp = (a, b, k) => a + (b - a) * k;
 export const toScreen = (x, y) => ({ x: BOX.x + px(x) * S, y: BOX.y + (py(y) - TOP) * S });

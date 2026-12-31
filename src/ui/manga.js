@@ -53,7 +53,8 @@ export function speedLines(ctx, x, y, w, h, t, color = INK, n = 26) {
 // Inside a stamp the canvas is a small one: `baseW` is the width of the picture on the screen that everything is measured by.
 const stamps = new Map();
 let kept = 0; // pixels
-export const baseW = (ctx) => ctx.canvas.base ?? ctx.canvas.width;
+// `canvas.base` is only set inside a stamp: icons and faces are painted straight into it. The canvas of the screen has `stage` (renderer.js).
+export const baseW = (ctx) => ctx.canvas.base ?? ctx.canvas.stage ?? ctx.canvas.width;
 const idOf = (ctx, key, zoom) => `${Math.max(1, baseW(ctx) / W) * zoom}|${key}`;
 export function stamp(ctx, key, x, y, w, h, zoom, draw) {
   const s = Math.max(1, baseW(ctx) / W) * zoom, id = idOf(ctx, key, zoom);
