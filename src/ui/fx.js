@@ -1,5 +1,5 @@
 // Particles, floating text, screen shake, flash and fade transitions.
-import { W, H } from './renderer.js';
+import { W, H, view } from './renderer.js';
 import { COAL, UI, slab } from './theme.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -129,12 +129,12 @@ export class Fx {
   drawOverlay(r) {
     if (this.flashT > 0) {
       r.ctx.globalAlpha = Math.max(0, this.flashT / (this.flashMax || 0.25)) * 0.55;
-      r.rect(0, 0, W, H, this.flashColor);
+      r.band(0, H, this.flashColor);
       r.ctx.globalAlpha = 1;
     }
     if (this.fadeT > 0) {
       // a slanted sheet of paper with a red edge pulls away to the right
-      const k = 1 - this.fadeT / this.fadeDur, x = -60 + k * k * (W + 120);
+      const k = 1 - this.fadeT / this.fadeDur, x = view.x0 - 60 + k * k * (view.w + 120);
       slab(r, x, 0, W * 2, H, UI.main, { l: 60 });
       slab(r, x + 5, 0, W * 2, H, COAL, { l: 60 });
       slab(r, x + 8, 0, W * 2, H, UI.page, { l: 60 });

@@ -1,7 +1,7 @@
 // The building blocks of every screen: the page behind it, panels, plates, buttons, chips, tabs, bars and headings. All of them
 // share one shape, a slab that leans forward, and take their colours from theme.js. Charcoal rim = it can be pressed, grey rim = it
 // tells you something, red = chosen or the main action. Shadows are hard and flat, like a second print that slipped.
-import { W, H, FONT } from './renderer.js';
+import { W, H, FONT, view } from './renderer.js';
 import { C, UI, CUT, COAL, WHITE, LINE, FAINT, accent, onColor, brightness, dimmed, mixed } from './theme.js';
 import { feel, heldOn, moved, reduced } from './motion.js';
 import { layer } from './layers.js';
@@ -184,25 +184,25 @@ export function banner(r, text, x, y, size, { color = UI.main, max = 300, drop =
 
 const TINT = UI.main;
 function paintPage(ctx, tint) {
-  const soft = mixed(tint, UI.page, 0.8), softer = mixed(tint, UI.page, 0.9);
-  ctx.fillStyle = UI.page; ctx.fillRect(0, 0, W, H);
+  const { x0, x1 } = view, soft = mixed(tint, UI.page, 0.8), softer = mixed(tint, UI.page, 0.9);
+  ctx.fillStyle = UI.page; ctx.fillRect(x0, 0, view.w, H);
   // speed lines out of the lower left corner
   ctx.fillStyle = '#efede6';
   ctx.beginPath();
-  for (let i = 0; i < 16; i++) { const a = -0.04 - i * 0.098, q = 0.008 + ((i * 7) % 5) * 0.004; ctx.moveTo(-30 + Math.cos(a) * 170, H + 20 + Math.sin(a) * 170); ctx.lineTo(-30 + Math.cos(a - q) * 720, H + 20 + Math.sin(a - q) * 720); ctx.lineTo(-30 + Math.cos(a + q) * 720, H + 20 + Math.sin(a + q) * 720); }
+  for (let i = 0; i < 16; i++) { const o = x0 - 30, a = -0.04 - i * 0.098, q = 0.008 + ((i * 7) % 5) * 0.004; ctx.moveTo(o + Math.cos(a) * 170, H + 20 + Math.sin(a) * 170); ctx.lineTo(o + Math.cos(a - q) * 860, H + 20 + Math.sin(a - q) * 860); ctx.lineTo(o + Math.cos(a + q) * 860, H + 20 + Math.sin(a + q) * 860); }
   ctx.fill();
   // a sheet of colour across the upper right corner, and one that has slipped behind it
-  ctx.fillStyle = softer; ctx.beginPath(); ctx.moveTo(300, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 150); ctx.fill();
-  ctx.fillStyle = soft; ctx.beginPath(); ctx.moveTo(352, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 92); ctx.fill();
+  ctx.fillStyle = softer; ctx.beginPath(); ctx.moveTo(300, 0); ctx.lineTo(x1, 0); ctx.lineTo(x1, 150); ctx.fill();
+  ctx.fillStyle = soft; ctx.beginPath(); ctx.moveTo(352, 0); ctx.lineTo(x1, 0); ctx.lineTo(x1, 92); ctx.fill();
   // printed dots
-  ctx.save(); ctx.beginPath(); ctx.moveTo(0, 150); ctx.lineTo(150, H); ctx.lineTo(0, H); ctx.clip(); halftone(ctx, 0, 150, 150, H - 150, soft, { step: 6, max: 2.1 }); ctx.restore();
-  ctx.save(); ctx.beginPath(); ctx.moveTo(400, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 62); ctx.clip(); halftone(ctx, 400, 0, 80, 62, mixed(tint, UI.page, 0.62), { step: 5, max: 1.6, up: true }); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x0, 150); ctx.lineTo(x0 + 150, H); ctx.lineTo(x0, H); ctx.clip(); halftone(ctx, x0, 150, 150, H - 150, soft, { step: 6, max: 2.1 }); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x1 - 80, 0); ctx.lineTo(x1, 0); ctx.lineTo(x1, 62); ctx.clip(); halftone(ctx, x1 - 80, 0, 80, 62, mixed(tint, UI.page, 0.62), { step: 5, max: 1.6, up: true }); ctx.restore();
 }
 
 // The background of every menu. `tint` = the colour of the sheets and dots on it (purple: the Black Market...).
 export function page(r, tint = TINT) {
-  r.rect(0, 0, W, H, UI.page);
-  layer(r, 'page', tint, 0, 0, W, H, (ctx) => paintPage(ctx, tint));
+  r.band(0, H, UI.page);
+  layer(r, 'page', tint, view.x0, 0, view.w, H, (ctx) => paintPage(ctx, tint));
 }
 
 // Every menu screen starts with this: the page, its title on a slab, a quiet line under it.
@@ -214,7 +214,7 @@ export function header(r, title, sub = '', { tint, color = UI.main, under = null
 }
 
 // The shade behind a window that opens over a screen; `k` 0..1 how far it is open.
-export function veil(r, k = 1) { const { ctx } = r, a = ctx.globalAlpha; ctx.globalAlpha = a * k; r.rect(0, 0, W, H, UI.veil); ctx.globalAlpha = a; }
+export function veil(r, k = 1) { const { ctx } = r, a = ctx.globalAlpha; ctx.globalAlpha = a * k; r.band(0, H, UI.veil); ctx.globalAlpha = a; }
 export function popup(r, x, y, w, h, k, inside) {
   const { ctx } = r, s = 0.94 + 0.06 * k;
   ctx.save();
@@ -226,7 +226,7 @@ export function popup(r, x, y, w, h, k, inside) {
 }
 
 // Slow rays from one point: behind a trophy, a legendary, a victory.
-export function rays(r, cx, cy, t, color, { n = 12, len = 420, alpha = 0.1 } = {}) {
+export function rays(r, cx, cy, t, color, { n = 12, len = 420 + view.w - W, alpha = 0.1 } = {}) {
   const { ctx } = r, a0 = reduced() ? 0 : t * 0.12;
   ctx.save();
   ctx.globalAlpha *= alpha; ctx.fillStyle = color; ctx.beginPath();

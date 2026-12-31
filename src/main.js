@@ -1,4 +1,4 @@
-import { Renderer } from './ui/renderer.js';
+import { Renderer, view } from './ui/renderer.js';
 import { Input } from './ui/input.js';
 import { SCREENS, screenOf, MUSIC, IN_RUN } from './ui/screens.js';
 import { pause } from './ui/screens_system.js';
@@ -106,7 +106,8 @@ function barButtons() {
   const top = g.overlay ?? g.screen, list = [];
   if (!g.overlay && IN_RUN.has(g.screenName)) list.push(['pause', 'Pause']);
   if ((g.overlay === pause || g.screenName === 'title') && canFull()) list.push(['full', 'Full screen']);
-  return [...list, ...(top.touch?.(g) ?? [])];
+  list.push(...(top.touch?.(g) ?? []));
+  return list.length ? list : null; // no button, no column
 }
 
 function handle(ev) {
@@ -153,6 +154,7 @@ function frame(now) {
       g.coinsShown += Math.abs(d) < 1 ? d : d * Math.min(1, dt * 10);
     }
     if (saveAt !== null && now > saveAt) flush();
+    if (bar.show(isTouch() ? barButtons() : null)) r.fit(); // its buttons lie over the edge of the picture: the stage moves aside
     if (resting(now)) { drew = 0; requestAnimationFrame(frame); return; }
     const lively = fx.busy || g.toasts.length > 0; // the picture after its last one has to be drawn too
     tickMotion(input, now);
@@ -178,11 +180,10 @@ function frame(now) {
     g.toasts = g.toasts.filter((t) => t.t > 0);
     fx.drawOverlay(r);
     g.overlay?.draw(g, r, dt);
-    bar.show(isTouch() ? barButtons() : []);
     moved = lively || restless() || paintingLeft();
     // slow because it paints something for the first time is not slow
     if (keepUp(gap, drew++ > 30 && !paintingLeft() && document.visibilityState !== 'hidden')) r.fit();
-    if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', 474, 259, { c: C.dim, align: 'right', size: 7 });
+    if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', view.r - 6, 259, { c: C.dim, align: 'right', size: 7 });
   } catch (err) {
     console.error(err);
     r.clear('#300');

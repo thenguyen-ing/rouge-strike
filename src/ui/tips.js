@@ -1,6 +1,6 @@
 // Hover help. Whatever draws an icon (or the name of a skill, relic...) calls `tip` with its place on the
 // screen; main.js shows the one under the mouse on top of the finished frame. So a new icon explains itself.
-import { W, H } from './renderer.js';
+import { view, H } from './renderer.js';
 import { WHITE, D, UI, sent } from './theme.js';
 import { panel } from './chrome.js';
 import { kindName } from '../data/skill_kinds.js';
@@ -105,7 +105,7 @@ export const clearTips = () => { spots = []; };
 // `id` is a content id, `node_<kind>`, `ten_<tendency>` or { name, desc }. Position in the current drawing space.
 export function tip(r, id, x, y, w, h) {
   const t = r.ctx.getTransform(), k = r.scale;
-  const x0 = (t.a * x + t.e) / k, x1 = (t.a * (x + w) + t.e) / k, y0 = (t.d * y + t.f) / k, y1 = (t.d * (y + h) + t.f) / k;
+  const x0 = (t.a * x + t.e) / k + view.x0, x1 = (t.a * (x + w) + t.e) / k + view.x0, y0 = (t.d * y + t.f) / k, y1 = (t.d * (y + h) + t.f) / k;
   spots.push({ id, x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0, y1 });
 }
 
@@ -118,7 +118,7 @@ export function drawTip(r, mouse, run) {
   const lines = e.lines.flatMap((l, i) => r.wrap(l, 38).map((text) => ({ text, first: i === 0 })));
   const w = 184, h = (e.note ? 29 : 18) + lines.length * 9.5 + 3;
   // below the icon, or above it when there is no room, so that it never hides what it explains
-  const x = Math.max(4, Math.min(W - 4 - w, s.x0 - 4)), y = s.y1 + 4 + h <= H - 2 ? s.y1 + 4 : Math.max(2, s.y0 - 4 - h);
+  const x = Math.max(view.l + 4, Math.min(view.r - 4 - w, s.x0 - 4)), y = s.y1 + 4 + h <= H - 2 ? s.y1 + 4 : Math.max(2, s.y0 - 4 - h);
   panel(r, x, y, w, h, { tone: UI.sel, edge: null, shadow: 2.4, drop: UI.main });
   r.text(e.name, x + 8, y + 4, { c: WHITE, bold: true, size: 9.5, max: 118 });
   r.text(e.kind, x + w - 7, y + 5, { c: D.dim, align: 'right', size: 7.5 });

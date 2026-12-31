@@ -3,7 +3,7 @@
 // you have chosen. What the map holds comes from engine/map.js, nothing here changes it.
 import { confirms, inside as inBox } from './widgets.js';
 import { isTouch } from './device.js';
-import { W, H } from './renderer.js';
+import { view, H } from './renderer.js';
 import { C, UI, COAL, WHITE, LINE, FAINT, accent, sent, title as named, mixed } from './theme.js';
 import { page, panel, button, chip, gauge, heading, banner, cutPath, shade, sideTone } from './chrome.js';
 import { spring, pop, reduced } from './motion.js';
@@ -123,7 +123,7 @@ export const map = {
   // ---- the pitch under the map ----
   drawPitch(r) {
     const { ctx } = r, mid = SHEET / 2, step = 35;
-    for (let y = 0, i = 0; y < SHEET; y += step, i++) { ctx.fillStyle = i % 2 ? '#e9f1e2' : '#f1f5ea'; ctx.fillRect(0, y, VIEW.w, step + 0.5); }
+    for (let y = 0, i = 0; y < SHEET; y += step, i++) { ctx.fillStyle = i % 2 ? '#e9f1e2' : '#f1f5ea'; ctx.fillRect(view.x0, y, VIEW.w - view.x0, step + 0.5); }
     ctx.strokeStyle = '#c3d3bd'; ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.rect(18, 68, 276, SHEET - 80);
@@ -222,7 +222,7 @@ export const map = {
     const { run } = g, m = run.map, stage = STAGES[run.stageIdx], { ctx } = r;
     const av = this.nodes(g), sel = av[Math.min(this.sel, av.length - 1)], shown = this.hover ?? sel, path = sel ? this.ahead(m, sel) : new Set(), now = run.cur ? m.byId[run.cur].floor : -1;
     ctx.save();
-    ctx.beginPath(); ctx.rect(0, 0, VIEW.w, VIEW.h); ctx.clip();
+    ctx.beginPath(); ctx.rect(view.x0, 0, VIEW.w - view.x0, VIEW.h); ctx.clip();
     ctx.translate(0, -this.scroll.at);
     this.drawPitch(r);
     this.drawPaths(r, run, m, av, path, sel);
@@ -236,12 +236,12 @@ export const map = {
     this.drawYou(r, run, m);
     ctx.restore();
     // more above, more below
-    const fade = (y, h, a, b) => { ctx.fillStyle = shade(ctx, y, h, [a, b]); ctx.fillRect(0, y, VIEW.w, h); };
+    const fade = (y, h, a, b) => { ctx.fillStyle = shade(ctx, y, h, [a, b]); ctx.fillRect(view.x0, y, VIEW.w - view.x0, h); };
     fade(TOP, 18, 'rgba(248,247,242,0.95)', 'rgba(248,247,242,0)');
     if (this.scroll.at < this.scroll.max - 4) fade(H - 26, 26, 'rgba(248,247,242,0)', 'rgba(248,247,242,0.95)');
     this.drawTitle(g, r, stage);
     // the board beside it
-    ctx.save(); ctx.beginPath(); ctx.rect(VIEW.w, 0, W - VIEW.w, H); ctx.clip(); page(r); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(VIEW.w, 0, view.x1 - VIEW.w, H); ctx.clip(); page(r); ctx.restore();
     r.rect(VIEW.w, 0, 1.4, H, COAL);
     coinsBar(g, r);
     if (shown) this.drawInfo(r, run, stage, m, shown, av);
@@ -258,8 +258,8 @@ export const map = {
 
   drawTitle(g, r, stage) {
     const { run } = g;
-    r.rect(0, 0, VIEW.w, TOP, UI.page);
-    r.rect(0, TOP - 1, VIEW.w, 1, COAL);
+    r.rect(view.x0, 0, VIEW.w - view.x0, TOP, UI.page);
+    r.rect(view.x0, TOP - 1, VIEW.w - view.x0, 1, COAL);
     const end = banner(r, named(stage.name), 13, 3, 16, { max: 170 }) + 10;
     r.text(`Stage ${run.stageIdx + 1} of 5${run.daily ? `, daily run ${run.daily}` : ''}`, end, 5, { size: 8, bold: true, max: VIEW.w - end - 40 });
     STAGES.forEach((_, i) => gauge(r, end + i * 13, 19, 10.5, 3, i <= run.stageIdx ? 1 : 0, i < run.stageIdx ? COAL : UI.main));

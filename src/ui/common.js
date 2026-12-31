@@ -1,5 +1,5 @@
 // Shared UI helpers and drawing routines used by every screen.
-import { W } from './renderer.js';
+import { W, view } from './renderer.js';
 import { C, D, UI, CUT, INK, COAL, WHITE, SLAB, LINE, FAINT, inkOf, slab } from './theme.js';
 import { header, button, page, panel, cutPath, gauge } from './chrome.js';
 import { spring, stir } from './motion.js';
@@ -35,8 +35,8 @@ export const now = () => { if (lite()) return 0.6; stir(); return performance.no
 // What you have to spend, in the top right corner of every screen of a run. The number swells for a moment when it changes.
 export function coinsBar(g, r) {
   const shown = Math.round(g.coinsShown ?? g.run.coins), k = spring('coins', shown === g.run.coins ? 0 : 1, { settle: 0.2 }), { ctx } = r;
-  slab(r, W - 73, 0, 80, 24.4, COAL, { l: 7 });
-  ctx.fillStyle = UI.sun; ctx.beginPath(); ctx.moveTo(W - 74, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 21.4); ctx.lineTo(W - 81, 22.6); ctx.fill();
+  slab(r, W - 73, 0, view.x1 - W + 80, 24.4, COAL, { l: 7 });
+  ctx.fillStyle = UI.sun; ctx.beginPath(); ctx.moveTo(W - 74, 0); ctx.lineTo(view.x1, 0); ctx.lineTo(view.x1, 21.4); ctx.lineTo(W - 81, 22.6); ctx.fill();
   coin(r, W - 63, 10.8, 6.4);
   r.text(shown, W - 9, 3 - k, { c: UI.onSun, align: 'right', size: 16 + k * 1.5, bold: true });
 }

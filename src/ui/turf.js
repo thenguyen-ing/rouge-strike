@@ -4,7 +4,7 @@
 import { layer, noise, mix, shade } from './layers.js';
 
 const TAU = Math.PI * 2;
-export const FIELD = { x0: -90, y0: -30, x1: 570, y1: 226 }; // what the camera can ever see, and a bit more
+export const FIELD = { x0: -134, y0: -30, x1: 614, y1: 226 }; // what the camera can ever see on the longest screen, and a bit more; 17 blocks of fans wide
 
 export const GRASS = { base: '#2a7d48', stripe: '#226c3d', line: '#e4f0e6' };
 

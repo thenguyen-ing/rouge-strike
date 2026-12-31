@@ -1,7 +1,7 @@
 // Title, help, starter pick, the Club (meta shop) and the end-of-run screen.
 import { List, Menu, confirms, inside } from './widgets.js';
 import { isTouch } from './device.js';
-import { W, H } from './renderer.js';
+import { W, H, view } from './renderer.js';
 import { button, editionFrame, editionSheen, header, wrapped, drawCard, sprite, football, hints } from './common.js';
 import { startersOf } from '../engine/formations.js';
 import { UI, C, D, COAL, WHITE, LINE, FAINT, accent, accentOf, mixed, RARITY_EDGE, sent, title as named, slab, onColor } from './theme.js';
@@ -124,10 +124,10 @@ export const title = {
     // the poster half: a sheet in your colour, printed over another one that slipped, and the striker about to hit it
     slab(r, 262, 0, 40, H, UI.blush, { l: 66 });
     ctx.save();
-    ctx.beginPath(); ctx.moveTo(270, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H); ctx.lineTo(206, H); ctx.clip();
-    ctx.fillStyle = a; ctx.fillRect(200, 0, 280, H);
+    ctx.beginPath(); ctx.moveTo(270, 0); ctx.lineTo(view.x1, 0); ctx.lineTo(view.x1, H); ctx.lineTo(206, H); ctx.clip();
+    ctx.fillStyle = a; ctx.fillRect(200, 0, view.x1 - 200, H);
     rays(r, 372, 120, t, WHITE, { alpha: 0.13, n: 14 });
-    dots(r, 'title', 200, 168, 280, 102, mixed(a, COAL, 0.28), { step: 8, max: 3.6 });
+    dots(r, 'title', 200, 168, view.x1 - 200, 102, mixed(a, COAL, 0.28), { step: 8, max: 3.6 });
     ctx.restore();
     slab(r, 266, 0, 5, H, WHITE, { l: 64, rt: 64 }); slab(r, 271, 0, 1.6, H, COAL, { l: 64, rt: 64 });
     const swing = (t % 2.6) / 2.6, run = swing < 0.62, back = swing < 0.72; // runs up, swings back, strikes

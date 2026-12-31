@@ -1,6 +1,6 @@
 // A pack is opened (`run.pack`, engine/packs.js). It rattles harder and harder, bursts, and deals its cards face down. A ball flies into the edge of a card
 // and sends it spinning; epics and legendaries land with a flash. Also the screen of a beaten boss, who leaves you a pack.
-import { W, H } from './renderer.js';
+import { W, H, view } from './renderer.js';
 import { C, button, portrait, statGrid, football, coin, coinsBar, editionFrame } from './common.js';
 import { UI, CUT, RARITY_EDGE, COAL, FAINT, WHITE, sent, title as named } from './theme.js';
 import { page, panel, chip, gauge, display, rays, cutPath, shade, chosen } from './chrome.js';
@@ -208,7 +208,7 @@ export const pack = {
     const land = f.pop && !c.done ? part(u, f.spin, f.spin + f.pop) : 0, jolt = u > 0 && u < 0.5 ? Math.exp(-u * 9) * 9 * -d : 0;
     const grow = 1 + (live && big ? 0.07 * part(u, -f.fly, f.spin * 0.6) : 0) + (land ? 0.17 * Math.sin(Math.min(1, land * 2.2) * Math.PI) - 0.07 * land : 0);
     if (live && big) { // the others step back, light comes out behind it
-      if (!many) { ctx.save(); ctx.globalAlpha = 0.72 * part(u, -f.fly, 0.2) * (1 - part(land, 0.75, 1)); r.rect(0, 0, W, H, UI.page); ctx.restore(); }
+      if (!many) { ctx.save(); ctx.globalAlpha = 0.72 * part(u, -f.fly, 0.2) * (1 - part(land, 0.75, 1)); r.band(0, H, UI.page); ctx.restore(); }
       const k = part(u, 0, f.spin) * (1 - part(land, 0.7, 1));
       rays(r, cx, cy, t * 7, tone[0], { n: q === 4 ? 16 : 12, alpha: (q === 4 ? 0.42 : 0.28) * k * (many ? 0.6 : 1), len: 620 }); glow(ctx, cx, cy, (q === 4 ? 170 : 130) * (many ? 0.7 : 1), tone[1], k);
     } else if (c.done && big) glow(ctx, cx, cy, 104, tone[1], 0.5 + 0.12 * Math.sin(t * 3));

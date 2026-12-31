@@ -6,6 +6,7 @@ import { startSecondHalf, useCoach, passTargets } from '../../engine/match.js';
 import { isAble } from '../../engine/rules.js';
 import { dist, clampPitch } from '../../engine/field.js';
 import { px, py, ux, uy, inPitch } from '../pitch.js';
+import { view } from '../renderer.js';
 import { isTrigger, READY_AFTER } from '../restart.js';
 import { inSight } from '../../engine/arena.js';
 import { AUTO_WAIT, AUTO_BOX } from './words.js';
@@ -51,7 +52,7 @@ export const input = {
     if (ev.type === 'move') this.mouse = { x: ev.x, y: ev.y };
     if ((ev.type === 'char' && ev.key.toLowerCase() === 't') || (ev.type === 'click' && this.mode !== 'scene' && !this.tut && this.onAuto(ev))) { this.toggleAuto(g); return null; }
     // the scoreboard is the pause button for a finger
-    if (ev.type === 'click' && ev.touch && this.mode !== 'scene' && ev.y < 22 && ev.x < 200) { g.pause(); return null; }
+    if (ev.type === 'click' && ev.touch && this.mode !== 'scene' && ev.y < 22 && ev.x < view.l + 200) { g.pause(); return null; }
     if (this.tut?.event(ev, this)) return null;
     if (ev.type === 'two') return this.twoFingers(g);
     if (ev.type === 'char' && ev.key.toLowerCase() === 'v' && this.closable) { audio.play('cancel'); this.closeFree(g); return null; }

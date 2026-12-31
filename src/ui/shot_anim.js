@@ -11,6 +11,8 @@ import { fx } from './fx.js';
 import { audio } from '../audio.js';
 import { SKILLS } from '../data/skills.js';
 import { px, py, PXL, PWP } from './pitch.js';
+import { FIELD } from './turf.js';
+import { view } from './renderer.js';
 import { GOAL_Y0, GOAL_Y1 } from '../engine/field.js';
 import { THROW } from '../engine/match.js';
 import { shotTimeline, ballAt } from './shot_timeline.js';
@@ -336,7 +338,7 @@ export function withCamera(r, cam, draw, y1 = VIEW.y1) {
   const { ctx } = r;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, VIEW.y0, 480, y1 - VIEW.y0);
+  ctx.rect(view.x0, VIEW.y0, view.w, y1 - VIEW.y0);
   ctx.clip();
   applyCam(ctx, cam);
   draw();
@@ -388,7 +390,7 @@ export function drawGoal(r, an, O) {
 
 // darkens the grass, not the players
 export function drawDim(r, O) {
-  if (O?.dim) r.rect(-90, -30, 660, 256, `rgba(4,6,20,${O.dim})`);
+  if (O?.dim) r.rect(FIELD.x0, FIELD.y0, FIELD.x1 - FIELD.x0, FIELD.y1 - FIELD.y0, `rgba(4,6,20,${O.dim})`);
 }
 
 export function drawSpeedLines(r, O, t) {
@@ -421,27 +423,28 @@ export function drawCloseUp(r, an, O, t) {
   const shooter = { p: an.shooter, side: res.side, tag: an.tag };
   const rival = s ? { p: an.rivals[s.idx], side: d, tag: s.kind === 'gk' ? 'KEEPER' : s.tag ?? 'BLOCK' } : null;
   const [L, R] = res.side === 'home' ? [shooter, rival] : [rival, shooter];
-  r.rect(0, Y, 480, HH, UI.page);
+  r.band(Y, HH, UI.page);
   const shake = O?.shot?.clash ? 1.5 : 0;
   const side = (o, left) => {
     if (!o) return;
     const jx = Math.sin(t * 70 + (left ? 0 : 2)) * shake, jy = Math.cos(t * 83) * shake, { ctx } = r;
     ctx.save();
     ctx.beginPath();
-    if (left) { ctx.moveTo(0, Y); ctx.lineTo(190, Y); ctx.lineTo(160, Y + HH); ctx.lineTo(0, Y + HH); } else { ctx.moveTo(320, Y); ctx.lineTo(480, Y); ctx.lineTo(480, Y + HH); ctx.lineTo(290, Y + HH); }
+    if (left) { ctx.moveTo(view.x0, Y); ctx.lineTo(190, Y); ctx.lineTo(160, Y + HH); ctx.lineTo(view.x0, Y + HH); } else { ctx.moveTo(320, Y); ctx.lineTo(view.x1, Y); ctx.lineTo(view.x1, Y + HH); ctx.lineTo(290, Y + HH); }
     ctx.clip();
-    ctx.fillStyle = sideTone(o.side === 'home'); ctx.fillRect(0, Y, 480, HH);
-    r.rect(left ? 74 : 290, Y, 116, HH, 'rgba(255,255,255,0.35)'); // the shirt has the colour of the slab
-    face(r, lookOf(o.p), kitOf(o.side, o.p), (left ? 74 : 290) + jx, Y + jy, 116, HH, { s: 0.74, cx: left ? 0.45 : 0.5, cy: 0.62, mood: shake || o === shooter ? 'shout' : 'stern', flip: !left });
+    ctx.fillStyle = sideTone(o.side === 'home'); ctx.fillRect(view.x0, Y, view.w, HH);
+    const fx0 = left ? 74 + view.l / 2 : 290 + (view.r - 480) / 2; // between his name and the middle
+    r.rect(fx0, Y, 116, HH, 'rgba(255,255,255,0.35)'); // the shirt has the colour of the slab
+    face(r, lookOf(o.p), kitOf(o.side, o.p), fx0 + jx, Y + jy, 116, HH, { s: 0.74, cx: left ? 0.45 : 0.5, cy: 0.62, mood: shake || o === shooter ? 'shout' : 'stern', flip: !left });
     ctx.restore();
-    const c = '#ffffff', x = left ? 8 : 472, align = left ? 'left' : 'right';
+    const c = '#ffffff', x = left ? view.l + 8 : view.r - 8, align = left ? 'left' : 'right';
     r.text(o.p.name, x, Y + 6, { c, bold: true, size: 11, align, max: 74 });
     r.text(sent(o.tag), x, Y + 20, { c, size: 8, align });
   };
   side(L, true);
   side(R, false);
   slab(r, 189, Y, 3, HH, COAL, { l: 30, rt: 30 }); slab(r, 318, Y, 3, HH, COAL, { l: 30, rt: 30 });
-  r.rect(0, Y, 480, 1.4, COAL);
+  r.band(Y, 1.4, COAL);
   for (let i = 0; i < 9; i++) r.rect(186 + ((i * 47 + t * 400) % 96), Y + 6 + ((i * 29) % 72), 10, 1, LINE);
   const mid = 240;
   if (!s) {

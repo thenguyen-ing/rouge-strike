@@ -66,7 +66,7 @@ node tools/gen_content_doc.js   # rewrite docs/CONTENT.md after changing src/dat
 - `run` and `m` stay plain data, because they are saved after every step. An incompatible change raises `SNAPSHOT_VERSION` or converts old runs in `snapshot.js`.
 
 **UI**
-- Everything is drawn in 480×270 units; the canvas has the real screen pixels.
+- Everything is drawn in 480×270 units; the canvas has the real screen pixels. Long phones see more at both sides: backgrounds and bands go from `view.x0` to `view.x1`, never 0 to 480 (`docs/ai/ui.md`).
 - Look "Match cover" (light): colours, sizes and durations are tokens in `theme.js`, shapes come from `chrome.js`. Red fill = chosen or main action, red letters = bad, green = good, yellow = coins and rewards, kit colour = you, blue = them. Letters: `C` on light, `D` on charcoal or colour.
 - Nothing before `an.reveal` may tell how an exchange ends (score, log, music, fans).
 - No text on the pitch, and nothing of the scene over or on the players.

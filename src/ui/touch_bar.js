@@ -1,4 +1,4 @@
-// The buttons beside the canvas while somebody plays by touch: what has no place to tap inside the picture.
+// The buttons at the right edge, over the picture but beside the stage (`view.r`, renderer.js), while somebody plays by touch: what has no place to tap inside the picture.
 // A screen lists its own in `touch(g)` as [action, label] (actions of keys.js); main.js adds Pause and Full screen.
 import { isTouch, goFull } from './device.js';
 
@@ -15,13 +15,14 @@ export class TouchBar {
     for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => input.let(`bar${e.pointerId}`));
   }
 
-  // once per frame; the page is only touched when something changed. null = no column at all (a match)
+  // once per frame, true when it changed; the page is only touched when something changed. null = no column at all (a match)
   show(list) {
     const on = isTouch() && !!list, key = on ? list.map((b) => b.join()).join('|') : 'off';
-    if (key === this.key) return;
+    if (key === this.key) return false;
     this.key = key;
     document.body.classList.toggle('touch', on);
     this.el.replaceChildren(...(on ? list : []).map(([act, label]) => this.button(act, label)));
+    return true;
   }
 
   button(act, label) {

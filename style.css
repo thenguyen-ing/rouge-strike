@@ -18,31 +18,34 @@ html, body {
   align-items: center;
   justify-content: center;
 }
+/* The canvas fills the screen up to 2.4 : 1 (renderer.js draws more to the left and right of the 16:9 stage). It is only lower than the
+   screen when what is free of camera holes and buttons would be narrower than 16:9. renderer.js reads --safe-l, --safe-r and --bar. */
+:root {
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --bar: 0px;
+}
 canvas {
-  width: min(100vw, calc(100vh * 16 / 9));
-  width: min(100vw, calc(100dvh * 16 / 9));
-  aspect-ratio: 16 / 9;
+  --free: calc((100vw - var(--safe-l) - var(--safe-r) - var(--bar)) * 9 / 16);
+  flex: none;
+  width: min(100vw, 100vh * 2.4);
+  width: min(100vw, 100dvh * 2.4);
+  height: min(100vh, var(--free));
+  height: min(100dvh, var(--free));
   background: #f8f7f2;
   outline: none;
   cursor: pointer;
   touch-action: none;
 }
 
-/* Playing by touch: a column of buttons beside the picture (src/ui/touch_bar.js). The canvas gives way, so nothing is covered. */
+/* Playing by touch: a column of buttons over the right edge of the picture (src/ui/touch_bar.js). The stage in the picture moves aside. */
 [hidden] { display: none !important; }
 #bar { display: none; }
-body.touch {
-  --bar: 76px;
-  --side: calc(env(safe-area-inset-left) + env(safe-area-inset-right));
-  gap: 8px;
-}
-body.touch canvas {
-  flex: none;
-  width: min(100vw - var(--bar) - 16px - var(--side), 100vh * 16 / 9);
-  width: min(100vw - var(--bar) - 16px - var(--side), 100dvh * 16 / 9);
-}
+body.touch { --bar: 80px; }
 body.touch #bar {
-  flex: none;
+  position: fixed;
+  top: 0;
+  right: var(--safe-r);
   box-sizing: border-box;
   width: var(--bar);
   height: 100vh;
