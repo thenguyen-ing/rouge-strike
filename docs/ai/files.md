@@ -55,6 +55,7 @@ Engine (pure, deterministic, no DOM/audio) is separate from UI. Randomness alway
 | `src/ui/screens_shop.js`, `src/ui/shop_art.js` | The shop: hall (`shop`) and rooms (`shop_players`, `shop_tactics`, `shop_store`, `shop_training`; common part `Room`), `Windows` = sell / forget windows. The drawings: hall, rooms, boards, `pack` |
 | `src/ui/screens_pack.js`, `src/ui/card_back.js` | `prize` (a beaten boss leaves you a pack) and `pack` (it rattles, bursts, a ball spins each card, one after the other); `FLIP`, `RATTLE` = timing. `cardBack` by rarity |
 | `src/ui/screens_extra.js` | Wager, Black Market and leaderboard screens |
+| `src/data/cardmode.js`, `src/engine/cardmode/`, `src/ui/cardmode/` | Card mode, a game of its own beside the run: see `docs/ai/cardmode.md` |
 | `src/ui/screens_lab.js` | Skill Coach (shares `forgetList` / `drawForget` of `screens_run.js` with the shop; `skillSlots` in `icons.js` draws the 4 slots) |
 | `src/ui/screens_system.js` | `settings`, `pause` (`g.overlay`), `collection` |
 | `src/ui/device.js`, `gamepad.js`, `touch_bar.js` | `modeOf()` = `touch` / `keys` / `pad` (last thing used), full screen; `PadReader` (pure, PS4 buttons → actions); DOM buttons beside the canvas, listed by each screen in `touch(g)`. Touch: first tap selects, second confirms (`confirms` in `widgets.js`), user's choice everywhere; no virtual stick and no buttons during a match (user's choice): tap or drag on the pitch, two fingers = menu / next defender / back, scoreboard = pause. Skipping needs a hold, never a tap or click (user's choice, `updateSkip`) |

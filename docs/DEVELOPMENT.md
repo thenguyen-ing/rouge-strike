@@ -61,6 +61,7 @@ src/
     screens_squad.js     tactics board
     screens_extra.js     wager, black market, leaderboard
     screens_system.js    settings, pause overlay, collection
+    cardmode/            the card mode: screens and the table (docs/ai/cardmode.md)
     screens_match.js     the match: state, clock, order of drawing; menus, input, drawing in match/ (table in docs/ai/match.md)
     tutorial.js
 tests/  tools/

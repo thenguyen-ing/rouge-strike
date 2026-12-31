@@ -3,6 +3,8 @@
 const KEY = 'rogue-strikers-v1';
 const RUN_KEY = 'rogue-strikers-run-v1'; // the run in progress, see engine/snapshot.js
 
+const CARDS_KEY = 'rogue-strikers-cards-v1'; // the run of the card mode, see ui/cardmode/state.js
+
 const empty = () => ({
   best: 0, clears: 0, runs: 0, bestGoals: 0,
   fame: 0, totalFame: 0, unlocks: [], upgrades: {},
@@ -31,18 +33,22 @@ export function writeSave(s) {
   }
 }
 
-export function loadRun() {
+const loadFrom = (key) => {
   try {
-    return JSON.parse(localStorage.getItem(RUN_KEY));
+    return JSON.parse(localStorage.getItem(key));
   } catch {
     return null;
   }
-}
+};
+export const loadRun = () => loadFrom(RUN_KEY);
+export const loadCards = () => loadFrom(CARDS_KEY);
 
-export function writeRun(data) {
+const writeTo = (key, data) => {
   try {
-    if (data) localStorage.setItem(RUN_KEY, JSON.stringify(data)); else localStorage.removeItem(RUN_KEY);
+    if (data) localStorage.setItem(key, JSON.stringify(data)); else localStorage.removeItem(key);
   } catch {
     /* ignore */
   }
-}
+};
+export const writeRun = (data) => writeTo(RUN_KEY, data);
+export const writeCards = (data) => writeTo(CARDS_KEY, data);

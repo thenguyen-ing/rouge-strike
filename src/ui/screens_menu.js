@@ -10,7 +10,7 @@ import { lookOf, shadowOf } from './look.js';
 import { fx } from './fx.js';
 import { enter as opened, pop, reduced } from './motion.js';
 import { audio } from '../audio.js';
-import { writeSave, loadRun, writeRun } from '../save.js';
+import { writeSave, loadRun, writeRun, loadCards } from '../save.js';
 import { restoreRun } from '../engine/snapshot.js';
 import { COLLECTION, newCount } from '../engine/collection.js';
 import { COACHES } from '../data/coaches.js';
@@ -47,7 +47,7 @@ export const title = {
     const today = dateKey(new Date());
     const day = g.save.scores.daily[today], old = this.saved?.run;
     const fresh = COLLECTION.reduce((n, c) => n + newCount(g.save, c.items), 0);
-    const left = lessonFame(g.save);
+    const left = lessonFame(g.save), cardRun = loadCards()?.run;
     const items = this.ask ? [
       { id: 'resume', text: 'Keep it and play on' },
       { id: 'drop', text: 'End it now', right: `+${calcFame(old).total} Fame` },
@@ -57,6 +57,7 @@ export const title = {
       ...(left ? [{ id: 'lessons', text: 'Tutorial', right: `+${left} Fame`, rightColor: D.gold }] : []), // first in line while it still pays
       { id: 'run', text: 'New run' },
       { id: 'daily', text: 'Daily run', right: day ? `Best ${day.top[0].score}` : 'New', rightColor: day ? undefined : D.green },
+      { id: 'cards', text: 'Card mode', right: cardRun ? `Match ${cardRun.stage + 1} of 3` : 'New', rightColor: D.green },
       { id: 'collection', text: 'Collection', right: fresh ? `${fresh} new` : '', rightColor: D.green },
       { id: 'club', text: 'The club', right: `${g.save.fame} Fame` },
       { id: 'scores', text: 'Leaderboard' },

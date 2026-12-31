@@ -488,6 +488,19 @@ Score: 100 per win, 250 per boss, 20 per goal scored, -10 per goal conceded, 150
 
 Boards keep the 10 best results, and the last 30 days of dailies.
 
+## Card mode
+
+A separate game on the title screen: three matches (Park Rovers, Steel City, Iron Gloves Gus), no stats, no clock. Bring the HP of their goal to 0.
+
+- Pick five players. Each brings a skill and eight cards; the 40 cards are one deck and one hand for the whole team.
+- A turn: start, judgement, draw 2, play cards (one Shoot, any number of others), pass the ball to a teammate. After a shot, or three turns without one, the ball is theirs.
+- Shoot is stopped by Block, Dribble by Tackle, 1-2 by Intercept. A stopped move loses the ball. Dribble and 1-2 bring the ball one area forward; you shoot near goal.
+- **Judgement**: the top card of a deck is turned over and its suit decides. **Duel of numbers**: both sides show a card, the higher number wins the ball. Both have a sheet of their own over the pitch.
+- The card with a player's face does more when he plays it himself. Gold cards always do more.
+- After a win: twice one of three gold cards for an old one, then a shop: gold cards, other suits, players, 1 HP more for your goal.
+- Tap your deck or your discards to look inside. The deck is shown shuffled, the discards with the latest first. Of the other side you see how many cards they hold, have left and have used.
+- The run is saved after every card, apart from the other run. It pays no Fame.
+
 ## The Club
 
 **The tutorial** has 6 lessons. Each pays 5 Fame the first time, and all of them together 20 more.

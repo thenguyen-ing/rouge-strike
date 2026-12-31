@@ -46,6 +46,7 @@ const g = {
     fx.fade(0.25);
     this.screen.enter?.(this, data);
     if (name === 'match') this.screen.music(this); // follows the play from here on
+    else if (this.screen.song) audio.setMusic(this.screen.song());
     else if (name === 'end') audio.setMusic(this.run?.phase === 'won' ? 'victory' : 'defeat', { then: 'menu' });
     else audio.setMusic(MUSIC[name] === 'map' ? mapTrack(this.run) : MUSIC[name]);
     this.autosave();
@@ -126,7 +127,7 @@ let last = performance.now(), moved = true, odd = false, drew = 0;
 function resting(now) {
   if (r.fresh || now < awake || g.overlay || g.toasts.length || fx.busy || g.input.press || (g.run && Math.round(g.coinsShown) !== g.run.coins)) return false;
   if (g.screen.still) return !moved;
-  return lite() && !['match', 'pack', 'prize'].includes(g.screenName) && (odd = !odd);
+  return lite() && !['match', 'pack', 'prize', 'cards_match'].includes(g.screenName) && (odd = !odd);
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000), gap = now - last;
