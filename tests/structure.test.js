@@ -10,7 +10,7 @@ const list = (dir) => readdirSync(new URL(`${dir}/`, src)).map((f) => `${dir}/${
 const importsOf = (path) => [...read(path).matchAll(/^(?:import|export|\}).*? from '(\.[^']+)'/gm)].map((m) => new URL(m[1], new URL(path, src)).href.slice(src.href.length));
 
 test('engine and data never import the screen, the sound or the save', () => {
-  for (const f of [...list('engine'), ...list('engine/match'), ...list('data')]) {
+  for (const f of [...list('engine'), ...list('engine/match'), ...list('engine/cardmode'), ...list('data')]) {
     for (const i of importsOf(f)) assert.match(i, /^(engine|data)\/|^rng\.js$/, `${f} imports ${i}`);
   }
 });

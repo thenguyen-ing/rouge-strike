@@ -1,0 +1,154 @@
+// Card mode: the picture of the match. Pitch in the middle, five players at each side, table and hands below. Part of table.js.
+import { W, H } from '../renderer.js';
+import { C, COAL, WHITE, UI, LINE, OPP, accent, slab } from '../theme.js';
+import { panel, button, display, page, popup, veil, sideTone } from '../chrome.js';
+import { posTag } from '../cards.js';
+import { football } from '../common.js';
+import { enter, pointer } from '../motion.js';
+import { guards, N } from '../../engine/cardmode/rules.js';
+import { SKILLS, SUITS, TYPES, cardName, extra } from '../../data/cardmode.js';
+import { BOX } from './stage.js';
+import { drawCard, cardBack, turning, heart, mug } from './art.js';
+import { drawRules } from './help.js';
+import { PILES } from './flights.js';
+import { DONE, GOAL, TOPS } from './table_input.js';
+
+const HAND_X = 46;
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const PHASES = [['start', 'Start'], ['judge', 'Judgement'], ['draw', 'Draw'], ['play', 'Play'], ['end', 'Pass on']];
+
+export const tableDraw = {
+  draw(g, r) {
+    r.rect(0, 0, W, H, UI.page);
+    const q = this.mine, M = this.M, rings = [];
+    this.topBox = this.top === null ? null : this.extras()[this.top];
+    if (this.win === null && M.car) { rings.push([M.car, '#ffffff', true]); for (const m of guards(M)) rings.push([m, '#ff6a5a', false]); }
+    if (q?.ask === 'next') for (const m of q.men) rings.push([m, '#8dffb4', true]);
+    this.stage.draw(r, { rings });
+    r.outline(BOX.x, BOX.y, BOX.w, BOX.h, COAL, 1);
+    this.drawTop(r); for (const s of this.seats()) this.drawSeat(r, s);
+    this.drawText(r); this.drawPiles(r); this.drawShow(r); this.drawTable(r); this.drawHand(r);
+    if (q) this.drawLaid(r);
+    this.drawKick(r); this.drawAir(r); this.drawCut(r);
+    if (this.win !== null) this.drawOver(r);
+    if (this.view) this.drawView(r);
+    if (this.pop) { veil(r, 1); popup(r, 12, 8, 456, 254, enter(this.t - this.pop.t, 0.18), () => drawRules(r, this.pop.page, 3)); }
+  },
+  drawTop(r) {
+    const { M } = this;
+    M.teams.forEach((T, s) => {
+      const x = s === 0 ? 3 : 236, w = 150, hit = clamp01(1 - (this.t - this.hurt[s]) / 0.7);
+      panel(r, x, 2, w, 15, { tone: WHITE, edge: COAL, cut: 6, shadow: 1.2 }); slab(r, x + 2.6, 2.5, 4, 14, s === 0 ? accent() : OPP, { l: 3, rt: 3 });
+      r.text(s === 0 ? 'Your goal' : T.name, x + 11, 5.6, { bold: true, size: 8.4, max: 62 });
+      for (let i = 0; i < T.max; i++) heart(r.ctx, x + 82 + i * 10.6 + (i === this.hp[s] ? Math.sin(hit * 30) * 2 * hit : 0), 9, 4.4 * (i >= this.hp[s] && hit > 0 ? 1 + hit * 0.5 : 1), i < this.hp[s] ? UI.main : '#d8d6ce', i < this.hp[s] ? COAL : '#a9a69c');
+    });
+    panel(r, 157, 2, 75, 15, { tone: M.side === 0 ? sideTone(true) : sideTone(false), edge: null, cut: 6, shadow: 0 });
+    r.text(M.side === 0 ? 'Your ball' : 'Their ball', 164, 5.6, { c: WHITE, bold: true, size: 8 });
+    for (let i = 0; i < N.turns; i++) { r.circle(206 + i * 8, 9.6, 2.8, WHITE, false); if (i < M.turn) r.circle(206 + i * 8, 9.6, 2.2, WHITE); }
+    for (const b of TOPS) button(r, b, { speed: `x${this.speed}`, rules: 'Rules', exit: 'Exit' }[b.id], { size: 7.4, on: b.id === 'speed' && this.speed > 1, focus: this.topBox?.id === b.id, name: `top ${b.id}` });
+  },
+  drawSeat(r, { man: m, x, y, w, h }) {
+    const on = this.M.car === m, glow = clamp01(1 - (this.clock - (this.glow.get(m) ?? -9)) / 1.1), down = this.M.beaten.has(m), ask = this.mine?.ask === 'next' && this.mine.men.includes(m), sees = this.info === m || this.topBox?.id === m;
+    r.ctx.save(); if (down) r.ctx.globalAlpha = 0.45;
+    panel(r, x, y, w, h - 1.5, { tone: glow > 0 ? UI.sun : on ? UI.lit : WHITE, edge: ask || sees ? UI.main : on ? COAL : LINE, cut: 3, shadow: on || ask ? 1.8 : 0.8, line: ask || on || sees ? 1.3 : 0.8, drop: ask ? UI.main : UI.shadow });
+    const right = m.side === 1, fx0 = right ? x + w - 21 : x + 2.5, tx = right ? x + 3.5 : x + 22.5;
+    mug(r, m, fx0, y + 2.4, 18.5, right);
+    r.text(m.short, tx, y + 3.2, { bold: true, size: 7.2, max: 35 }); r.text(SKILLS[m.skill].name, tx, y + 13, { size: 6, c: right ? C.blue : C.red, max: 35, bold: true });
+    posTag(r, m.pos, fx0 - 1, y + 15.6, { w: 12.5, h: 6.4, size: 6 });
+    if (!right && this.M.teams[0].hand.some((c) => c.sig === m.skill)) { const X = x + w - 8; r.rect(X, y + 14.6, 4.6, 6.4, UI.sun); r.outline(X, y + 14.6, 4.6, 6.4, COAL, 0.7); } // his own card is in your hand
+    r.ctx.restore();
+  },
+  drawText(r) {
+    const y0 = 150, m = this.info ?? (typeof this.topBox?.id === 'object' ? this.topBox.id : null), y = 163;
+    PHASES.forEach(([id, label], i) => { const on = this.phase === id, w = 66, x = 68 + i * 69.4; slab(r, x + 3, y0 + 1.6, w, 9, on ? (this.M.side === 0 ? UI.main : '#416f9f') : UI.deep, { l: 3, rt: 3 }); r.text(label, x + w / 2 + 1.5, y0 + 2.9, { c: on ? WHITE : C.dim, size: 6.4, bold: on, align: 'center' }); });
+    if (m) { r.text(`${m.short}: ${SKILLS[m.skill].name}`, 6, y, { bold: true, size: 9.4, max: 224 }); r.wrap(SKILLS[m.skill].text, 62).forEach((t, i) => r.text(t, 6, y + 14 + i * 9, { size: 7.6, c: C.text, max: 226 })); } else { r.text(this.say, 6, y, { bold: true, size: 11, max: 226 }); r.wrap(this.sub, 62).slice(0, 2).forEach((t, i) => r.text(t, 6, y + 15 + i * 9, { size: 7.8, c: C.dim, max: 226 })); }
+  },
+  // the cards that were played, the latest at the right
+  drawTable(r) {
+    this.cards.forEach((q, i) => {
+      const b = this.flyBox(q.from, q.at, this.slot(i)), k = (this.clock - q.at) / 0.34, face = () => drawCard(r, q.card, b, { dead: q.dead && this.clock - q.at > 0.35, as: q.as });
+      if (k >= 1) slab(r, b.x + 2, 199.6, b.w - 2, 2, q.side === 0 ? accent() : OPP);
+      if (q.side === 1 && k < 1) turning(r, k, b, () => cardBack(r, b, false), face); else face();
+    });
+  },
+  drawPiles(r) {
+    const { M } = this, count = (n, x, y, o = {}) => r.text(n, x, y, { bold: true, size: 9, ...o }), word = (s, x, y) => r.text(s, x, y, { size: 6.2, c: C.dim, align: 'center' });
+    // yours: tap to look inside
+    const pile = (id, b, n, cards) => {
+      if (this.topBox?.id === id) r.outline(3, b.y - 2.5, 35, 32.4, UI.main, 1.4);
+      if (n) { if (n > 1) cardBack(r, { ...b, x: b.x + 1.4, y: b.y - 1.2 }, true); if (cards) drawCard(r, cards.at(-1), b); else cardBack(r, b, true); } else r.outline(b.x, b.y, b.w, b.h, '#a9a69c', 0.8);
+      count(n, b.x + 25, b.y + 7, { align: 'center' }); word(id === 'deck' ? 'Deck' : 'Discards', b.x + 13.5, b.y + 23.4);
+    };
+    const used = this.discards(0); pile('deck', PILES[0].deck, M.teams[0].draw.length, null); pile('disc', PILES[0].disc, used.length, used);
+    // theirs: only how many
+    const P = PILES[1], n = Math.max(0, this.theirHand()), fan = Math.min(5, n), theirs = this.discards(1), chip = (v, b) => { const w = v > 9 ? 13 : 10; panel(r, b.x + b.w / 2 - w / 2, b.y + 5, w, 10.4, { tone: WHITE, edge: COAL, cut: 2.5, shadow: 0, line: 0.7 }); r.text(v, b.x + b.w / 2, b.y + 6.2, { bold: true, size: 7.8, align: 'center' }); };
+    panel(r, 388, 161, 87, 39, { tone: '#eaf1f8', edge: LINE, cut: 5, shadow: 0 });
+    for (let i = 0; i < fan; i++) { const a = (i - (fan - 1) / 2) * 0.2, h = P.hand; r.ctx.save(); r.ctx.translate(h.x + h.w / 2, h.y + 34); r.ctx.rotate(a); cardBack(r, { x: -h.w / 2, y: -34, w: h.w, h: h.h }, false); r.ctx.restore(); }
+    if (M.teams[1].draw.length) cardBack(r, P.deck, false); else r.outline(P.deck.x, P.deck.y, P.deck.w, P.deck.h, '#a9a69c', 0.8);
+    if (theirs.length) drawCard(r, theirs.at(-1), P.disc); else r.outline(P.disc.x, P.disc.y, P.disc.w, P.disc.h, '#a9a69c', 0.8);
+    chip(n, P.hand); chip(M.teams[1].draw.length, P.deck); chip(theirs.length, P.disc);
+    word('Hand', P.hand.x + 7.5, 189.6); word('Deck', P.deck.x + 7.5, 189.6); word('Discards', P.disc.x + 6.5, 189.6);
+  },
+  drawHand(r) {
+    const { ctx } = r, q = this.mine, L = this.hand(), B = this.boxes(L), K = this.buttons(), num = q?.ask === 'duel', still = !!this.show && !num;
+    r.rect(0, 202.6, W, 0.8, LINE);
+    L.forEach((c, i) => {
+      const at = this.born.get(c) ?? -9, k = (this.clock - at) / 0.34, on = this.sel === c || this.many.includes(c), b = B[i];
+      this.boxOf.set(c, b);
+      if (k < 0) return;
+      if (k < 1) { const f = this.flyBox(PILES[0].deck, at, b); turning(r, k, f, () => cardBack(r, f, true), () => drawCard(r, c, f)); return; }
+      drawCard(r, c, b, { on, lit: !!q && this.top === null && this.focus === i && !on, off: (!!q && !this.can(c)) || still, star: this.star(c), num, seen: i < L.length - 1 ? B[i + 1].x - b.x : b.w, name: `hand ${c.id}` });
+    });
+    if (!L.length) r.text('No cards in hand', HAND_X, 232, { c: C.dim, size: 9 });
+    if (still) { const w = 176; panel(r, HAND_X + 82, 229, w, 17, { tone: UI.sun, edge: COAL, cut: 6, shadow: 1.6 }); r.text(this.show.kind === 'judge' ? 'Judgement: nothing to play' : 'Duel: nothing to play', HAND_X + 82 + w / 2, 233, { bold: true, size: 8.6, align: 'center' }); }
+    K.forEach((b, i) => button(r, b.box, b.label, { primary: b.primary, disabled: b.off, focus: (this.top === null && this.focus === L.length + i) || (pointer.x >= b.box.x && pointer.y >= b.box.y && pointer.y < b.box.y + b.box.h), size: 8.4, name: `act ${b.label}` }));
+    if (!q) { r.text(this.M.side === 0 ? 'Your attack' : 'They attack', 433, 226, { size: 8.6, bold: true, align: 'center', c: this.M.side === 0 ? C.red : C.blue }); r.text('Tap to hurry', 433, 240, { size: 7, c: C.dim, align: 'center' }); }
+    ctx.globalAlpha = 1;
+  },
+  drawLaid(r) {
+    const q = this.mine, P = this.popCards(), Z = this.corners();
+    if (P) {
+      panel(r, 84, 44, 312, 104, { tone: WHITE, edge: COAL, cut: 8, shadow: 3, drop: UI.main });
+      r.text(q.ask === 'take' ? 'The top of your deck: take one' : 'Their hand: pick the card they lose', 240, 48, { bold: true, size: 9, align: 'center' });
+      P.forEach((b, i) => { const f = this.focus === i; if (q.ask === 'take') drawCard(r, q.cards[i], b, { lit: f, name: `laid ${i}` }); else cardBack(r, { ...b, y: b.y - (f ? 4 : 0) }, false); });
+    }
+    if (Z) {
+      this.drawGoal(r);
+      Z.forEach((b, i) => { if (i === q.out) { r.rect(b.x + 3, b.y + 3, b.w - 6, b.h - 4, 'rgba(41,41,41,0.6)'); r.text('Not here', b.x + b.w / 2, b.y + 30, { c: WHITE, bold: true, align: 'center', size: 9 }); return; } const f = this.focus === i; r.ctx.globalAlpha = f ? 0.9 : 0.55; r.circle(b.x + b.w / 2, b.y + b.h / 2, 15, UI.main); r.ctx.globalAlpha = 1; r.circle(b.x + b.w / 2, b.y + b.h / 2, 15, WHITE, false); r.text(['Left', 'Middle', 'Right'][i], b.x + b.w / 2, b.y + b.h / 2 - 5, { c: WHITE, bold: true, size: 9, align: 'center' }); });
+    }
+  },
+  drawGoal(r) {
+    panel(r, GOAL.x - 26, GOAL.y - 20, GOAL.w + 52, GOAL.h + 34, { tone: '#2a7d48', edge: COAL, cut: 6, shadow: 3 });
+    const { ctx } = r; ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 0.6; ctx.beginPath(); for (let i = 1; i < 24; i++) { ctx.moveTo(GOAL.x + (i * GOAL.w) / 24, GOAL.y); ctx.lineTo(GOAL.x + (i * GOAL.w) / 24, GOAL.y + GOAL.h); } for (let i = 1; i < 9; i++) { ctx.moveTo(GOAL.x, GOAL.y + (i * GOAL.h) / 9); ctx.lineTo(GOAL.x + GOAL.w, GOAL.y + (i * GOAL.h) / 9); } ctx.stroke();
+    ctx.strokeStyle = WHITE; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(GOAL.x, GOAL.y + GOAL.h); ctx.lineTo(GOAL.x, GOAL.y); ctx.lineTo(GOAL.x + GOAL.w, GOAL.y); ctx.lineTo(GOAL.x + GOAL.w, GOAL.y + GOAL.h); ctx.stroke();
+  },
+  drawKick(r) {
+    const e = this.ev; if (e?.ev !== 'kick') return;
+    const k = clamp01(this.et / 0.42), mid = (i) => GOAL.x + ((i + 0.5) * GOAL.w) / 3, K = this.M.teams[1 - e.side].men[0], dx = mid(1) + (mid(e.dive) - mid(1)) * k;
+    this.drawGoal(r);
+    r.ctx.save(); r.ctx.translate(dx, GOAL.y + 40); r.ctx.rotate((e.dive - 1) * 0.5 * k); mug(r, K, -14, -14, 28); r.ctx.restore();
+    football(r, mid(1) + (mid(e.at) - mid(1)) * k, GOAL.y + GOAL.h + 8 - (e.saved ? 38 : 48) * k, 7 - 2 * k, k * 8);
+    if (k >= 1) display(r, e.saved ? 'Saved' : 'Goal', 240, GOAL.y - 16, 20, { align: 'center', fill: WHITE, drop: COAL });
+  },
+  // your deck or your discards, opened
+  drawView(r) {
+    const V = this.view, deck = V.pile === 'deck', c = V.cards[V.focus], n = V.cards.length;
+    veil(r, 1);
+    popup(r, 14, 8, 452, 254, enter(this.t - V.at, 0.18), () => {
+      r.text(deck ? 'Your deck' : 'Your discards', 28, 15, { bold: true, size: 14 }); r.text(`${n} ${n === 1 ? 'card' : 'cards'}. ${deck ? 'Shuffled for this view: it does not tell what comes next.' : 'The latest first. When the deck is empty they become the new deck.'}`, deck ? 98 : 116, 20, { c: C.dim, size: 8, max: 336 });
+      V.cards.forEach((k, i) => drawCard(r, k, this.viewBox(i), { on: V.focus === i, name: `view ${i}` }));
+      if (!n) r.text(deck ? 'Empty: your discards are shuffled in when you draw' : 'Nothing here yet', 240, 116, { align: 'center', c: C.dim, size: 10 });
+      if (c) { const own = c.sig && c.man; r.text(cardName(c), 28, 223, { bold: true, size: 10 }); r.text(`${SUITS[c.suit].name} ${c.n}. ${extra(c, own ? c.man.short : 'He') || TYPES[c.type].text}`, 28, 237, { c: C.text, size: 8, max: 330 }); }
+      r.text('{back}: close', 452, 238, { c: UI.main, bold: true, size: 8, align: 'right' });
+    });
+  },
+  drawOver(r) {
+    const k = enter(this.t - this.t0, 0.4), won = this.win === 0;
+    r.ctx.save(); r.ctx.globalAlpha = k; page(r, won ? UI.main : '#416f9f');
+    display(r, won ? 'You win' : 'You lose', 240, 44, 46, { align: 'center', fill: won ? UI.main : '#416f9f' });
+    this.M.teams.forEach((T, s) => { const x = s === 0 ? 130 : 270; r.text(s === 0 ? 'Your goal' : T.name, x + 40, 112, { bold: true, size: 10, align: 'center' }); for (let i = 0; i < T.max; i++) heart(r.ctx, x + 40 + (i - (T.max - 1) / 2) * 16, 138, 6.6, i < T.hp ? UI.main : '#d8d6ce'); });
+    r.text(`${this.M.count} turns, ${this.M.goals} goals`, 240, 168, { size: 9, c: C.dim, align: 'center' });
+    button(r, DONE, 'Go on', { primary: true, focus: true, size: 10 });
+    r.ctx.restore();
+  },
+};

@@ -1,0 +1,100 @@
+// Card mode: how you answer on the table: cards, buttons, places to look at. Mouse, finger, keys and gamepad. Part of table.js.
+import { audio } from '../../audio.js';
+import { guards, fxOf } from '../../engine/cardmode/rules.js';
+import { TYPES, cardName, extra } from '../../data/cardmode.js';
+import { HAND } from './flights.js';
+
+export const inside = (e, b, m = 0) => e.x >= b.x - m && e.x < b.x + b.w + m && e.y >= b.y - m && e.y < b.y + b.h + m;
+const BTN = [0, 1, 2].map((i) => ({ x: 392, y: 203 + i * 22, w: 82, h: 20 }));
+const ORDER = ['shoot', 'dribble', 'onetwo', 'coach', 'fast', 'restrict', 'block', 'tackle', 'intercept'];
+export const TOPS = [{ id: 'rules', x: 390, y: 2, w: 32, h: 14 }, { id: 'speed', x: 425, y: 2, w: 20, h: 14 }, { id: 'exit', x: 448, y: 2, w: 27, h: 14 }];
+const PILE_BOX = { deck: { x: 3, y: 204, w: 36, h: 31 }, disc: { x: 3, y: 236, w: 36, h: 32 } };
+export const GOAL = { x: 150, y: 62, w: 180, h: 70 }, DONE = { x: 176, y: 214, w: 128, h: 24 };
+
+export const tableInput = {
+  // in a duel only the numbers count, so they are sorted by them
+  hand() { const num = this.mine?.ask === 'duel'; return this.M.teams[0].hand.slice().sort((a, b) => (num ? 0 : ORDER.indexOf(a.type) - ORDER.indexOf(b.type)) || b.n - a.n); },
+  boxes(L) { const step = Math.min(HAND.w + 3, (HAND.room - HAND.w) / Math.max(1, L.length - 1)); return L.map((c, i) => ({ x: HAND.x + i * step, y: HAND.y, w: HAND.w, h: HAND.h })); },
+  // may this card be used for the question at hand?
+  can(c) { const q = this.mine; if (!q) return false; if (q.uses) return q.uses.some((u) => u.card === c); if (q.ask === 'steal') return q.cards.includes(c); return q.ask === 'duel' || q.ask === 'discard'; },
+  // his own card, and he is the one who would play it
+  star(c) { const q = this.mine; if (!q || !c.sig || !this.can(c)) return false; return !!fxOf(c, q.ask === 'play' ? [this.M.car] : q.ask === 'answer' || q.ask === 'steal' ? [...guards(this.M), this.M.teams[0].men[0]] : []).by; },
+  buttons() { // at most three: what can be done with the chosen card, then the way out
+    const q = this.mine; if (!q) return [];
+    const L = [], add = (label, act, o = {}) => L.push({ label, act, ...o }), c = this.sel;
+    if (q.ask === 'play') {
+      for (const u of q.uses.filter((k) => k.card === c)) add(u.as === c.type ? `Play ${TYPES[u.as].name}` : `As ${TYPES[u.as].name}`, () => this.reply(u), { primary: true });
+      add(this.more() ? 'Pass it on' : 'End the attack', () => this.reply(null));
+    } else if (q.ask === 'answer') {
+      const u = q.uses.find((k) => k.card === c), d = q.uses.find((k) => k.skill);
+      if (u) add(u.as === c.type ? `Play ${TYPES[u.as].name}` : `As ${TYPES[u.as].name}`, () => this.reply(u), { primary: true });
+      if (d) add(`${d.who.short}: duel`, () => this.reply(d), { primary: !u });
+      add('Let it go', () => this.reply(null));
+    } else if (q.ask === 'steal') { if (c) add('Steal it', () => this.reply(c), { primary: true }); add('Let it go', () => this.reply(null)); } else if (q.ask === 'duel') add(c ? `Show the ${c.n}` : 'Choose a number', () => c && this.reply(c), { primary: !!c, off: !c }); else if (q.ask === 'discard') { const ok = this.many.length === q.n; add(`Put down ${this.many.length} of ${q.n}`, () => ok && this.reply(this.many), { primary: ok, off: !ok }); } else if (q.ask === 'next') for (const m of q.men) add(`${m.pos} ${m.short}`, () => this.reply(m), { primary: true });
+    return L.map((b, i) => ({ ...b, box: BTN[i + 3 - L.length] }));
+  },
+  tapCard(c) {
+    const q = this.mine; this.info = null;
+    if (!q || !this.can(c)) { audio.play('error'); this.sub = q ? 'Not now' : this.sub; return; }
+    if (q.ask === 'discard') { const i = this.many.indexOf(c); if (i >= 0) this.many.splice(i, 1); else if (this.many.length < q.n) this.many.push(c); audio.play('move'); return; }
+    if (this.sel === c) { const b = this.buttons().filter((k) => k.primary); if (b.length === 1) { b[0].act(); return; } }
+    this.sel = c; audio.play('move');
+    if (q.ask === 'duel') return; // only its number counts
+    const own = c.sig && this.M.teams[0].men.find((m) => m.skill === c.sig);
+    if (own || c.rare) { this.say = cardName(c); this.sub = extra(c, own?.short); } else { if (q.ask === 'play') this.say = TYPES[c.type].name; this.sub = TYPES[c.type].text; }
+  },
+  popCards() { // cards laid out in the middle: the top three, or the backs of theirs
+    const q = this.mine; if (!q || (q.ask !== 'take' && q.ask !== 'pick')) return null;
+    const n = q.ask === 'take' ? q.cards.length : q.n, w = q.ask === 'take' ? 58 : 34, h = w * 1.32, step = Math.min(w + 8, 300 / n);
+    return Array.from({ length: n }, (_, i) => ({ x: 240 - ((n - 1) * step) / 2 - w / 2 + i * step, y: 98 - h / 2, w, h }));
+  },
+  corners() { const q = this.mine; return q?.ask === 'corner' ? [0, 1, 2].map((i) => ({ x: GOAL.x + (i * GOAL.w) / 3, y: GOAL.y, w: GOAL.w / 3, h: GOAL.h })) : null; },
+  choose(i) { const q = this.mine; if (q.ask === 'corner') { if (i !== q.out) this.reply(i); else audio.play('error'); } else this.reply(q.ask === 'take' ? q.cards[i] : i); },
+  seats() { return this.M.teams.flatMap((T, s) => T.men.map((man, i) => ({ man, x: s === 0 ? 3 : 417, y: 20 + i * 26, w: 60, h: 25 }))); },
+
+  // everything that can be looked at or pressed besides the cards: up / down leads there
+  extras() {
+    const press = { rules: () => { this.pop = { page: 0, t: this.t }; }, speed: () => { this.speed = this.speed === 1 ? 2 : 1; }, exit: () => { this.onSave?.(); this.onExit(); } };
+    return [...['deck', 'disc'].map((id) => ({ id, box: PILE_BOX[id], act: () => this.look(id) })), ...this.seats().map((s) => ({ id: s.man, box: s, act: () => this.tapSeat(s.man) })), ...TOPS.map((b) => ({ id: b.id, box: b, act: press[b.id] }))];
+  },
+  tapSeat(m) { if (this.mine?.ask === 'next' && this.mine.men.includes(m)) this.reply(m); else this.info = this.info === m ? null : m; },
+  // Your deck is shown in an order of its own, made anew each time: it never tells what comes next. The discards lie as they fell, the latest first.
+  look(pile) {
+    const L = pile === 'deck' ? this.M.teams[0].draw.slice() : this.discards(0).reverse();
+    if (pile === 'deck') for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
+    this.view = { pile, cards: L, at: this.t, focus: 0 };
+  },
+  viewBox: (i) => ({ x: 28 + (i % 12) * 35.6, y: 40 + Math.floor(i / 12) * 45, w: 31, h: 41 }),
+  viewEvent(ev) {
+    const V = this.view, n = V.cards.length, by = { left: -1, right: 1, up: -12, down: 12 }[ev.action];
+    if (ev.type === 'click') { const i = V.cards.findIndex((_, k) => inside(ev, this.viewBox(k), 1)); if (i >= 0) V.focus = i; else this.view = null; audio.play(i >= 0 ? 'move' : 'cancel'); return; }
+    if (by && n) { const i = V.focus + by; if (i >= 0 && i < n) V.focus = i; audio.play('move'); } else if (ev.action === 'ok' || ev.action === 'cancel') { this.view = null; audio.play('cancel'); }
+  },
+
+  event(g, ev) {
+    const tap = ev.type === 'click', key = ev.type === 'key' && !ev.repeat ? ev.action : null;
+    if (!tap && !key) return;
+    if (this.pop) { if (tap || key === 'ok' || key === 'cancel') { this.pop.page++; if (this.pop.page > 2 || key === 'cancel') this.pop = null; audio.play('move'); } return; }
+    if (this.view) { this.viewEvent(ev); return; }
+    if (this.win !== null) { if (key === 'ok' || (tap && inside(ev, DONE, 6))) this.onEnd(this.win === 0); return; }
+    const X = this.extras();
+    if (tap) { this.top = null; const b = X.findLast((k) => inside(ev, k.box)); if (b) { audio.play('ok'); b.act(); return; } }
+    if (key && this.top !== null) { // up there
+      if (key === 'left' || key === 'right') { this.top = (this.top + (key === 'left' ? X.length - 1 : 1)) % X.length; audio.play('move'); } else if (key === 'ok') { audio.play('ok'); X[this.top].act(); } else { this.top = null; this.info = null; audio.play('move'); }
+      return;
+    }
+    if (key === 'up' || key === 'down') { this.top = 0; audio.play('move'); return; }
+    if (!this.mine) { if (tap || key === 'ok') this.rush = true; return; }
+    const P = this.popCards() ?? this.corners(), L = this.hand(), B = this.boxes(L), K = this.buttons();
+    if (tap) {
+      if (P) { const i = P.findLastIndex((b) => inside(ev, b)); if (i >= 0) this.choose(i); return; }
+      const k = K.find((b) => inside(ev, b.box, 1)); if (k) { k.act(); return; }
+      const i = B.findLastIndex((b) => inside(ev, { ...b, y: b.y - 6, h: b.h + 10 })); if (i >= 0) { this.tapCard(L[i]); return; }
+      if (this.mine.ask === 'next') { const m = this.stage.hit(ev.x, ev.y, this.mine.men); if (m) this.reply(m); }
+      return;
+    }
+    // keys: along the cards (or what is laid out), then the buttons
+    const n = P ? P.length : L.length + K.length;
+    if (key === 'left' || key === 'right') { this.focus = (this.focus + (key === 'left' ? n - 1 : 1)) % n; audio.play('move'); } else if (key === 'ok') { if (P) this.choose(this.focus); else if (this.focus < L.length) this.tapCard(L[this.focus]); else K[Math.min(K.length - 1, this.focus - L.length)]?.act(); } else if (key === 'cancel') { this.sel = null; this.info = null; }
+  },
+};
