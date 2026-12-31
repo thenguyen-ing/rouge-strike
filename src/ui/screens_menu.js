@@ -1,18 +1,15 @@
-// Title, help, starter pick, the Club (meta shop) and the end-of-run screen.
-import { List, Menu, confirms, inside } from './widgets.js';
-import { isTouch } from './device.js';
-import { W, H, view } from './renderer.js';
-import { button, editionFrame, editionSheen, header, wrapped, drawCard, sprite, football, hints } from './common.js';
+// Help, the tutorial, starter pick, the Club (meta shop) and the end-of-run screen.
+import { List, confirms, inside } from './widgets.js';
+import { W } from './renderer.js';
+import { button, editionFrame, editionSheen, header, wrapped, drawCard, sprite, hints } from './common.js';
 import { startersOf } from '../engine/formations.js';
-import { UI, C, D, COAL, WHITE, LINE, FAINT, accent, accentOf, mixed, RARITY_EDGE, sent, title as named, slab, onColor } from './theme.js';
-import { page, panel, plate, gauge, heading, display, dots, cutPath, rays } from './chrome.js';
+import { UI, C, D, COAL, WHITE, LINE, FAINT, accent, accentOf, mixed, RARITY_EDGE, sent, title as named, onColor } from './theme.js';
+import { page, panel, plate, gauge, heading, display, cutPath, rays } from './chrome.js';
 import { lookOf, shadowOf } from './look.js';
 import { fx } from './fx.js';
-import { enter as opened, pop, reduced } from './motion.js';
+import { enter as opened, pop } from './motion.js';
 import { audio } from '../audio.js';
-import { writeSave, loadRun, writeRun, loadCards } from '../save.js';
-import { restoreRun } from '../engine/snapshot.js';
-import { COLLECTION, newCount } from '../engine/collection.js';
+import { writeSave, writeRun } from '../save.js';
 import { COACHES } from '../data/coaches.js';
 import { RELICS } from '../data/relics.js';
 import { UNLOCKS, UPGRADES } from '../data/meta.js';
@@ -20,143 +17,12 @@ import { STAGES } from '../data/stages.js';
 import { LEVELS, levelOf } from '../data/levels.js';
 import { homeKit, keeperKit, levelBadge } from './kits.js';
 import { newRun, chooseStarter } from '../engine/run.js';
-import { newDailyRun, recordScore, dateKey } from '../engine/daily.js';
+import { recordScore, dateKey } from '../engine/daily.js';
 import { iconTile, ownedTiles, star, KIND_STYLE } from './icons.js';
 import { CURSES } from '../data/curses.js';
 import { TAG_LIST } from '../data/tags.js';
 import { LESSONS, ALL_LESSONS } from '../data/lessons.js';
-import { lessonDone, lessonsLeft, lessonFame, metaFor, buyUnlock, buyUpgrade, upgradeLevel, settleRun, calcFame } from '../engine/meta.js';
-
-// ---- title -----------------------------------------------------------------------------------
-
-const OFFER = { x: 394, y: 150, w: 76, h: 76 }; // the poster for the tutorial, as long as it pays
-
-export const title = {
-  enter(g) {
-    this.offer = false;
-    g.run = null; // a run in progress is on disk (g.autosave)
-    g.m = null;
-    this.seedText = '';
-    this.t = 0;
-    this.list = null;
-    this.ask = null; // what to start once the saved run is dealt with
-    this.saved = restoreRun(loadRun());
-    this.build(g);
-  },
-  build(g) {
-    const today = dateKey(new Date());
-    const day = g.save.scores.daily[today], old = this.saved?.run;
-    const fresh = COLLECTION.reduce((n, c) => n + newCount(g.save, c.items), 0);
-    const left = lessonFame(g.save), cardRun = loadCards()?.run;
-    const items = this.ask ? [
-      { id: 'resume', text: 'Keep it and play on' },
-      { id: 'drop', text: 'End it now', right: `+${calcFame(old).total} Fame` },
-      { id: 'cancel', text: 'Back' },
-    ] : [
-      ...(old ? [{ id: 'resume', text: 'Continue', right: this.saved.m ? `Match ${this.saved.m.score.home} - ${this.saved.m.score.away}` : `${old.daily ? 'Daily, stage' : 'Stage'} ${old.stageIdx + 1}`, rightColor: D.green }] : []),
-      ...(left ? [{ id: 'lessons', text: 'Tutorial', right: `+${left} Fame`, rightColor: D.gold }] : []), // first in line while it still pays
-      { id: 'run', text: 'New run' },
-      { id: 'daily', text: 'Daily run', right: day ? `Best ${day.top[0].score}` : 'New', rightColor: day ? undefined : D.green },
-      { id: 'cards', text: 'Card mode', right: cardRun ? `Stage ${(cardRun.stageIdx ?? 0) + 1} of 3` : 'New', rightColor: D.green },
-      { id: 'collection', text: 'Collection', right: fresh ? `${fresh} new` : '', rightColor: D.green },
-      { id: 'club', text: 'The club', right: `${g.save.fame} Fame` },
-      { id: 'scores', text: 'Leaderboard' },
-      ...(left ? [] : [{ id: 'lessons', text: 'Tutorial', right: 'Done' }]),
-      { id: 'help', text: 'How to play' },
-      { id: 'settings', text: 'Settings' },
-    ];
-    this.list = !this.ask ? new Menu({ x: 14, y: 104, w: 194, rowH: 25, size: 9.6, items }) : new List({ x: 12, y: 150, w: 180, rows: 3, rowH: 25, size: 12, items });
-  },
-  touch() { return this.ask ? [['back', 'Back']] : []; },
-  start(g, id) {
-    if (id === 'daily') { g.run = newDailyRun(dateKey(new Date())); g.go('starter'); return; }
-    g.go('level', { seed: this.seedText ? Number(this.seedText) : Math.floor(Math.random() * 1e9) });
-  },
-  resume(g) {
-    const { run, m } = this.saved;
-    g.run = run;
-    g.m = m;
-    g.coinsShown = run.coins;
-    if (m) g.go('match', { restored: true }); else g.route();
-  },
-  event(g, ev) {
-    if (ev.type === 'char') {
-      if (/^\d$/.test(ev.key) && this.seedText.length < 9) this.seedText += ev.key;
-      else if (ev.key === 'Backspace') this.seedText = this.seedText.slice(0, -1);
-      return;
-    }
-    if (!this.ask && lessonFame(g.save) && (ev.type === 'move' || ev.type === 'click')) {
-      this.offer = inside(ev, OFFER);
-      if (this.offer && ev.type === 'click') { audio.play('ok'); g.go('lessons'); return; }
-    }
-    const res = this.list.handle(ev);
-    if (res?.cancel && this.ask) { this.ask = null; this.build(g); return; }
-    if (res?.ok === undefined) return;
-    audio.play('ok');
-    const { id } = this.list.items[res.ok];
-    if (id === 'resume') this.resume(g);
-    else if (id === 'run' || id === 'daily') {
-      if (this.saved) { this.ask = id; this.build(g); } else this.start(g, id);
-    } else if (id === 'drop') { // ends like any other run: score, Fame, newspaper
-      g.run = this.saved.run;
-      g.run.phase = 'over';
-      g.go('end');
-    } else if (id === 'cancel') { this.ask = null; this.build(g); }
-    else g.go(id);
-  },
-  update(g, dt) { this.t += dt; },
-  // a poster over the striker that breathes a little: what the tutorial still pays
-  drawOffer(g, r) {
-    const fame = lessonFame(g.save);
-    if (!fame) return;
-    const { x, y, w, h } = OFFER, k = reduced() ? 0 : Math.sin(this.t * 3.5) * 0.5, done = LESSONS.length - lessonsLeft(g.save).length;
-    plate(r, OFFER, { lit: this.offer, name: 'offer', tone: UI.sun }, () => {
-      r.text(done ? 'Not finished' : 'New here?', x + w / 2, y + 7, { size: 9.5, bold: true, align: 'center', max: w - 14 });
-      display(r, `+${fame}`, x + w / 2, y + 17, 23 + k, { align: 'center', fill: UI.main, edge: WHITE, drop: COAL });
-      r.text('Fame', x + w / 2, y + 42, { size: 9, bold: true, align: 'center' });
-      LESSONS.forEach((l, i) => gauge(r, x + 10 + i * 9.6, y + 56, 7, 2.6, lessonDone(g.save, l.id) ? 1 : 0, UI.main));
-      r.text('Play the tutorial', x + w / 2, y + 63, { size: 7, align: 'center', max: w - 12 });
-    });
-  },
-  draw(g, r) {
-    const t = this.t, a = accent(), on = WHITE, { ctx } = r;
-    page(r);
-    // the poster half: a sheet in your colour, printed over another one that slipped, and the striker about to hit it
-    slab(r, 262, 0, 40, H, UI.blush, { l: 66 });
-    ctx.save();
-    ctx.beginPath(); ctx.moveTo(270, 0); ctx.lineTo(view.x1, 0); ctx.lineTo(view.x1, H); ctx.lineTo(206, H); ctx.clip();
-    ctx.fillStyle = a; ctx.fillRect(200, 0, view.x1 - 200, H);
-    rays(r, 372, 120, t, WHITE, { alpha: 0.13, n: 14 });
-    dots(r, 'title', 200, 168, view.x1 - 200, 102, mixed(a, COAL, 0.28), { step: 8, max: 3.6 });
-    ctx.restore();
-    slab(r, 266, 0, 5, H, WHITE, { l: 64, rt: 64 }); slab(r, 271, 0, 1.6, H, COAL, { l: 64, rt: 64 });
-    const swing = (t % 2.6) / 2.6, run = swing < 0.62, back = swing < 0.72; // runs up, swings back, strikes
-    const sx = 346 + (run ? Math.sin(swing * 5) * 6 : 0), kitS = 14.5;
-    ctx.save();
-    ctx.translate(sx, 178);
-    ctx.scale(kitS, kitS);
-    sprite(r, 0, 0, homeKit(), { pose: run ? 'run' : back ? 'wind' : 'kick', age: (swing - (back ? 0.62 : 0.72)) * 2.6, frame: Math.floor(t * 12), dir: 1, noShadow: true });
-    ctx.restore();
-    const fly = back ? 0 : (swing - 0.72) / 0.28;
-    const bx = 418 + fly * 130, by = 246 - fly * 150, bs = 20 + fly * 14;
-    football(r, bx, by, bs / 2, t * (back ? 5 : 14));
-    display(r, 'Rogue', 14, 3, 49, { slant: -0.2 });
-    display(r, 'Strikers', 10, 48, 53, { slant: -0.2, fill: UI.main, edge: UI.page, drop: COAL });
-    if (this.ask) {
-      const o = this.saved.run;
-      r.text('You have a run in progress', 12, 113, { size: 11, bold: true });
-      r.text(`Level ${o.level}, stage ${o.stageIdx + 1}, ${o.matchesWon} won. Only one run can be saved.`, 12, 129, { c: C.dim, size: 7.5, max: 190 });
-    }
-    this.list.draw(r);
-    if (!this.ask) this.drawOffer(g, r);
-    const l = levelOf(g.save.level || 1), s = g.save;
-    r.text(`Level ${l.id}`, W - 10, 8, { c: on, size: 16, bold: true, align: 'right' });
-    r.text(sent(l.name), W - 10, 27, { c: on, size: 9, align: 'right' });
-    r.text(`Seed ${this.seedText || 'random'}`, 12, 238, { size: 8.5, bold: true });
-    if (!isTouch()) r.text('type digits to choose one', 86, 238.5, { c: C.dim, size: 7.5 });
-    r.text(s.runs ? `Best run ${s.best} wins, ${s.clears} cups from ${s.runs} runs` : 'Turn-based football roguelike', 12, 252, { c: C.dim, size: 8 });
-  },
-};
+import { lessonDone, lessonsLeft, metaFor, buyUnlock, buyUpgrade, upgradeLevel, settleRun } from '../engine/meta.js';
 
 // ---- tutorial: the lessons and what they pay ---------------------------------------------------
 

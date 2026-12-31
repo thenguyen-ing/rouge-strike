@@ -109,29 +109,33 @@ export class List {
   }
 }
 
-// The main menu: the first entry as wide as the menu, the others two by two, so that every key is big enough for a thumb.
-export class Menu extends List {
-  constructor({ firstH = 27, ...o }) { super({ rows: 99, ...o }); this.firstH = firstH; }
-
-  box(i) {
-    if (!i) return { x: this.x, y: this.y, w: this.w, h: this.firstH };
-    const w = (this.w - 6) / 2, row = (i - 1) >> 1, col = (i - 1) % 2;
-    return { x: this.x + col * (w + 6) - row * 1.6, y: this.y + this.firstH + 4 + row * this.rowH, w, h: this.rowH - 4 };
+// Keys of any size in rows: `rows` = lists of items, each with its `box`. The arrows go along a row, and up or down to the nearest key
+// above or below; the last row leads back to the top. A key that lies on another one comes in a later row. The screen draws them.
+export class Board extends List {
+  constructor({ rows, silent = false }) {
+    super({ items: rows.flat(), rows: 99, silent });
+    this.lines = rows.filter((l) => l.length);
   }
 
-  hit(x, y) { return this.items.findIndex((_, i) => { const b = this.box(i); return x >= b.x - 1 && x < b.x + b.w + 2 && y >= b.y - 1 && y < b.y + b.h + 2; }); }
+  hit(x, y) { return this.items.findLastIndex(({ box: b }) => x >= b.x - 1 && x < b.x + b.w + 2 && y >= b.y - 1 && y < b.y + b.h + 2); }
 
   handle(ev) {
-    const n = this.items.length, i = this.idx, by = { left: -1, right: 1, up: i > 2 ? -2 : -i, down: i ? 2 : 1 }[ev.action];
-    if (ev.type !== 'key' || by === undefined) return super.handle(ev);
+    if (ev.type === 'wheel' || ev.type === 'drag') return null; // nothing to scroll
+    const d = { left: -1, right: 1, up: -1, down: 1 }[ev.action];
+    if (ev.type !== 'key' || !d) return super.handle(ev);
+    const cur = this.cur, n = this.lines.length, row = this.lines.findIndex((l) => l.includes(cur)), line = this.lines[row];
+    let to = line[(line.indexOf(cur) + d + line.length) % line.length];
+    if (ev.action === 'up' || ev.action === 'down') {
+      const { x, w } = cur.box, far = ({ box: b }) => Math.abs(b.x + b.w / 2 - x - w / 2);
+      for (let k = 1; k <= n; k++) { // a row with nothing above or below this key is passed over
+        const near = this.lines[(row + d * k + n * k) % n].filter(({ box: b }) => b.x < x + w && b.x + b.w > x);
+        if (near.length) { to = near.reduce((a, b) => (far(b) < far(a) ? b : a)); break; }
+      }
+    }
     this.armed = null;
-    if (ev.action === 'up' && !i) this.move(-1);
-    else if (ev.action === 'down' && i + 2 >= n && i) this.move(i === n - 2 && i % 2 === 0 ? 1 : n - i); // the last row leads back to the top
-    else this.move(by);
+    this.move(this.items.indexOf(to) - this.idx);
     return null;
   }
-
-  draw(r) { this.items.forEach((it, i) => this.row(r, it, this.box(i), i === this.idx, i, i ? this.size : this.size + 4, i ? this.size - 1.2 : this.size + 3)); }
 }
 
 // A row of cards: the choices of a face-off, an event or a reward. Same interface as List; left / right (and

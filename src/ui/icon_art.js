@@ -305,6 +305,26 @@ const ART = {
   node_market: (k) => { k.s('M24 2 Q41 9 40 28 L46 46 H2 L8 28 Q7 9 24 2Z', VIOLET, { cut: 4 }); k.s('M24 11 Q34 17 32 28 Q30 37 24 38 Q18 37 16 28 Q14 17 24 11Z', INK, { cut: 0 }); k.f('M18 23 L23 26 L18.5 28Z M30 23 L25 26 L29.5 28Z', TEAL); k.c(24, 42, 3.4, GOLD, { cut: 0, line: 1.8 }); },
   node_boss: (k) => crown(k, GOLD, BLUE),
 
+  // ---- title screen ----
+  menu_cup: (k) => {
+    k.l('M13 14 H5 Q4 27 16 29 M35 14 H43 Q44 27 32 29', 6); k.l('M13 14 H5 Q4 27 16 29 M35 14 H43 Q44 27 32 29', 2.8, GOLD);
+    k.ball(24, 10.5, 9, 0.2); k.s('M11 12 H37 Q37 32 27 34 V38 H21 V34 Q11 32 11 12Z', GOLD, { cut: 4 }); k.s('M13 38 H35 V46 H13Z', RED, { cut: 2 }); k.star(24, 22, 6, WHITE, { cut: 0, line: 1.5 }); k.shine('M15 17 Q15.5 24 18.5 27');
+  },
+  menu_cards: (k) => {
+    const card = (x, y, rot, color) => k.at(x, y, rot, 1, () => { k.s('M-10 -15 H10 V15 H-10Z', WHITE, { cut: 0 }); k.f('M-7.4 -12.4 H7.4 V12.4 H-7.4Z', color); });
+    card(13, 25, -0.36, BLUE); card(35, 25, 0.36, GREEN); card(24, 24, 0, RED); k.ball(24, 24, 7);
+  },
+  menu_tutorial: (k) => { k.s('M20 13 H45 V21 H37 Q39 40 22 41 Q5 40 5 26 Q6 13 20 13Z', RED, { cut: 4 }); k.c(21, 27, 6, WHITE, { cut: 0 }); k.fx('M27 3 V8 M17 2 L19 8 M37 3 L34 8', INK, 3); },
+  menu_daily: (k) => { k.s('M5 9 H43 V44 H5Z', WHITE, { cut: 3 }); k.s('M5 9 H43 V19 H5Z', RED, { cut: 0 }); k.l('M15 4 V13 M33 4 V13', 4); k.star(24, 31.5, 9); },
+  menu_collection: (k) => { k.s('M4 8 Q15 4 24 10 Q33 4 44 8 V41 Q33 37 24 43 Q15 37 4 41Z', WHITE, { cut: 3 }); k.l('M24 10 V43'); k.s('M9 14 H19 V28 H9Z', BLUE, { cut: 0, line: 1.6 }); k.s('M29 14 H39 V28 H29Z', GOLD, { cut: 0, line: 1.6 }); k.l('M9 33.5 H19 M29 33.5 H39', 2); },
+  menu_club: (k) => { k.s('M24 3 L42 8 V24 Q41 38 24 46 Q7 38 6 24 V8Z', BLUE, { cut: 4 }); k.f('M20 5.5 L28 5.5 V42 L24 44.5 L20 42Z', WHITE); k.ball(24, 23, 8.5); },
+  menu_scores: (k) => { k.s('M3 28 H17 V45 H3Z', STEEL, { cut: 2 }); k.s('M31 33 H45 V45 H31Z', WOOD, { cut: 2 }); k.s('M17 20 H31 V45 H17Z', GOLD, { cut: 3 }); k.star(24, 10, 8.5); },
+  menu_help: (k) => { k.s('M4 5 H44 V35 H26 L16 45 V35 H4Z', WHITE, { cut: 3 }); k.l('M18.5 15 Q19 10 24.5 10 Q30 10.5 29.5 15.5 Q29 19 24 20.5 V23', 4.4, RED); k.dot(24, 29, 2.7, RED); },
+  menu_settings: (k) => {
+    let d = ''; for (let i = 0; i < 32; i++) { const a = ((i - 0.5) / 32) * Math.PI * 2, q = i % 4 < 2 ? 21.5 : 15.5; d += `${i ? 'L' : 'M'}${(24 + Math.cos(a) * q).toFixed(1)} ${(24 + Math.sin(a) * q).toFixed(1)} `; }
+    k.s(`${d}Z`, STEEL, { cut: 3 }); k.c(24, 24, 6.5, WHITE, { cut: 0 });
+  },
+
   // ---- curses ----
   heavy_legs: (k) => { k.l('M17 14 Q17 3 24 3 Q31 3 31 14', 7.4); k.l('M17 14 Q17 3 24 3 Q31 3 31 14', 3.6, STEEL); k.s('M13 13 H35 L44 44 H4Z', IRON, { cut: 5 }); k.l('M17 24 V37 M31 24 V37 M17 30.5 H31', 3.4, WHITE); },
   butterfingers: (k) => { k.at(1, -2, 0, 0.82, () => glove(k, STEEL)); k.s('M7 26 Q24 20 41 26 L43 34 Q41 46 38 40 Q35 34 32 40 Q29 48 26 40 Q22 34 19 39 Q15 46 12 38 Q8 38 5 33Z', GOLD, { cut: 0 }); k.shine('M12 29 Q22 25 32 28'); },

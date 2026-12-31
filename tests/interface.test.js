@@ -14,7 +14,11 @@ const { placeOf, pathsOf } = await import('../src/ui/screens_map.js');
 const { noticeOf, scorersOf } = await import('../src/ui/notices.js');
 const { collection } = await import('../src/ui/screens_system.js');
 const { Renderer } = await import('../src/ui/renderer.js');
-const { Menu, inside } = await import('../src/ui/widgets.js');
+const { inside } = await import('../src/ui/widgets.js');
+const { title } = await import('../src/ui/screens_title.js');
+const { FIELD_Y } = await import('../src/ui/title_field.js');
+const { hasArt } = await import('../src/ui/icon_art.js');
+const { LESSONS } = await import('../src/data/lessons.js');
 const { C, D, UI, COAL, inkOf } = await import('../src/ui/theme.js');
 const { sideTone } = await import('../src/ui/chrome.js');
 const { setHomeKit } = await import('../src/ui/kits.js');
@@ -128,20 +132,32 @@ test('the winnings on the last screen are what the run gets', () => {
   assert.equal(run.coins, before + pay.coins);
 });
 
-test('the main menu reaches every entry with the arrows, whatever their number, and each has a key of its own', () => {
-  for (let n = 5; n <= 10; n++) {
-    const menu = new Menu({ x: 0, y: 0, w: 190, rowH: 25, items: Array.from({ length: n }, (_, i) => ({ text: `${i}` })), silent: true }), seen = new Set([0]), open = [0];
+test('title screen: the arrows reach every key, no key lies on another one or on the grass, and the two modes are equal', () => {
+  const run = newRun(5), save = { runs: 3, best: 2, clears: 0, level: 1, fame: 40, scores: { daily: {} }, seen: {}, unlocks: [] };
+  chooseStarter(run, 0);
+  for (const lessons of [{}, Object.fromEntries(LESSONS.map((l) => [l.id, 1]))]) for (const old of [null, { run, m: null }]) for (const cardRun of [null, { stageIdx: 1 }]) {
+    const g = { save: { ...save, lessons } }, screen = Object.assign(Object.create(title), { t: 0, ask: null, saved: old, savedCards: cardRun, seedText: '' });
+    screen.build(g);
+    const menu = screen.list, seen = new Set([0]), open = [0], n = menu.items.length;
+    assert.equal(n, 9 + !!old + !!cardRun);
+    menu.silent = true;
     while (open.length) {
       const from = open.pop();
       for (const action of ['left', 'right', 'up', 'down']) {
         menu.idx = from;
         menu.handle({ type: 'key', action });
-        assert.ok(menu.cur, `${n} entries: ${action} from ${from} leads nowhere`);
         if (!seen.has(menu.idx)) { seen.add(menu.idx); open.push(menu.idx); }
       }
     }
     assert.equal(seen.size, n);
-    menu.items.forEach((_, i) => { const b = menu.box(i); assert.equal(menu.hit(b.x + b.w / 2, b.y + b.h / 2), i); });
+    const small = menu.items.filter((it) => /_new$/.test(it.id)), big = menu.items.filter((it) => !small.includes(it));
+    big.forEach(({ box: a }, i) => {
+      assert.ok(a.x >= 0 && a.x + a.w <= 480 && a.y + a.h < FIELD_Y);
+      big.slice(i + 1).forEach(({ box: b }) => assert.ok(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y));
+    });
+    assert.deepEqual([big[0].id, big[1].id, big[0].box.y, big[0].box.w, big[0].box.h], ['run', 'cards', big[1].box.y, big[1].box.w, big[1].box.h]);
+    menu.items.forEach((it) => assert.equal(menu.items[menu.hit(it.box.x + it.box.w - 5, it.box.y + (small.includes(it) ? 10 : 5))], it));
+    for (const it of menu.items) if (it.icon) assert.ok(hasArt(it.icon), it.icon);
   }
 });
 
