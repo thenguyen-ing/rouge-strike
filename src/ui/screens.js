@@ -1,6 +1,7 @@
 // Screen registry. Each screen: { enter(g, data), event(g, ev), update(g, dt), draw(g, r, dt) }.
 import { settings, collection } from './screens_system.js';
-import { title, help, lessons, level, starter, club, end } from './screens_menu.js';
+import { title } from './screens_title.js';
+import { help, lessons, level, starter, club, end } from './screens_menu.js';
 import { squad } from './screens_squad.js';
 import { map } from './screens_map.js';
 import { intro, rest, event, reward } from './screens_run.js';

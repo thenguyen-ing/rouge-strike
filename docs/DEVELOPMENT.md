@@ -50,7 +50,8 @@ src/
     restart.js                                                              dead ball: which stops wait for the player (kick-off, goal kick), timing of the keeper's kick
     tips.js                                                                 hover help: text of every icon, where it is on the screen
     screens.js           screen registry, phase -> screen, music
-    screens_menu.js      title, help, starter, club, end
+    screens_title.js     title: the two modes, the other keys; the rolling ball is title_field.js
+    screens_menu.js      help, tutorial, level, starter, club, end
     screens_run.js       match intro, training, event, reward
     screens_shop.js      the shop: hall and four rooms (shop_art.js: their drawings)
     screens_pack.js      the pack of a beaten boss, opening a pack (card_back.js)
@@ -198,7 +199,7 @@ The front page of a football manga: warm paper, white slabs that lean forward, o
 - Fills: `UI.main` red = chosen, active or the main action (white letters on it); `UI.sun` yellow = coins, Fame, rewards, important news (charcoal letters); `UI.sel` charcoal = the chosen one of a row of `Cards`; `UI.blush` and `UI.sky` = quiet decoration. No gradients, no dark full screens.
 - Letters: `C` on light surfaces, `D` on charcoal, red or the pitch. Red letters mean bad or too dear, so a highlight is made bigger or bolder, not red. Content colours (rarity, tags) go through `inkOf(color)` on a light surface; text on an unknown colour: `onColor(color)`.
 - Rims: charcoal = can be pressed, grey = only tells you something, red = chosen.
-- One shape: a slab that leans forward (`cutPath`). Surfaces are `panel`; things you choose are `plate`, `Cards`, `List` or `Menu` (two by two, for a thumb); things you press are `button` with one `primary` per screen, `danger` for what cannot be undone. Shadows are hard and flat, moved to the lower right.
+- One shape: a slab that leans forward (`cutPath`). Surfaces are `panel`; things you choose are `plate`, `Cards`, `List` or `Board` (keys of any size in rows, for the arrows and a thumb); things you press are `button` with one `primary` per screen, `danger` for what cannot be undone. Shadows are hard and flat, moved to the lower right.
 - You = the colour of your kit, them = a muted blue: `sideTone(home)` is dark enough for white text with every kit. `OPP` is only for their shirts.
 - `page` paints the paper with its sheet of colour, speed lines and dots; `header` adds the title on a slab (`banner`). Dots on a screen drawn every frame come from `dots`, which keeps them as a picture; `halftone` is for what is painted once.
 - A pressable thing rises when chosen, sinks while held and springs back (`feel(name, …)`; the name must be unique on the screen). Durations are in `MOTION`. With `prefers-reduced-motion` springs jump and rays stand still.

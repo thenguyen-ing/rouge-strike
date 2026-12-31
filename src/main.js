@@ -183,7 +183,7 @@ function frame(now) {
     moved = lively || restless() || paintingLeft();
     // slow because it paints something for the first time is not slow
     if (keepUp(gap, drew++ > 30 && !paintingLeft() && document.visibilityState !== 'hidden')) r.fit();
-    if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', view.r - 6, 259, { c: C.dim, align: 'right', size: 7 });
+    if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', view.r - 6, 259, { c: g.screenName === 'title' ? COAL : C.dim, align: 'right', size: 7 });
   } catch (err) {
     console.error(err);
     r.clear('#300');

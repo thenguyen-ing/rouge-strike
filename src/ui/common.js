@@ -147,7 +147,7 @@ export function drawCard(r, p, x, y, w, { showSkills = true, note = false } = {}
 // ---- the footballer used on the pitch, title, map and cards (drawn by figure.js) ----
 // `look` (see look.js) gives every player their own skin / hair / build / boots / accessory;
 // `edition` adds an aura (foil: icy glint, holo: purple orbiting sparkles, poly: rainbow aura + star crown).
-const DEF_LOOK = LOOKS.fw5; // the striker of the title screen
+const DEF_LOOK = LOOKS.fw5; // whoever has no look of his own
 
 function spark(r, x, y, col, s = 1) {
   r.rect(x, y, 1, 1, col);

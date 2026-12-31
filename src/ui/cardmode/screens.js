@@ -22,6 +22,8 @@ import { drawCard, heart, mug, suitIcon } from './art.js';
 let now = null;
 const save = () => { if (now) writeCards({ run: R.pack(now.run), match: now.match }); };
 function load() { const d = loadCards(), run = R.unpack(d?.run); return run && !['over', 'won'].includes(run.phase) ? { run, match: d.match ?? null } : null; }
+export const savedCards = () => load()?.run ?? null; // for the title screen, which can go straight on with it
+export function resumeCards(g) { now = load(); if (now) route(g); else g.go('cards'); }
 const seed = () => Math.floor(Math.random() * 1e9);
 const EXIT = { id: 'exit', x: 434, y: 5, w: 38, h: 15, label: 'Exit', back: true };
 const SCREEN = { card: 'cards_club', free: 'cards_club', skill: 'cards_learn', event: 'cards_event' };
@@ -65,7 +67,7 @@ const others = (skills, i) => GENERALS.filter((q) => q.pos === SKILLS[skills[i]]
 export const cards = tapScreen({
   touch: () => [['back', 'Back']],
   formation: YOU.formation, skills: YOU.skills.slice(), man: 4, card: 0,
-  enter() { this.t = 0; this.focus = null; this.saved = load(); },
+  enter(g, data) { this.t = 0; this.focus = null; this.saved = data?.fresh ? null : load(); }, // `fresh`: the title screen has asked already
   shape(f) { // keeps whoever fits, fills the rest
     const left = this.skills.slice(), want = posOf(f), out = want.map((pos) => { const i = left.findIndex((s) => SKILLS[s].pos === pos); return i >= 0 ? left.splice(i, 1)[0] : null; });
     out.forEach((s, i) => { if (!s) out[i] = GENERALS.find((q) => q.pos === want[i] && !out.includes(q.skill)).skill; });

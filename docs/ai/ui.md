@@ -3,6 +3,7 @@
 Read before changing anything in `src/ui`.
 
 - **Collection**: one position (players) or type (skills) at a time, players also by country (user's wish, against stutter). 
+- **Title screen** (user's wish of 2027-01-01; `screens_title.js`, `title_field.js`): the two modes come first, side by side, same size and weight, each with a picture of its own; the other keys are spread over two rows below. No player on it, only a ball that rolls over anime grass in a low strip at the foot (`FIELD_Y`); no text or key may overlap (a test checks the boxes). A mode with a saved run shows Continue and New run.
 - **Match cover look** (user's brief of 2026-12-31, replaces Night match; rules in `docs/DEVELOPMENT.md`): ivory page, white slabs that lean forward, red = chosen or main action, yellow = coins and rewards, charcoal rim = can be pressed. In the spirit of stylish anime RPG menus, but no asset, lettering or layout of an existing game. Light surfaces, no gradients, no dark full screens. Everything pressable is a key or a plate from `chrome.js`, never bare text. CAPS only for match events and VICTORY / DEFEAT. Font Barlow Condensed from `assets/fonts` (OFL).
 - Match screen: `drawBottom` owns y 186-270 (`plates` name strip, one `info` line, `Cards`); scoreboard top left, `AUTO_BOX` under it; the pitch bleeds off the screen (`PXL/PYT/PWP/PHP`).
 - `g.autosave()` runs after every input on the `IN_RUN` screens and after every exchange; `g.m` is null outside a match. `save.speed` scales `update` of the match screen only (in small steps).
