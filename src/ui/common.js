@@ -1,7 +1,7 @@
 // Shared UI helpers and drawing routines used by every screen.
 import { W } from './renderer.js';
-import { C, D, UI, INK, WHITE, SLAB, LINE, FAINT, inkOf, slab } from './theme.js';
-import { header, button, night, panel, shade, cutPath, gauge } from './chrome.js';
+import { C, D, UI, CUT, INK, COAL, WHITE, SLAB, LINE, FAINT, inkOf, slab } from './theme.js';
+import { header, button, page, panel, cutPath, gauge } from './chrome.js';
 import { spring, stir } from './motion.js';
 import { lite } from './quality.js';
 import { RARITY_COLOR, RARITY_NAME } from '../data/players.js';
@@ -20,13 +20,13 @@ import { kindOf } from '../data/skill_kinds.js';
 import { tagChips } from './synergy_ui.js';
 import { tip, skillTip, ED_NOTE, ED_SHORT } from './tips.js';
 
-export { C, D, header, button, night, panel };
+export { C, D, header, button, page, panel };
 // for the strips where nine numbers share a line
 export const STAT_TINY = { ...STAT_NAME, int: 'Interc.', tec: 'Tech.' };
 // the stat a player is best at, coefficients aside: what a shop card shows
 export const bestStat = (p) => statKeys(p).filter((k) => !PHYSICAL.includes(k)).reduce((a, k) => (p.stats[k] > p.stats[a] ? k : a));
 export const KIND_COLOR = {
-  match: '#e8ecff', elite: '#ff9a4a', lab: '#6ad0ff', rest: '#7aff8a', event: '#d28aff', wager: '#ff8ad8', market: '#c05aff', boss: '#ff5a5a',
+  match: '#6f7f8c', elite: '#e8772e', lab: '#3d8fc4', rest: '#3a9d62', event: '#8f63d6', wager: '#d0559c', market: '#6b3fa0', boss: '#e63946',
 };
 
 // The clock of everything that shimmers. On a weak device it stands still, elsewhere it tells the loop to go on drawing.
@@ -35,18 +35,17 @@ export const now = () => { if (lite()) return 0.6; stir(); return performance.no
 // What you have to spend, in the top right corner of every screen of a run. The number swells for a moment when it changes.
 export function coinsBar(g, r) {
   const shown = Math.round(g.coinsShown ?? g.run.coins), k = spring('coins', shown === g.run.coins ? 0 : 1, { settle: 0.2 }), { ctx } = r;
-  slab(r, W - 76, 0, 80, 23, '#050914', { l: 7 });
-  ctx.fillStyle = shade(ctx, 0, 22, UI.panel); ctx.beginPath(); ctx.moveTo(W - 74, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 21.6); ctx.lineTo(W - 80.5, 21.6); ctx.fill();
-  r.rect(W - 80, 21.4, 80, 1.2, C.gold);
-  coin(r, W - 63, 10.8, 6);
-  r.text(shown, W - 9, 3 - k, { c: C.gold, align: 'right', size: 16 + k * 1.5, bold: true });
+  slab(r, W - 73, 0, 80, 24.4, COAL, { l: 7 });
+  ctx.fillStyle = UI.sun; ctx.beginPath(); ctx.moveTo(W - 74, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 21.4); ctx.lineTo(W - 81, 22.6); ctx.fill();
+  coin(r, W - 63, 10.8, 6.4);
+  r.text(shown, W - 9, 3 - k, { c: UI.onSun, align: 'right', size: 16 + k * 1.5, bold: true });
 }
 
 export function coin(r, x, y, rad) {
-  r.circle(x, y, rad, '#6b430b');
-  r.circle(x, y - rad * 0.08, rad * 0.9, '#f0ad2c');
-  r.circle(x, y - rad * 0.08, rad * 0.66, '#ffd968');
-  r.rect(x - rad * 0.14, y - rad * 0.48, rad * 0.28, rad * 0.8, '#a86c12');
+  r.circle(x, y, rad, COAL);
+  r.circle(x, y, rad * 0.82, '#dd9c1f');
+  r.circle(x, y, rad * 0.6, '#fbe08a');
+  r.rect(x - rad * 0.14, y - rad * 0.4, rad * 0.28, rad * 0.8, COAL);
 }
 
 // Key help along the bottom edge.
@@ -85,9 +84,8 @@ export function boxTag(r, p, x, y, { max = 200 } = {}) {
   const list = boxText(p);
   if (!list.length) return 0;
   const t = list.length > 1 && p.box.high === p.box.low ? list[0].replace('High', 'High and low') : list.join(', '), w = Math.min(max, t.length * 3.9 + 9);
-  cutPath(r.ctx, x, y, w, 9.5, 2.4); r.ctx.fillStyle = '#3a2a08'; r.ctx.fill();
-  r.rect(x, y, 2, 7.2, D.gold);
-  r.text(t, x + 5, y + 0.8, { c: D.gold, size: 7.2, bold: true, max: w - 7 });
+  cutPath(r.ctx, x, y, w, 9.5, 4); r.ctx.fillStyle = UI.sun; r.ctx.fill();
+  r.text(t, x + 5, y + 0.8, { c: UI.onSun, size: 7.2, bold: true, max: w - 7 });
   tip(r, { name: 'Strong in the box', kind: 'Special', desc: `${list.join(', ')} to everything he does for such a ball in the penalty box, attacking or defending.` }, x, y, w, 9.5);
   return w;
 }
@@ -274,7 +272,7 @@ const ED_RING = {
 export const editionName = (id) => EDITIONS[id].name[0] + EDITIONS[id].name.slice(1).toLowerCase();
 
 // A shining frame whose colours run around the card, with a soft glow outside.
-export function editionFrame(r, x, y, w, h, edition, { size = 2 } = {}) {
+export function editionFrame(r, x, y, w, h, edition, { size = 2, cut = CUT.m } = {}) {
   if (!ED_RING[edition]) return;
   const { ctx } = r, t = now(), g = ctx.createConicGradient(t * (edition === 'foil' ? 1.1 : 1.8), x + w / 2, y + h / 2);
   ED_RING[edition].forEach((c, i, a) => g.addColorStop(i / (a.length - 1), c));
@@ -284,11 +282,11 @@ export function editionFrame(r, x, y, w, h, edition, { size = 2 } = {}) {
   for (const [grow, alpha] of [[2.4, 0.22 + 0.1 * Math.sin(t * 3)], [1.2, 0.45]]) {
     ctx.globalAlpha = a * alpha;
     ctx.lineWidth = size + grow * 1.6;
-    ctx.strokeRect(x - grow / 2, y - grow / 2, w + grow, h + grow);
+    cutPath(ctx, x - grow / 2, y - grow / 2, w + grow, h + grow, cut); ctx.stroke();
   }
   ctx.globalAlpha = a;
   ctx.lineWidth = size;
-  ctx.strokeRect(x + size / 2, y + size / 2, w - size, h - size);
+  cutPath(ctx, x + size / 2, y + size / 2, w - size, h - size, cut); ctx.stroke();
   ctx.restore();
 }
 
@@ -348,7 +346,7 @@ export function editionTag(r, x, y, edition, { w = 24, h = 9 } = {}) {
   if (!ED_RING[edition]) return;
   const { ctx } = r, g = ctx.createLinearGradient(x, y, x + w, y), c = { foil: ['#bfe6ff', '#6cc4ff'], holo: ['#f0a8ff', '#b58aff'], poly: ['#ffb05a', '#ffe45a', '#7cf0a0'] }[edition];
   c.forEach((v, i) => g.addColorStop(i / (c.length - 1), v));
-  r.rect(x - 0.7, y - 0.7, w + 1.4, h + 1.4, INK);
+  r.rect(x - 0.7, y - 0.7, w + 1.4, h + 1.4, COAL);
   ctx.fillStyle = g;
   ctx.fillRect(x, y, w, h);
   r.text(editionName(edition), x + w / 2, y + h / 2 - 4, { c: INK, bold: true, size: 7.5, align: 'center', max: w - 2 });
@@ -356,8 +354,8 @@ export function editionTag(r, x, y, edition, { w = 24, h = 9 } = {}) {
 
 // A formation as a small pitch with a dot per player, attack to the top.
 export function shapeIcon(r, id, x, y, size, edition = 'base') {
-  r.rect(x, y, size, size, '#1b6a3c');
-  r.rect(x, y + size * 0.48, size, size / 40, '#ffffff55');
+  r.rect(x, y, size, size, '#2c7a4b');
+  r.rect(x, y + size * 0.48, size, size / 40, '#ffffff88');
   for (const s of slotsOf(id)) {
     const px = x + size * (0.5 + ((s.y - 16) / 32) * 0.95), py = y + size * (0.9 - ((s.p - 4) / 58) * 0.78);
     r.circle(px, py, size / 15, s.role === 'GK' ? '#ffd24a' : WHITE);
@@ -369,7 +367,7 @@ export function shapeIcon(r, id, x, y, size, edition = 'base') {
 export function seatIcon(r, x, y, size) {
   const k = size / 24, b = (...a) => r.rect(x + a[0] * k, y + a[1] * k, a[2] * k, a[3] * k, a[4]);
   r.rect(x, y, size, size, UI.deep);
-  b(3, 6, 18, 6, '#e0a45a'); b(3, 14, 18, 3, '#c98a40'); b(5, 17, 2, 4, '#dfe4db'); b(17, 17, 2, 4, '#dfe4db'); b(5, 12, 2, 2, '#dfe4db'); b(17, 12, 2, 2, '#dfe4db');
+  b(3, 6, 18, 6, '#e63946'); b(3, 14, 18, 3, '#c01f31'); b(5, 17, 2, 4, COAL); b(17, 17, 2, 4, COAL); b(5, 12, 2, 2, COAL); b(17, 12, 2, 2, COAL);
 }
 
 const shirtOf = (p) => p.kit || (p.pos === 'GK' ? keeperKit() : homeKit());
@@ -411,13 +409,13 @@ export function statCard(r, p, x, y, w, { hl = {}, form = 1, cost = 0, head = p.
     const yy = y + 15 + i * 8.7, used = hl[k] !== undefined, v = p.masked ? 0 : p.stats[k], phys = PHYSICAL.includes(k);
     if (used) r.rect(x - 3, yy - 0.5, w + 6, 8.7, SLAB);
     r.text(STAT_NAME[k], x, yy, { c: C.text, bold: used, size: 7.6 });
-    gauge(r, x + 42, yy + 3, w - 88, 3, v / 20, used ? C.gold : '#7d90b8');
+    gauge(r, x + 42, yy + 3, w - 88, 3, v / 20, used ? UI.main : '#a9a69c');
     r.text(p.masked ? '?' : fmt(v), x + w - 22, yy, { align: 'right', bold: true });
     if (phys || used) r.text(phys ? `x${coef(v).toFixed(2)}` : hl[k] === 1 ? 'used' : `x${hl[k]}`, x + w, yy, { c: C.dim, align: 'right', size: 7.2 });
   });
   const gy = y + 17 + keys.length * 8.7;
   r.text('Guts', x, gy);
-  gauge(r, x + 42, gy + 3, w - 88, 3, p.maxGuts ? p.guts / p.maxGuts : 1, p.guts < p.maxGuts * 0.3 ? C.red : C.green);
+  gauge(r, x + 42, gy + 3, w - 88, 3, p.maxGuts ? p.guts / p.maxGuts : 1, p.guts < p.maxGuts * 0.3 ? UI.red : UI.green);
   r.text(`${p.guts}/${p.maxGuts}`, x + w - 14, gy, { align: 'right', bold: true });
   if (cost) r.text(`-${cost}`, x + w, gy, { c: cost > p.guts ? C.red : C.dim, align: 'right' });
   const names = [...boxText(p), ...p.skills.map((id) => skillOf(p, id).name)];

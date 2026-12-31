@@ -1,12 +1,12 @@
 // Wager node, Black Market node and the leaderboard.
-import { List, confirms } from './widgets.js';
+import { List, confirms, inside as inBox } from './widgets.js';
 import { isTouch } from './device.js';
 import { C, D, header, coinsBar, coin, wrapped, portrait, statGrid, boxTag, rarityInk, hints, button } from './common.js';
-import { UI, WHITE, SLAB, LINE, FAINT, sent } from './theme.js';
-import { panel, plate, tab, heading, chosen, cutPath, shade } from './chrome.js';
+import { UI, COAL, WHITE, SLAB, LINE, FAINT, sent } from './theme.js';
+import { panel, plate, tab, heading, chosen, cutPath } from './chrome.js';
 import { RARITY_NAME } from '../data/players.js';
 import { drawFlag } from './flags.js';
-import { iconTile, star } from './icons.js';
+import { iconTile, star, KIND_STYLE } from './icons.js';
 import { tagChips } from './synergy_ui.js';
 import { pill, previewPlayer } from './screens_run.js';
 import { fx } from './fx.js';
@@ -20,8 +20,6 @@ import { cancelNode, completeNode, currentMatch, opponentLevel } from '../engine
 import { WAGERS, STAKES, placeWager } from '../engine/wager.js';
 import { buyMarket } from '../engine/market.js';
 import { dateKey, dailyTwist } from '../engine/daily.js';
-
-const inBox = (ev, b) => ev.x >= b.x && ev.x < b.x + b.w && ev.y >= b.y && ev.y < b.y + b.h;
 
 // ---- wager -----------------------------------------------------------------------------------
 
@@ -67,14 +65,14 @@ export const wager = {
       const b = this.stakeBox(i), on = i === this.stake, can = g.run.coins >= s;
       plate(r, b, { lit: on, off: !can });
       coin(r, b.x + 19, b.y + 16 - (on ? 2.6 : 0), 7);
-      r.text(s, b.x + 47, b.y + 7 - (on ? 2.6 : 0), { c: can ? C.gold : C.red, bold: true, size: 15, align: 'center' });
+      r.text(s, b.x + 47, b.y + 7 - (on ? 2.6 : 0), { c: can ? C.text : C.red, bold: true, size: 15, align: 'center' });
     });
     if (this.msg) r.text(sent(this.msg), 12, 222, { c: C.red, bold: true, size: 9 });
     // the slip
     panel(r, 262, 44, 206, 194, { cut: 10, shadow: 3 });
-    panel(r, 262, 44, 206, 48, { cut: 10, shadow: 0, tone: UI.gold, edge: UI.goldEdge });
-    r.text(id ? sent(WAGERS[id].name) : 'No bet', 273, 51, { c: UI.goldInk, size: 16, bold: true, max: 186 });
-    r.text(`vs ${info.stage.team}, level ${opponentLevel(info.stageIdx, info.kind, info.floor, info.level).toFixed(1)}`, 273, 73, { c: UI.goldInk, max: 186 });
+    r.ctx.save(); cutPath(r.ctx, 262, 44, 206, 194, 10); r.ctx.clip(); r.rect(262, 44, 206, 48, UI.main); r.ctx.restore();
+    r.text(id ? sent(WAGERS[id].name) : 'No bet', 273, 51, { c: UI.onMain, size: 16, bold: true, max: 186 });
+    r.text(`vs ${info.stage.team}, level ${opponentLevel(info.stageIdx, info.kind, info.floor, info.level).toFixed(1)}`, 273, 73, { c: UI.onMain, max: 186 });
     if (id) {
       const w = WAGERS[id];
       r.wrap(w.desc, 40).forEach((l, i) => r.text(l, 272, 104 + i * 11, { size: 9, max: 186 }));
@@ -128,12 +126,12 @@ export const market = {
   },
   drawOffer(g, r, n, focused) {
     const { it, x, w, h } = n, y = n.y - (focused ? 5 : 0);
-    panel(r, x, y, w, h + (focused ? 5 : 0), { tone: focused ? ['#4a2c78', '#1d1236'] : ['#2c1e4c', '#140d28'], edge: focused ? C.gold : '#6a4a9c', cut: 8, shadow: 3 });
+    panel(r, x, y, w, h + (focused ? 5 : 0), { tone: WHITE, edge: focused ? UI.main : COAL, cut: 8, shadow: 3, drop: focused ? UI.main : '#cdbce8' });
     r.ctx.save(); cutPath(r.ctx, x + 0.8, y + 0.8, w - 1.6, h + (focused ? 5 : 0) - 1.6, 8); r.ctx.clip();
     if (it.kind === 'player') {
       const p = previewPlayer(g.run, it);
       portrait(r, p, x, y, w, 46);
-      pill(r, EDITIONS[it.edition].name, x + 6, y + 6, 26, '#0a1022');
+      pill(r, EDITIONS[it.edition].name, x + 6, y + 6, 26, COAL);
       drawFlag(r, p.nation, x + w - 17, y + 6);
       r.text(p.name, x + 7, y + 50, { bold: true, size: 11, max: w - 14 });
       r.text(`${p.pos}, ${RARITY_NAME[p.rarity].toLowerCase()}`, x + 7, y + 63, { c: rarityInk(p), size: 7.5 });
@@ -143,32 +141,32 @@ export const market = {
       p.skills.slice(0, 7).forEach((id, i) => iconTile(r, id, x + 7 + i * 17, y + 101, 14, '#d28aff'));
     } else {
       const o = RELICS[it.id];
-      iconTile(r, it.id, x + 8, y + 10, 40, '#ff9a3a', { tip: false });
+      iconTile(r, it.id, x + 8, y + 10, 40, KIND_STYLE.relic.color, { tip: false });
       r.wrap(o.name, 13).slice(0, 2).forEach((l, i) => r.text(l, x + 56, y + 10 + i * 13, { bold: true, size: 12, max: w - 60 }));
       r.text(o.tag ? `Relic, ${TAGS[o.tag].name.toLowerCase()}` : 'Relic', x + 56, y + 39, { c: C.dim, size: 7.5 });
       wrapped(r, o.desc, x + 8, y + 60, 34);
     }
     // the catch
     const cu = it.curse ? CURSES[it.curse] : null;
-    r.rect(x, y + 119, w, 38, cu ? '#8a1c2c' : SLAB); r.rect(x, y + 119, w, 0.8, cu ? '#ff8a78' : LINE);
+    r.rect(x, y + 119, w, 38, cu ? UI.red : SLAB);
     if (cu) {
-      iconTile(r, cu.id, x + 7, y + 126, 24, '#ff5a5a', { tip: false });
+      iconTile(r, cu.id, x + 7, y + 126, 24, KIND_STYLE.curse.color, { tip: false });
       r.text(cu.name, x + 37, y + 122, { c: WHITE, bold: true, size: 9, max: w - 42 });
-      r.wrap(cu.desc, 27).slice(0, 2).forEach((l, i) => r.text(l, x + 37, y + 134 + i * 9, { c: '#ffe1dd', max: w - 42 }));
+      r.wrap(cu.desc, 27).slice(0, 2).forEach((l, i) => r.text(l, x + 37, y + 134 + i * 9, { c: '#ffe9e6', max: w - 42 }));
     } else r.text('No strings attached', x + 8, y + 133, { bold: true });
     const can = g.run.coins >= it.price, on = focused && !it.sold;
-    if (on && can) { r.ctx.fillStyle = shade(r.ctx, y + 157, h - 152, UI.gold); r.ctx.fillRect(x, y + 157, w, h - 152); }
-    r.text(it.sold ? 'Sold' : it.price, x + w - 8, y + 160, { c: it.sold ? FAINT : !can ? C.red : on ? UI.goldInk : C.gold, bold: true, size: 20, align: 'right' });
-    if (on) r.text(can ? '{ok}: take the deal' : `${it.price - g.run.coins} coins short`, x + 10, y + 167, { c: can ? UI.goldInk : C.dim, bold: true, size: 9 });
-    if (it.sold) r.rect(x, y, w, h + (focused ? 5 : 0), 'rgba(5,9,20,0.6)');
+    if (on && can) r.rect(x, y + 157, w, h - 152, UI.main);
+    r.text(it.sold ? 'Sold' : it.price, x + w - 8, y + 160, { c: it.sold ? FAINT : !can ? C.red : on ? UI.onMain : COAL, bold: true, size: 20, align: 'right' });
+    if (on) r.text(can ? '{ok}: take the deal' : `${it.price - g.run.coins} coins short`, x + 10, y + 167, { c: can ? UI.onMain : C.dim, bold: true, size: 9 });
+    if (it.sold) r.rect(x, y, w, h + (focused ? 5 : 0), 'rgba(248,247,242,0.72)');
     r.ctx.restore();
     if (focused) chosen(r, x, y, w, h + 5, { cut: 8 });
   },
   draw(g, r) {
-    header(r, 'Black Market', 'Curses last all run. A Training node can lift one.', { tint: '#7a2ad0' }); // another light: this deal is off the books
+    header(r, 'Black Market', 'Curses last all run. A Training node can lift one.', { tint: '#7a2ad0', color: '#5b3591' }); // another light: this deal is off the books
     coinsBar(g, r);
     this.nodes.forEach((n, i) => (n.it ? this.drawOffer(g, r, n, i === this.foc) : button(r, n, n.label, { focus: i === this.foc, primary: n.action === 'leave' })));
-    r.text(sent(this.msg), 92, 248, { c: WHITE, bold: true, max: 276 });
+    r.text(sent(this.msg), 92, 248, { bold: true, max: 276 });
   },
 };
 
@@ -211,9 +209,9 @@ export const scores = {
     if (!rows.length) r.text(this.tab === 0 ? 'No finished daily run today. Start one from the title screen.' : 'Nothing here yet.', 40, 90, { c: C.dim, size: 10 });
     rows.forEach((e, i) => {
       const y = 76 + i * 12.6, first = i === 0;
-      if (first) { r.rect(13, y - 1.5, 454, 13, 'rgba(245,190,70,0.16)'); star(r.ctx, 21, y + 5, 3.4); }
+      if (first) { r.rect(13, y - 1.5, 454, 13, 'rgba(244,215,122,0.45)'); star(r.ctx, 21, y + 5, 3.4); }
       if (this.tab !== 1) r.text(i + 1, 32, y, { c: C.dim, align: 'right' });
-      r.text(e.score, X[0], y - 1, { bold: true, size: 9.5, c: first ? C.gold : C.text });
+      r.text(e.score, X[0], y - 1, { bold: true, size: 9.5, c: C.text });
       [e.wins, `${e.bosses}/5`, e.goals].forEach((v, k) => r.text(v, X[k + 1], y, { bold: first }));
       levelBadge(r, e.level, 290, y - 0.5);
       if (e.clear) r.text('Cup won', X[4], y, { c: C.green, bold: true });
@@ -221,8 +219,8 @@ export const scores = {
     });
     if (this.tab === 0) {
       const t = dailyTwist(today);
-      iconTile(r, t.relic, 12, 234, 15, '#ff9a3a'); r.text(`Today starts with ${RELICS[t.relic].name}`, 32, 237, { bold: true });
-      iconTile(r, t.curse, 238, 234, 15, '#ff5a5a'); r.text(`and the curse ${CURSES[t.curse].name}`, 258, 237, { c: C.red, bold: true });
+      iconTile(r, t.relic, 12, 234, 15, KIND_STYLE.relic.color); r.text(`Today starts with ${RELICS[t.relic].name}`, 32, 237, { bold: true });
+      iconTile(r, t.curse, 238, 234, 15, KIND_STYLE.curse.color); r.text(`and the curse ${CURSES[t.curse].name}`, 258, 237, { c: C.red, bold: true });
     } else r.text('100 a win, 250 a boss, 20 a goal, -10 a goal conceded, 1500 for the cup. 15% more per level.', 12, 236, { c: C.dim, max: 456 });
     hints(r, 'Left / Right: tab    {back}: back');
   },

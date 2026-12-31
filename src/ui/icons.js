@@ -3,8 +3,8 @@ import { stamp, baseW } from './manga.js';
 import { W } from './renderer.js';
 import { tip, skillTip } from './tips.js';
 import { editionFrame } from './common.js';
-import { C, UI, FAINT, LINE, SLAB, mixed } from './theme.js';
-import { cutPath, shade } from './chrome.js';
+import { C, UI, COAL, FAINT, LINE, SLAB, mixed } from './theme.js';
+import { cutPath } from './chrome.js';
 import { kindBadge } from './kind_icons.js';
 import { kindOf } from '../data/skill_kinds.js';
 import { hasArt, paintIcon } from './icon_art.js';
@@ -29,18 +29,18 @@ export function drawIcon(r, name, x, y, size = 24) {
 }
 
 export const KIND_STYLE = {
-  player: { color: '#ffd24a', label: 'PLAYER' },
-  skill: { color: '#6ad0ff', label: 'SKILL' },
-  relic: { color: '#ff9a3a', label: 'RELIC' },
-  coach: { color: '#7aff8a', label: 'COACH' },
-  perk: { color: '#d28aff', label: 'PERK' },
-  curse: { color: '#ff5a5a', label: 'CURSE' },
+  player: { color: '#d9a21b', label: 'PLAYER' },
+  skill: { color: '#3d8fc4', label: 'SKILL' },
+  relic: { color: '#e07b24', label: 'RELIC' },
+  coach: { color: '#3a9d62', label: 'COACH' },
+  perk: { color: '#8f63d6', label: 'PERK' },
+  curse: { color: '#c01f31', label: 'CURSE' },
 };
 
-// tile: a small dark case with the icon, its rim in the colour of its kind. Hovering it explains it (`tip: false` where the text is
+// tile: a small case in a light tone of the colour of its kind, with the icon. Hovering it explains it (`tip: false` where the text is
 // already next to it). A skill shows what it is for instead: the badge of its type, rimmed in the colour of its rank.
 // `art`: the drawing of this very skill, with the badge in its corner, where there is room for a portrait.
-export function iconTile(r, name, x, y, size, color = '#6ad0ff', { dim = false, tip: help = true, art = false } = {}) {
+export function iconTile(r, name, x, y, size, color = '#3d8fc4', { dim = false, tip: help = true, art = false } = {}) {
   if (help) tip(r, name, x, y, size, size);
   const { ctx } = r, s = SKILLS[name];
   ctx.save();
@@ -53,9 +53,9 @@ export function iconTile(r, name, x, y, size, color = '#6ad0ff', { dim = false, 
     return;
   }
   const rim = s ? RANKS[s.rank].color : color, q = size * 0.18, lw = Math.max(0.7, size * 0.045);
-  cutPath(ctx, x, y + size * 0.05, size, size, q); ctx.fillStyle = UI.shadow; ctx.fill();
-  cutPath(ctx, x, y, size, size, q); ctx.fillStyle = shade(ctx, y, size, [mixed(rim, '#0d1530', 0.68), '#0a1022']); ctx.fill();
-  cutPath(ctx, x + lw / 2, y + lw / 2, size - lw, size - lw, q); ctx.strokeStyle = rim; ctx.lineWidth = lw; ctx.stroke();
+  cutPath(ctx, x + size * 0.06, y + size * 0.08, size, size, q); ctx.fillStyle = UI.shadow; ctx.fill();
+  cutPath(ctx, x, y, size, size, q); ctx.fillStyle = mixed(rim, '#ffffff', 0.76); ctx.fill();
+  cutPath(ctx, x + lw / 2, y + lw / 2, size - lw, size - lw, q); ctx.strokeStyle = mixed(rim, COAL, 0.15); ctx.lineWidth = lw; ctx.stroke();
   const pad = size / 11;
   drawIcon(r, name, x + pad, y + pad, size - pad * 2);
   if (s) {
@@ -70,16 +70,16 @@ export function star(ctx, x, y, rad, color = '#ffd24a') {
   ctx.beginPath();
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, q = i % 2 ? rad * 0.45 : rad; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
   ctx.closePath();
-  ctx.strokeStyle = '#050914'; ctx.lineWidth = rad * 0.55; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.strokeStyle = COAL; ctx.lineWidth = rad * 0.55; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.fillStyle = color; ctx.fill();
 }
 
 // The rank of a skill (C to UR): a small label in the colour of the rank; `x` is its right edge.
 export function rankChip(r, rank, x, y, h = 7) {
   const w = h * (0.66 + 0.36 * rank.length);
-  cutPath(r.ctx, x - w - 0.5, y - 0.5, w + 1, h + 1, h * 0.25); r.ctx.fillStyle = '#050914'; r.ctx.fill();
+  cutPath(r.ctx, x - w - 0.5, y - 0.5, w + 1, h + 1, h * 0.25); r.ctx.fillStyle = COAL; r.ctx.fill();
   cutPath(r.ctx, x - w, y, w, h, h * 0.25); r.ctx.fillStyle = RANKS[rank].color; r.ctx.fill();
-  r.text(rank, x - w / 2, y + h / 2 - h * 0.47, { c: '#101613', size: Math.max(6, h * 0.82), bold: true, align: 'center', max: w - 1 });
+  r.text(rank, x - w / 2, y + h / 2 - h * 0.47, { c: COAL, size: Math.max(6, h * 0.82), bold: true, align: 'center', max: w - 1 });
   return w;
 }
 

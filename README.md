@@ -77,7 +77,7 @@ The first tap chooses and shows the details, a second tap on the same thing conf
 - **Saved after every step**: close the game, even in the middle of a match, and choose Continue later
 - **Collection** of all the players, relics, perks, skills, coaches and curses you have found
 - **Settings**: match speed, volume of music and effects, graphics (the game goes down a level by itself on a slow phone), key bindings
-- **Night match look**: navy, gold and floodlights; your side always has the colour of the kit you play in
+- **Match cover look**: the front page of a football manga in ivory, white and red; your side always has the colour of the kit you play in
 - **Daily run** and a local leaderboard
 - **The Club**: earn Fame in every run and spend it on unlocks and upgrades
 

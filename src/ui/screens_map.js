@@ -1,15 +1,15 @@
-// The stage map: one long pitch you play your way up, from your own box to the goal of the boss. The rounds are its lines, the
+// The stage map: one long pitch, printed on paper, you play your way up, from your own box to the goal of the boss. The rounds are its lines, the
 // paths are the arrows of a tactics board. The window scrolls (wheel, finger, mouse, up / down); the right side explains the place
 // you have chosen. What the map holds comes from engine/map.js, nothing here changes it.
-import { confirms } from './widgets.js';
+import { confirms, inside as inBox } from './widgets.js';
 import { isTouch } from './device.js';
 import { W, H } from './renderer.js';
-import { C, UI, OPP, WHITE, LINE, accent, sent, title as named, mixed } from './theme.js';
-import { night, panel, button, chip, gauge, heading, display, cutPath, shade } from './chrome.js';
+import { C, UI, COAL, WHITE, LINE, FAINT, accent, sent, title as named, mixed } from './theme.js';
+import { page, panel, button, chip, gauge, heading, banner, cutPath, shade, sideTone } from './chrome.js';
 import { spring, pop, reduced } from './motion.js';
 import { Scroll } from './scroll.js';
 import { KIND_COLOR, coinsBar, sprite, face } from './common.js';
-import { drawIcon, iconTile, ownedTiles } from './icons.js';
+import { drawIcon, iconTile, ownedTiles, KIND_STYLE } from './icons.js';
 import { KIND_DESC, tip } from './tips.js';
 import { synergyDots } from './synergy_ui.js';
 import { lookOf } from './look.js';
@@ -24,7 +24,6 @@ import { KIND_LABEL, FLOORS } from '../engine/map.js';
 import { starterCount } from '../engine/formations.js';
 import { availableNodes, pickNode, opponentLevel, teamLevel, matchMod, isMasked } from '../engine/run.js';
 
-const inBox = (ev, b) => ev.x >= b.x && ev.x < b.x + b.w && ev.y >= b.y && ev.y < b.y + b.h;
 export const menuKey = (ev) => ev.type === 'char' && ev.key.toLowerCase() === 'v';
 export function openShop(g, back) { audio.play('ok'); g.go('shop', { back }); }
 
@@ -124,11 +123,8 @@ export const map = {
   // ---- the pitch under the map ----
   drawPitch(r) {
     const { ctx } = r, mid = SHEET / 2, step = 35;
-    for (let y = 0, i = 0; y < SHEET; y += step, i++) { ctx.fillStyle = i % 2 ? '#10402f' : '#134a35'; ctx.fillRect(0, y, VIEW.w, step + 0.5); }
-    const side = ctx.createLinearGradient(0, 0, VIEW.w, 0); // the lamps light the middle
-    side.addColorStop(0, 'rgba(4,8,18,0.82)'); side.addColorStop(0.22, 'rgba(4,8,18,0.12)'); side.addColorStop(0.5, 'rgba(140,220,170,0.07)'); side.addColorStop(0.78, 'rgba(4,8,18,0.12)'); side.addColorStop(1, 'rgba(4,8,18,0.82)');
-    ctx.fillStyle = side; ctx.fillRect(0, 0, VIEW.w, SHEET);
-    ctx.strokeStyle = 'rgba(220,240,228,0.2)'; ctx.lineWidth = 1.2;
+    for (let y = 0, i = 0; y < SHEET; y += step, i++) { ctx.fillStyle = i % 2 ? '#e9f1e2' : '#f1f5ea'; ctx.fillRect(0, y, VIEW.w, step + 0.5); }
+    ctx.strokeStyle = '#c3d3bd'; ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.rect(18, 68, 276, SHEET - 80);
     ctx.moveTo(18, mid); ctx.lineTo(294, mid);
@@ -137,7 +133,7 @@ export const map = {
     ctx.rect(76, SHEET - 74, 160, 62);
     ctx.stroke();
     // his goal
-    ctx.strokeStyle = 'rgba(235,245,240,0.5)'; ctx.lineWidth = 1.8; ctx.strokeRect(126, 56, 60, 12);
+    ctx.strokeStyle = '#8fa58a'; ctx.lineWidth = 1.8; ctx.strokeRect(126, 56, 60, 12);
     ctx.lineWidth = 0.5; ctx.beginPath();
     for (let i = 1; i < 10; i++) { ctx.moveTo(126 + i * 6, 56); ctx.lineTo(126 + i * 6, 68); }
     ctx.moveTo(126, 60); ctx.lineTo(186, 60); ctx.moveTo(126, 64); ctx.lineTo(186, 64); ctx.stroke();
@@ -154,11 +150,11 @@ export const map = {
     ctx.save();
     ctx.lineCap = 'round';
     for (const e of list.sort((a, b) => rank(a) - rank(b))) {
-      const h = (e.y0 - e.y1) * 0.5, color = e.walked ? '#ffe9a6' : e.live ? C.gold : e.lit ? '#cfe3da' : '#a9c6ba';
+      const h = (e.y0 - e.y1) * 0.5, color = e.walked ? COAL : e.live ? UI.main : e.lit ? '#77756e' : '#a3a89c';
       const curve = () => { ctx.beginPath(); ctx.moveTo(e.x0, e.y0); ctx.bezierCurveTo(e.x0, e.y0 - h, e.x1, e.y1 + h, e.x1, e.y1); };
-      ctx.globalAlpha = e.gone ? 0.12 : e.live ? (e.hot ? 1 : 0.7) : e.walked ? 0.75 : e.lit ? 0.62 : 0.26;
+      ctx.globalAlpha = e.gone ? 0.25 : e.live ? (e.hot ? 1 : 0.7) : e.walked ? 0.85 : e.lit ? 0.9 : 0.55;
       ctx.setLineDash([]);
-      if (e.live || e.walked) { curve(); ctx.strokeStyle = 'rgba(4,8,18,0.6)'; ctx.lineWidth = 5; ctx.stroke(); }
+      if (e.live || e.walked) { curve(); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 5.4; ctx.stroke(); }
       if (!e.walked) { ctx.setLineDash(e.live ? [6, 5] : [3.5, 4]); ctx.lineDashOffset = e.live && !reduced() ? -this.t * 16 : 0; }
       curve(); ctx.strokeStyle = color; ctx.lineWidth = e.hot ? 2.8 : e.live || e.walked ? 2.2 : 1.4; ctx.stroke();
       ctx.setLineDash([]);
@@ -180,48 +176,50 @@ export const map = {
     const { ctx } = r, p = placeOf(n), color = KIND_COLOR[n.kind], up = spring(`node ${n.id}`, sel ? 1 : 0, { settle: 0.18, bounce: 0.35 }), rad = p.r * (1 + 0.13 * up);
     const beat = avail && !reduced() ? 0.5 + 0.5 * Math.sin(this.t * 4 + n.lane) : 0.5;
     ctx.save();
-    if (missed) ctx.globalAlpha = 0.32;
+    if (missed) ctx.globalAlpha = 0.45;
     if (avail) { // open: a ring that breathes
-      ctx.save(); ctx.globalAlpha = (sel ? 0.5 : 0.28) * (0.6 + 0.4 * beat); this.shape(ctx, n.kind, p.x, p.y, rad + 4 + beat * 2.5); ctx.strokeStyle = C.gold; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.globalAlpha = (sel ? 0.5 : 0.28) * (0.6 + 0.4 * beat); this.shape(ctx, n.kind, p.x, p.y, rad + 4 + beat * 2.5); ctx.strokeStyle = UI.main; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
     }
-    this.shape(ctx, n.kind, p.x, p.y + 2.6, rad); ctx.fillStyle = 'rgba(3,6,14,0.6)'; ctx.fill();
+    this.shape(ctx, n.kind, p.x + 1.8, p.y + 2.6, rad); ctx.fillStyle = sel ? UI.main : avail ? COAL : UI.shadow; ctx.fill();
     this.shape(ctx, n.kind, p.x, p.y, rad);
-    ctx.fillStyle = shade(ctx, p.y - rad, rad * 2, done || missed ? ['#2a3557', '#141c36'] : [mixed(color, '#0a1022', avail ? 0.35 : 0.6), mixed(color, '#0a1022', 0.84)]); ctx.fill();
-    ctx.strokeStyle = sel ? C.gold : done ? '#ffe9a6' : missed ? '#5a688f' : avail ? color : mixed(color, '#0a1022', 0.35); ctx.lineWidth = sel ? 2.4 : 1.7; ctx.stroke();
+    ctx.fillStyle = done || missed ? UI.deep : avail ? WHITE : mixed(color, '#ffffff', 0.8); ctx.fill();
+    ctx.strokeStyle = sel ? UI.main : done ? COAL : missed ? FAINT : avail ? COAL : mixed(color, '#ffffff', 0.15); ctx.lineWidth = sel ? 2.4 : 1.7; ctx.stroke();
     if (done) ctx.globalAlpha = 0.45; else if (!avail && !missed) ctx.globalAlpha = 0.75;
     const z = rad * 1.25;
     drawIcon(r, `node_${n.kind}`, p.x - z / 2, p.y - z / 2, z);
-    ctx.globalAlpha = missed ? 0.32 : 1;
+    ctx.globalAlpha = missed ? 0.45 : 1;
     const text = sent(KIND_LABEL[n.kind]), w = text.length * 3.9 + 10, ly = p.y + rad + 3;
-    cutPath(ctx, p.x - w / 2, ly, w, 9.6, 2.4); ctx.fillStyle = sel ? C.gold : 'rgba(5,9,20,0.8)'; ctx.fill();
-    r.text(text, p.x, ly + 0.8, { c: sel ? UI.goldInk : avail ? WHITE : C.dim, size: 7.2, bold: true, align: 'center', max: w - 4 });
+    cutPath(ctx, p.x - w / 2, ly, w, 9.6, 5); ctx.fillStyle = sel ? UI.main : avail ? COAL : 'rgba(255,255,255,0.88)'; ctx.fill();
+    r.text(text, p.x, ly + 0.8, { c: sel || avail ? WHITE : C.dim, size: 7.2, bold: true, align: 'center', max: w - 4 });
     if (done) { // a tick
-      r.circle(p.x + rad * 0.74, p.y - rad * 0.7, 5.4, '#050914'); r.circle(p.x + rad * 0.74, p.y - rad * 0.7, 4.6, '#2fae5b');
+      r.circle(p.x + rad * 0.74, p.y - rad * 0.7, 5.4, WHITE); r.circle(p.x + rad * 0.74, p.y - rad * 0.7, 4.6, UI.green);
       ctx.strokeStyle = WHITE; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p.x + rad * 0.74 - 2.2, p.y - rad * 0.7); ctx.lineTo(p.x + rad * 0.74 - 0.6, p.y - rad * 0.7 + 1.8); ctx.lineTo(p.x + rad * 0.74 + 2.4, p.y - rad * 0.7 - 1.8); ctx.stroke();
     }
     ctx.restore();
-    if (sel && avail) { const y = p.y - rad - 9 - (reduced() ? 0 : Math.abs(Math.sin(this.t * 5)) * 3); ctx.fillStyle = C.gold; ctx.strokeStyle = '#050914'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(p.x - 5, y); ctx.lineTo(p.x + 5, y); ctx.lineTo(p.x, y + 6); ctx.closePath(); ctx.stroke(); ctx.fill(); }
+    if (sel && avail) { const y = p.y - rad - 9 - (reduced() ? 0 : Math.abs(Math.sin(this.t * 5)) * 3); ctx.fillStyle = UI.main; ctx.strokeStyle = WHITE; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(p.x - 5, y); ctx.lineTo(p.x + 5, y); ctx.lineTo(p.x, y + 6); ctx.closePath(); ctx.stroke(); ctx.fill(); }
   },
 
   drawBoss(r, run, n, stage, { sel, avail, done }) {
     const { ctx } = r, p = placeOf(n), rad = p.r * (1 + 0.06 * spring('node boss', sel ? 1 : 0, { settle: 0.18, bounce: 0.35 })), look = lookOf({ name: stage.boss.name, id: stage.boss.name });
-    if (!done) { ctx.save(); ctx.globalAlpha = 0.3 + (reduced() ? 0 : 0.08 * Math.sin(this.t * 2.4)); const q = ctx.createRadialGradient(p.x, p.y, rad * 0.6, p.x, p.y, rad * 2); q.addColorStop(0, '#ff4a3a'); q.addColorStop(1, 'rgba(255,60,50,0)'); ctx.fillStyle = q; ctx.fillRect(p.x - 70, p.y - 70, 140, 140); ctx.restore(); }
-    r.circle(p.x, p.y + 3, rad + 2, 'rgba(3,6,14,0.6)');
+    if (!done) { // a jagged burst that breathes
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1 + (reduced() ? 0 : 0.025 * Math.sin(this.t * 2.4)), 1); ctx.fillStyle = UI.blush; ctx.beginPath();
+      for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2, q = rad * (i % 2 ? 1.3 : 1.62 + (i % 3) * 0.12); ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+      ctx.fill(); ctx.restore();
+    }
     ctx.save();
-    ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fillStyle = shade(ctx, p.y - rad, rad * 2, ['#8a2230', '#1c0c1e']); ctx.fill(); ctx.clip();
-    face(r, look, OPP, p.x - rad, p.y - rad, rad * 2, rad * 2, { s: rad / 62, cy: 0.6, mood: 'stern' });
+    ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fillStyle = done ? '#c9c6bc' : UI.main; ctx.fill(); ctx.clip();
+    face(r, look, sideTone(false), p.x - rad, p.y - rad, rad * 2, rad * 2, { s: rad / 62, cy: 0.6, mood: 'stern' });
     ctx.restore();
-    ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.strokeStyle = '#050914'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = sel ? WHITE : C.gold; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.strokeStyle = COAL; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = sel ? UI.main : WHITE; ctx.lineWidth = 2.4; ctx.stroke();
     drawIcon(r, 'node_boss', p.x - 11, p.y - rad - 15, 22);
     const name = named(stage.boss.name), w = Math.max(86, name.length * 6 + 18), y = p.y + rad - 6;
-    panel(r, p.x - w / 2, y, w, 17, { tone: avail ? UI.gold : ['#a3283a', '#5a1226'], edge: avail ? UI.goldEdge : '#ff9c8c', cut: 5 });
-    r.text(name, p.x, y + 2.6, { c: avail ? UI.goldInk : WHITE, size: 10, bold: true, align: 'center', max: w - 10 });
-    chip(r, done ? 'Beaten' : ARENAS[arenaOf(run)].short, p.x, y + 18.5, { color: '#0a1022', c: C.dim, align: 'center', h: 9 });
+    panel(r, p.x - w / 2, y, w, 17, { tone: avail ? UI.main : COAL, edge: null, cut: 9, drop: avail ? COAL : UI.main });
+    r.text(name, p.x, y + 2.6, { c: WHITE, size: 10, bold: true, align: 'center', max: w - 10 });
+    chip(r, done ? 'Beaten' : ARENAS[arenaOf(run)].short, p.x, y + 18.5, { color: WHITE, c: C.dim, align: 'center', h: 9 });
   },
 
   draw(g, r) {
     const { run } = g, m = run.map, stage = STAGES[run.stageIdx], { ctx } = r;
-    night(r);
     const av = this.nodes(g), sel = av[Math.min(this.sel, av.length - 1)], shown = this.hover ?? sel, path = sel ? this.ahead(m, sel) : new Set(), now = run.cur ? m.byId[run.cur].floor : -1;
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, VIEW.w, VIEW.h); ctx.clip();
@@ -233,18 +231,18 @@ export const map = {
       if (p.y + 60 < this.scroll.at || p.y - 60 > this.scroll.at + VIEW.h) continue;
       const done = run.visited.includes(n.id), avail = av.includes(n), st = { sel: sel === n, avail, done, missed: !done && !avail && n.floor <= now };
       if (n.kind === 'boss') this.drawBoss(r, run, n, stage, st); else this.drawNode(r, n, st);
-      if (this.hover === n && sel !== n) { this.shape(ctx, n.kind, p.x, p.y, p.r + 3); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.stroke(); }
+      if (this.hover === n && sel !== n) { this.shape(ctx, n.kind, p.x, p.y, p.r + 3); ctx.strokeStyle = COAL; ctx.lineWidth = 1; ctx.stroke(); }
     }
     this.drawYou(r, run, m);
     ctx.restore();
     // more above, more below
     const fade = (y, h, a, b) => { ctx.fillStyle = shade(ctx, y, h, [a, b]); ctx.fillRect(0, y, VIEW.w, h); };
-    fade(TOP, 22, 'rgba(5,9,20,0.8)', 'rgba(5,9,20,0)');
-    if (this.scroll.at < this.scroll.max - 4) fade(H - 26, 26, 'rgba(5,9,20,0)', 'rgba(5,9,20,0.75)');
+    fade(TOP, 18, 'rgba(248,247,242,0.95)', 'rgba(248,247,242,0)');
+    if (this.scroll.at < this.scroll.max - 4) fade(H - 26, 26, 'rgba(248,247,242,0)', 'rgba(248,247,242,0.95)');
     this.drawTitle(g, r, stage);
     // the board beside it
-    ctx.fillStyle = shade(ctx, 0, H, ['#131d3a', '#080d1c']); ctx.fillRect(VIEW.w, 0, W - VIEW.w, H);
-    r.rect(VIEW.w, 0, 1.2, H, UI.edgeHi);
+    ctx.save(); ctx.beginPath(); ctx.rect(VIEW.w, 0, W - VIEW.w, H); ctx.clip(); page(r); ctx.restore();
+    r.rect(VIEW.w, 0, 1.4, H, COAL);
     coinsBar(g, r);
     if (shown) this.drawInfo(r, run, stage, m, shown, av);
     this.drawRun(g, r, run);
@@ -253,18 +251,18 @@ export const map = {
   // you, beside the place you have reached
   drawYou(r, run, m) {
     const p = run.cur ? placeOf(m.byId[run.cur]) : null, x = p ? p.x - p.r - 11 : KICK.x, y = p ? p.y : KICK.y, { ctx } = r, man = run.squad[4] ?? run.squad.at(-1);
-    ctx.fillStyle = 'rgba(3,8,14,0.45)'; ctx.beginPath(); ctx.ellipse(x, y + 12, 9, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(41,41,41,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 12, 9, 2.6, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.translate(x, y); ctx.scale(1.9, 1.9); sprite(r, 0, 0, homeKit(), { pose: 'stand', look: lookOf(man), noShadow: true }); ctx.restore();
-    if (!p) r.circle(x + 12, y + 9, 3, WHITE);
+    if (!p) { r.circle(x + 12, y + 9, 3.6, COAL); r.circle(x + 12, y + 9, 2.8, WHITE); }
   },
 
   drawTitle(g, r, stage) {
-    const { run } = g, { ctx } = r;
-    ctx.fillStyle = shade(ctx, 0, TOP, ['#16223f', '#0a1122']); ctx.fillRect(0, 0, VIEW.w, TOP);
-    r.rect(0, TOP - 1, VIEW.w, 1, C.gold);
-    display(r, named(stage.name), 12, 4, 18, { fill: ['#ffffff', '#c9d8ff'], max: 170 });
-    r.text(`Stage ${run.stageIdx + 1} of 5${run.daily ? `, daily run ${run.daily}` : ''}`, 12, 24.5, { c: C.dim, size: 7.5 });
-    STAGES.forEach((_, i) => gauge(r, 100 + i * 15, 28, 12, 2.6, i <= run.stageIdx ? 1 : 0, i < run.stageIdx ? C.green : C.gold));
+    const { run } = g;
+    r.rect(0, 0, VIEW.w, TOP, UI.page);
+    r.rect(0, TOP - 1, VIEW.w, 1, COAL);
+    const end = banner(r, named(stage.name), 13, 3, 16, { max: 170 }) + 10;
+    r.text(`Stage ${run.stageIdx + 1} of 5${run.daily ? `, daily run ${run.daily}` : ''}`, end, 5, { size: 8, bold: true, max: VIEW.w - end - 40 });
+    STAGES.forEach((_, i) => gauge(r, end + i * 13, 19, 10.5, 3, i <= run.stageIdx ? 1 : 0, i < run.stageIdx ? COAL : UI.main));
     levelBadge(r, run.level, VIEW.w - 32, 6);
     r.text(`${run.matchesWon} won, ${run.bossesWon} of 5 bosses`, VIEW.w - 8, 22, { c: C.dim, size: 7.5, align: 'right' });
   },
@@ -284,7 +282,7 @@ export const map = {
     if (boss) { say(`${ground.name}${isMasked(run) ? ', a team in masks' : ''}: ${ground.desc}`, 2); tip(r, { name: ground.name, kind: 'Ground', desc: ground.desc }, x, 82, w, 18); }
     if (fight) {
       const lvl = opponentLevel(run.stageIdx, n.kind, n.floor, run.level), you = teamLevel(run), top = Math.max(you, lvl) * 1.12, theirs = oppSize(run.stageIdx, n.floor, boss), mine = starterCount(run);
-      [['You', you, mine, accent(), mine < theirs], ['Them', lvl, theirs, OPP, false]].forEach(([who, v, men, c, less], i) => {
+      [['You', you, mine, accent(), mine < theirs], ['Them', lvl, theirs, sideTone(false), false]].forEach(([who, v, men, c, less], i) => {
         const yy = 103 + i * 12;
         r.text(who, x, yy, { c: C.dim, size: 7.8 });
         gauge(r, x + 26, yy + 3.4, 48, 4, v / top, c);
@@ -303,7 +301,7 @@ export const map = {
   drawRun(g, r, run) {
     const X = 320, none = !run.relics.length && !run.perks.length && !run.curses.length;
     heading(r, run.coach ? 'Relics and coach' : 'Relics', X, 178, 154, { size: 8 });
-    if (run.coach) iconTile(r, run.coach, X, 189, 15, '#7aff8a');
+    if (run.coach) iconTile(r, run.coach, X, 189, 15, KIND_STYLE.coach.color);
     if (none) r.text('No relics yet', X + (run.coach ? 20 : 0), 192, { c: C.dim, size: 7.8 });
     ownedTiles(r, run, X + (run.coach ? 17.5 : 0), 189, { size: 15, gap: 2.4, perRow: run.coach ? 7 : 8, max: run.coach ? 7 : 8 });
     r.rect(X, 209, 154, 0.7, LINE);

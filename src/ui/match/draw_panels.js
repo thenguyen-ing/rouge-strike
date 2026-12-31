@@ -5,8 +5,8 @@ import { keyText } from '../keys.js';
 import { W } from '../renderer.js';
 import { statGrid, boxTag, fmt } from '../common.js';
 import { passing } from '../../data/stats.js';
-import { UI, C, D, WHITE, LINE, FAINT, inkOf, sent, slab } from '../theme.js';
-import { chip, shade, sideTone } from '../chrome.js';
+import { UI, C, D, COAL, WHITE, LINE, FAINT, inkOf, sent, slab } from '../theme.js';
+import { chip, sideTone } from '../chrome.js';
 import { drawOutcome, drawHalfTime } from '../match_hud.js';
 import { SKILLS, skillOf } from '../../data/skills.js';
 import { TALKS } from '../../data/talks.js';
@@ -56,7 +56,7 @@ export const drawPanels = {
     drawHalfTime(r, m, this.t - (this.halfAt ?? this.t));
     if (this.watching) return null; // a spectator sees the score, and the AI goes on by itself
     this.floor(r, PLATE_Y);
-    r.text(talk ? 'Choose a plan' : 'Second half to come', 12, 191, { size: 16, bold: true, c: C.gold });
+    r.text(talk ? 'Choose a plan' : 'Second half to come', 12, 191, { size: 16, bold: true });
     const note = talk ? (theirs ? `They play: ${theirs.name}. ${theirs.good}. ${theirs.bad}.` : 'For the second half only.') : 'Everyone recovers Guts. Your coach is ready again. They kick off.';
     r.text(note, W - 12, 197, { c: C.dim, align: 'right', max: talk ? 320 : 270 });
     if (talk) this.drawTalks(r); else this.drawCards(r);
@@ -115,8 +115,8 @@ export const drawPanels = {
       : [['{ok}', 'Switch defender'], ['Arrows', 'Close him down'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']];
     tips.forEach(([key, t], i) => {
       const k = key === 'Arrows' && modeOf() === 'pad' ? 'Stick' : keyText(key), y = 212 + i * 11, w = k.length * 4.3 + 7;
-      chip(r, '', 174, y, { color: i ? '#33446f' : C.gold, w, h: 10 });
-      r.text(k, 174 + w / 2, y + 0.8, { c: i ? C.text : UI.goldInk, size: 7.5, bold: true, align: 'center' });
+      chip(r, '', 174, y, { color: i ? UI.deep : UI.main, w, h: 10 });
+      r.text(k, 174 + w / 2, y + 0.8, { c: i ? C.text : UI.onMain, size: 7.5, bold: true, align: 'center' });
       const x = isTouch() ? 224 : 212;
       r.text(t, x, y + 0.8, { size: 8, bold: !i, max: 314 - x });
     });
@@ -142,7 +142,7 @@ export const drawPanels = {
     this.setPair(r, { p: c, tag: c.role, stats: e?.atkStats, cost: e?.guts.cost }, this.free && !keeper && !e?.eng ? null : { p: them, tag: them.role, stats: keeper && e?.gk ? e.gk.stats : e?.defStats }, true);
     if (this.msg) this.info(r, sent(this.msg));
     else if (e?.shot) {
-      const segs = [['Goal', e.goal, C.green], ...(e.tackled ? [['Tackled', e.tackled, '#c2447c']] : []), ['Blocked', e.blocked, '#2f6bff'], ['Saved', e.saved + e.rebound, '#a878f0'], ...(e.cleared ? [['Keeper first', e.cleared, '#c2447c']] : []), ['Wide', e.miss, '#7283aa']];
+      const segs = [['Goal', e.goal, UI.green], ...(e.tackled ? [['Tackled', e.tackled, '#d0559c']] : []), ['Blocked', e.blocked, '#5b8fc4'], ['Saved', e.saved + e.rebound, '#8f63d6'], ...(e.cleared ? [['Keeper first', e.cleared, '#d0559c']] : []), ['Wide', e.miss, '#a9a69c']];
       let x = 10;
       for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 150 * v, 5, col); x += 150 * v; }
       x = 170;
@@ -177,8 +177,8 @@ export const drawPanels = {
     const hand = it?.choice?.cmd ?? (saveStat(gk) === 'pun' ? 'punch' : 'catch');
     this.setPair(r, { p: gk, tag: 'GK', stats: statsUsed(hand, 'def', { p: gk }), cost: it?.cost }, { p: A, tag: A.role, stats: statsUsed(S.cmd, 'atk', { p: A }) }, true);
     const t = S.skillId ? SKILLS[S.skillId].name : 'Shot on goal', w = t.length * 6 + 20;
-    slab(r, W - w, DUEL_Y - 20, w, 20, shade(r.ctx, DUEL_Y - 20, 20, sideTone(false)), { l: 8 });
-    r.rect(W - w, DUEL_Y - 20, w, 0.8, '#ffffff66');
+    slab(r, W - w, DUEL_Y - 20, w, 20, sideTone(false), { l: 8 });
+    r.rect(W - w, DUEL_Y - 20, w, 1, COAL);
     r.text(t, W - w + 8, DUEL_Y - 17.5, { c: WHITE, size: 12, bold: true });
     if (this.msg) this.info(r, sent(this.msg));
     else if (it?.disabled) this.info(r, sent(it.why));
@@ -197,10 +197,10 @@ export const drawPanels = {
     this.setPair(r, { p: mine, tag: mine.role, stats: keeper && it?.gk ? statsUsed(it.id, 'def', { p: mine }) : e?.defStats, cost: keeper ? it?.cost : e?.cost }, { p: A, tag: A.role, stats: tell ? e?.atkStats : null }, true);
     if (tell) { // what he seems to be up to
       const t = sent(INTENT_TEXT[tell.cmd]) + (tell.sure ? '' : '?'), w = t.length * 6 + 78;
-      slab(r, W - w, DUEL_Y - 20, w, 20, shade(r.ctx, DUEL_Y - 20, 20, sideTone(false)), { l: 8 });
-    r.rect(W - w, DUEL_Y - 20, w, 0.8, '#ffffff66');
+      slab(r, W - w, DUEL_Y - 20, w, 20, sideTone(false), { l: 8 });
+    r.rect(W - w, DUEL_Y - 20, w, 1, COAL);
       r.text(t, W - w + 8, DUEL_Y - 17.5, { c: WHITE, size: 12, bold: true });
-      r.text(tell.sure ? 'certain' : `true ${pct(tell.acc)} of the time`, W - 6, DUEL_Y - 13, { c: '#d5e2ff', size: 7, align: 'right' });
+      r.text(tell.sure ? 'certain' : `true ${pct(tell.acc)} of the time`, W - 6, DUEL_Y - 13, { c: WHITE, size: 7, align: 'right' });
     }
     if (this.msg) this.info(r, sent(this.msg));
     else if (it?.id === 'hold') this.info(r, HOLD_HELP);
@@ -240,7 +240,7 @@ export const drawPanels = {
     if (!e) return;
     const skill = A.skillId ? SKILLS[A.skillId] : null, sk = skill ? skill.name : A.cmd === 'lay' ? 'First-time pass' : A.cmd === 'long' ? 'Long pass' : 'Short pass';
     this.figures(r, [[sk, pct(e.p), inkOf(pctColor(e.p)), 78],
-      ['Gets it', rc ? `${shortName(rc)} ${pct(rc.p)}` : 'Nobody', rc ? UI.deep : C.red, 128],
+      ['Gets it', rc ? `${shortName(rc)} ${pct(rc.p)}` : 'Nobody', rc ? C.text : C.red, 128],
       ['Can cut it out', cut ? `${shortName(cut)} ${pct(cut.p)}` : m.arena === 'fog' ? 'Nobody you see' : 'Nobody', cut ? C.red : C.text, 128],
       ['Cost', `${e.guts.cost} guts`, C.text, 60]]);
     const box = !m.noRecv && inBox('home', A);

@@ -1,9 +1,9 @@
 // Tactics board: formation, lineup (mouse: drag to swap, click only selects; keyboard: pick + swap), per-player tendencies, bench.
 // Enter with { view: opponent } (makeOpponent) to look at the other team: same board, nothing can be changed.
 // Used for run.squad between matches, and at half time (enter with { match: true }) for the match team.
-import { C, D, night, coinsBar, backdrop, face, playerColor, statGrid, boxTag, portrait, shapeIcon, button, editionFrame, editionSheen, OVER, editionTag, editionColor } from './common.js';
-import { UI, POS_COLOR, RARITY_EDGE, WHITE, LINE, FAINT, OPP, slab, title as named, inkOf, sent } from './theme.js';
-import { panel, plate, display, chosen, cutPath, shade } from './chrome.js';
+import { C, D, page, coinsBar, backdrop, face, playerColor, statGrid, boxTag, portrait, shapeIcon, button, editionFrame, editionSheen, OVER, editionTag, editionColor } from './common.js';
+import { UI, POS_COLOR, RARITY_EDGE, COAL, WHITE, LINE, FAINT, slab, title as named, inkOf, sent } from './theme.js';
+import { panel, plate, display, chosen, cutPath, shade, sideTone } from './chrome.js';
 import { shortName } from '../data/nations.js';
 import { drawFlag } from './flags.js';
 import { boosted } from '../engine/squad_perks.js';
@@ -13,7 +13,7 @@ import { ownedTiles, skillSlots } from './icons.js';
 import { synergyRows, tagChips } from './synergy_ui.js';
 import { lookOf } from './look.js';
 import { isTouch } from './device.js';
-import { confirms } from './widgets.js';
+import { confirms, inside } from './widgets.js';
 import { fx } from './fx.js';
 import { audio } from '../audio.js';
 import { ownedFormations, canField, formationEdition, formationBonus } from '../engine/formations.js';
@@ -42,7 +42,7 @@ function glyph(r, id, x, y, size, c) {
 export function tendencyIcon(r, id, x, y, size = 8) {
   if (!GLYPH[id]) return;
   tip(r, `ten_${id}`, x - 1.5, y - 1.5, size + 3, size + 3);
-  r.rect(x - 1.5, y - 1.5, size + 3, size + 3, '#0a1022');
+  r.rect(x - 1.5, y - 1.5, size + 3, size + 3, COAL);
   glyph(r, id, x, y, size, TENDENCIES[id].color);
 }
 
@@ -158,7 +158,7 @@ export const squad = {
       const n = this.nodes.find((k) => k.kind === 'slot' && k.i === b);
       this.sel = b;
       this.foc = this.nodes.indexOf(n);
-      fx.sparks(n.x + CW / 2, n.y + CH / 2, WHITE);
+      fx.sparks(n.x + CW / 2, n.y + CH / 2, UI.main);
     }
     this.pick = -1;
   },
@@ -258,7 +258,7 @@ export const squad = {
       else if (k === 'e') this.shiftFormation(g, 1);
       return;
     }
-    const at = this.nodes.findIndex((n) => inBox(ev, n));
+    const at = this.nodes.findIndex((n) => (['btn', 'ten', 'form'].includes(n.kind) ? inside : inBox)(ev, n)); // small keys give a finger more room
     const node = this.nodes[at];
     if (ev.type === 'drag') {
       if (this.drag) { this.drag.on = true; this.pick = -1; this.armed = null; }
@@ -318,18 +318,18 @@ export const squad = {
 
   drawPitch(r) {
     const { x, y, w, h } = PITCH, ctx = r.ctx, cx = x + w / 2;
-    r.rect(x, y, w, h, '#0d3324');
+    r.rect(x, y, w, h, '#dfeadb');
     const half = (t) => (w / 2) * (0.84 + 0.16 * t); // half width at depth t (0 top .. 1 bottom)
     for (let i = 0; i < 8; i++) {
       const a = i / 8, b = (i + 1) / 8;
-      ctx.fillStyle = i % 2 ? '#1c6442' : '#185a3b';
+      ctx.fillStyle = i % 2 ? '#8ecb9b' : '#83c391';
       ctx.beginPath();
       ctx.moveTo(cx - half(a), y + h * a); ctx.lineTo(cx + half(a), y + h * a);
       ctx.lineTo(cx + half(b), y + h * b + 0.3); ctx.lineTo(cx - half(b), y + h * b + 0.3);
       ctx.fill();
     }
-    ctx.strokeStyle = '#ffffff55';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 1.2;
     const quad = (t0, t1, k) => {
       ctx.beginPath();
       ctx.moveTo(cx - half(t0) * k, y + h * t0); ctx.lineTo(cx + half(t0) * k, y + h * t0);
@@ -349,35 +349,35 @@ export const squad = {
     const ctx = r.ctx;
     ctx.save();
     if (ghost) ctx.globalAlpha = 0.35;
-    cutPath(ctx, x + 1, y + 2.4, CW, CH, 5); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
+    cutPath(ctx, x + 1.8, y + 2.6, CW, CH, 5); ctx.fillStyle = focused || picked ? COAL : 'rgba(41,41,41,0.3)'; ctx.fill();
     ctx.save(); cutPath(ctx, x, y, CW, CH, 5); ctx.clip();
     backdrop(r, x, y, CW, CH, { edition: p.edition || 'base', rarity: p.rarity || 1 });
     if (!p.off) editionSheen(r, x, y, CW, CH, p.edition);
     face(r, lookOf(p), this.kitOf(p), x + 17, y, CW - 17, CH - 11, { s: 0.27, cy: 0.62 });
     const f = role ? fitOf(p.pos, role, flex) : 1, on = picked || focused;
-    r.rect(x, y, 17, CH - 11, 'rgba(7,12,28,0.88)');
-    r.rect(x, y, 1.6, CH - 11, POS_COLOR[p.pos]);
-    if (on) { ctx.fillStyle = shade(ctx, y + CH - 11, 11, UI.gold); ctx.fillRect(x, y + CH - 11, CW, 11); } else r.rect(x, y + CH - 11, CW, 11, '#070c1c');
+    r.rect(x, y, 18, CH - 11, WHITE);
+    r.rect(x, y, 18, 1.8, POS_COLOR[p.pos]);
+    r.rect(x, y + CH - 11, CW, 11, on ? UI.main : WHITE);
     if (!p.off) editionSheen(r, x, y, CW, CH, p.edition, { k: OVER });
-    r.text(p.masked ? '?' : ovr(p, role ?? p.pos, flex), x + 8.5, y + 0.5, { size: 11, bold: true, c: WHITE, align: 'center' });
-    r.text(role ?? p.pos, x + 8.5, y + 11.5, { bold: true, size: 7, c: role ? fitColor(f, D) : D.dim, align: 'center' });
+    r.text(p.masked ? '?' : ovr(p, role ?? p.pos, flex), x + 9.7, y + 0.8, { size: 11, bold: true, align: 'center' });
+    r.text(role ?? p.pos, x + 9, y + 11.8, { bold: true, size: 7, c: role ? fitColor(f) : C.dim, align: 'center' });
     if (p.pos !== 'GK') tendencyIcon(r, p.tendency || 'balanced', x + 5, y + 21, 7);
     if (!p.yellow) drawFlag(r, p.nation, x + CW - 13, y + 3, 10, 7);
-    r.text(shortName(p), x + CW / 2, y + CH - 10, { bold: true, c: on ? UI.goldInk : p.rarity > 1 ? playerColor(p) : WHITE, align: 'center', max: CW - 4 });
+    r.text(shortName(p), x + CW / 2, y + CH - 10, { bold: true, c: on ? UI.onMain : p.rarity > 1 ? inkOf(playerColor(p)) : COAL, align: 'center', max: CW - 4 });
     ctx.restore();
     cutPath(ctx, x + 0.5, y + 0.5, CW - 1, CH - 1, 5); ctx.strokeStyle = shade(ctx, y, CH, RARITY_EDGE[p.rarity || 1]); ctx.lineWidth = 1.1; ctx.stroke();
     if (!p.off) editionFrame(r, x, y, CW, CH, p.edition);
     if (this.inMatch) {
       const g = p.guts / p.maxGuts;
-      r.rect(x, y + CH - 13, CW, 2, UI.deep);
+      r.rect(x, y + CH - 13, CW, 2, COAL);
       r.rect(x, y + CH - 13, CW * g, 2, g < 0.3 ? D.red : D.green);
     }
     if (p.off) {
-      r.rect(x, y, CW, CH, 'rgba(5,9,20,0.8)');
+      r.rect(x, y, CW, CH, 'rgba(248,247,242,0.86)');
       r.rect(x + CW / 2 - 4, y + 8, 8, 12, '#ff2a2a');
-      r.text('Sent off', x + CW / 2, y + 25, { c: WHITE, bold: true, size: 7, align: 'center' });
+      r.text('Sent off', x + CW / 2, y + 25, { c: C.red, bold: true, size: 7, align: 'center' });
     } else if (p.yellow) r.rect(x + CW - 8, y + 3, 5, 7, '#ffd800');
-    if (focused || picked) chosen(r, x - 0.8, y - 0.8, CW + 1.6, CH + 1.6, { cut: 5, color: picked ? WHITE : C.gold, line: picked ? 2 : 1.4 });
+    if (focused || picked) chosen(r, x - 0.8, y - 0.8, CW + 1.6, CH + 1.6, { cut: 5, color: picked ? COAL : UI.main, line: picked ? 2.2 : 1.6 });
     ctx.restore();
   },
 
@@ -387,9 +387,9 @@ export const squad = {
     const flex = this.flex(g), role = i < this.size(g) ? slotsOf(this.formation(g))[i].role : null;
     const f = role ? fitOf(p.pos, role, flex) : 1;
     portrait(r, this.view ? { ...p, kit: this.kitOf(p) } : p, X, 28, WD, 40);
-    slab(r, X, 28, 34, 40, UI.deep, { rt: 8 });
-    r.text(p.masked ? '?' : ovr(p, role ?? p.pos, flex), X + 13, 31, { size: 19, bold: true, c: WHITE, align: 'center' });
-    r.text(role ?? p.pos, X + 13, 54, { size: 8, bold: true, c: role ? fitColor(f, D) : D.dim, align: 'center' });
+    slab(r, X, 28, 34, 40, WHITE, { rt: 8 }); r.outline(X, 28, WD, 40, COAL, 0.9);
+    r.text(p.masked ? '?' : ovr(p, role ?? p.pos, flex), X + 13, 31, { size: 19, bold: true, align: 'center' });
+    r.text(role ?? p.pos, X + 13, 54, { size: 8, bold: true, c: role ? fitColor(f) : C.dim, align: 'center' });
     const ed = p.edition && p.edition !== 'base' ? p.edition : null;
     if (ed) {
       editionTag(r, X + WD - 27, 31, ed, { w: 24, h: 10 });
@@ -429,17 +429,17 @@ export const squad = {
     });
   },
 
-  kitOf(p) { return this.view ? (p.pos === 'GK' ? '#9cf07a' : this.view.boss ? OPP : '#1a2036') : p.pos === 'GK' ? keeperKit() : homeKit(); },
+  kitOf(p) { return this.view ? (p.pos === 'GK' ? '#9cf07a' : this.view.boss ? sideTone(false) : '#4a4a52') : p.pos === 'GK' ? keeperKit() : homeKit(); },
 
   // the formation in the corner of the pitch: a button that opens the list
   drawFormButton(g, r) {
     const id = this.formation(g), fe = this.edition(g), { x, y, w, h } = FORM, n = this.nodes.find((k) => k.kind === 'form');
     const on = this.panel || (n && this.nodes[this.foc] === n);
-    panel(r, x, y, w, h, { tone: on ? UI.gold : UI.raised, edge: on ? UI.goldEdge : UI.edgeHi, cut: 4 });
+    panel(r, x, y, w, h, { tone: on ? UI.main : UI.raised, edge: COAL, cut: 4 });
     shapeIcon(r, id, x + 2, y + 2, h - 4, fe);
-    r.text(id, x + h + 2, y + 1, { c: on ? UI.goldInk : WHITE, size: 10.5, bold: true, max: w - h - (n ? 13 : 4) });
-    r.text(FORMATIONS[id].name, x + h + 2, y + 12.5, { c: on ? UI.goldInk : fe === 'base' ? D.dim : editionColor(fe), size: 6.5, max: w - h - 4 });
-    if (n) r.text(this.panel ? '<' : '>', x + w - 5, y + 1.5, { c: on ? UI.goldInk : D.dim, size: 9, bold: true, align: 'right' });
+    r.text(id, x + h + 2, y + 1, { c: on ? UI.onMain : COAL, size: 10.5, bold: true, max: w - h - (n ? 13 : 4) });
+    r.text(FORMATIONS[id].name, x + h + 2, y + 12.5, { c: on ? UI.onMain : fe === 'base' ? C.dim : inkOf(editionColor(fe)), size: 6.5, max: w - h - 4 });
+    if (n) r.text(this.panel ? '<' : '>', x + w - 5, y + 1.5, { c: on ? UI.onMain : C.red, size: 9, bold: true, align: 'right' });
     if (!this.panel) tip(r, { name: `${id} ${FORMATIONS[id].name}`, kind: `${this.size(g)} players`, desc: `${FORMATIONS[id].desc} ${FORMATION_EDITIONS[fe].desc}` }, x, y, w, h);
   },
 
@@ -449,11 +449,11 @@ export const squad = {
     for (const n of this.nodes) {
       if (n.kind !== 'pick') continue;
       const e = this.edition(g, n.id), foc = n === f, cur = n.id === now, small = n.w < 100;
-      panel(r, n.x, n.y, n.w, n.h - 1, { tone: n.short ? UI.off : foc ? UI.sel : UI.raised, edge: foc ? C.gold : cur ? C.green : UI.edge, cut: 4, shadow: 1.2 });
+      panel(r, n.x, n.y, n.w, n.h - 1, { tone: n.short ? UI.off : foc ? UI.sel : UI.raised, edge: n.short ? LINE : cur ? UI.green : COAL, drop: foc ? UI.main : UI.shadow, line: cur ? 1.4 : 0.8, cut: 6, shadow: 1.2 });
       shapeIcon(r, n.id, n.x + 5, n.y + 2, n.h - 4, e);
       const c = n.short ? FAINT : foc ? WHITE : C.text, tx = n.x + n.h + 5;
       r.text(n.id, tx, n.y + 1, { c, bold: true, size: 10.5, max: n.w - n.h - 8 });
-      r.text(n.short ? `needs ${sizeOf(n.id)} men` : small ? `${sizeOf(n.id)} men` : FORMATIONS[n.id].name, tx, n.y + 12.5, { c: n.short ? C.red : foc ? D.dim : C.dim, size: 6.8, max: n.w - n.h - 8 });
+      r.text(n.short ? `needs ${sizeOf(n.id)} men` : small ? `${sizeOf(n.id)} men` : FORMATIONS[n.id].name, tx, n.y + 12.5, { c: n.short ? (foc ? D.red : C.red) : foc ? D.dim : C.dim, size: 6.8, max: n.w - n.h - 8 });
       if (!small) r.text(cur ? 'in use' : `${sizeOf(n.id)} men`, n.x + n.w - 6, n.y + 6, { c: foc ? D.dim : cur ? C.text : C.dim, bold: cur, size: 8, align: 'right' });
     }
     r.wrap(`${FORMATIONS[show].desc}${fe === 'base' ? '' : ` ${FORMATION_EDITIONS[fe].desc}`}`, 42).slice(0, 2).forEach((l, i) => r.text(l, 312, 175 + i * 9, { c: C.text, size: 7.8, max: 160 }));
@@ -462,14 +462,14 @@ export const squad = {
 
   draw(g, r) {
     const list = this.list(g), form = this.formation(g);
-    night(r);
+    page(r);
     this.drawPitch(r);
-    display(r, this.view ? named(this.view.name) : this.inMatch ? `Half time, ${g.m.score.home} - ${g.m.score.away}` : 'Line-up', 313, 4, 17, { fill: ['#ffffff', '#c9d8ff'], max: 155 });
+    display(r, this.view ? named(this.view.name) : this.inMatch ? `Half time, ${g.m.score.home} - ${g.m.score.away}` : 'Line-up', 313, 4, 17, { max: 155 });
     if (!this.inMatch && !this.view) coinsBar(g, r);
     const rt = teamRatings(list.map((p) => this.shown(g, p)), form, this.flex(g));
     [['Attack', rt.att], ['Midfield', rt.mid], ['Defense', rt.def]].forEach(([k, v], i) => {
-      r.text(v ?? '-', 8, 5 + i * 17, { c: WHITE, bold: true, size: 13 });
-      r.text(k, 30, 11 + i * 17, { c: '#cfe6d7', size: 7 });
+      r.text(v ?? '-', 8, 5 + i * 17, { bold: true, size: 13 });
+      r.text(k, 30, 11 + i * 17, { size: 7 });
     });
     this.drawFormButton(g, r);
     // cards
@@ -478,8 +478,8 @@ export const squad = {
     const n0 = this.size(g), spots = this.benchSpots(g), flex = this.flex(g);
     for (let i = list.length; i < n0 + spots; i++) {
       const x = this.benchX(g, i - n0);
-      cutPath(r.ctx, x, 209, CW, CH, 5); r.ctx.fillStyle = 'rgba(13,21,48,0.8)'; r.ctx.fill();
-      r.ctx.save(); r.ctx.setLineDash([3, 3]); r.ctx.strokeStyle = LINE; r.ctx.lineWidth = 0.8; r.ctx.stroke(); r.ctx.restore();
+      cutPath(r.ctx, x, 209, CW, CH, 5); r.ctx.fillStyle = 'rgba(255,255,255,0.7)'; r.ctx.fill();
+      r.ctx.save(); r.ctx.setLineDash([3, 3]); r.ctx.strokeStyle = FAINT; r.ctx.lineWidth = 0.8; r.ctx.stroke(); r.ctx.restore();
       r.text('Bench', x + CW / 2, 225, { c: FAINT, align: 'center' });
     }
     const slots = this.nodes.filter((n) => n.kind === 'slot');
@@ -505,15 +505,15 @@ export const squad = {
       if (n.kind === 'ten') {
         const on = p.pos !== 'GK' && (p.tendency || 'balanced') === n.id;
         r.ctx.globalAlpha = p.pos === 'GK' ? 0.3 : 1;
-        plate(r, n, { lit: foc || on, tone: on ? UI.sel : UI.panel, cut: 3, lift: 0.6, name: `ten ${n.id}` });
-        glyph(r, n.id, n.x + n.w / 2 - 6, n.y + 2.5, 11, on || foc ? TENDENCIES[n.id].color : '#6f7d75');
+        plate(r, n, { lit: foc || on, tone: on ? UI.sel : UI.panel, cut: 6, lift: 0.6, name: `ten ${n.id}` });
+        glyph(r, n.id, n.x + n.w / 2 - 6, n.y + 2.5, 11, on ? TENDENCIES[n.id].color : foc ? UI.main : FAINT);
         r.ctx.globalAlpha = 1;
         return;
       }
       const label = n.action === 'sell' ? `Sell ${sellValue(p)}` : n.label;
       button(r, n, label, { focus: foc, primary: n.action === 'back', danger: n.action === 'sell', disabled: n.action === 'sell' && !canSell(g.run, p.uid).ok, size: 8.6 });
     });
-    r.text(sent(this.msg) || (isTouch() ? (this.view ? 'Tap a player to look at him' : 'Tap: info    Tap again or drag: swap') : this.view ? 'Arrows or click: look at a player    {back}: back' : 'Drag or {ok}: swap    {prev} {next}: formation    {back}: back'), 6, 255, { bold: !!this.msg, c: this.msg ? C.gold : C.dim, max: 294 });
+    r.text(sent(this.msg) || (isTouch() ? (this.view ? 'Tap a player to look at him' : 'Tap: info    Tap again or drag: swap') : this.view ? 'Arrows or click: look at a player    {back}: back' : 'Drag or {ok}: swap    {prev} {next}: formation    {back}: back'), 6, 255, { bold: !!this.msg, c: this.msg ? C.text : C.dim, max: 294 });
     if (this.drag?.on) this.drawPlayerCard(r, this.shown(g, list[this.drag.i]), mouse.x - CW / 2, mouse.y - CH / 2, { role: drop ? drop.role : null, flex, picked: true });
     if (this.drag?.on) clearTips();
   },

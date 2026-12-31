@@ -1,11 +1,11 @@
 // Title, help, starter pick, the Club (meta shop) and the end-of-run screen.
-import { List, confirms } from './widgets.js';
+import { List, Menu, confirms, inside } from './widgets.js';
 import { isTouch } from './device.js';
 import { W, H } from './renderer.js';
 import { button, editionFrame, editionSheen, header, wrapped, drawCard, sprite, football, hints } from './common.js';
 import { startersOf } from '../engine/formations.js';
-import { UI, C, D, WHITE, LINE, FAINT, accent, accentOf, mixed, RARITY_EDGE, sent, title as named, slab } from './theme.js';
-import { night, panel, plate, gauge, heading, display, rays, shade } from './chrome.js';
+import { UI, C, D, COAL, WHITE, LINE, FAINT, accent, accentOf, mixed, RARITY_EDGE, sent, title as named, slab, onColor } from './theme.js';
+import { page, panel, plate, gauge, heading, display, dots, cutPath, rays } from './chrome.js';
 import { lookOf, shadowOf } from './look.js';
 import { fx } from './fx.js';
 import { enter as opened, pop, reduced } from './motion.js';
@@ -21,7 +21,7 @@ import { LEVELS, levelOf } from '../data/levels.js';
 import { homeKit, keeperKit, levelBadge } from './kits.js';
 import { newRun, chooseStarter } from '../engine/run.js';
 import { newDailyRun, recordScore, dateKey } from '../engine/daily.js';
-import { iconTile, ownedTiles, star } from './icons.js';
+import { iconTile, ownedTiles, star, KIND_STYLE } from './icons.js';
 import { CURSES } from '../data/curses.js';
 import { TAG_LIST } from '../data/tags.js';
 import { LESSONS, ALL_LESSONS } from '../data/lessons.js';
@@ -64,7 +64,7 @@ export const title = {
       { id: 'help', text: 'How to play' },
       { id: 'settings', text: 'Settings' },
     ];
-    this.list = new List(this.ask ? { x: 12, y: 150, w: 180, rows: 3, rowH: 21, size: 11, items } : { x: 12, y: 106, w: 180, rows: 9, rowH: 14.2, size: 9.6, items });
+    this.list = !this.ask ? new Menu({ x: 14, y: 104, w: 194, rowH: 25, size: 9.6, items }) : new List({ x: 12, y: 150, w: 180, rows: 3, rowH: 25, size: 12, items });
   },
   touch() { return this.ask ? [['back', 'Back']] : []; },
   start(g, id) {
@@ -85,7 +85,7 @@ export const title = {
       return;
     }
     if (!this.ask && lessonFame(g.save) && (ev.type === 'move' || ev.type === 'click')) {
-      this.offer = ev.x >= OFFER.x && ev.x < OFFER.x + OFFER.w && ev.y >= OFFER.y && ev.y < OFFER.y + OFFER.h;
+      this.offer = inside(ev, OFFER);
       if (this.offer && ev.type === 'click') { audio.play('ok'); g.go('lessons'); return; }
     }
     const res = this.list.handle(ev);
@@ -109,27 +109,26 @@ export const title = {
     const fame = lessonFame(g.save);
     if (!fame) return;
     const { x, y, w, h } = OFFER, k = reduced() ? 0 : Math.sin(this.t * 3.5) * 0.5, done = LESSONS.length - lessonsLeft(g.save).length;
-    plate(r, OFFER, { lit: this.offer, rim: C.gold, name: 'offer', tone: ['#3a2c0c', '#171003'] }, () => {
+    plate(r, OFFER, { lit: this.offer, name: 'offer', tone: UI.sun }, () => {
       r.text(done ? 'Not finished' : 'New here?', x + w / 2, y + 7, { size: 9.5, bold: true, align: 'center', max: w - 14 });
-      display(r, `+${fame}`, x + w / 2, y + 17, 23 + k, { align: 'center' });
-      r.text('Fame', x + w / 2, y + 42, { c: C.gold, size: 9, bold: true, align: 'center' });
-      LESSONS.forEach((l, i) => gauge(r, x + 10 + i * 9.6, y + 56, 7, 2.6, lessonDone(g.save, l.id) ? 1 : 0, C.green));
-      r.text('Play the tutorial', x + w / 2, y + 63, { c: C.dim, size: 7, align: 'center', max: w - 12 });
+      display(r, `+${fame}`, x + w / 2, y + 17, 23 + k, { align: 'center', fill: UI.main, edge: WHITE, drop: COAL });
+      r.text('Fame', x + w / 2, y + 42, { size: 9, bold: true, align: 'center' });
+      LESSONS.forEach((l, i) => gauge(r, x + 10 + i * 9.6, y + 56, 7, 2.6, lessonDone(g.save, l.id) ? 1 : 0, UI.main));
+      r.text('Play the tutorial', x + w / 2, y + 63, { size: 7, align: 'center', max: w - 12 });
     });
   },
   draw(g, r) {
     const t = this.t, a = accent(), on = WHITE, { ctx } = r;
-    night(r);
-    // the poster half: a wall of light in your colour, and the striker about to hit it
+    page(r);
+    // the poster half: a sheet in your colour, printed over another one that slipped, and the striker about to hit it
+    slab(r, 262, 0, 40, H, UI.blush, { l: 66 });
     ctx.save();
     ctx.beginPath(); ctx.moveTo(270, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H); ctx.lineTo(206, H); ctx.clip();
-    ctx.fillStyle = shade(ctx, 0, H, [a, mixed(a, '#0a1022', 0.6)]); ctx.fillRect(200, 0, 280, H);
-    rays(r, 372, 120, t, WHITE, { alpha: 0.09, n: 14 });
-    ctx.globalAlpha = 0.16;
-    slab(r, 372, 0, 200, H, '#050914', { l: 62 });
-    ctx.globalAlpha = 0.5; ctx.fillStyle = shade(ctx, 200, 70, ['rgba(5,9,20,0)', '#050914']); ctx.fillRect(200, 200, 280, 70); // he stands on something
+    ctx.fillStyle = a; ctx.fillRect(200, 0, 280, H);
+    rays(r, 372, 120, t, WHITE, { alpha: 0.13, n: 14 });
+    dots(r, 'title', 200, 168, 280, 102, mixed(a, COAL, 0.28), { step: 8, max: 3.6 });
     ctx.restore();
-    ctx.fillStyle = shade(ctx, 0, H, UI.gold); ctx.beginPath(); ctx.moveTo(268, 0); ctx.lineTo(272, 0); ctx.lineTo(208, H); ctx.lineTo(204, H); ctx.fill();
+    slab(r, 266, 0, 5, H, WHITE, { l: 64, rt: 64 }); slab(r, 271, 0, 1.6, H, COAL, { l: 64, rt: 64 });
     const swing = (t % 2.6) / 2.6, run = swing < 0.62, back = swing < 0.72; // runs up, swings back, strikes
     const sx = 346 + (run ? Math.sin(swing * 5) * 6 : 0), kitS = 14.5;
     ctx.save();
@@ -140,8 +139,8 @@ export const title = {
     const fly = back ? 0 : (swing - 0.72) / 0.28;
     const bx = 418 + fly * 130, by = 246 - fly * 150, bs = 20 + fly * 14;
     football(r, bx, by, bs / 2, t * (back ? 5 : 14));
-    display(r, 'Rogue', 14, 3, 49, { fill: ['#ffffff', '#b9ccff'], slant: -0.2 });
-    display(r, 'Strikers', 10, 48, 53, { slant: -0.2 });
+    display(r, 'Rogue', 14, 3, 49, { slant: -0.2 });
+    display(r, 'Strikers', 10, 48, 53, { slant: -0.2, fill: UI.main, edge: UI.page, drop: COAL });
     if (this.ask) {
       const o = this.saved.run;
       r.text('You have a run in progress', 12, 113, { size: 11, bold: true });
@@ -166,7 +165,7 @@ export const lessons = {
     g.run = null; // coming back from a lesson
     g.m = null;
     this.t = 0;
-    const items = LESSONS.map((l, i) => ({ id: l.id, text: `${i + 1}. ${l.name}`, right: lessonDone(g.save, l.id) ? 'Done' : `+${l.fame} Fame`, rightColor: lessonDone(g.save, l.id) ? D.green : D.gold, rightW: 60 }));
+    const items = LESSONS.map((l, i) => ({ id: l.id, text: `${i + 1}. ${l.name}`, right: lessonDone(g.save, l.id) ? 'Done' : `+${l.fame} Fame`, rightColor: lessonDone(g.save, l.id) ? C.green : C.gold, rightW: 60 }));
     this.list = new List({ x: 12, y: 46, w: 230, rows: items.length, rowH: 24, size: 12, items });
     this.list.idx = Math.max(0, LESSONS.findIndex((l) => !lessonDone(g.save, l.id)));
   },
@@ -183,12 +182,12 @@ export const lessons = {
     const left = lessonsLeft(g.save).length, done = LESSONS.length - left, l = LESSONS[this.list.idx], paid = lessonDone(g.save, l.id);
     header(r, 'Tutorial', left ? 'Every lesson pays Fame the first time you finish it.' : 'All lessons done. You can play them again whenever you like.');
     this.list.draw(r);
-    panel(r, 266, 46, 202, 142, { cut: 10, shadow: 3, top: C.gold });
-    r.text(l.name, 284, 58, { c: WHITE, size: 15, bold: true, max: 184 });
-    r.wrap(l.desc, 40).forEach((t, i) => r.text(t, 284, 80 + i * 11, { c: D.dim, size: 9, max: 184 }));
-    display(r, paid ? 'Done' : `+${l.fame}`, 286, 108, 36, { fill: paid ? UI.green : UI.gold });
-    if (!paid) r.text('Fame', 286 + (l.fame > 9 ? 58 : 42), 126, { c: D.gold, size: 12, bold: true });
-    r.text('{ok}: start this lesson', 284, 166, { c: WHITE, size: 9, bold: true });
+    panel(r, 266, 46, 202, 142, { cut: 10, shadow: 3, top: UI.main });
+    r.text(l.name, 284, 58, { size: 15, bold: true, max: 184 });
+    r.wrap(l.desc, 40).forEach((t, i) => r.text(t, 284, 80 + i * 11, { c: C.dim, size: 9, max: 184 }));
+    display(r, paid ? 'Done' : `+${l.fame}`, 286, 108, 36, { fill: paid ? C.green : UI.main, drop: paid ? null : COAL });
+    if (!paid) r.text('Fame', 286 + (l.fame > 9 ? 58 : 42), 126, { size: 12, bold: true });
+    r.text('{ok}: start this lesson', 284, 166, { size: 9, bold: true });
     // the way to the bonus
     r.text(left ? `${done} of ${LESSONS.length} lessons` : 'Bonus earned', 12, 199, { size: 11, bold: true });
     LESSONS.forEach((o, i) => gauge(r, 12 + i * 39, 215, 36, 5, lessonDone(g.save, o.id) ? 1 : 0));
@@ -218,12 +217,12 @@ export const help = {
       ['Between runs', 'The run is saved after every step: close the game and Continue later. Runs earn Fame to spend in the Club. Clearing a level opens the next one and its kit.'],
       ['Daily run', 'One seed a day for everyone, with one relic and one curse. Every try is ranked.'],
     ];
-    const at = [42, 42];
-    for (const x of [6, 238]) panel(r, x, 38, 228, 208, { shadow: 0, tone: 'rgba(16,25,50,0.72)', edge: LINE });
+    const at = [43.5, 43.5];
+    for (const x of [6, 238]) panel(r, x, 41.5, 228, 206, { shadow: 0, cut: 0.1 });
     blocks.forEach(([h, txt], i) => {
       const x = 12 + (i % 2) * 232, y = at[i % 2], lines = r.wrap(txt, 71);
       at[i % 2] += 16 + lines.length * 8.4;
-      r.text(h, x, y, { size: 10.5, bold: true, c: C.gold });
+      r.text(h, x, y, { size: 10.5, bold: true, c: C.red });
       lines.forEach((l, k) => r.text(l, x, y + 12.5 + k * 8.4, { size: 7.8, max: 216 }));
     });
     TAG_LIST.forEach((t, i) => { iconTile(r, t.id, 12 + i * 72, 251, 13, t.color); r.text(t.name, 29 + i * 72, 253, { size: 8, bold: true }); });
@@ -234,12 +233,12 @@ export const help = {
 // ---- difficulty level ------------------------------------------------------------------------
 // One card per level with its kit. Locked levels show a dark silhouette and how to open them.
 
-const LOCKED_KIT = { main: '#2a3659', alt: '#2a3659', pattern: 'plain', shorts: '#222d4c', socks: '#2a3659' };
-const LOCKED_LOOK = shadowOf('#222d4c');
+const LOCKED_KIT = { main: '#cfccc3', alt: '#cfccc3', pattern: 'plain', shorts: '#c4c1b7', socks: '#cfccc3' };
+const LOCKED_LOOK = shadowOf('#c4c1b7');
 
 function padlock(r, x, y) {
-  r.circle(x, y - 3, 4, '#c2cce4', false);
-  r.rect(x - 6, y - 1, 12, 9, '#0a1022'); r.rect(x - 5, y, 10, 7, '#c2cce4'); r.rect(x - 0.8, y + 2, 1.6, 3, '#0a1022');
+  r.circle(x, y - 3, 4, COAL, false);
+  r.rect(x - 6, y - 1, 12, 9, COAL); r.rect(x - 0.8, y + 2, 1.6, 3, WHITE);
 }
 
 function bigKit(r, x, y, kit, t, { locked = false, run = false, k = 4 } = {}) {
@@ -250,7 +249,7 @@ function bigKit(r, x, y, kit, t, { locked = false, run = false, k = 4 } = {}) {
   r.ctx.restore();
 }
 
-const inPlay = (ev) => ev.x >= PLAY.x && ev.x < PLAY.x + PLAY.w && ev.y >= PLAY.y && ev.y < PLAY.y + PLAY.h;
+const inPlay = (ev) => inside(ev, PLAY);
 const PLAY = { x: 350, y: 243, w: 118, h: 21 };
 export const level = {
   touch: () => [['back', 'Back']],
@@ -293,18 +292,18 @@ export const level = {
     LEVELS.forEach((l, i) => {
       const b = this.box(i), on = i === this.sel, locked = l.id > this.open, cx = b.x + b.w / 2, y = b.y - (on ? 4 : 0), h = b.h + (on ? 4 : 0);
       const col = accentOf(l.kit), box = { x: b.x, y, w: b.w, h };
-      plate(r, box, { lit: on, off: locked, name: `level ${i}`, lift: 0, tone: locked ? null : [mixed(col, '#ffffff', 0.08), mixed(col, '#0a1022', on ? 0.35 : 0.62)] }, () => {
-        r.text(l.id, b.x + 6, y + 3, { c: locked ? FAINT : WHITE, size: 20, bold: true });
+      plate(r, box, { lit: on, off: locked, name: `level ${i}`, lift: 0, tone: locked ? null : on ? col : mixed(col, '#ffffff', 0.55) }, () => {
+        r.text(l.id, b.x + 6, y + 3, { c: locked ? FAINT : on ? onColor(col) : COAL, size: 20, bold: true });
         bigKit(r, cx + 5, b.y + 56, l.kit, this.t, { locked, run: on && !locked });
         if (locked) { padlock(r, cx, b.y + 52); r.text('Locked', cx, b.y + 75, { c: C.dim, size: 7, align: 'center' }); }
       });
     });
     const cur = LEVELS[this.sel], locked = cur.id > this.open;
-    display(r, sent(cur.name), 14, 131, 17, { fill: locked ? '#8b9ac0' : ['#ffffff', '#c9d8ff'] });
+    display(r, sent(cur.name), 14, 131, 17, { fill: locked ? FAINT : COAL });
     r.text(cur.id > 1 ? `Fame and score +${(cur.id - 1) * 15}%` : 'The place to start', W - 12, 137, { c: C.green, bold: true, size: 9, align: 'right' });
     LEVELS.slice(0, cur.id).forEach((l, i) => {
       const y = 152 + i * 11.8, last = l === cur;
-      if (last) r.rect(12, y - 0.5, 456, 11, UI.panel[0]);
+      if (last) r.rect(12, y - 0.5, 456, 11, WHITE);
       r.rect(12, y - 0.5, 3, 11, accentOf(l.kit));
       r.text(l.id, 25, y + 0.5, { bold: true, align: 'center' });
       r.text(l.desc, 34, y + 0.5, { c: last ? C.text : C.dim, bold: last, max: 430 });
@@ -339,7 +338,7 @@ export const starter = {
     this.list.draw(r);
     const pack = g.run.starters[this.list.idx];
     const co = COACHES[pack.coach];
-    iconTile(r, co.id, 12, 124, 26, '#7aff8a', { tip: false });
+    iconTile(r, co.id, 12, 124, 26, KIND_STYLE.coach.color, { tip: false });
     r.text('Coach', 44, 122, { c: C.dim, size: 7 });
     r.text(co.name, 44, 131, { bold: true, size: 11, max: 112 });
     wrapped(r, co.desc, 12, 155, 36, C.dim);
@@ -351,8 +350,8 @@ export const starter = {
       r.wrap(o.desc, 30).slice(0, 2).forEach((l, i) => r.text(l, 40, y + 10 + i * 8, { c: C.dim, size: 7.5, max: 118 }));
       y += 29;
     };
-    if (g.run.daily && rl) twist(rl, 'Relic', '#ff9a3a');
-    if (cu) twist(cu, 'Curse', '#ff5a5a');
+    if (g.run.daily && rl) twist(rl, 'Relic', KIND_STYLE.relic.color);
+    if (cu) twist(cu, 'Curse', KIND_STYLE.curse.color);
     hints(r, '{ok}: take this squad    {back}: back');
     pack.players.forEach((p, i) => {
       const x = 170 + (i % 3) * 102, y0 = 8 + Math.floor(i / 3) * 129;
@@ -362,7 +361,7 @@ export const starter = {
       editionFrame(r, x, y0, 98, 125, p.edition);
     });
     const x = 374, y0 = 137;
-    panel(r, x, y0, 98, 125, { tone: [mixed(accent(), '#ffffff', 0.1), mixed(accent(), '#0a1022', 0.6)], edge: C.gold, shadow: 3 });
+    panel(r, x, y0, 98, 125, { tone: mixed(accent(), '#ffffff', 0.62), edge: accent(), shadow: 3 });
     r.ctx.save(); r.ctx.beginPath(); r.ctx.rect(x + 1, y0, 96, 124); r.ctx.clip();
     pack.players.slice(1).forEach((p, i) => { r.ctx.save(); r.ctx.translate(x + 16 + i * 22, y0 + 98 + (i % 2) * 8); r.ctx.scale(4, 4); sprite(r, 0, 0, homeKit(), { look: lookOf(p), edition: 'base', noShadow: true }); r.ctx.restore(); });
     r.ctx.restore();
@@ -408,7 +407,7 @@ export const club = {
     } else this.list.setItems(items);
   },
   event(g, ev) {
-    const press = ev.type === 'click' && ev.x >= BUY.x && ev.x < BUY.x + BUY.w && ev.y >= BUY.y && ev.y < BUY.y + BUY.h;
+    const press = ev.type === 'click' && inside(ev, BUY);
     const res = press ? { ok: this.list.idx } : this.list.handle(ev);
     if (res?.cancel) { g.go('title'); return; }
     // skip header rows when navigating
@@ -423,13 +422,13 @@ export const club = {
   },
   draw(g, r) {
     header(r, 'The club');
-    panel(r, W - 88, 3, 82, 19, { shadow: 0, edge: C.gold, cut: 4 });
+    panel(r, W - 90, 3, 84, 19, { tone: UI.sun, edge: COAL, cut: 8 });
     star(r.ctx, W - 76, 12.5, 5);
-    r.text('Fame', W - 67, 8.5, { c: C.dim, size: 7 });
-    r.text(g.save.fame, W - 12, 4.5, { c: C.gold, align: 'right', size: 14, bold: true });
+    r.text('Fame', W - 67, 8.5, { size: 7 });
+    r.text(g.save.fame, W - 14, 4.5, { align: 'right', size: 14, bold: true });
     this.list.draw(r);
     const it = this.list.cur, o = it?.unlock ?? it?.up;
-    panel(r, 256, 34, 212, 134, { cut: 10, shadow: 3, top: C.gold });
+    panel(r, 256, 34, 212, 134, { cut: 10, shadow: 3, top: UI.main });
     if (o) {
       const lvl = it.up ? upgradeLevel(g.save, o.id) : 0, cost = it.up ? o.costs[lvl] : o.cost;
       const done = it.up ? lvl >= o.max : g.save.unlocks.includes(o.id);
@@ -439,7 +438,7 @@ export const club = {
       if (done) r.text(it.up ? 'Fully upgraded' : 'Already yours', 266, 146, { size: 12, bold: true, c: C.green });
       else button(r, BUY, cost > g.save.fame ? `${cost - g.save.fame} Fame short` : 'Buy', { primary: true, disabled: cost > g.save.fame, sub: `${cost} Fame`, size: 11 });
     }
-    if (this.msg) r.text(sent(this.msg), 256, 178, { bold: true, size: 9, max: 212, c: C.gold });
+    if (this.msg) r.text(sent(this.msg), 256, 178, { bold: true, size: 9, max: 212, c: C.red });
     r.text('Every run pays Fame', 256, 194, { bold: true });
     wrapped(r, '5 a win, 15 a boss, 1 for every 2 goals, 60 for winning the cup. Each level above the first adds 15%.', 256, 205, 48, C.dim);
     hints(r, '{ok}: buy    {back}: back');
@@ -468,18 +467,18 @@ export const end = {
   },
   draw(g, r) {
     const run = g.run, won = this.won, stage = STAGES[Math.min(run.stageIdx, STAGES.length - 1)], a = accent(), { ctx } = r, k = pop(this.t, 0.4);
-    night(r, won ? '#d99a1c' : '#7a2030');
-    if (won) rays(r, 118, 96, this.t, C.gold, { alpha: 0.12, n: 16 });
-    display(r, won ? 'Champions!' : 'Run over', 14, 6, 40, { fill: won ? UI.gold : ['#ffffff', '#ff9c8c'], k: 0.8 + 0.2 * k });
+    page(r, won ? '#e8b93a' : '#8d8b84');
+    if (won) rays(r, 118, 96, this.t, UI.sun, { alpha: 0.4, n: 16 });
+    display(r, won ? 'Champions!' : 'Run over', 14, 6, 40, { fill: won ? UI.main : COAL, drop: won ? COAL : UI.blush, k: 0.8 + 0.2 * k });
     r.text(won ? 'Every boss beaten. The Crown Cup is yours.' : `Out in ${named(stage.name)}, stage ${run.stageIdx + 1} of 5.`, 15, 51, { c: C.dim, size: 9.5 });
     r.text(`${run.daily ? `Daily ${run.daily}, try ${this.score.attempt}` : `Seed ${run.seed}`}`, W - 42, 10, { c: C.dim, align: 'right' });
     levelBadge(r, run.level, W - 36, 9);
     // the photo
-    panel(r, 12, 68, 212, 126, { tone: won ? [mixed(a, '#ffffff', 0.15), mixed(a, '#0a1022', 0.45)] : ['#2a3352', '#0f1730'], edge: won ? C.gold : UI.edge, cut: 10, shadow: 3 });
+    panel(r, 12, 68, 212, 126, { tone: won ? mixed(a, '#ffffff', 0.25) : '#dddad1', edge: COAL, cut: 10, shadow: 3, drop: won ? UI.main : UI.shadow });
     ctx.save();
-    ctx.beginPath(); ctx.rect(13, 69, 210, 124); ctx.clip();
-    if (won) rays(r, 118, 120, this.t, WHITE, { alpha: 0.14, len: 200 });
-    r.rect(13, 172, 210, 22, 'rgba(5,9,20,0.35)');
+    cutPath(ctx, 13, 69, 210, 124, 10); ctx.clip();
+    if (won) rays(r, 118, 120, this.t, WHITE, { alpha: 0.2, len: 200 });
+    r.rect(13, 172, 210, 22, 'rgba(41,41,41,0.14)');
     const team = startersOf(run), gap = 168 / (team.length - 1);
     team.forEach((p, i) => {
       ctx.save();
@@ -496,8 +495,8 @@ export const end = {
       r.text(word, x + w + 12, 214, { c: C.dim });
     });
     // the numbers
-    panel(r, 236, 26, 118, 206, { cut: 10, shadow: 3, top: C.gold });
-    display(r, Math.round(this.score.score * opened(this.t - 0.2, 0.9)), 295, 36, 32, { align: 'center' });
+    panel(r, 236, 26, 118, 206, { cut: 10, shadow: 3, top: UI.main });
+    display(r, Math.round(this.score.score * opened(this.t - 0.2, 0.9)), 295, 36, 32, { align: 'center', fill: UI.main });
     r.text('points', 295, 70, { c: C.dim, align: 'center' });
     r.text(this.score.rank ? `Number ${this.score.rank} on ${run.daily ? "today's" : 'your'} board` : 'Outside the top 10', 295, 80, { c: this.score.rank ? C.green : C.dim, align: 'center', bold: !!this.score.rank, max: 104 });
     const f = this.fame;
@@ -511,7 +510,7 @@ export const end = {
     r.text(`${g.save.fame} to spend in the club`, 295, 210, { c: C.green, size: 8, align: 'center', max: 104 });
     if (this.fame.newLevel) {
       const l = levelOf(this.fame.newLevel), col = accentOf(l.kit);
-      panel(r, 364, 26, 104, 206, { tone: [mixed(col, '#ffffff', 0.15), mixed(col, '#0a1022', 0.6)], edge: C.gold, cut: 10, shadow: 3 });
+      panel(r, 364, 26, 104, 206, { tone: mixed(col, '#ffffff', 0.6), edge: COAL, cut: 10, shadow: 3, drop: UI.main });
       display(r, `Level ${l.id}`, 416, 36, 20, { align: 'center' });
       r.text(`${sent(l.name)} is open`, 416, 62, { align: 'center', max: 92, bold: true });
       bigKit(r, 416, 180, l.kit, this.t, { run: true, k: 8 });

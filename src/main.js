@@ -7,7 +7,7 @@ import { TouchBar } from './ui/touch_bar.js';
 import { isTouch, modeOf, coarse, upright, canFull, goFull } from './ui/device.js';
 import { setHomeKit } from './ui/kits.js';
 import { fx } from './ui/fx.js';
-import { D, UI, sent } from './ui/theme.js';
+import { D, UI, C, COAL, sent } from './ui/theme.js';
 import { tickMotion, enter, restless } from './ui/motion.js';
 import { budget, paintingLeft } from './ui/manga.js';
 import { quality, lite, setGraphics, keepUp } from './ui/quality.js';
@@ -170,9 +170,8 @@ function frame(now) {
       t.age += dt;
       const y = 28 + i * 21 - (1 - enter(t.age)) * 10;
       r.ctx.globalAlpha = Math.min(1, t.t * 3) * enter(t.age);
-      panel(r, 142, y, 196, 18, { tone: UI.panel, edge: t.color, shadow: 3 });
-      r.rect(142, y, 3, 13, t.color);
-      r.text(sent(t.text), 241, y + 4.4, { align: 'center', bold: true, size: 8.8, max: 180 });
+      panel(r, 142, y, 196, 18, { tone: t.color === D.red ? UI.blush : UI.sun, edge: COAL, shadow: 2.4, cut: 9 });
+      r.text(sent(t.text), 240, y + 4.4, { align: 'center', bold: true, size: 8.8, max: 180 });
       r.ctx.globalAlpha = 1;
     });
     g.toasts = g.toasts.filter((t) => t.t > 0);
@@ -182,7 +181,7 @@ function frame(now) {
     moved = lively || restless() || paintingLeft();
     // slow because it paints something for the first time is not slow
     if (keepUp(gap, drew++ > 30 && !paintingLeft() && document.visibilityState !== 'hidden')) r.fit();
-    if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', 474, 259, { c: D.dim, align: 'right', size: 7 });
+    if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', 474, 259, { c: C.dim, align: 'right', size: 7 });
   } catch (err) {
     console.error(err);
     r.clear('#300');

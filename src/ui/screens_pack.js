@@ -2,8 +2,8 @@
 // and sends it spinning; epics and legendaries land with a flash. Also the screen of a beaten boss, who leaves you a pack.
 import { W, H } from './renderer.js';
 import { C, button, portrait, statGrid, football, coin, coinsBar, editionFrame } from './common.js';
-import { UI, CUT, RARITY_EDGE, FAINT, WHITE, sent, title as named } from './theme.js';
-import { night, panel, chip, gauge, display, rays, cutPath, shade, chosen } from './chrome.js';
+import { UI, CUT, RARITY_EDGE, COAL, FAINT, WHITE, sent, title as named } from './theme.js';
+import { page, panel, chip, gauge, display, rays, cutPath, shade, chosen } from './chrome.js';
 import { enter as opened, pop, spring, reduced } from './motion.js';
 import { posTag, stars } from './cards.js';
 import { star } from './icons.js';
@@ -19,13 +19,13 @@ import { maxSquad } from '../engine/run.js';
 import { takePack, packRoom } from '../engine/packs.js';
 import { PACKS } from '../data/packs.js';
 import { isTouch } from './device.js';
+import { inside } from './widgets.js';
 import { pack as drawPack, glow, poly } from './shop_art.js';
 import { cardBack, glint, glints, TONE } from './card_back.js';
 import { Windows, top, rarityName } from './screens_shop.js';
 
 const tap = () => (isTouch() ? 'Tap' : 'Click');
 const now = () => performance.now() / 1000;
-const inside = (e, b) => e.x >= b.x && e.x < b.x + b.w && e.y >= b.y && e.y < b.y + b.h;
 const part = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 
 // Seconds: the ball in the air, the card spinning (`turns`), the moment it has for itself after that.
@@ -183,12 +183,12 @@ export const pack = {
   },
   front(g, r, c, b, kept) {
     const { ctx } = r, { p } = c, x = b.x + 6, w = b.w - 12;
-    panel(r, b.x, b.y, b.w, b.h, { edge: RARITY_EDGE[p.rarity][1], shadow: 4, line: 1.3, tone: kept ? UI.sel : UI.panel });
+    panel(r, b.x, b.y, b.w, b.h, { edge: RARITY_EDGE[p.rarity][1], shadow: 4, line: 1.3, tone: kept ? UI.lit : UI.panel, drop: kept ? UI.main : UI.shadow });
     ctx.save(); cutPath(ctx, b.x + 1.3, b.y + 1.3, b.w - 2.6, b.h - 2.6, CUT.m); ctx.clip();
     portrait(r, p, b.x, b.y, b.w, 56);
-    poly(ctx, [[b.x, b.y], [b.x + 24, b.y], [b.x + 18, b.y + 17], [b.x, b.y + 17]], 'rgba(5,9,20,0.78)');
+    poly(ctx, [[b.x, b.y], [b.x + 26, b.y], [b.x + 20, b.y + 17], [b.x, b.y + 17]], p.rarity === 4 ? UI.sun : WHITE);
     ctx.restore();
-    r.text(ovr(p, p.pos), b.x + 10.5, b.y + 2, { size: 13, bold: true, align: 'center', c: p.rarity === 4 ? C.gold : C.text });
+    r.text(ovr(p, p.pos), b.x + 12, b.y + 2, { size: 13, bold: true, align: 'center' });
     drawFlag(r, p.nation, b.x + b.w - 19, b.y + 7, 11, 7.4); posTag(r, p.pos, b.x + 1, b.y + 46.5, { w: 19, h: 9.5, size: 8 }); stars(r, p.rarity, b.x + 31, b.y + 51.5, { size: 3, gap: 6.2 });
     r.text(p.name, x, b.y + 59, { bold: true, size: 9.5, max: w });
     const best = Math.max(0, ...g.run.squad.filter((q) => q.pos === p.pos).map((q) => ovr(q, q.pos))), d = ovr(p, p.pos) - best;
@@ -208,7 +208,7 @@ export const pack = {
     const land = f.pop && !c.done ? part(u, f.spin, f.spin + f.pop) : 0, jolt = u > 0 && u < 0.5 ? Math.exp(-u * 9) * 9 * -d : 0;
     const grow = 1 + (live && big ? 0.07 * part(u, -f.fly, f.spin * 0.6) : 0) + (land ? 0.17 * Math.sin(Math.min(1, land * 2.2) * Math.PI) - 0.07 * land : 0);
     if (live && big) { // the others step back, light comes out behind it
-      if (!many) { ctx.save(); ctx.globalAlpha = 0.72 * part(u, -f.fly, 0.2) * (1 - part(land, 0.75, 1)); r.rect(0, 0, W, H, '#050914'); ctx.restore(); }
+      if (!many) { ctx.save(); ctx.globalAlpha = 0.72 * part(u, -f.fly, 0.2) * (1 - part(land, 0.75, 1)); r.rect(0, 0, W, H, UI.page); ctx.restore(); }
       const k = part(u, 0, f.spin) * (1 - part(land, 0.7, 1));
       rays(r, cx, cy, t * 7, tone[0], { n: q === 4 ? 16 : 12, alpha: (q === 4 ? 0.42 : 0.28) * k * (many ? 0.6 : 1), len: 620 }); glow(ctx, cx, cy, (q === 4 ? 170 : 130) * (many ? 0.7 : 1), tone[1], k);
     } else if (c.done && big) glow(ctx, cx, cy, 104, tone[1], 0.5 + 0.12 * Math.sin(t * 3));
@@ -217,7 +217,7 @@ export const pack = {
     ctx.transform(Math.max(0.03, Math.abs(cos)), Math.sin(a) * 0.1 * d * (s < 1 ? 1 : 0), 0, 1, 0, 0); ctx.translate(-cx, -cy);
     if (cos > 0) cardBack(r, b, q, t, { glowing: !live }); else if (whole - a > Math.PI / 2) this.blank(r, b, q); else this.front(g, r, c, b, kept);
     if (s > 0 && s < 1) { cutPath(ctx, b.x, b.y, b.w, b.h, 6); ctx.fillStyle = `rgba(255,255,255,${0.3 * Math.abs(Math.sin(a))})`; ctx.fill(); } // light on the turning card
-    if (hot && !kept) chosen(r, b.x, b.y, b.w, b.h, { color: WHITE, line: 0.8 });
+    if (hot && !kept) chosen(r, b.x, b.y, b.w, b.h, { line: 1 });
     if (land && land < 0.35) { cutPath(ctx, b.x, b.y, b.w, b.h, 6); ctx.fillStyle = `rgba(255,255,255,${1 - land / 0.35})`; ctx.fill(); }
     ctx.restore();
     if (c.done && big) glints(ctx, b, t, q === 4 ? 5 : 3, tone[0]);
@@ -229,12 +229,12 @@ export const pack = {
       for (let j = 0; j < (q === 4 ? 16 : 9); j++) { const w = j * 2.4, R = 50 + ((j * 37) % 60) + k * 26; glint(ctx, cx + Math.cos(w) * R, cy + Math.sin(w) * R, 9 * Math.abs(Math.sin(t * 9 + j)), 1, j % 2 ? tone[0] : WHITE); }
       ctx.restore();
       ctx.save(); ctx.globalAlpha = Math.min(1, land * 8) * (1 - part(land, 0.85, 1));
-      display(r, `${rarityName(q)}!`, Math.max(74, Math.min(W - 74, cx)), many ? 213 : 211, many ? 17 : 25, { fill: [tone[0], tone[1]], align: 'center', max: many ? 90 : 150, k: pop(land * f.pop, 0.3) });
+      display(r, `${rarityName(q)}!`, Math.max(74, Math.min(W - 74, cx)), many ? 213 : 211, many ? 17 : 25, { fill: tone[1], edge: WHITE, drop: COAL, align: 'center', max: many ? 90 : 150, k: pop(land * f.pop, 0.3) });
       ctx.restore();
     }
     if (!this.all) return;
     const y = b.y + b.h + 6;
-    if (kept) chip(r, 'Signs for you', cx, y, { color: C.gold, align: 'center', w: 62, h: 12, size: 8.4 }); else r.text('Goes home', cx, y + 1, { c: C.dim, size: 8.4, align: 'center' });
+    if (kept) chip(r, 'Signs for you', cx, y, { color: UI.main, align: 'center', w: 62, h: 12, size: 8.4 }); else r.text('Goes home', cx, y + 1, { c: C.dim, size: 8.4, align: 'center' });
   },
   drawSealed(r, t, age) {
     const { ctx } = r, tone = this.k.tone, light = TONE[this.best], shaking = this.stage === 'shake', torn = this.stage === 'tear';
@@ -257,8 +257,8 @@ export const pack = {
   },
   draw(g, r) {
     const t = now(), age = t - this.t0, { live } = this;
-    night(r, this.k.tone[1]);
-    rays(r, 240, 122, t, this.k.tone[0], { alpha: 0.07 });
+    page(r, this.k.tone[1]);
+    rays(r, 240, 122, t, this.k.tone[0], { alpha: 0.35 });
     if (this.stage !== 'cards') this.drawSealed(r, t, age);
     else {
       this.cards.forEach((_, i) => { if (!live.includes(i)) this.drawCard(g, r, i, t, age); });
@@ -266,7 +266,7 @@ export const pack = {
       for (const i of live) if (this.cards[i].at !== null) this.drawBall(r, i);
       for (const k of this.keys()) button(r, k, k.label, { primary: k.primary, focus: this.on === k.id, size: 10 });
       const say = this.msg && this.mode === 'list' ? sent(this.msg) : this.all ? `${tap()} a player to keep him, up to ${this.k.keep}. Squad ${g.run.squad.length + this.kept.size} of ${maxSquad(g.run)}` : live.length ? '' : `${tap()} a card to turn it over, hold to turn them all`;
-      r.text(say, 218, 246, { align: 'center', size: 9, bold: true, c: this.msg ? C.gold : C.text, max: 230 });
+      r.text(say, 218, 246, { align: 'center', size: 9, bold: true, c: this.msg ? C.red : C.text, max: 230 });
     }
     if (this.held > 0.25 && this.held < 1) gauge(r, 190, 263, 100, 3, (this.held - 0.25) / 0.75); // a short click shows nothing
     top(g, r, `${this.k.name} pack`);
@@ -286,14 +286,14 @@ export const prize = {
   update() { if (!this.hit && now() - this.t0 > 0.42) { this.hit = true; audio.play('block'); fx.shake(3, 0.25); fx.burst(240, 208, { n: 26, colors: PACKS[this.it.id].tone, speed: 120, life: 0.6, gravity: 120, angle: -Math.PI / 2, spread: 2.8 }); } },
   draw(g, r) {
     const t = now(), age = t - this.t0, k = PACKS[this.it.id], { ctx } = r, drop = part(age, 0.1, 0.42), y = 138 - 230 * (1 - drop * drop) - (age > 0.42 ? Math.abs(Math.sin((age - 0.42) * 9)) * 14 * Math.exp(-(age - 0.42) * 6) : 0);
-    night(r, k.tone[1]); rays(r, 240, 138, t, k.tone[0], { alpha: 0.12, n: 16 });
-    glow(ctx, 240, 138, 128, k.tone[1], 0.7 * drop);
-    ctx.fillStyle = 'rgba(3,6,16,0.5)'; ctx.beginPath(); ctx.ellipse(240, 214, 46 * drop, 5 * drop, 0, 0, 7); ctx.fill();
+    page(r, k.tone[1]); rays(r, 240, 138, t, k.tone[0], { alpha: 0.45, n: 16 });
+    glow(ctx, 240, 138, 128, k.tone[0], 0.8 * drop);
+    ctx.fillStyle = 'rgba(41,41,41,0.3)'; ctx.beginPath(); ctx.ellipse(240, 214, 46 * drop, 5 * drop, 0, 0, 7); ctx.fill();
     drawPack(r, this.it, 240, y - (this.on ? 3 : 0), 142, { t, lit: true, shadow: false });
-    display(r, 'Boss beaten', 240, 31, 30, { align: 'center' });
+    display(r, 'Boss beaten', 240, 31, 30, { align: 'center', fill: UI.main, edge: WHITE, drop: COAL });
     // what you get, at both sides of the pack
-    panel(r, 34, 104, 122, 56, {}); r.text('Match winnings', 46, 111, { c: C.dim, size: 8.5 }); coin(r, 55, 139, 8); r.text(`+${this.it.won.coins}`, 68, 128, { size: 20, bold: true, c: C.gold });
-    panel(r, 324, 104, 122, 56, {}); r.text(`${k.name} pack`, 336, 109, { size: 12.5, bold: true, max: 100 }); r.text(`${k.slots} players inside`, 336, 128, { size: 9, bold: true }); r.text(`Keep up to ${k.keep}`, 336, 141, { size: 9, bold: true, c: C.gold });
+    panel(r, 34, 104, 122, 56, {}); r.text('Match winnings', 46, 111, { c: C.dim, size: 8.5 }); coin(r, 55, 139, 8); r.text(`+${this.it.won.coins}`, 68, 128, { size: 20, bold: true });
+    panel(r, 324, 104, 122, 56, {}); r.text(`${k.name} pack`, 336, 109, { size: 12.5, bold: true, max: 100 }); r.text(`${k.slots} players inside`, 336, 128, { size: 9, bold: true }); r.text(`Keep up to ${k.keep}`, 336, 141, { size: 9, bold: true });
     r.text('After the pack you choose a perk', 385, 168, { c: C.dim, size: 8.2, align: 'center', max: 150 });
     button(r, OPEN, 'Open the pack', { primary: true, focus: this.on, size: 11.5 });
     coinsBar(g, r);

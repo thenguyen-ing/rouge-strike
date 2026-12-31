@@ -1,6 +1,6 @@
 // Vertical menu list with keyboard + mouse support (and menu sounds).
 import { audio } from '../audio.js';
-import { C, UI, SLAB, FAINT, CUT, inkOf, sent } from './theme.js';
+import { C, UI, COAL, LINE, FAINT, inkOf, sent } from './theme.js';
 import { panel, plate, chosen, heading } from './chrome.js';
 import { feel, heldOn, enter, spring } from './motion.js';
 
@@ -13,10 +13,16 @@ export function confirms(owner, id, ev) {
   return again;
 }
 
+// Whether an event lies in a box. A finger is thicker than a pointer: for it the box reaches a little further, mostly up and down.
+export function inside(ev, b) {
+  const v = ev.touch ? 4 : 0, h = ev.touch ? 1.2 : 0;
+  return ev.x >= b.x - h && ev.x < b.x + b.w + h && ev.y >= b.y - v && ev.y < b.y + b.h + v;
+}
+
 // How far down you are: `at` and `part` as shares of the whole.
 export function scrollbar(r, x, y, h, at, part) {
-  r.rect(x, y, 2.4, h, SLAB);
-  r.rect(x, y + h * at, 2.4, Math.max(8, h * part), UI.edgeHi);
+  r.rect(x, y, 2.6, h, UI.deep);
+  r.rect(x, y + h * at, 2.6, Math.max(8, h * part), COAL);
 }
 
 export class List {
@@ -77,31 +83,59 @@ export class List {
     return null;
   }
 
-  // Every row is a key of its own; the chosen one is gold and steps out to the right.
+  // Every row is a key of its own; the chosen one is red, leans further and steps out to the right.
   draw(r, { active = true } = {}) {
-    const { ctx } = r, q = Math.min(CUT.s, this.rowH * 0.25);
     this.items.slice(this.top, this.top + this.rows).forEach((it, k) => {
-      const y = this.y + k * this.rowH, sel = this.top + k === this.idx && active && !it.header;
-      if (it.header) { heading(r, sent(it.text), this.x, y + this.rowH / 2 - 4, this.w, { size: 8 }); return; }
-      const b = { x: this.x, y: y + 0.4, w: this.w, h: this.rowH - 1.6 }, f = feel(`row ${this.x} ${this.y} ${k}`, { hot: sel, held: sel && !it.disabled && heldOn(b, sel) });
-      ctx.save();
-      ctx.translate(2 * f.up, Math.max(0, f.down) * 0.9);
-      panel(r, b.x, b.y, b.w, b.h, { tone: it.disabled ? UI.off : sel ? UI.gold : UI.raised, edge: sel && !it.disabled ? UI.goldEdge : it.disabled ? SLAB : UI.edge, cut: q, shadow: it.disabled ? 0 : 1.2, line: 0.6 });
-      if (sel && it.disabled) chosen(r, b.x, b.y, b.w, b.h, { cut: q, line: 0.9, color: FAINT });
-      const dark = sel && !it.disabled, col = it.disabled ? FAINT : dark ? UI.goldInk : it.color ? inkOf(it.color) : C.text;
-      const ty = y + (this.rowH - this.size * 1.24) / 2 + 0.6;
-      if (it.icon) { ctx.save(); if (it.disabled) ctx.globalAlpha = 0.4; it.icon(r, this.x + 16, y + this.rowH / 2 - 0.5); ctx.restore(); }
-      const tx = this.x + 9 + (it.icon ? 17 : 0);
-      r.text(sent(it.text), tx, ty, { c: col, size: this.size, bold: true, max: this.w - (tx - this.x) - (it.right ? (it.rightW ?? 48) : 6) });
-      if (it.right) r.text(sent(it.right), this.x + this.w - 7, ty, { c: it.disabled ? FAINT : dark ? '#6b4508' : it.rightColor ? inkOf(it.rightColor) : C.dim, bold: dark || !!it.rightColor, size: this.size, align: 'right', max: (it.rightW ?? 48) + 20 });
-      ctx.restore();
+      const y = this.y + k * this.rowH;
+      if (it.header) heading(r, sent(it.text), this.x, y + this.rowH / 2 - 4, this.w, { size: 8 });
+      else this.row(r, it, { x: this.x, y: y + 0.4, w: this.w, h: this.rowH - 1.6 }, this.top + k === this.idx && active, k);
     });
     if (this.items.length > this.rows) scrollbar(r, this.x + this.w + 4, this.y, this.rows * this.rowH, this.top / this.items.length, this.rows / this.items.length);
   }
+
+  row(r, it, b, sel, k, size = this.size, small = size) {
+      const { ctx } = r, q = Math.min(7, b.h * 0.42), f = feel(`row ${this.x} ${this.y} ${k}`, { hot: sel, held: sel && !it.disabled && heldOn(b, sel) });
+      ctx.save();
+      ctx.translate(4 * f.up, Math.max(0, f.down) * 0.9);
+      panel(r, b.x, b.y, b.w, b.h, { tone: it.disabled ? UI.off : sel ? UI.main : UI.raised, edge: sel && !it.disabled ? UI.main : it.disabled ? LINE : COAL, cut: q, shadow: it.disabled ? 0 : sel ? 2 : 1.2, line: 0.7, drop: sel ? COAL : UI.shadow });
+      if (sel && it.disabled) chosen(r, b.x, b.y, b.w, b.h, { cut: q, line: 0.9, color: FAINT });
+      const dark = sel && !it.disabled, col = it.disabled ? FAINT : dark ? UI.onMain : it.color ? inkOf(it.color) : C.text;
+      const ty = b.y + (b.h - size * 1.24) / 2 + 1;
+      if (it.icon) { ctx.save(); if (it.disabled) ctx.globalAlpha = 0.4; it.icon(r, b.x + 16, b.y + b.h / 2 - 0.2); ctx.restore(); }
+      const tx = b.x + 9 + (it.icon ? 17 : 0);
+      r.text(sent(it.text), tx, ty, { c: col, size, bold: true, max: b.w - (tx - b.x) - (it.right ? (it.rightW ?? 48) : 8) });
+      if (it.right) r.text(sent(it.right), b.x + b.w - 8, ty, { c: it.disabled ? FAINT : dark ? UI.onMain : it.rightColor ? inkOf(it.rightColor) : C.dim, bold: dark || !!it.rightColor, size: small, align: 'right', max: it.rightW ? it.rightW + 20 : b.w * 0.55 });
+      ctx.restore();
+  }
+}
+
+// The main menu: the first entry as wide as the menu, the others two by two, so that every key is big enough for a thumb.
+export class Menu extends List {
+  constructor({ firstH = 27, ...o }) { super({ rows: 99, ...o }); this.firstH = firstH; }
+
+  box(i) {
+    if (!i) return { x: this.x, y: this.y, w: this.w, h: this.firstH };
+    const w = (this.w - 6) / 2, row = (i - 1) >> 1, col = (i - 1) % 2;
+    return { x: this.x + col * (w + 6) - row * 1.6, y: this.y + this.firstH + 4 + row * this.rowH, w, h: this.rowH - 4 };
+  }
+
+  hit(x, y) { return this.items.findIndex((_, i) => { const b = this.box(i); return x >= b.x - 1 && x < b.x + b.w + 2 && y >= b.y - 1 && y < b.y + b.h + 2; }); }
+
+  handle(ev) {
+    const n = this.items.length, i = this.idx, by = { left: -1, right: 1, up: i > 2 ? -2 : -i, down: i ? 2 : 1 }[ev.action];
+    if (ev.type !== 'key' || by === undefined) return super.handle(ev);
+    this.armed = null;
+    if (ev.action === 'up' && !i) this.move(-1);
+    else if (ev.action === 'down' && i + 2 >= n && i) this.move(i === n - 2 && i % 2 === 0 ? 1 : n - i); // the last row leads back to the top
+    else this.move(by);
+    return null;
+  }
+
+  draw(r) { this.items.forEach((it, i) => this.row(r, it, this.box(i), i === this.idx, i, i ? this.size : this.size + 4, i ? this.size - 1.2 : this.size + 3)); }
 }
 
 // A row of cards: the choices of a face-off, an event or a reward. Same interface as List; left / right (and
-// up / down) move. Cards slide in, the chosen one stands taller and turns to ink.
+// up / down) move. Cards slide in, the chosen one stands taller and turns to charcoal: use D for what stands on it.
 export class Cards {
   constructor({ x, y, w, h, gap = 3, maxW = 999, items = [], lift = 5, silent = false }) {
     Object.assign(this, { x, y, h, gap, items, lift, silent, idx: 0, t0: performance.now() });
@@ -142,7 +176,7 @@ export class Cards {
     this.items.forEach((it, i) => {
       const b = this.box(i), sel = i === this.idx, off = (1 - enter(age - i * 0.025, 0.2)) * 34, lift = spring(`card ${this.x} ${this.y} ${i}`, sel ? this.lift : 0);
       const y = b.y + off - lift, h = b.h + lift, open = b.y + b.h >= 268 ? 8 : 0; // cards at the bottom edge go on below it
-      plate(r, { x: b.x, y, w: b.w, h: h + open }, { lit: sel, off: !!it.disabled, name: `cards ${this.x} ${this.y} ${i}`, lift: 0 }, () => inside(it, { ...b, y, h }, sel, enter(age - 0.05, 0.3)));
+      plate(r, { x: b.x, y, w: b.w, h: h + open }, { lit: sel, off: !!it.disabled, name: `cards ${this.x} ${this.y} ${i}`, lift: 0, tone: sel && !it.disabled ? UI.sel : null }, () => inside(it, { ...b, y, h }, sel, enter(age - 0.05, 0.3)));
     });
   }
 }

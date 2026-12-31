@@ -109,7 +109,7 @@ function regalia(c, w, h, [a, b, d]) {
 export function cardBack(r, b, rarity, t, { glowing = true } = {}) {
   const c = r.ctx, tone = TONE[rarity], { x, y, w, h } = b;
   if (glowing && rarity >= 3) glow(c, x + w / 2, y + h / 2, rarity === 4 ? 122 : 106, tone[1], (rarity === 4 ? 0.75 : 0.55) + 0.2 * Math.sin(t * (rarity === 4 ? 4 : 3)));
-  cutPath(c, x, y + 4, w, h, 6); c.fillStyle = 'rgba(3,6,16,0.45)'; c.fill();
+  cutPath(c, x, y + 4, w, h, 6); c.fillStyle = 'rgba(41,41,41,0.3)'; c.fill();
   c.save(); cutPath(c, x, y, w, h, 6); c.clip();
   c.save(); c.translate(x, y); stamp(c, `back ${rarity}`, 0, 0, w, h, 1.3, (q) => PAINT[rarity](q, w, h, tone)); c.restore();
   if (rarity === 4) { // the sun turns

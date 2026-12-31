@@ -1,10 +1,10 @@
 // In-run screens: map, match intro, squad, shop, training, event, reward/perk.
-import { List, Cards } from './widgets.js';
+import { List, Cards, inside } from './widgets.js';
 import { menuKey, openShop } from './screens_map.js';
 import { W } from './renderer.js';
 import { C, D, header, coinsBar, wrapped, drawCard, squadLine, playerColor, sprite, hints, button, football, portrait, coin, avatarIcon, fmt } from './common.js';
-import { UI, POS_COLOR, WHITE, SLAB, LINE, FAINT, OPP, accent, inkOf, sent, title as named } from './theme.js';
-import { night, panel, chip, display, rays, shade, sideTone } from './chrome.js';
+import { UI, POS_COLOR, COAL, WHITE, LINE, FAINT, OPP, accent, inkOf, sent, title as named, mixed, slab } from './theme.js';
+import { page, panel, chip, display, dots, rays } from './chrome.js';
 import { pop } from './motion.js';
 import { lookOf, shadowOf } from './look.js';
 import { homeKit, keeperKit } from './kits.js';
@@ -13,7 +13,7 @@ import { slotsOf, TENDENCIES } from '../data/tactics.js';
 import { startersOf } from '../engine/formations.js';
 import { shortName } from '../data/nations.js';
 import { tendencyIcon } from './screens_squad.js';
-import { iconTile, drawIcon, ownedTiles } from './icons.js';
+import { iconTile, drawIcon, ownedTiles, KIND_STYLE } from './icons.js';
 import { tip } from './tips.js';
 import { synergyRows } from './synergy_ui.js';
 import { CURSES } from '../data/curses.js';
@@ -41,7 +41,7 @@ import { applyEvent, eventOptionOk, eventView } from '../engine/events.js';
 
 // ---- match intro -----------------------------------------------------------------------------
 
-const UNKNOWN = shadowOf('#0a0d1c');
+const UNKNOWN = shadowOf(COAL);
 
 export const intro = {
   enter(g) {
@@ -69,20 +69,20 @@ export const intro = {
   draw(g, r) {
     const run = g.run, info = currentMatch(run), { isBoss: boss, isElite: elite } = info, mod = elite && ELITE_MODS[info.mod];
     const name = boss ? info.stage.boss.name : info.stage.team + (elite ? ' Pros' : ''), lvl = opponentLevel(info.stageIdx, info.kind, info.floor, info.level), you = teamLevel(run);
-    night(r);
+    page(r);
     // versus poster: both line-ups walking out under the lamps
     const { ctx } = r, half = (home) => {
       ctx.save(); ctx.beginPath();
       if (home) { ctx.moveTo(0, 0); ctx.lineTo(262, 0); ctx.lineTo(218, 122); ctx.lineTo(0, 122); } else { ctx.moveTo(268, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 122); ctx.lineTo(224, 122); }
       ctx.clip();
-      const [a, b] = home || !boss ? sideTone(home) : ['#a3283a', '#260d1e'];
-      ctx.fillStyle = shade(ctx, 0, 122, [a, b]); ctx.fillRect(0, 0, W, 122);
-      rays(r, home ? 90 : 390, 100, performance.now() / 1000, WHITE, { alpha: 0.07, len: 300 });
-      ctx.fillStyle = shade(ctx, 66, 56, ['rgba(5,9,20,0)', 'rgba(5,9,20,0.62)']); ctx.fillRect(0, 66, W, 56); // so that a shirt never melts into its own colour
+      const a = home ? mixed(accent(), '#ffffff', 0.42) : boss ? '#d9b8bd' : UI.sky;
+      ctx.fillStyle = a; ctx.fillRect(0, 0, W, 122);
+      rays(r, home ? 90 : 390, 100, performance.now() / 1000, WHITE, { alpha: 0.28, len: 300 });
+      dots(r, home ? 'you' : 'them', 0, 74, W, 48, mixed(a, COAL, 0.22), { step: 6, max: 2.4 });
       ctx.restore();
     };
     half(true); half(false);
-    ctx.fillStyle = shade(ctx, 0, 122, UI.gold); ctx.beginPath(); ctx.moveTo(262, 0); ctx.lineTo(268, 0); ctx.lineTo(224, 122); ctx.lineTo(218, 122); ctx.fill();
+    slab(r, 261, 0, 8, 122, WHITE, { l: 44, rt: 44 }); slab(r, 263.6, 0, 2.6, 122, UI.main, { l: 44, rt: 44 });
     const secret = this.opp.hidden; // an elite shows nothing but how many they are
     const team = (list, home) => list.forEach((p, i) => {
       const gap = Math.min(37, 176 / (list.length - 1)), k = list.length > 6 ? 3.6 : 4;
@@ -96,21 +96,21 @@ export const intro = {
     const mine = startersOf(run), more = mine.length - this.opp.players.length;
     team(mine, true);
     team(this.opp.players, false);
-    display(r, 'You', 13, 5, 25, { fill: ['#ffffff', '#ffe9b0'] });
-    display(r, named(name), W - 14, 5, 25, { fill: ['#ffffff', boss ? '#ffb3a6' : '#c9d8ff'], align: 'right', max: 190 });
-    r.text(you.toFixed(1), 13, 34, { size: 14, bold: true, c: you >= lvl ? '#ffffff' : '#ffd9d2' });
+    display(r, 'You', 13, 5, 25, { edge: WHITE });
+    display(r, named(name), W - 14, 5, 25, { fill: boss ? UI.main : COAL, edge: WHITE, align: 'right', max: 190 });
+    r.text(you.toFixed(1), 13, 34, { size: 14, bold: true, c: you >= lvl ? COAL : C.red });
     r.text('team level', 42, 38.5, { size: 7.5 });
     r.text(lvl.toFixed(1), W - 13, 34, { size: 14, bold: true, align: 'right' });
-    r.text(boss ? `${named(info.stage.boss.team)}, boss` : elite ? 'elite, line-up unknown' : 'mystery players', W - 44, 38.5, { c: '#d5e2ff', size: 7.5, align: 'right', max: 130 });
-    r.circle(243, 61, 15.5, '#050914'); r.circle(243, 61, 14, C.gold); r.circle(243, 61, 12.2, '#0d1530');
-    display(r, 'VS', 243.5, 52, 16, { align: 'center' });
+    r.text(boss ? `${named(info.stage.boss.team)}, boss` : elite ? 'elite, line-up unknown' : 'mystery players', W - 44, 38.5, { size: 7.5, align: 'right', max: 130 });
+    r.circle(244.5, 63, 16, COAL); r.circle(243, 61, 15.5, WHITE); r.circle(243, 61, 13.8, UI.main);
+    display(r, 'VS', 243.5, 52, 16, { align: 'center', fill: WHITE });
     if (info.arena) { // the ground matters as much as the team
       const { name: ground, desc: rule } = ARENAS[info.arena];
-      r.rect(0, 104, W, 18, 'rgba(5,9,20,0.88)'); r.rect(0, 104, W, 0.8, C.gold);
+      r.rect(0, 104, W, 18, COAL); r.rect(0, 104, W, 1, UI.main);
       const gw = r.text(ground, 12, 108, { c: D.gold, size: 9.5, bold: true, measure: true });
       r.text(rule, 20 + gw, 109, { c: WHITE, size: 8, max: W - 32 - gw });
     }
-    r.rect(0, 122, W, 1.2, UI.edgeHi);
+    r.rect(0, 122, W, 1.4, COAL);
     // what is special about them
     const desc = boss ? info.stage.boss.desc : mod ? `${sent(mod.name)}: ${mod.desc} Win for coins and a relic.` : elite ? 'Win to earn coins and choose a relic.' : 'Win to earn coins and move on.';
     r.text(boss || mod ? 'Special rule' : 'At stake', 12, 130, { c: C.dim, size: 7.5 });
@@ -120,9 +120,9 @@ export const intro = {
     if (more) r.text(more > 0 ? `You have ${more} more: +${Math.min(12, more * 4)}% power` : `They have ${-more} more: +${Math.min(12, -more * 4)}% power for them`, 268, 155.5, { c: more > 0 ? C.green : C.red, bold: true, size: 7.5, max: 200 });
     const styles = [...new Set(this.opp.players.slice(1).filter((p) => p.tendency !== 'balanced').map((p) => `${p.pos} ${TENDENCIES[p.tendency].name.toLowerCase()}`))];
     r.text(secret ? 'You find out when the match starts' : styles.length ? styles.join(', ') : 'No special tactics', 268, 146.5, { c: C.dim, max: 200, size: 7.5 });
-    panel(r, 6, 165, 468, 22, { shadow: 0, cut: 5, tone: 'rgba(16,25,50,0.8)' });
+    panel(r, 6, 165, 468, 22, { shadow: 0, cut: 5 });
     const slots = slotsOf(run.formation);
-    r.text(run.formation, 13, 170, { size: 10.5, bold: true, c: C.gold });
+    r.text(run.formation, 13, 170, { size: 10.5, bold: true, c: C.red });
     const step = 415 / mine.length;
     mine.forEach((p, i) => {
       const x = 56 + i * step;
@@ -143,7 +143,6 @@ export const intro = {
 
 // ---- shared with the shop (screens_shop.js), the packs and the Skill Coach ----
 
-export const inside = (ev, b) => ev.x >= b.x && ev.x < b.x + b.w && ev.y >= b.y && ev.y < b.y + b.h;
 
 export function previewPlayer(run, item) {
   const tpl = PLAYER_BY_ID[item.id];
@@ -261,7 +260,7 @@ export const rest = {
     header(r, 'Training camp', this.mode === 'drill' ? 'Stop it at the right moment.' : `One player gets up to +${TRAIN} on one stat, less if it is 12 or more.`);
     coinsBar(g, r);
     if (this.mode === 'drill') { this.drawDrill(g, r); return; }
-    r.text(this.mode === 'player' ? 'Who trains today?' : this.mode === 'how' ? `${this.p.name}: ${STAT_NAME[this.stat]}` : `What does ${this.p.name} work on?`, 12, 43, { size: 10.5, bold: true, c: C.gold });
+    r.text(this.mode === 'player' ? 'Who trains today?' : this.mode === 'how' ? `${this.p.name}: ${STAT_NAME[this.stat]}` : `What does ${this.p.name} work on?`, 12, 43, { size: 10.5, bold: true });
     if (this.mode === 'how') {
       wrapped(r, { bar: 'A mark sweeps over a bar. Stop it inside the coloured zone.', gap: 'A gap moves along the wall. Play the ball when it is in front of you.', ring: 'A ring closes in on the ball. Go when it lies on the coloured ring.' }[drillKind(this.stat)], 12, 64, 50, C.text);
       wrapped(r, 'The better he already is, the smaller the target.', 12, 92, 50, C.dim);
@@ -270,11 +269,11 @@ export const rest = {
         r.wrap(it.desc, 26).slice(0, 3).forEach((l, i) => r.text(l, b.x + 9, b.y + 26 + i * 9.5, { c: sel ? D.dim : C.dim, max: b.w - 14 }));
       });
     } else this.list.draw(r);
-    panel(r, 262, 44, 206, 194, { cut: 10, shadow: 3, top: C.gold });
+    panel(r, 262, 44, 206, 194, { cut: 10, shadow: 3, top: UI.main });
     const p = this.mode === 'player' ? this.list.cur?.p : this.p, cu = this.list.cur?.curse;
     if (p) { portrait(r, p, 263, 54, 204, 58); drawCard(r, p, 272, 119, 186); }
     if (cu) {
-      iconTile(r, cu, 272, 58, 40, '#ff5a5a', { tip: false });
+      iconTile(r, cu, 272, 58, 40, KIND_STYLE.curse.color, { tip: false });
       r.text(CURSES[cu].name, 320, 60, { c: C.red, bold: true, size: 15, max: 140 });
       wrapped(r, CURSES[cu].desc, 272, 110, 46);
       wrapped(r, 'Lifting it uses up this training.', 272, 140, 46, C.dim);
@@ -285,22 +284,22 @@ export const rest = {
   drawDrill(g, r) {
     const { hits, stat } = g.run.drill, kind = drillKind(stat), show = this.stage === 'show', n = Math.min(TRIES - 1, show ? hits.length - 1 : hits.length);
     const tr = drillTry(g.run, n), pos = show ? this.pos : this.stage === 'go' ? markAt(kind, tr, this.t) : 0, hit = show && hits[n], { ctx } = r;
-    panel(r, 12, 42, 456, 196, { cut: 12, shadow: 3, top: C.gold, tone: ['#1f6a43', '#0c2c22'] });
-    r.text(this.p.name, 24, 54, { c: WHITE, size: 14, bold: true, max: 200 });
-    r.text(`${STAT_NAME[stat]} ${fmt(this.p.stats[stat])}`, 24, 72, { c: D.dim, size: 9 });
-    for (let i = 0; i < TRIES; i++) r.circle(400 + i * 22, 64, 8, i < hits.length ? (hits[i] ? D.green : D.red) : SLAB);
-    const mark = show ? (hit ? D.green : D.red) : WHITE;
+    panel(r, 12, 42, 456, 196, { cut: 12, shadow: 3, top: UI.main, tone: UI.pitch });
+    r.text(this.p.name, 24, 54, { size: 14, bold: true, max: 200 });
+    r.text(`${STAT_NAME[stat]} ${fmt(this.p.stats[stat])}`, 24, 72, { c: C.dim, size: 9 });
+    for (let i = 0; i < TRIES; i++) r.circle(400 + i * 22, 64, 8, i < hits.length ? (hits[i] ? UI.green : UI.red) : '#bccdbd');
+    const mark = show ? (hit ? UI.green : UI.red) : COAL;
     const man = (x, y, pose) => { ctx.save(); ctx.translate(x, y); ctx.scale(4, 4); sprite(r, 0, 0, this.p.pos === 'GK' ? keeperKit() : homeKit(), { look: lookOf(this.p), pose, frame: Math.floor(this.t * 8), age: this.t, noShadow: true }); ctx.restore(); };
     if (kind === 'bar') {
       const x = 60, w = 360, y = 168;
       man(240, 128, show ? 'kick' : 'stand');
-      r.rect(x, y, w, 22, SLAB);
+      r.rect(x - 1, y - 1, w + 2, 24, COAL); r.rect(x, y, w, 22, WHITE);
       r.rect(x + (tr.at - tr.width / 2) * w, y, tr.width * w, 22, accent());
       r.rect(x + pos * w - 2, y - 6, 4, 34, mark);
     } else if (kind === 'gap') {
       const y0 = 88, h = 128, x = 330, Y = (v) => y0 + v * h;
       man(90, Y(tr.at) - 12, show ? 'kick' : 'stand');
-      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = D.dim; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(110, Y(tr.at)); ctx.lineTo(x, Y(tr.at)); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = C.dim; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(110, Y(tr.at)); ctx.lineTo(x, Y(tr.at)); ctx.stroke(); ctx.restore();
       const top = Math.max(0, pos - tr.width / 2), low = Math.min(1, pos + tr.width / 2);
       r.rect(x, y0, 12, top * h, accent());
       r.rect(x, Y(low), 12, (1 - low) * h, accent());
@@ -315,8 +314,8 @@ export const rest = {
       man(100, 160, show ? (hit ? 'jump' : 'down') : 'ready');
     }
     if (show) r.text(hit ? 'Hit!' : 'Missed', 456, 78, { c: mark, size: 16, bold: true, align: 'right' });
-    else if (this.stage === 'count') r.text(`Try ${n + 1}`, 456, 78, { c: D.gold, size: 16, bold: true, align: 'right' });
-    r.text(`+${Math.min(drillGain(hits), trainCap(this.p.stats[stat]))}`, 456, 214, { c: WHITE, size: 18, bold: true, align: 'right' });
+    else if (this.stage === 'count') r.text(`Try ${n + 1}`, 456, 78, { size: 16, bold: true, align: 'right' });
+    r.text(`+${Math.min(drillGain(hits), trainCap(this.p.stats[stat]))}`, 456, 214, { size: 18, bold: true, align: 'right' });
     hints(r, '{tap}: now!');
   },
 };
@@ -355,22 +354,23 @@ export const event = {
   },
   draw(g, r) {
     const e = g.run.event;
-    night(r);
+    page(r);
     const { ctx } = r;
     ctx.save(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(400, 0); ctx.lineTo(340, 130); ctx.lineTo(0, 130); ctx.clip();
-    ctx.fillStyle = shade(ctx, 0, 130, ['#6b3aa8', '#231345']); ctx.fillRect(0, 0, 400, 130);
-    rays(r, 330, 40, this.t, WHITE, { alpha: 0.07 });
-    ctx.globalAlpha = 0.16; drawIcon(r, 'node_event', 262, 14, 100);
+    ctx.fillStyle = '#e6dcf4'; ctx.fillRect(0, 0, 400, 130);
+    rays(r, 330, 40, this.t, WHITE, { alpha: 0.45 });
+    dots(r, 'event', 0, 88, 400, 42, '#cdbce8', { step: 6, max: 2.3 });
+    ctx.globalAlpha = 0.5; drawIcon(r, 'node_event', 262, 14, 100);
     ctx.restore();
-    ctx.fillStyle = shade(ctx, 0, 130, UI.gold); ctx.beginPath(); ctx.moveTo(400, 0); ctx.lineTo(404, 0); ctx.lineTo(344, 130); ctx.lineTo(340, 130); ctx.fill();
-    chip(r, 'On the road', 13, 9, { color: C.gold, h: 11 });
-    display(r, sent(e.title), 14, 22, 30, { fill: ['#ffffff', '#e2ccff'], max: 330 });
+    slab(r, 400, 0, 5, 130, WHITE, { l: 60, rt: 60 }); slab(r, 405, 0, 1.6, 130, COAL, { l: 60, rt: 60 });
+    chip(r, 'On the road', 13, 9, { color: COAL, h: 11 });
+    display(r, sent(e.title), 14, 22, 30, { max: 330 });
     r.wrap(this.text, 58).forEach((l, i) => r.text(l, 13, 66 + i * 12, { size: 9.5, max: 320 }));
     if (e.id === 'betting') football(r, 432, 112 - Math.abs(Math.sin(this.t * 3)) * 62, 9, this.t * 4);
     coinsBar(g, r);
     if (this.result) {
       const k = pop(this.t);
-      panel(r, 240 - 228 * k, 150, 456 * k, 62, { cut: 10, shadow: 3, top: C.gold });
+      panel(r, 240 - 228 * k, 150, 456 * k, 62, { cut: 10, shadow: 3, top: UI.main });
       r.text(sent(this.result), 240, 172, { size: 14, bold: true, max: 430, align: 'center' });
       button(r, { x: 356, y: 236, w: 112, h: 22 }, 'Continue', { primary: true, focus: true, size: 10.5 });
       hints(r, '{tap}: continue');
@@ -408,17 +408,16 @@ export const reward = {
     g.route();
   },
   draw(g, r) {
-    header(r, this.isPerk ? 'Boss beaten' : 'Elite beaten', this.isPerk ? 'Choose one perk for the rest of the run.' : 'Choose one relic.');
+    header(r, this.isPerk ? 'Boss beaten' : 'Elite beaten', this.isPerk ? 'Choose one perk for the rest of the run.' : 'Choose one relic.', { under: () => rays(r, 240, 116, this.t, UI.sun, { alpha: 0.35, n: 16 }) });
     coinsBar(g, r);
-    const kind = this.isPerk ? '#d28aff' : '#ff9a3a';
-    rays(r, 240, 116, this.t, this.isPerk ? C.gold : '#ff9a3a', { alpha: 0.08, n: 16 });
+    const kind = KIND_STYLE[this.isPerk ? 'perk' : 'relic'].color;
     this.list.draw(r, ({ id, o }, b, sel) => { // each turns up with a flash of its own
       const i = this.ids.indexOf(id), k = pop(this.t - 0.1 - i * 0.12), z = 38 * Math.max(0, k), lines = r.wrap(o.name, Math.floor((b.w - 62) / 6.6)).slice(0, 2);
       iconTile(r, id, b.x + 29 - z / 2, b.y + 30 - z / 2, z, kind, { tip: false });
-      lines.forEach((l, j) => r.text(l, b.x + 56, b.y + (lines.length > 1 ? 13 : 21) + j * 15, { size: 13, bold: true, max: b.w - 62 }));
-      r.rect(b.x + 10, b.y + 55, b.w - 20, 0.8, sel ? C.gold : LINE);
-      r.wrap(o.desc, Math.floor(b.w / 4.5)).forEach((l, j) => r.text(l, b.x + 10, b.y + 62 + j * 10.5, { c: sel ? C.text : C.dim, size: 8.5, max: b.w - 18 }));
-      if (o.tag) { iconTile(r, o.tag, b.x + 10, b.y + b.h - 20, 12, TAGS[o.tag].color); r.text(`${TAGS[o.tag].name}, you have ${tagCounts(g.run)[o.tag]}`, b.x + 27, b.y + b.h - 18, { c: C.dim }); }
+      lines.forEach((l, j) => r.text(l, b.x + 56, b.y + (lines.length > 1 ? 13 : 21) + j * 15, { c: sel ? WHITE : COAL, size: 13, bold: true, max: b.w - 62 }));
+      r.rect(b.x + 10, b.y + 55, b.w - 20, 0.8, sel ? UI.main : LINE);
+      r.wrap(o.desc, Math.floor(b.w / 4.5)).forEach((l, j) => r.text(l, b.x + 10, b.y + 62 + j * 10.5, { c: sel ? WHITE : C.dim, size: 8.5, max: b.w - 18 }));
+      if (o.tag) { iconTile(r, o.tag, b.x + 10, b.y + b.h - 20, 12, TAGS[o.tag].color); r.text(`${TAGS[o.tag].name}, you have ${tagCounts(g.run)[o.tag]}`, b.x + 27, b.y + b.h - 18, { c: sel ? D.dim : C.dim }); }
     });
     button(r, TAKE, 'Take it', { primary: true, focus: true, size: 11 });
     const o = this.list.cur.o, n = this.isPerk ? perkCount(g.run, o) : null;

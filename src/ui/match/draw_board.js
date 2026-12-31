@@ -2,7 +2,7 @@
 import { levelBadge } from '../kits.js';
 import { isTouch } from '../device.js';
 import { W, H } from '../renderer.js';
-import { UI, C, D, WHITE, OPP, accent, onAccent, sent } from '../theme.js';
+import { UI, C, D, COAL, WHITE, OPP, accent, onAccent, sent, slab } from '../theme.js';
 import { panel, chip, gauge } from '../chrome.js';
 import { TALKS } from '../../data/talks.js';
 import { WAGERS } from '../../engine/wager.js';
@@ -62,9 +62,9 @@ export const drawBoard = {
       if (x - w < this.edge) { x = W - 8; y += 14; } // next row: the scoreboard starts there
       x -= w;
       if (desc) tip(r, { name: t, desc }, x, y, w, 12);
-      panel(r, x, y - 0.5, w, 12.5, { tone: UI.panel, edge: 'rgba(120,140,190,0.6)', cut: 3, shadow: 1 });
-      r.rect(x, y - 0.5, 2, 9.5, c);
-      r.text(t, x + 6, y + 2, { c: WHITE, size: 7.5, max: w - 8 });
+      panel(r, x, y - 0.5, w, 12.5, { tone: COAL, edge: null, cut: 6, shadow: 0 });
+      slab(r, x + 3.6, y - 0.5, 2.4, 12.5, c, { l: 3.6, rt: 3.6 });
+      r.text(t, x + 7.5, y + 2, { c: WHITE, size: 7.5, max: w - 8 });
       x -= 3;
     }
   },
@@ -72,15 +72,15 @@ export const drawBoard = {
   // the scoreboard over the stand, the switch of Auto Mode and what kind of match it is under it
   drawScoreboard(g, r) {
     const m = g.m, score = this.suspense ? this.an.score : m.score, home = (this.suspense ? this.an.res.side : m.poss) === 'home', running = m.phase === 'play' && !this.watching && !this.tut;
-    if (isTouch()) { r.rect(0, 3, 7, 15, UI.deep); r.rect(1.6, 7, 1.5, 6.5, WHITE); r.rect(4.4, 7, 1.5, 6.5, WHITE); } // tap: pause
+    if (isTouch()) { r.rect(0, 3, 7, 15, COAL); r.rect(1.6, 7, 1.5, 6.5, WHITE); r.rect(4.4, 7, 1.5, 6.5, WHITE); } // tap: pause
     const k = clamp01(1 - m.f.idle / TURN_TIME), secs = Math.max(0, Math.ceil((k * TURN_TIME) / PACE - 0.01));
     const set = this.an ? null : m.set ? SET_TITLE[m.set.type] : m.recv ? (m.recv.height === 'high' ? 'HIGH BALL' : 'LOW BALL') : null, away = !this.an && this.broke && this.mode === 'field' && m.f.since < 3;
     const status = !running ? null : set ? { text: `${sent(set)}!`, home, loud: true } : away ? { text: home ? 'Counter attack!' : 'They break!', home, loud: home } : { text: home ? 'Your ball' : 'Their ball', home };
     this.edge = Math.max(300, this.board.draw(r, this.t, { score, home, name: m.away.name, half: m.half, turn: m.turn, tph: m.tph, left: k, secs: running ? secs : null, status }));
     if (this.tut) return;
-    const b = AUTO_BOX, on = !!m.auto, special = { boss: ['Boss', '#a3283a'], elite: ['Elite', '#b3591c'] }[g.run.node?.kind];
-    panel(r, b.x, b.y, b.w, b.h, { tone: on ? UI.gold : UI.panel, edge: on ? UI.goldEdge : UI.edge, cut: 3, shadow: 1.4 });
-    r.text(`Auto ${on ? 'on' : 'off'}${isTouch() ? '' : ' ({auto})'}`, b.x + b.w / 2, b.y + 1.8, { c: on ? UI.goldInk : C.dim, size: 7.5, bold: on, align: 'center', max: b.w - 4 });
+    const b = AUTO_BOX, on = !!m.auto, special = { boss: ['Boss', UI.main], elite: ['Elite', '#c86f22'] }[g.run.node?.kind];
+    panel(r, b.x, b.y, b.w, b.h, { tone: on ? UI.main : UI.panel, edge: COAL, cut: 7, shadow: 1.4 });
+    r.text(`Auto ${on ? 'on' : 'off'}${isTouch() ? '' : ' ({auto})'}`, b.x + b.w / 2, b.y + 1.8, { c: on ? UI.onMain : C.dim, size: 7.5, bold: on, align: 'center', max: b.w - 4 });
     tip(r, { name: 'Auto Mode', desc: 'The AI plays for you: it runs, passes, shoots and defends with what you can see. Switch it on or off at any time; what has been decided is played to its end.' }, b.x, b.y, b.w, b.h);
     if (this.watching) return;
     levelBadge(r, g.run.level, b.x + b.w + 5, b.y + 0.7);

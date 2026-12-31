@@ -2,14 +2,14 @@
 // `shop_store`, `shop_training`). Pointing lights a thing up, a click chooses it, the button at the right buys it.
 import { W } from './renderer.js';
 import { C, coinsBar, wrapped, button, seatIcon, portrait, face, playerColor, sprite, football, coin, editionFrame, editionTag, editionColor, avatarIcon, squadLine, bestStat, drawCard, fmt } from './common.js';
-import { UI, CUT, RARITY_EDGE, FAINT, LINE, WHITE, inkOf, sent, title as named } from './theme.js';
-import { panel, plate, veil, popup, chip, display, cutPath, shade, tab, gauge, chosen, heading } from './chrome.js';
+import { UI, CUT, RARITY_EDGE, COAL, D, FAINT, LINE, WHITE, inkOf, sent, title as named } from './theme.js';
+import { panel, plate, veil, popup, chip, display, banner, cutPath, tab, gauge, chosen, heading } from './chrome.js';
 import { spring, enter as opened } from './motion.js';
 import { playerCard, posTag, stars } from './cards.js';
 import { iconTile, drawIcon, KIND_STYLE, skillSlots, rankChip } from './icons.js';
 import { kindBadge } from './kind_icons.js';
 import { kindOf, kindName, SKILL_KINDS } from '../data/skill_kinds.js';
-import { previewPlayer, forgetList, drawForget, inside } from './screens_run.js';
+import { previewPlayer, forgetList, drawForget } from './screens_run.js';
 import { lookOf } from './look.js';
 import { drawFlag } from './flags.js';
 import { STAT_NAME } from '../data/stats.js';
@@ -31,10 +31,10 @@ import { perkCount } from '../engine/squad_perks.js';
 import { tagCounts } from '../engine/synergy.js';
 import { packOdds, packRoom } from '../engine/packs.js';
 import { PACKS, POS_WORD } from '../data/packs.js';
-import { List } from './widgets.js';
+import { List, inside } from './widgets.js';
 import { menuKey } from './screens_map.js';
 import { waresOf, soldOut, reroll, rerollCost, refreshShelf, buy, skillTargets, slotsFull, sellPlayer, sellValue, canSell } from '../engine/shop.js';
-import { ZONES, BOOTH, roomOf, hall, booth, sign as glyph, pack as drawPack, board, chalkShape, chalkPitch, chalkArrow, slotAt, glow, beam, poly } from './shop_art.js';
+import { ZONES, BOOTH, roomOf, hall, booth, sign as glyph, pack as drawPack, board, chalkShape, chalkPitch, chalkArrow, slotAt, glow, poly } from './shop_art.js';
 
 const now = () => performance.now() / 1000;
 const kitOf = (p) => (p.pos === 'GK' ? keeperKit() : homeKit());
@@ -45,12 +45,9 @@ const DEAL = { x: 326, y: 214, w: 142, h: 23 };
 const X = 330, WD = 134; // the text of the panel at the right
 
 export function top(g, r, name, zone = null) {
-  const { ctx } = r;
-  r.rect(0, 0, W, 26, 'rgba(5,9,20,0.62)'); r.rect(0, 26, W, 0.8, zone ? ZONES[zone].color : LINE);
-  ctx.fillStyle = zone ? ZONES[zone].color : C.gold;
-  ctx.beginPath(); ctx.moveTo(9, 5); ctx.lineTo(13, 5); ctx.lineTo(9.6, 21); ctx.lineTo(5.6, 21); ctx.fill();
-  display(r, name, 17, 4, 19, { fill: ['#ffffff', '#c9d8ff'], max: 142 });
-  if (zone) for (const b of TABS) tab(r, b, ZONES[b.id].short, { on: b.id === zone, icon: (q, x, y, s) => glyph(q, b.id, x, y, s, b.id === zone ? UI.goldInk : inkOf(ZONES[b.id].color)) });
+  if (zone) { r.rect(0, 0, W, 25.5, UI.page); r.rect(0, 25.5, W, 1, COAL); }
+  banner(r, name, 13, 2.6, 16, { max: 128 });
+  if (zone) for (const b of TABS) tab(r, b, ZONES[b.id].short, { on: b.id === zone, icon: (q, x, y, s) => glyph(q, b.id, x, y, s, b.id === zone ? UI.onMain : ZONES[b.id].color) });
   coinsBar(g, r);
 }
 
@@ -58,22 +55,21 @@ export function top(g, r, name, zone = null) {
 function stamp(r, cx, cy, w) {
   const c = r.ctx, h = w * 0.27;
   c.save(); c.translate(cx, cy); c.rotate(-0.14);
-  c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(-w / 2 + 1, -h / 2 + 2, w, h);
-  c.fillStyle = shade(c, -h / 2, h, ['#d23a44', '#8d1524']); c.fillRect(-w / 2, -h / 2, w, h);
-  c.strokeStyle = '#ffd9cf'; c.lineWidth = 0.7; c.strokeRect(-w / 2 + 1.7, -h / 2 + 1.7, w - 3.4, h - 3.4);
-  r.text('SOLD OUT', 0, -h * 0.4, { size: h * 0.66, bold: true, align: 'center', c: '#fff4ec' });
+  c.fillStyle = WHITE; c.fillRect(-w / 2, -h / 2, w, h);
+  c.strokeStyle = UI.main; c.lineWidth = 1.6; c.strokeRect(-w / 2, -h / 2, w, h); c.lineWidth = 0.7; c.strokeRect(-w / 2 + 1.7, -h / 2 + 1.7, w - 3.4, h - 3.4);
+  r.text('SOLD OUT', 0, -h * 0.4, { size: h * 0.66, bold: true, align: 'center', c: UI.main });
   c.restore();
 }
 
 function tag(r, run, it, cx, y, { h = 12 } = {}) {
   const { ctx } = r;
   if (soldOut(it)) return; // the stamp says it
-  if (it.sold) { chip(r, 'Yours', cx, y, { color: '#2a3557', c: C.dim, align: 'center', w: 34, h: h - 1, size: 7.6 }); return; }
+  if (it.sold) { chip(r, 'Yours', cx, y, { color: UI.deep, c: C.dim, align: 'center', w: 34, h: h - 1, size: 7.6 }); return; }
   const ok = run.coins >= it.price, w = String(it.price).length * h * 0.44 + h * 1.35, x = cx - w / 2;
-  cutPath(ctx, x, y + 1.4, w, h, 3); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
-  cutPath(ctx, x, y, w, h, 3); ctx.fillStyle = ok ? shade(ctx, y, h, UI.gold) : '#4a1a26'; ctx.fill();
-  coin(r, x + h * 0.55, y + h / 2, h * 0.32);
-  r.text(it.price, x + w - 4, y + h / 2 - h * 0.43, { c: ok ? UI.goldInk : C.red, size: h * 0.76, bold: true, align: 'right' });
+  cutPath(ctx, x + 1, y + 1.4, w, h, 6); ctx.fillStyle = ok ? COAL : UI.shadow; ctx.fill();
+  cutPath(ctx, x, y, w, h, 6); ctx.fillStyle = ok ? UI.sun : WHITE; ctx.fill(); if (!ok) { ctx.strokeStyle = C.red; ctx.lineWidth = 0.7; ctx.stroke(); }
+  coin(r, x + h * 0.62, y + h / 2, h * 0.32);
+  r.text(it.price, x + w - 4, y + h / 2 - h * 0.43, { c: ok ? UI.onSun : C.red, size: h * 0.76, bold: true, align: 'right' });
 }
 
 // ---- windows over a room: selling a player, forgetting a skill ----
@@ -183,8 +179,8 @@ export const hub = {
       if (!n.booth) { button(r, n, n.label, { focus: lit, primary: n.action === 'leave' }); return; }
       const z = ZONES[n.booth], k = spring(`booth ${n.booth}`, lit ? 1 : 0, { settle: 0.22 });
       booth(r, run, n, t, k);
-      display(r, z.name, n.x + n.w / 2, n.y + 2.4, 14.5, { fill: ['#ffffff', '#f1f4ff'], align: 'center', max: 102, edge: 'rgba(5,9,20,0.75)' });
-      if (lit) chosen(r, n.x - 1.5, n.y, n.w + 3, n.h, { cut: 0.01 });
+      display(r, z.name, n.x + n.w / 2, n.y + 2.4, 14.5, { fill: WHITE, align: 'center', max: 102 });
+      if (lit) chosen(r, n.x - 1.5, n.y, n.w + 3, n.h, { cut: 0.01, line: 2.4 });
     });
     top(g, r, 'Shop');
     r.text(`Squad ${run.squad.length} of ${maxSquad(run)}`, 392, 8, { c: C.dim, size: 8.5, align: 'right' });
@@ -210,7 +206,7 @@ const Room = {
     if (n.action === 'hub') { audio.play('cancel'); g.go('shop', { from: this.id }); } else if (n.action === 'squad') { audio.play('ok'); g.go('squad', { back: `shop_${this.id}` }); } else if (n.action === 'sell') { audio.play('ok'); this.mkSell(g); this.mode = 'sell'; this.msg = 'SELL FOR HALF THE VALUE'; } else if (n.action === 'reroll') {
       const was = this.nodes.map((q) => q.it), out = reroll(run, this.id);
       this.mk(g);
-      if (out.ok) this.nodes.forEach((q, i) => { if (q.it && q.it !== was[i]) fx.sparks(q.x + q.w / 2, q.y + q.h / 2, '#ffd24a'); });
+      if (out.ok) this.nodes.forEach((q, i) => { if (q.it && q.it !== was[i]) fx.sparks(q.x + q.w / 2, q.y + q.h / 2, UI.main); });
       this.focused?.(g); this.say(out.msg, out.ok ? 'coin' : 'error');
     } else this.deal(g, n);
   },
@@ -219,7 +215,7 @@ const Room = {
     if (it.sold) { this.say(it.owned ? 'YOU ALREADY HAVE IT' : 'SOLD OUT UNTIL THE NEXT STAGE', 'error'); return; }
     const b = buy(run, run.shop.items.indexOf(it));
     this.say(b.msg, b.ok ? 'coin' : 'error');
-    if (b.ok) fx.sparks(n.x + n.w / 2, n.y + n.h / 2, '#ffd24a');
+    if (b.ok) fx.sparks(n.x + n.w / 2, n.y + n.h / 2, UI.main);
     this.mk(g);
   },
   pick(g, i) { if (i === this.foc) return; this.foc = i; this.msg = ''; audio.play('move'); this.focused?.(g); },
@@ -252,7 +248,7 @@ const Room = {
       if (n.action) button(r, n, n.label, { focus: f || h, sub: n.sub, disabled: n.action === 'reroll' && (full || g.run.coins < rerollCost(g.run, this.id)) });
       else {
         this.thing(g, r, n, f, h);
-        if (n.it && soldOut(n.it)) stamp(r, ...this.stampAt(n)); else if (n.it && change) chosen(r, n.x, n.y, n.w, n.h, { color: '#7dffb0', line: 1 }); // these would change
+        if (n.it && soldOut(n.it)) stamp(r, ...this.stampAt(n)); else if (n.it && change) chosen(r, n.x, n.y, n.w, n.h, { color: UI.green, line: 1.2 }); // these would change
       }
     });
     this.over?.(g, r);
@@ -260,7 +256,7 @@ const Room = {
     const n = this.nodes[this.foc];
     if (n.action) this.about(g, r, n); else this.detail(g, r, n);
     top(g, r, ZONES[this.id].name, this.id);
-    r.text(sent(this.msg), 206, 249, { bold: true, max: 164, c: C.gold });
+    r.text(sent(this.msg), 206, 249, { bold: true, max: 164 });
     if (modal) this.drawModal(g, r); else this.shut = null;
   },
   stampAt: (n) => [n.x + n.w / 2, n.y + n.h * 0.45, Math.min(66, n.w - 8)],
@@ -301,11 +297,11 @@ export const players = {
   },
   thing(g, r, n, f, h) {
     const { it } = n;
-    if (it.kind === 'player') { this.drawPlayerCard(g, r, n, f); if (h && !f) chosen(r, n.x, n.y, n.w, n.h, { color: WHITE, line: 0.8 }); return; }
+    if (it.kind === 'player') { this.drawPlayerCard(g, r, n, f); if (h && !f) chosen(r, n.x, n.y, n.w, n.h, { line: 0.8 }); return; }
     const k = spring(`pack ${n.x}`, f ? 1 : h ? 0.5 : 0), cx = n.x + n.w / 2, c = r.ctx;
-    if (k > 0.02) glow(c, cx, 184, 52, PACKS[it.id].tone[1], 0.75 * k);
+    if (k > 0.02) glow(c, cx, 184, 52, PACKS[it.id].tone[0], 0.9 * k);
     drawPack(r, it, cx, 182 - k * 4, 72 + k * 3, { t: now(), lit: f, off: it.sold });
-    if (f) poly(c, [[cx - 26, 218.5], [cx + 26, 218.5], [cx + 22, 221], [cx - 22, 221]], C.gold);
+    if (f) poly(c, [[cx - 26, 218.5], [cx + 26, 218.5], [cx + 22, 221], [cx - 22, 221]], UI.main);
     tag(r, g.run, it, cx, 225, { h: 13 });
   },
   onShelf(g, r, n, focused, rim, inside) {
@@ -315,15 +311,15 @@ export const players = {
       this.price(g, r, it, x + w - 4, y + h - 3.5, h < 50 ? 11 : 14);
     });
   },
-  // gold: yours to buy; dark red: too dear; green: you have it
+  // yellow: yours to buy; red on white: too dear; green: you have it
   price(g, r, it, x, y, h) {
     if (soldOut(it)) return;
-    if (it.sold) { chip(r, it.owned ? 'Yours' : 'Sold', x, y - 11, { color: it.owned ? '#1f7a50' : '#2a3557', c: it.owned ? C.text : C.dim, align: 'right', w: 32, h: 11, size: 7.8 }); return; }
+    if (it.sold) { chip(r, it.owned ? 'Yours' : 'Sold', x, y - 11, { color: it.owned ? UI.green : UI.deep, c: it.owned ? WHITE : C.dim, align: 'right', w: 32, h: 11, size: 7.8 }); return; }
     const afford = g.run.coins >= it.price, t = String(it.price), z = h * 0.75, w = t.length * z * 0.58 + h + 7, { ctx } = r;
-    cutPath(ctx, x - w, y - h, w, h, 3);
-    ctx.fillStyle = afford ? shade(ctx, y - h, h, UI.gold) : '#4a1a26'; ctx.fill();
-    coin(r, x - w + h * 0.6, y - h / 2, h * 0.33);
-    r.text(t, x - 4.5, y - h / 2 - z * 0.56, { c: afford ? UI.goldInk : C.red, size: z, bold: true, align: 'right' });
+    cutPath(ctx, x - w, y - h, w, h, 7);
+    ctx.fillStyle = afford ? UI.sun : WHITE; ctx.fill(); ctx.strokeStyle = afford ? COAL : C.red; ctx.lineWidth = 0.7; ctx.stroke();
+    coin(r, x - w + h * 0.68, y - h / 2, h * 0.33);
+    r.text(t, x - 4.5, y - h / 2 - z * 0.56, { c: afford ? UI.onSun : C.red, size: z, bold: true, align: 'right' });
   },
   drawPlayerCard(g, r, n, focused) {
     const { it, x, w } = n, p = previewPlayer(g.run, it), { ctx } = r;
@@ -351,8 +347,8 @@ export const players = {
     this.buyKey(g, r, it, 'Buy');
   },
   over(g, r) {
-    heading(r, 'Sign a player directly', 12, 33, 301, { note: 'You know who you get', size: 9, color: '#b49bff' });
-    heading(r, 'Open a pack', 12, 135, 301, { note: 'Cheaper, but you see them after you pay', size: 9, color: '#b49bff' });
+    heading(r, 'Sign a player directly', 12, 33, 301, { note: 'You know who you get', size: 9, color: ZONES.players.color });
+    heading(r, 'Open a pack', 12, 135, 301, { note: 'Cheaper, but you see them after you pay', size: 9, color: ZONES.players.color });
   },
   detail(g, r, n) {
     const { it } = n, run = g.run;
@@ -361,7 +357,7 @@ export const players = {
     drawPack(r, it, X + 20, 68, 60);
     r.text(`${k.name} pack`, X + 48, 38, { bold: true, size: 13, max: WD - 48 });
     r.text(`${k.slots} players inside`, X + 48, 57, { size: 9, bold: true });
-    r.text(`Keep up to ${k.keep}`, X + 48, 69, { size: 9, bold: true, c: C.gold });
+    r.text(`Keep up to ${k.keep}`, X + 48, 69, { size: 9, bold: true });
     if (it.pos) r.text(`Only ${POS_WORD[it.pos].toLowerCase()}s`, X + 48, 81, { size: 8.5, c: inkOf(k.tone[1]) });
     if (it.nation) { drawFlag(r, it.nation, X + 49, 83.5, 12, 8); r.text(NATIONS[it.nation].name, X + 65, 81.5, { size: 8.5, bold: true, max: WD - 66 }); }
     let y = wrapped(r, k.desc, X, 104, 34, C.dim) + 4;
@@ -390,8 +386,8 @@ export const tactics = {
     const { it, x, w } = n, c = r.ctx, up = spring(`board ${x} ${n.y}`, f ? 2 : h ? 1 : 0), y = n.y - up, bench = it.kind === 'bench';
     c.save(); if (it.sold) c.globalAlpha = 0.45;
     if (bench) {
-      panel(r, x, y, w, n.h, { tone: ['#6d4526', '#4a2c16'], edge: '#a8703c', cut: 4 });
-      seatIcon(r, x + 5, y + 4.5, 23); r.text('One more bench seat', x + 34, y + 5, { bold: true, size: 9.5 }); r.text('Room for one more player', x + 34, y + 17, { size: 7.6, c: '#e8cba8' });
+      panel(r, x, y, w, n.h, { tone: WHITE, edge: COAL, cut: 4 });
+      seatIcon(r, x + 5, y + 4.5, 23); r.text('One more bench seat', x + 34, y + 5, { bold: true, size: 9.5 }); r.text('Room for one more player', x + 34, y + 17, { size: 7.6, c: C.dim });
     } else {
       board(r, x, y, w, n.h);
       chalkShape(r, it.id, x + 7, y + 7, 40, 54, { dot: 2.5 });
@@ -401,7 +397,7 @@ export const tactics = {
     }
     c.restore();
     tag(r, g.run, it, x + w - 20, y + n.h - (bench ? 21 : 18), { h: 12 });
-    if (f || h) chosen(r, x, y, w, n.h, { cut: bench ? 4 : 0.01, color: f ? C.gold : WHITE, line: f ? 1.4 : 0.8 });
+    if (f || h) chosen(r, x, y, w, n.h, { cut: bench ? 4 : 0.01, line: f ? 1.8 : 0.8 });
   },
   // the big board: your own men in the formation you are looking at
   over(g, r) {
@@ -415,12 +411,12 @@ export const tactics = {
     for (const s of slots) { const [a, b] = slotAt(s, px, py, pw, ph); if (s.role === 'MF' || s.role === 'FW') chalkArrow(c, a, b - 9, (s.y > 16 ? -1 : s.y < 16 ? 1 : 0) * 8, -17); }
     slots.forEach((s, i) => {
       const [a, b] = slotAt(s, px, py, pw, ph), p = men[i], z = 8.5;
-      if (!p) { r.circle(a, b, z, '#17402f'); c.strokeStyle = C.red; c.lineWidth = 1.1; c.setLineDash([2.4, 2]); c.beginPath(); c.arc(a, b, z, 0, 7); c.stroke(); c.setLineDash([]); r.text(s.role, a, b - 5, { c: C.red, bold: true, size: 9, align: 'center' }); return; }
-      r.circle(a, b, z + 1.2, p.pos === s.role ? '#f4fbf4' : C.gold); r.circle(a, b, z, playerColor(p));
+      if (!p) { r.circle(a, b, z, '#f8e3e0'); c.strokeStyle = C.red; c.lineWidth = 1.1; c.setLineDash([2.4, 2]); c.beginPath(); c.arc(a, b, z, 0, 7); c.stroke(); c.setLineDash([]); r.text(s.role, a, b - 5, { c: C.red, bold: true, size: 9, align: 'center' }); return; }
+      r.circle(a, b, z + 1.2, p.pos === s.role ? '#f4fbf4' : UI.sun); r.circle(a, b, z, playerColor(p));
       c.save(); c.beginPath(); c.arc(a, b, z, 0, 7); c.clip(); face(r, lookOf(p), kitOf(p), a - z, b - z, z * 2, z * 2, { s: 0.145, cy: 0.62 }); c.restore();
     });
     const miss = men.filter((p) => !p).length, off = men.filter((p, i) => p && p.pos !== slots[i].role).length;
-    r.text(miss ? `${miss} ${miss === 1 ? 'player' : 'players'} short` : off ? `${off} out of position` : 'Everybody fits', x + w / 2, y + h - 17, { bold: true, size: 9, align: 'center', c: miss ? '#ffb0a5' : off ? C.gold : '#a8f0c4' });
+    r.text(miss ? `${miss} ${miss === 1 ? 'player' : 'players'} short` : off ? `${off} out of position` : 'Everybody fits', x + w / 2, y + h - 17, { bold: true, size: 9, align: 'center', c: miss ? D.red : off ? D.gold : '#c9f5d8' });
   },
   detail(g, r, n) {
     const { it } = n, run = g.run;
@@ -458,24 +454,24 @@ export const store = {
   },
   thing(g, r, n, f, h) {
     const { it, x, w } = n, c = r.ctx, perk = it.kind === 'perk', o = dataOf(it), Y = perk ? 210 : 106, cx = x + w / 2, k = spring(`ware ${x} ${n.y}`, f ? 1 : h ? 0.5 : 0), z = perk ? 40 : 46;
-    if (k > 0.02) { beam(c, cx, Y - 72, Y, 10, 34, '#fff0c8', 0.6 * k); glow(c, cx, Y - 26, 40, perk ? '#b98aff' : '#ffc46a', 0.5 * k); }
-    poly(c, [[cx - 25, Y - 5], [cx + 25, Y - 5], [cx + 28, Y], [cx - 28, Y]], perk ? '#3b2a5e' : '#2b1a0e'); poly(c, [[cx - 25, Y - 5], [cx + 25, Y - 5], [cx + 25, Y - 4.2], [cx - 25, Y - 4.2]], perk ? '#b393f0' : '#c58a50'); // its stand
+    if (k > 0.02) { glow(c, cx, Y - 30, 44, perk ? '#d9c6f5' : '#ffd98a', k); }
+    poly(c, [[cx - 25, Y - 5], [cx + 25, Y - 5], [cx + 28, Y], [cx - 28, Y]], perk ? '#8f63d6' : '#a8703c'); poly(c, [[cx - 25, Y - 5], [cx + 25, Y - 5], [cx + 25, Y - 4.2], [cx - 25, Y - 4.2]], perk ? '#c3a5ee' : '#d9a266'); // its stand
     if (!it.sold || soldOut(it)) {
      c.save(); if (it.sold) c.globalAlpha = 0.28;
-      c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(cx, Y - 4.6, z * 0.36, 1.8, 0, 0, 7); c.fill(); drawIcon(r, it.id, cx - z / 2, Y - 6 - z - k * 4, z); c.restore(); }
+      c.fillStyle = 'rgba(41,41,41,0.3)'; c.beginPath(); c.ellipse(cx, Y - 4.6, z * 0.36, 1.8, 0, 0, 7); c.fill(); drawIcon(r, it.id, cx - z / 2, Y - 6 - z - k * 4, z); c.restore(); }
     if (perk) { // under glass
       const a = cx - 28, b = Y - 56;
-      r.rect(a, b, 56, 51, 'rgba(190,170,255,0.09)'); c.strokeStyle = f ? '#e4d6ff' : 'rgba(205,185,255,0.6)'; c.lineWidth = 0.8; c.strokeRect(a, b, 56, 51);
-      poly(c, [[a + 34, b], [a + 44, b], [a + 22, b + 51], [a + 12, b + 51]], 'rgba(255,255,255,0.14)'); poly(c, [[a + 48, b], [a + 51, b], [a + 29, b + 51], [a + 26, b + 51]], 'rgba(255,255,255,0.14)');
-      r.rect(a - 1.5, b - 2, 59, 2.4, '#d9c6ff');
+      r.rect(a, b, 56, 51, 'rgba(200,185,240,0.22)'); c.strokeStyle = f ? UI.main : '#a58fcb'; c.lineWidth = 0.8; c.strokeRect(a, b, 56, 51);
+      poly(c, [[a + 34, b], [a + 44, b], [a + 22, b + 51], [a + 12, b + 51]], 'rgba(255,255,255,0.6)'); poly(c, [[a + 48, b], [a + 51, b], [a + 29, b + 51], [a + 26, b + 51]], 'rgba(255,255,255,0.6)');
+      r.rect(a - 1.5, b - 2, 59, 2.4, '#8f63d6');
     } else if (o.tag && !it.sold) iconTile(r, o.tag, x + w - 15, Y - 68, 11, TAGS[o.tag].color);
-    r.text(o.name, cx, Y + 1.6, { c: it.sold ? '#c9a27c' : f ? '#fff3c4' : WHITE, bold: true, size: 8.4, align: 'center', max: w - 4 });
-    r.rect(cx - 0.3, Y + 11.5, 0.6, 3.5, '#e8cfa8');
+    r.text(o.name, cx, Y + 1.6, { c: it.sold ? FAINT : f ? C.red : COAL, bold: true, size: 8.4, align: 'center', max: w - 4 });
+    r.rect(cx - 0.3, Y + 11.5, 0.6, 3.5, COAL);
     tag(r, g.run, it, cx, Y + 14, { h: 12 });
-    if (f || h) chosen(r, x + 2, Y - 72, w - 4, 85, { cut: 4, color: f ? C.gold : WHITE, line: f ? 1.1 : 0.6 });
+    if (f || h) chosen(r, x + 2, Y - 72, w - 4, 85, { cut: 4, line: f ? 1.6 : 0.6 });
   },
   over(g, r) {
-    chip(r, 'Items', 11, 31, { color: '#ffb868', h: 11, size: 8.4, w: 30 }); chip(r, 'Perks', 11, 135, { color: '#c9a6ff', h: 11, size: 8.4, w: 30 });
+    chip(r, 'Items', 11, 31, { color: COAL, h: 11, size: 8.4, w: 30 }); chip(r, 'Perks', 11, 135, { color: COAL, h: 11, size: 8.4, w: 30 });
   },
   detail(g, r, n) {
     const { it } = n;
@@ -535,9 +531,8 @@ export const training = {
   thing(g, r, n, f, h) {
     if (n.p) { this.trainee(g, r, n, f, h); return; }
     const { it, x, y, w } = n, c = r.ctx, cx = x + w / 2, on = this.item === it, t = now(), s = it.kind === 'skill' ? SKILLS[it.id] : null, o = s ?? COACHES[it.id];
-    panel(r, x, y, w, n.h, { tone: on ? ['rgba(70,130,190,0.55)', 'rgba(20,48,80,0.8)'] : ['rgba(20,44,72,0.45)', 'rgba(8,18,34,0.62)'], edge: on ? '#9fdcff' : '#3f6c94', cut: 5, shadow: 0 });
-    if (on) beam(c, cx, y + 2, y + 84, 8, 28, '#d8f3ff', 0.4);
-    c.strokeStyle = on ? '#9fdcff' : '#4a718f'; c.lineWidth = 1; c.beginPath(); c.ellipse(cx, y + 79, 21, 4.6, 0, 0, 7); c.stroke();
+    panel(r, x, y, w, n.h, { tone: on ? WHITE : 'rgba(255,255,255,0.72)', edge: COAL, cut: 5, shadow: on ? 3 : 0, drop: UI.main });
+    c.strokeStyle = on ? UI.main : '#8fb4cf'; c.lineWidth = 1; c.beginPath(); c.ellipse(cx, y + 79, 21, 4.6, 0, 0, 7); c.stroke();
     c.save(); if (it.sold) c.globalAlpha = 0.4;
     if (s) {
       const kind = kindOf(s), keeper = kind === 'save' || kind === 'rush', can = skillTargets(g.run, s.id), p = (on && can.find((q) => q.uid === this.uid)) || can[Math.round(x / 61) % can.length] || g.run.squad.find((q) => (q.pos === 'GK') === keeper);
@@ -549,23 +544,23 @@ export const training = {
       if (pose === 'dive') { if (on) football(r, cx + 30 - Math.min(1, k / 0.55) * 14, y + 52, 3.6, t * 9); } else if (pose !== 'ready') football(r, cx + (loop ? 10 + (on ? Math.sin(t * 9) * 2 : 0) : 12 + q * 34), y + (high ? 26 : 76) - q * (high ? 6 : 22), 3.6, on ? t * 9 : 0);
       c.restore();
       kindBadge(r, kind, x + 4, y + 4, 16, { rim: RANKS[s.rank].color }); rankChip(r, s.rank, x + w - 4, y + 5, 9);
-    } else { drawIcon(r, it.id, cx - 26, y + 24, 52); r.text('Coach', cx, y + 5, { size: 8.4, bold: true, align: 'center', c: '#a8f5b4' }); }
+    } else { drawIcon(r, it.id, cx - 26, y + 24, 52); r.text('Coach', cx, y + 5, { size: 8.4, bold: true, align: 'center', c: C.green }); }
     c.restore();
-    const l = r.wrap(o.name, 12).slice(0, 2); l.forEach((v, i) => r.text(v, cx, y + (l.length > 1 ? 85 : 89) + i * 8.4, { bold: true, size: 8, align: 'center', max: w - 4, c: it.sold ? FAINT : on ? WHITE : C.text }));
+    const l = r.wrap(o.name, 12).slice(0, 2); l.forEach((v, i) => r.text(v, cx, y + (l.length > 1 ? 85 : 89) + i * 8.4, { bold: true, size: 8, align: 'center', max: w - 4, c: it.sold ? FAINT : C.text }));
     tag(r, g.run, it, cx, y + 104, { h: 11.5 });
-    if (f || on) chosen(r, x, y, w, n.h, { cut: 5 }); else if (h) chosen(r, x, y, w, n.h, { cut: 5, color: WHITE, line: 0.8 });
+    if (f || on) chosen(r, x, y, w, n.h, { cut: 5 }); else if (h) chosen(r, x, y, w, n.h, { cut: 5, line: 0.8 });
   },
   trainee(g, r, n, f, h) {
     const it = this.item, sk = it.kind === 'skill', p = n.p, knows = sk && p.skills.includes(it.id), can = sk && !it.sold && skillTargets(g.run, it.id).includes(p), on = sk && p.uid === this.uid, c = r.ctx, b = { x: n.x, y: n.y, w: n.w, h: n.h };
     playerCard(r, p, b, { lit: on && can, name: `pupil ${p.uid}` });
-    if (sk && !can) { cutPath(c, b.x, b.y, b.w, b.h, CUT.m); c.fillStyle = 'rgba(7,12,28,0.7)'; c.fill(); r.text(knows ? 'Knows it' : it.sold ? '' : 'Cannot', b.x + b.w / 2, b.y + 20, { bold: true, size: 7.8, align: 'center', c: knows ? C.green : C.dim, max: b.w - 2 }); }
-    if (f) chosen(r, b.x, b.y, b.w, b.h, { color: can ? C.gold : FAINT }); else if (h) chosen(r, b.x, b.y, b.w, b.h, { color: WHITE, line: 0.8 });
+    if (sk && !can) { cutPath(c, b.x, b.y, b.w, b.h, CUT.m); c.fillStyle = 'rgba(248,247,242,0.8)'; c.fill(); r.text(knows ? 'Knows it' : it.sold ? '' : 'Cannot', b.x + b.w / 2, b.y + 20, { bold: true, size: 7.8, align: 'center', c: knows ? C.green : C.dim, max: b.w - 2 }); }
+    if (f) chosen(r, b.x, b.y, b.w, b.h, { color: can ? UI.main : FAINT }); else if (h) chosen(r, b.x, b.y, b.w, b.h, { line: 0.8 });
     const z = Math.min(6, (b.w - 8) / 4 - 1.5), x0 = b.x + (b.w - 4 * z - 6) / 2, y = b.y + b.h + 4.5; // his four slots
-    for (let i = 0; i < SKILL_SLOTS; i++) { const id = p.skills[i], xx = x0 + i * (z + 2); r.rect(xx, y, z, z * 0.8, id ? SKILL_KINDS[kindOf(SKILLS[id])].color : '#16233f'); if (!id) r.outline(xx, y, z, z * 0.8, '#56709c', 0.5); }
+    for (let i = 0; i < SKILL_SLOTS; i++) { const id = p.skills[i], xx = x0 + i * (z + 2); r.rect(xx, y, z, z * 0.8, id ? SKILL_KINDS[kindOf(SKILLS[id])].color : WHITE); r.outline(xx, y, z, z * 0.8, '#8d8b84', 0.5); }
   },
   over(g, r) {
     const it = this.item, sk = it.kind === 'skill' && !it.sold;
-    heading(r, it.kind === 'coach' ? 'A coach works with everybody' : 'Who trains?', 12, 156.5, 301, { size: 9, color: '#7fd0f5', note: sk ? `${skillTargets(g.run, it.id).length} can learn it` : '' });
+    heading(r, it.kind === 'coach' ? 'A coach works with everybody' : 'Who trains?', 12, 156.5, 301, { size: 9, color: ZONES.training.color, note: sk ? `${skillTargets(g.run, it.id).length} can learn it` : '' });
   },
   detail(g, r) {
     const it = this.item, run = g.run;
@@ -592,7 +587,7 @@ export const training = {
       r.text(p.name, X + 20, 158, { bold: true, size: 9.5, max: WD - 20 });
       skillSlots(r, p, X, 175, { size: 12, names: 67, rowH: 14 });
       r.text(it.sold ? '' : !can ? (p.skills.includes(it.id) ? 'He knows it already' : 'He cannot learn this one') : full ? 'His slots are full: he must forget one' : 'It goes into a free slot', X, 203, { bold: true, size: 7.8, c: can ? (full ? C.gold : C.green) : C.red, max: WD });
-    } else r.text('Choose who trains', X, 160, { bold: true, c: C.gold });
+    } else r.text('Choose who trains', X, 160, { bold: true, c: C.red });
     this.buyKey(g, r, it, !can ? 'Teach' : full ? 'Swap a skill' : `Teach ${named(shortName(p).split(' ').at(-1))}`);
   },
 };
