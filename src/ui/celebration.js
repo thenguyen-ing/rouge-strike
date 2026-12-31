@@ -5,7 +5,7 @@ import { homeKit, keeperKit, kitMain } from './kits.js';
 import { lookOf, SKINS, HAIRS } from './look.js';
 import { fx } from './fx.js';
 import { audio } from '../audio.js';
-import { W } from './renderer.js';
+import { view } from './renderer.js';
 import { DUR, SKIP_AFTER, SPLASH_AT, MATES_AT, moveFor, mateK, meaning } from './celebration_timeline.js';
 import { PANEL_Y, clamp01, beat, slam, noise, focusLines, speedLines, tone, panel, path, stamp, shout, limb, person, jitter, lowerThird } from './manga.js';
 import { arm, fist, openHand, pointing, bust } from './manga_people.js';
@@ -104,12 +104,12 @@ function hero(ctx, c, t) {
 // He comes running at the reader, and the stand gets up.
 function drawRun(r, c) {
   const { ctx } = r, { t } = c, col = accent();
-  r.rect(-10, -10, W + 20, 230, WHITE);
-  const a = (1 - slam(t / 0.2)) * -320, b = (1 - slam((t - 0.4) / 0.2)) * 260, look = lookOf(c.scorer), kit = kitOf(c.scorer);
-  panel(ctx, [[-6 + a, -6], [306 + a, -6], [242 + a, PANEL_Y + 6], [-6 + a, PANEL_Y + 6]], () => {
-    r.rect(-10 + a, -10, 330, 230, PAPER);
-    tone(ctx, a, 60, 320, 150, { color: col, gap: 8 });
-    speedLines(ctx, a, 0, 320, 210, t, INK, 44);
+  r.band(-10, 230, WHITE, 10);
+  const a = (1 - slam(t / 0.2)) * (view.x0 - 320), b = (1 - slam((t - 0.4) / 0.2)) * (view.x1 - 220), look = lookOf(c.scorer), kit = kitOf(c.scorer);
+  panel(ctx, [[view.x0 - 6 + a, -6], [306 + a, -6], [242 + a, PANEL_Y + 6], [view.x0 - 6 + a, PANEL_Y + 6]], () => {
+    r.rect(view.x0 - 10 + a, -10, 330 - view.x0, 230, PAPER);
+    tone(ctx, view.x0 + a, 60, 320 - view.x0, 150, { color: col, gap: 8 });
+    speedLines(ctx, view.x0 + a, 0, 320 - view.x0, 210, t, INK, 44);
     const f = beat(t, 9) % 2 ? 1 : -1; // elbows pumping
     person(ctx, 134 + a, 108 + f * 3, 1.3 + t * 0.12, () => {
       bust(ctx, look, 'shout', kit, { arms: true });
@@ -119,27 +119,27 @@ function drawRun(r, c) {
       }
     }, f * 0.05);
   });
-  if (t > 0.4) panel(ctx, [[316 + b, -6], [W + 6 + b, -6], [W + 6 + b, PANEL_Y + 6], [252 + b, PANEL_Y + 6]], () => {
-    r.rect(240 + b, -10, 260, 230, '#cfe9f5');
+  if (t > 0.4) panel(ctx, [[316 + b, -6], [view.x1 + 6 + b, -6], [view.x1 + 6 + b, PANEL_Y + 6], [252 + b, PANEL_Y + 6]], () => {
+    r.rect(240 + b, -10, view.x1 - 220, 230, '#cfe9f5');
     focusLines(ctx, 376 + b, 70, t, { inner: 40, color: WHITE, n: 40 });
-    fans(ctx, 246 + b, 240, 30, 214, t, 4);
+    fans(ctx, 246 + b, view.x1 - 240, 30, 214, t, 4);
   });
 }
 
 function drawSplash(r, c) {
   const { ctx } = r, { t } = c, u = t - SPLASH_AT, kit = homeKit();
   const close = c.mates.length ? slam((t - MATES_AT) / 0.25) : 0; // makes room for the others
-  r.rect(-10, -10, W + 20, 230, PAPER);
-  tone(ctx, 0, 0, W, 130, { color: accent(), gap: 9, up: true, max: 0.7 });
+  r.band(-10, 230, PAPER, 10);
+  tone(ctx, view.x0, 0, view.w, 130, { color: accent(), gap: 9, up: true, max: 0.7 });
   const covered = c.mates.length && mateK(c.mates.length - 1, t) === 1; // the panels hide the right half
-  fans(ctx, -10, covered ? 290 : W + 20, 62, 214, t, 4);
+  fans(ctx, view.x0 - 10, covered ? 290 - view.x0 : view.w + 20, 62, 214, t, 4);
   const veil = ctx.createLinearGradient(0, 20, 0, 90); // the stand steps back behind him
   veil.addColorStop(0, 'rgba(18,14,44,0)');
   veil.addColorStop(1, 'rgba(18,14,44,0.32)');
   ctx.fillStyle = veil;
-  ctx.fillRect(-10, 20, W + 20, 200);
-  flag(ctx, 24, 22, t, accent(), WHITE);
-  if (!covered) flag(ctx, 392, 104, t + 1.3, kit.alt === kit.main ? WHITE : kit.alt, accent());
+  ctx.fillRect(view.x0 - 10, 20, view.w + 20, 200);
+  flag(ctx, view.l + 24, 22, t, accent(), WHITE);
+  if (!covered) flag(ctx, view.r - 88, 104, t + 1.3, kit.alt === kit.main ? WHITE : kit.alt, accent());
   const x = 176 - close * 52;
   focusLines(ctx, x, 104, t, { inner: 122, color: INK, n: 56 });
   const [jx, jy] = jitter(t, Math.max(0, 1 - u / 0.4) * 2.5), hop = Math.abs(Math.sin(u * 5.2)) * 10;
@@ -148,13 +148,13 @@ function drawSplash(r, c) {
 }
 
 function drawMates(r, c) {
-  const { ctx } = r, { t } = c, n = c.mates.length, x0 = 262, w = (W - x0) / n, cut = 26;
+  const { ctx } = r, { t } = c, n = c.mates.length, x0 = 262, w = (view.x1 - x0) / n, cut = 26;
   const cols = [accent(), D.gold, '#cfe9f5'];
   c.mates.forEach((p, i) => {
     const k = mateK(i, t);
     if (k <= 0) return;
     const y = (1 - slam(k)) * (i % 2 ? 240 : -240), X = x0 + i * w, last = i === n - 1;
-    const [ra, rb] = last ? [W + 8, W + 8] : [X + w + cut / 2, X + w - cut / 2];
+    const [ra, rb] = last ? [view.x1 + 8, view.x1 + 8] : [X + w + cut / 2, X + w - cut / 2];
     path(ctx, [[X + cut / 2 - 7, -6 + y], [ra + 4, -6 + y], [rb + 4, PANEL_Y + 6 + y], [X - cut / 2 - 7, PANEL_Y + 6 + y]]); ctx.fillStyle = WHITE; ctx.fill(); // gutter
     panel(ctx, [[X + cut / 2, -6 + y], [ra - 3, -6 + y], [rb - 3, PANEL_Y + 6 + y], [X - cut / 2, PANEL_Y + 6 + y]], () => {
       const cx = X + w / 2 - 1;

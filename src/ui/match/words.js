@@ -2,6 +2,7 @@
 import { D } from '../theme.js';
 import { COACHES } from '../../data/coaches.js';
 import { px, py } from '../pitch.js';
+import { view } from '../renderer.js';
 
 // Speed of the running game: field seconds per real second. Everything on the pitch (runs, AI decisions,
 // stun, the idle clock) slows down together, so it changes the pace but not the balance.
@@ -15,7 +16,7 @@ export const SKIP_HOLD = 0.6; // seconds to hold before an animation or a cutsce
 // Auto Mode is for watching: seconds until the AI answers. Just a beat, there is no menu to read.
 export const AUTO_WAIT = { ready: 0.6, atk: 0.25, skill: 0.25, aim: 0.25, wallpick: 0.25, def: 0.25, save: 0.2, talk: 1.2, half: 1.4 };
 export const WATCH_Y = 32; // ... and the pitch moves down to the middle of the screen, which it has for itself
-export const AUTO_BOX = { x: 7, y: 22, w: 62, h: 12 }; // the switch, under the scoreboard
+export const AUTO_BOX = { get x() { return view.l + 7; }, y: 22, w: 62, h: 12 }; // the switch, under the scoreboard
 export const STRIP_HOLD = 0.35; // seconds a finger rests on the names until all stats show
 
 export const lerp = (a, b, k) => a + (b - a) * k;

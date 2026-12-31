@@ -1,6 +1,6 @@
 // The shop: a hall with four windows (`shop`), and a room with a look of its own behind each (`shop_players`, `shop_tactics`,
 // `shop_store`, `shop_training`). Pointing lights a thing up, a click chooses it, the button at the right buys it.
-import { W } from './renderer.js';
+import { view } from './renderer.js';
 import { C, coinsBar, wrapped, button, seatIcon, portrait, face, playerColor, sprite, football, coin, editionFrame, editionTag, editionColor, avatarIcon, squadLine, bestStat, drawCard, fmt } from './common.js';
 import { UI, CUT, RARITY_EDGE, COAL, D, FAINT, LINE, WHITE, inkOf, sent, title as named } from './theme.js';
 import { panel, plate, veil, popup, chip, display, banner, cutPath, tab, gauge, chosen, heading } from './chrome.js';
@@ -45,7 +45,7 @@ const DEAL = { x: 326, y: 214, w: 142, h: 23 };
 const X = 330, WD = 134; // the text of the panel at the right
 
 export function top(g, r, name, zone = null) {
-  if (zone) { r.rect(0, 0, W, 25.5, UI.page); r.rect(0, 25.5, W, 1, COAL); }
+  if (zone) { r.band(0, 25.5, UI.page); r.band(25.5, 1, COAL); }
   banner(r, name, 13, 2.6, 16, { max: 128 });
   if (zone) for (const b of TABS) tab(r, b, ZONES[b.id].short, { on: b.id === zone, icon: (q, x, y, s) => glyph(q, b.id, x, y, s, b.id === zone ? UI.onMain : ZONES[b.id].color) });
   coinsBar(g, r);

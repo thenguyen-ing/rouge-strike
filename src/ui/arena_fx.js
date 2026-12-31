@@ -1,5 +1,6 @@
 // How the grounds of the bosses look: the colours of the pitch, what lies on it and the weather over it (data/arenas.js).
-import { W, H } from './renderer.js';
+import { W, H, view } from './renderer.js';
+import { FIELD } from './turf.js';
 import { px, py, SX, SY } from './pitch.js';
 import { highTide } from '../engine/arena.js';
 import { SIGHT } from '../data/arenas.js';
@@ -39,7 +40,7 @@ export function drawGround(r, m, t) {
     ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1;
     for (let i = 0; i < 16; i++) { const x = noise(i) * W, y = 22 + noise(i + 31) * 155; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 14, y - 5); ctx.stroke(); }
   } else if (m.arena === 'ocean' && highTide(m)) {
-    r.rect(-60, -60, W + 120, H + 120, 'rgba(40,140,180,0.55)');
+    r.rect(FIELD.x0, -60, FIELD.x1 - FIELD.x0, H + 120, 'rgba(40,140,180,0.55)');
     ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1;
     for (let y = 26; y < 180; y += 17) {
       ctx.beginPath();
@@ -56,20 +57,20 @@ export function drawGround(r, m, t) {
 
 // in the air: over the players, under the scoreboard and the panels
 export function drawWeather(r, m, t) {
-  const { ctx } = r, T = calm ? 0 : t;
+  const { ctx } = r, T = calm ? 0 : t, many = (n) => n * view.w / W; // as thick on a long screen
   if (m.arena === 'rain') {
     ctx.strokeStyle = 'rgba(210,230,240,0.4)'; ctx.lineWidth = 0.8;
     ctx.beginPath();
-    for (let i = 0; i < 70; i++) { const y = ((noise(i) + T * (1.5 + noise(i + 3))) % 1) * 200 - 10, x = noise(i + 40) * (W + 60) - y * 0.22; ctx.moveTo(x, y); ctx.lineTo(x - 2, y + 9); }
+    for (let i = 0; i < many(70); i++) { const y = ((noise(i) + T * (1.5 + noise(i + 3))) % 1) * 200 - 10, x = view.x0 + noise(i + 40) * (view.w + 60) - y * 0.22; ctx.moveTo(x, y); ctx.lineTo(x - 2, y + 9); }
     ctx.stroke();
   } else if (m.arena === 'snow') {
-    for (let i = 0; i < 45; i++) { const y = ((noise(i) + T * (0.1 + noise(i + 3) * 0.12)) % 1) * 190; r.circle(noise(i + 40) * W + Math.sin(T + i) * 6, y, 0.8 + noise(i + 8), '#ffffffdd'); }
+    for (let i = 0; i < many(45); i++) { const y = ((noise(i) + T * (0.1 + noise(i + 3) * 0.12)) % 1) * 190; r.circle(view.x0 + noise(i + 40) * view.w + Math.sin(T + i) * 6, y, 0.8 + noise(i + 8), '#ffffffdd'); }
   } else if (m.arena === 'lava') {
-    for (let i = 0; i < 26; i++) { const k = (noise(i) + T * (0.1 + noise(i + 3) * 0.15)) % 1; ctx.globalAlpha = 1 - k; r.rect(noise(i + 40) * W + Math.sin(T * 2 + i) * 4, 188 - k * 180, 1.4, 1.4, '#ffb04a'); }
+    for (let i = 0; i < many(26); i++) { const k = (noise(i) + T * (0.1 + noise(i + 3) * 0.15)) % 1; ctx.globalAlpha = 1 - k; r.rect(view.x0 + noise(i + 40) * view.w + Math.sin(T * 2 + i) * 4, 188 - k * 180, 1.4, 1.4, '#ffb04a'); }
     ctx.globalAlpha = 1;
   } else if (m.arena === 'fog') {
     const x = px(m.f.ball.x), y = py(m.f.ball.y), R = SIGHT * SX, g = ctx.createRadialGradient(x, y, R * 0.45, x, y, R * 1.15);
     g.addColorStop(0, 'rgba(196,208,204,0)'); g.addColorStop(1, 'rgba(196,208,204,0.78)');
-    ctx.fillStyle = g; ctx.fillRect(-60, -60, W + 120, H + 120);
+    ctx.fillStyle = g; ctx.fillRect(FIELD.x0, -60, FIELD.x1 - FIELD.x0, H + 120);
   }
 }

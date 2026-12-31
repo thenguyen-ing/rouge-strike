@@ -1,7 +1,7 @@
 // In-run screens: map, match intro, squad, shop, training, event, reward/perk.
 import { List, Cards, inside } from './widgets.js';
 import { menuKey, openShop } from './screens_map.js';
-import { W } from './renderer.js';
+import { W, view } from './renderer.js';
 import { C, D, header, coinsBar, wrapped, drawCard, squadLine, playerColor, sprite, hints, button, football, portrait, coin, avatarIcon, fmt } from './common.js';
 import { UI, POS_COLOR, COAL, WHITE, LINE, FAINT, OPP, accent, inkOf, sent, title as named, mixed, slab } from './theme.js';
 import { page, panel, chip, display, dots, rays } from './chrome.js';
@@ -73,12 +73,12 @@ export const intro = {
     // versus poster: both line-ups walking out under the lamps
     const { ctx } = r, half = (home) => {
       ctx.save(); ctx.beginPath();
-      if (home) { ctx.moveTo(0, 0); ctx.lineTo(262, 0); ctx.lineTo(218, 122); ctx.lineTo(0, 122); } else { ctx.moveTo(268, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 122); ctx.lineTo(224, 122); }
+      if (home) { ctx.moveTo(view.x0, 0); ctx.lineTo(262, 0); ctx.lineTo(218, 122); ctx.lineTo(view.x0, 122); } else { ctx.moveTo(268, 0); ctx.lineTo(view.x1, 0); ctx.lineTo(view.x1, 122); ctx.lineTo(224, 122); }
       ctx.clip();
       const a = home ? mixed(accent(), '#ffffff', 0.42) : boss ? '#d9b8bd' : UI.sky;
-      ctx.fillStyle = a; ctx.fillRect(0, 0, W, 122);
-      rays(r, home ? 90 : 390, 100, performance.now() / 1000, WHITE, { alpha: 0.28, len: 300 });
-      dots(r, home ? 'you' : 'them', 0, 74, W, 48, mixed(a, COAL, 0.22), { step: 6, max: 2.4 });
+      ctx.fillStyle = a; ctx.fillRect(view.x0, 0, view.w, 122);
+      rays(r, home ? 90 : 390, 100, performance.now() / 1000, WHITE, { alpha: 0.28 });
+      dots(r, home ? 'you' : 'them', view.x0, 74, view.w, 48, mixed(a, COAL, 0.22), { step: 6, max: 2.4 });
       ctx.restore();
     };
     half(true); half(false);
@@ -87,7 +87,7 @@ export const intro = {
     const team = (list, home) => list.forEach((p, i) => {
       const gap = Math.min(37, 176 / (list.length - 1)), k = list.length > 6 ? 3.6 : 4;
       r.ctx.save();
-      r.ctx.beginPath(); r.ctx.rect(0, 0, W, 122); r.ctx.clip();
+      r.ctx.beginPath(); r.ctx.rect(view.x0, 0, view.w, 122); r.ctx.clip();
       r.ctx.translate(home ? 26 + i * gap : W - 26 - i * gap, 92 + (i % 2) * 5);
       r.ctx.scale(home ? k : -k, k);
       sprite(r, 0, 0, p.pos === 'GK' ? (home ? keeperKit() : '#9cf07a') : home ? homeKit() : boss ? OPP : '#1a2036', { look: !home && secret ? UNKNOWN : lookOf(p), noShadow: true });
@@ -106,11 +106,11 @@ export const intro = {
     display(r, 'VS', 243.5, 52, 16, { align: 'center', fill: WHITE });
     if (info.arena) { // the ground matters as much as the team
       const { name: ground, desc: rule } = ARENAS[info.arena];
-      r.rect(0, 104, W, 18, COAL); r.rect(0, 104, W, 1, UI.main);
+      r.band(104, 18, COAL); r.band(104, 1, UI.main);
       const gw = r.text(ground, 12, 108, { c: D.gold, size: 9.5, bold: true, measure: true });
       r.text(rule, 20 + gw, 109, { c: WHITE, size: 8, max: W - 32 - gw });
     }
-    r.rect(0, 122, W, 1.4, COAL);
+    r.band(122, 1.4, COAL);
     // what is special about them
     const desc = boss ? info.stage.boss.desc : mod ? `${sent(mod.name)}: ${mod.desc} Win for coins and a relic.` : elite ? 'Win to earn coins and choose a relic.' : 'Win to earn coins and move on.';
     r.text(boss || mod ? 'Special rule' : 'At stake', 12, 130, { c: C.dim, size: 7.5 });
@@ -356,10 +356,10 @@ export const event = {
     const e = g.run.event;
     page(r);
     const { ctx } = r;
-    ctx.save(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(400, 0); ctx.lineTo(340, 130); ctx.lineTo(0, 130); ctx.clip();
-    ctx.fillStyle = '#e6dcf4'; ctx.fillRect(0, 0, 400, 130);
+    ctx.save(); ctx.beginPath(); ctx.moveTo(view.x0, 0); ctx.lineTo(400, 0); ctx.lineTo(340, 130); ctx.lineTo(view.x0, 130); ctx.clip();
+    ctx.fillStyle = '#e6dcf4'; ctx.fillRect(view.x0, 0, 400 - view.x0, 130);
     rays(r, 330, 40, this.t, WHITE, { alpha: 0.45 });
-    dots(r, 'event', 0, 88, 400, 42, '#cdbce8', { step: 6, max: 2.3 });
+    dots(r, 'event', view.x0, 88, 400 - view.x0, 42, '#cdbce8', { step: 6, max: 2.3 });
     ctx.globalAlpha = 0.5; drawIcon(r, 'node_event', 262, 14, 100);
     ctx.restore();
     slab(r, 400, 0, 5, 130, WHITE, { l: 60, rt: 60 }); slab(r, 405, 0, 1.6, 130, COAL, { l: 60, rt: 60 });

@@ -1,7 +1,7 @@
 // Manga drawing kit for the cutscenes: focus lines, screentone, jagged balloons, hand-lettered sounds and
 // slanted panels. The people are in manga_people.js.
 import { INK, COAL, UI, WHITE, C, slab, ease } from './theme.js';
-import { W, H, FONT } from './renderer.js';
+import { W, H, FONT, view } from './renderer.js';
 import { quality } from './quality.js';
 
 export const PANEL_Y = 208; // the lower third starts here
@@ -208,15 +208,13 @@ export const jitter = (t, amp) => [Math.sin(beat(t, 24) * 12.9) * amp, Math.cos(
 
 // The strip every cutscene shares: what happened, who, what it means. All plain words live here.
 export function lowerThird(r, k, { tag, color, onTag, name, note = '', right = '', skip = true }) {
-  const e = ease(k), y = H - (H - PANEL_Y) * e, h = H - PANEL_Y;
-  r.rect(0, y, W, h, UI.page);
-  slab(r, 0, y, 143, h, UI.blush, { rt: 22 });
-  slab(r, 0, y, 137, h, COAL, { rt: 22 });
-  slab(r, 0, y, 134, h, color, { rt: 22 });
-  r.rect(0, y, W, 1.6, COAL);
-  r.text(tag, 12, y + 18, { c: onTag, size: 24, bold: true, max: 104 });
-  r.text(name, 152, y + 11, { size: 20, bold: true, max: 220 });
-  r.text(note, 152, y + 38, { c: C.dim, size: 9, max: 250 });
-  if (right) r.text(right, W - 12, y + 9, { size: 30, bold: true, align: 'right' });
-  if (skip) r.text('{hold}: skip', W - 12, y + 50, { c: C.dim, size: 7, align: 'right' });
+  const e = ease(k), y = H - (H - PANEL_Y) * e, h = H - PANEL_Y, { x0, l, r: right0 } = view;
+  r.band(y, h, UI.page);
+  for (const [to, c] of [[143, UI.blush], [137, COAL], [134, color]]) slab(r, x0, y, l - x0 + to, h, c, { rt: 22 });
+  r.band(y, 1.6, COAL);
+  r.text(tag, l + 12, y + 18, { c: onTag, size: 24, bold: true, max: 104 });
+  r.text(name, l + 152, y + 11, { size: 20, bold: true, max: 220 });
+  r.text(note, l + 152, y + 38, { c: C.dim, size: 9, max: 250 });
+  if (right) r.text(right, right0 - 12, y + 9, { size: 30, bold: true, align: 'right' });
+  if (skip) r.text('{hold}: skip', right0 - 12, y + 50, { c: C.dim, size: 7, align: 'right' });
 }

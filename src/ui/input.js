@@ -1,5 +1,5 @@
 // Collects keyboard, mouse, touch and controller events into a queue the game loop drains once per frame.
-import { W, H } from './renderer.js';
+import { view, H } from './renderer.js';
 import { keyId, actionOf, canBind } from './keys.js';
 import { setMode } from './device.js';
 import { PadReader } from './gamepad.js';
@@ -66,7 +66,7 @@ export class Input {
     const on = (el, type, fn) => el.addEventListener(type, (e) => { if (!ghost()) fn(e); });
     const pos = this.pos = (e) => {
       const r = canvas.getBoundingClientRect();
-      return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+      return { x: ((e.clientX - r.left) / r.width) * view.w + view.x0, y: ((e.clientY - r.top) / r.height) * H };
     };
     on(canvas, 'mousemove', (e) => {
       const p = pos(e);
@@ -123,7 +123,7 @@ export class Input {
       this.finger = null;
       if (this.finish('finger')) f.used = true;
       this.touchAt = performance.now();
-      const p = lost ? { x: -99, y: -99 } : this.pos(e);
+      const p = lost ? { x: -999, y: -99 } : this.pos(e);
       this.q.push({ type: 'up', touch: true, ...p });
       if (f.drag || f.used || lost) return;
       this.mouse = { x: f.x, y: f.y, t: performance.now(), tap: true };

@@ -1,5 +1,4 @@
 // Card mode: the picture of the match. Pitch in the middle, five players at each side, table and hands below. Part of table.js.
-import { W, H } from '../renderer.js';
 import { C, COAL, WHITE, UI, LINE, OPP, accent, slab } from '../theme.js';
 import { panel, button, display, page, popup, veil, sideTone } from '../chrome.js';
 import { posTag } from '../cards.js';
@@ -19,7 +18,7 @@ const PHASES = [['start', 'Start'], ['judge', 'Judgement'], ['draw', 'Draw'], ['
 
 export const tableDraw = {
   draw(g, r) {
-    r.rect(0, 0, W, H, UI.page);
+    page(r);
     const q = this.mine, M = this.M, rings = [];
     this.topBox = this.top === null ? null : this.extras()[this.top];
     if (this.win === null && M.car) { rings.push([M.car, '#ffffff', true]); for (const m of guards(M)) rings.push([m, '#ff6a5a', false]); }
@@ -91,7 +90,7 @@ export const tableDraw = {
   },
   drawHand(r) {
     const { ctx } = r, q = this.mine, L = this.hand(), B = this.boxes(L), K = this.buttons(), num = q?.ask === 'duel', still = !!this.show && !num;
-    r.rect(0, 202.6, W, 0.8, LINE);
+    r.band(202.6, 0.8, LINE);
     L.forEach((c, i) => {
       const at = this.born.get(c) ?? -9, k = (this.clock - at) / 0.34, on = this.sel === c || this.many.includes(c), b = B[i];
       this.boxOf.set(c, b);

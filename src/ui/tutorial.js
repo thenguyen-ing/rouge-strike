@@ -1,6 +1,6 @@
 // Playable tutorial: a rigged practice match in the real match screen, split into small drills.
 // Each step freezes the field with a short text ('read'), then waits for the player to do it ('do').
-import { W } from './renderer.js';
+import { view } from './renderer.js';
 import { C, D, UI, COAL } from './theme.js';
 import { panel } from './chrome.js';
 import { keyText } from './keys.js';
@@ -154,8 +154,8 @@ export function createTutorial(g, lesson = null) {
         r.text('{back}: quit the tutorial', 82, 133, { c: C.dim, size: 7.5 });
       } else {
         const t = keyText(`${this.note}${this.step.goal}`), w = t.length * 4.6 + 20;
-        panel(r, W - 8 - w, 3, w, 15, { tone: UI.main, edge: COAL, cut: 3 });
-        r.text(t, W - 8 - w / 2, 5.5, { c: UI.onMain, size: 9, bold: true, align: 'center', max: w - 8 });
+        panel(r, view.r - 8 - w, 3, w, 15, { tone: UI.main, edge: COAL, cut: 3 });
+        r.text(t, view.r - 8 - w / 2, 5.5, { c: UI.onMain, size: 9, bold: true, align: 'center', max: w - 8 });
       }
     },
   };

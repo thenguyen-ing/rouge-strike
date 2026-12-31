@@ -298,6 +298,7 @@ A test over about 2 seconds is marked `slow` (`tests/slow.js`). The runner works
 | `figure.test.js` | poses fit the stamp, feet on the ground, frames, a unique look for each of the first 64 players |
 | `icons.test.js` | every content id has a drawing |
 | `tips.test.js` | every icon has a tip, help or harm |
+| `view.test.js` | screens longer than 16:9: what is seen, free of camera holes and buttons |
 | `shot.test.js` | lane, blockers, force, timing of a shot |
 | `music.test.js` | songs and the music player |
 | `roguelike.test.js` | synergies, rule relics, wagers, market, curses, daily, scores |

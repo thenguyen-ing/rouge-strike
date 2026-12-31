@@ -2,7 +2,7 @@
 import { shortName } from '../../data/nations.js';
 import { isTouch, modeOf } from '../device.js';
 import { keyText } from '../keys.js';
-import { W } from '../renderer.js';
+import { view } from '../renderer.js';
 import { statGrid, boxTag, fmt } from '../common.js';
 import { passing } from '../../data/stats.js';
 import { UI, C, D, COAL, WHITE, LINE, FAINT, inkOf, sent, slab } from '../theme.js';
@@ -56,9 +56,9 @@ export const drawPanels = {
     drawHalfTime(r, m, this.t - (this.halfAt ?? this.t));
     if (this.watching) return null; // a spectator sees the score, and the AI goes on by itself
     this.floor(r, PLATE_Y);
-    r.text(talk ? 'Choose a plan' : 'Second half to come', 12, 191, { size: 16, bold: true });
+    r.text(talk ? 'Choose a plan' : 'Second half to come', view.l + 12, 191, { size: 16, bold: true });
     const note = talk ? (theirs ? `They play: ${theirs.name}. ${theirs.good}. ${theirs.bad}.` : 'For the second half only.') : 'Everyone recovers Guts. Your coach is ready again. They kick off.';
-    r.text(note, W - 12, 197, { c: C.dim, align: 'right', max: talk ? 320 : 270 });
+    r.text(note, view.r - 12, 197, { c: C.dim, align: 'right', max: view.r - view.l - (talk ? 160 : 210) });
     if (talk) this.drawTalks(r); else this.drawCards(r);
     return null;
   },
@@ -107,8 +107,8 @@ export const drawPanels = {
       }
       if (q.box) boxTag(r, q, q.skills.length ? sx + 2 : x + 40, 253, { max: x + 146 - sx });
     };
-    side(ctrl, 10);
-    side(p, 328);
+    side(ctrl, view.l + 10);
+    side(p, view.r - 152);
     r.rect(166, 215, 1, 48, LINE);
     r.rect(318, 215, 1, 48, LINE);
     const tips = isTouch() ? [['2 fingers', home ? 'Pass, shoot, skill' : 'Next defender'], ['Tap', home ? 'Run there' : 'Run, or take a man'], ['Drag', 'He follows'], ['Score', 'Tap it to pause'], ['Names', 'Hold for all stats']] : home ? [['{menu}', 'Pass, shoot, skill'], ['Arrows', 'Run with the ball'], ['{prev} {next}', 'Look at players'], ['{stats}', 'Hold for all stats'], ['{pause}', 'Pause']]
@@ -143,13 +143,13 @@ export const drawPanels = {
     if (this.msg) this.info(r, sent(this.msg));
     else if (e?.shot) {
       const segs = [['Goal', e.goal, UI.green], ...(e.tackled ? [['Tackled', e.tackled, '#d0559c']] : []), ['Blocked', e.blocked, '#5b8fc4'], ['Saved', e.saved + e.rebound, '#8f63d6'], ...(e.cleared ? [['Keeper first', e.cleared, '#d0559c']] : []), ['Wide', e.miss, '#a9a69c']];
-      let x = 10;
+      let x = view.l + 10;
       for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 150 * v, 5, col); x += 150 * v; }
-      x = 170;
+      x = view.l + 170;
       const gap = e.tackled ? 6 : 10;
       for (const [n, v, col] of segs) { r.rect(x, INFO_Y + 3, 5, 5, col); x += 8 + r.text(`${n} ${pct(v)}`, x + 8, INFO_Y, { size: 8, bold: n === 'Goal', measure: true }) + gap; }
       const why = viewNote(e.view);
-      if (why && x < W - 80) r.text(why, W - 10, INFO_Y, { c: C.red, size: 8, bold: true, align: 'right', max: W - 16 - x });
+      if (why && x < view.r - 80) r.text(why, view.r - 10, INFO_Y, { c: C.red, size: 8, bold: true, align: 'right', max: view.r - 16 - x });
     } else if (e) this.info(r, it.skill && this.mode === 'skill' ? it.skill.desc : this.helpText(it, m), e.rush ? `Keeper comes out: ${pct(e.rush)}` : e.engName ? '' : 'Nobody marks him', e.rush ? C.gold : C.green);
     else this.info(r, it?.disabled ? sent(it.why || 'NOT AVAILABLE') : this.helpText(it, m));
     this.drawCards(r);
@@ -177,9 +177,9 @@ export const drawPanels = {
     const hand = it?.choice?.cmd ?? (saveStat(gk) === 'pun' ? 'punch' : 'catch');
     this.setPair(r, { p: gk, tag: 'GK', stats: statsUsed(hand, 'def', { p: gk }), cost: it?.cost }, { p: A, tag: A.role, stats: statsUsed(S.cmd, 'atk', { p: A }) }, true);
     const t = S.skillId ? SKILLS[S.skillId].name : 'Shot on goal', w = t.length * 6 + 20;
-    slab(r, W - w, DUEL_Y - 20, w, 20, sideTone(false), { l: 8 });
-    r.rect(W - w, DUEL_Y - 20, w, 1, COAL);
-    r.text(t, W - w + 8, DUEL_Y - 17.5, { c: WHITE, size: 12, bold: true });
+    slab(r, view.r - w, DUEL_Y - 20, view.x1 - view.r + w, 20, sideTone(false), { l: 8 });
+    r.rect(view.r - w, DUEL_Y - 20, view.x1 - view.r + w, 1, COAL);
+    r.text(t, view.r - w + 8, DUEL_Y - 17.5, { c: WHITE, size: 12, bold: true });
     if (this.msg) this.info(r, sent(this.msg));
     else if (it?.disabled) this.info(r, sent(it.why));
     else this.info(r, it?.skill ? it.skill.desc : SAVE_HELP[it?.id] ?? '', e ? `Loose ball ${pct(e.loose)}, goal ${pct(e.goal)}` : '', C.dim);
@@ -197,10 +197,10 @@ export const drawPanels = {
     this.setPair(r, { p: mine, tag: mine.role, stats: keeper && it?.gk ? statsUsed(it.id, 'def', { p: mine }) : e?.defStats, cost: keeper ? it?.cost : e?.cost }, { p: A, tag: A.role, stats: tell ? e?.atkStats : null }, true);
     if (tell) { // what he seems to be up to
       const t = sent(INTENT_TEXT[tell.cmd]) + (tell.sure ? '' : '?'), w = t.length * 6 + 78;
-      slab(r, W - w, DUEL_Y - 20, w, 20, sideTone(false), { l: 8 });
-    r.rect(W - w, DUEL_Y - 20, w, 1, COAL);
-      r.text(t, W - w + 8, DUEL_Y - 17.5, { c: WHITE, size: 12, bold: true });
-      r.text(tell.sure ? 'certain' : `true ${pct(tell.acc)} of the time`, W - 6, DUEL_Y - 13, { c: WHITE, size: 7, align: 'right' });
+      slab(r, view.r - w, DUEL_Y - 20, view.x1 - view.r + w, 20, sideTone(false), { l: 8 });
+    r.rect(view.r - w, DUEL_Y - 20, view.x1 - view.r + w, 1, COAL);
+      r.text(t, view.r - w + 8, DUEL_Y - 17.5, { c: WHITE, size: 12, bold: true });
+      r.text(tell.sure ? 'certain' : `true ${pct(tell.acc)} of the time`, view.r - 6, DUEL_Y - 13, { c: WHITE, size: 7, align: 'right' });
     }
     if (this.msg) this.info(r, sent(this.msg));
     else if (it?.id === 'hold') this.info(r, HOLD_HELP);
@@ -225,7 +225,7 @@ export const drawPanels = {
     this.figures(r, [['Success', pct(e.p), inkOf(pctColor(e.p)), 78], ['Partner', pm.name, C.text, 118], ['His passing', fmt(passing(pm)), C.text, 78], ['Cost', `${e.guts.cost} guts`, C.text, 90]]);
     const box = !m.noRecv && inBox('home', wallEnd(m, 'home', e.eng));
     const note = box ? `You get it back in the box as a ${wallHeight(m, 'home', idx, e.eng, W_.skillId ? SKILLS[W_.skillId] : null)} ball.` : m.eng == null ? 'You run on and get it back further up.' : 'Beats a tackle, loses to an intercept.';
-    r.wrap(note, 26).forEach((l, i) => r.text(l, 380, 226 + i * 10, { c: C.dim }));
+    r.wrap(note, 26).forEach((l, i) => r.text(l, view.r - 100, 226 + i * 10, { c: C.dim }));
     this.keys(r, isTouch() ? 'Tap a partner to see the odds, tap him again to play it    Two fingers: back' : 'Left / Right: partner    {ok}: play it    {back}: back    {stats}: all stats');
   },
 
@@ -245,7 +245,7 @@ export const drawPanels = {
       ['Cost', `${e.guts.cost} guts`, C.text, 60]]);
     const box = !m.noRecv && inBox('home', A);
     const note = e.outOfRange ? 'Too far: it will fall short.' : box ? ((skill?.height ?? (isLob(A.cmd, skill) ? 'high' : 'low')) === 'high' ? 'In the box: a high ball.' : 'In the box: a low ball.') : on && other.skills.length && !other.masked ? `Skills: ${other.skills.map((id) => SKILLS[id].name).join(', ')}` : 'Lead a runner into space.';
-    r.wrap(note, 16).slice(0, 3).forEach((l, i) => r.text(l, 408, 214 + i * 10, { c: e.outOfRange ? C.red : C.text, max: 66 }));
+    r.wrap(note, 16).slice(0, 3).forEach((l, i) => r.text(l, view.r - 72, 214 + i * 10, { c: e.outOfRange ? C.red : C.text, max: 66 }));
     this.keys(r, isTouch() ? 'Tap or drag to aim, then tap the cursor to kick    Two fingers: back' : `Arrows / mouse: aim    {prev} {next}: next teammate    {ok}: kick    ${this.closable ? '{back}: back    {menu}: close' : '{back}: back'}    {stats}: all stats`);
   },
 };

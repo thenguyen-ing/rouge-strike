@@ -1,6 +1,6 @@
 // Part of the match screen (screens_match.js). Building blocks of the lower third: name plates, stats, info line, row of cards.
 import { isTouch } from '../device.js';
-import { W, H } from '../renderer.js';
+import { view, H } from '../renderer.js';
 import { statCard, fmt, STAT_TINY } from '../common.js';
 import { statKeys } from '../../data/stats.js';
 import { UI, C, D, COAL, WHITE, LINE, FAINT, accent, inkOf, sent, slab } from '../theme.js';
@@ -21,24 +21,25 @@ export const drawPlates = {
   plates(r, L, R, duel = false) {
     const y = duel ? DUEL_Y : PLATE_Y, h = PLATE_Y + PLATE_H - y;
     this.floor(r, y);
-    slab(r, 0, y, 250, h, sideTone(true), { rt: 10 });
-    slab(r, 253, y, W - 253, h, sideTone(false), { l: 10 });
+    slab(r, view.x0, y, 250 - view.x0, h, sideTone(true), { rt: 10 });
+    slab(r, 253, y, view.x1 - 253, h, sideTone(false), { l: 10 });
     slab(r, 249, y, 5, h, WHITE, { l: 10, rt: 10 });
-    r.rect(0, y, W, 1.2, COAL);
+    r.band(y, 1.2, COAL);
     const half = (o, left) => {
       if (!o) return;
-      const { p } = o, c = WHITE, q = 'rgba(255,255,255,0.88)', at = left ? 10 : W - 10, dir = left ? 1 : -1;
+      const { p } = o, c = WHITE, q = 'rgba(255,255,255,0.88)', at = left ? view.l + 10 : view.r - 10, dir = left ? 1 : -1;
       const w = r.text(p.name, at, y + 4, { c, size: 12, bold: true, align: left ? 'left' : 'right', measure: true, max: 104 });
       r.text(o.tag, at + dir * (w + 5), y + 7.5, { c: q, size: 8, align: left ? 'left' : 'right', max: 60 });
       if (duel) {
         r.text(`${p.guts}/${p.maxGuts} guts`, left ? 234 : 262, y + 5.5, { c: p.guts < p.maxGuts * 0.3 ? UI.sun : c, size: 9, bold: true, align: left ? 'right' : 'left' });
-        this.statRow(r, p, left ? 10 : 262, y + 20, 212, { c, hl: o.hl, atk: o.atk });
+        this.statRow(r, p, left ? view.l + 10 : 262, y + 20, left ? 222 - view.l : view.r - 268, { c, hl: o.hl, atk: o.atk });
       } else if (!o.stat) return;
       else this.mainStat(r, o.stat, left, y, c, q);
       const f = gutsF(p);
-      r.rect(left ? 0 : W - 100, y + h - 2, 100, 2, 'rgba(41,41,41,0.45)'); // Guts
-      const g = 100 * Math.max(0, p.guts / p.maxGuts);
-      r.rect(left ? 0 : W - g, y + h - 2, g, 2, p.guts < p.maxGuts * 0.3 || f < 0.7 ? UI.sun : c);
+      const [a, b] = left ? [view.x0, view.l + 100] : [view.r - 100, view.x1]; // Guts, from the edge of the screen
+      r.rect(a, y + h - 2, b - a, 2, 'rgba(41,41,41,0.45)');
+      const g = (b - a) * Math.max(0, p.guts / p.maxGuts);
+      r.rect(left ? a : b - g, y + h - 2, g, 2, p.guts < p.maxGuts * 0.3 || f < 0.7 ? UI.sun : c);
     };
     half(L, true);
     half(R, false);
@@ -66,8 +67,9 @@ export const drawPlates = {
   },
 
   info(r, text, right = '', rightColor = C.dim) {
-    r.text(text, 10, INFO_Y, { c: C.dim, size: 8, max: right ? 330 : 460 });
-    if (right) r.text(right, W - 10, INFO_Y, { c: rightColor, size: 8, bold: true, align: 'right', max: 126 });
+    const room = view.r - view.l - 20;
+    r.text(text, view.l + 10, INFO_Y, { c: C.dim, size: 8, max: right ? room - 130 : room });
+    if (right) r.text(right, view.r - 10, INFO_Y, { c: rightColor, size: 8, bold: true, align: 'right', max: 126 });
   },
 
   drawCards(r) {
@@ -122,27 +124,29 @@ export const drawPlates = {
 
   // the sheet of paper everything in the lower third stands on
   floor(r, y) {
-    r.rect(0, y, W, H - y, UI.page);
-    r.rect(0, y, W, 1.2, COAL);
+    r.band(y, H - y, UI.page);
+    r.band(y, 1.2, COAL);
   },
 
   // reminder of the way out, on the free space right of the cards or over the grass
   back(r, text, top = PLATE_Y) {
     const w = isTouch() ? 82 : 46;
     if (isTouch()) text = text.replace(/\{\w+\}/, 'Two fingers');
-    panel(r, W - w, top - 14, w + 8, 13.5, { cut: 7, shadow: 0, edge: COAL });
-    r.text(text, W - w / 2 + 1, top - 11, { size: 7.5, align: 'center' });
+    panel(r, view.r - w, top - 14, view.x1 - view.r + w + 8, 13.5, { cut: 7, shadow: 0, edge: COAL });
+    r.text(text, view.r - w / 2 + 1, top - 11, { size: 7.5, align: 'center' });
   },
 
   // blocks of big figures for the modes where you point at the pitch instead of picking a card
   figures(r, list) {
-    let x = 10;
-    for (const [label, value, color = C.text, w = 90] of list) {
+    const wide = (view.r - view.l) / 480;
+    let x = view.l + 10;
+    for (const [label, value, color = C.text, w0 = 90] of list) {
+      const w = w0 * wide;
       r.text(label, x, 214, { c: C.dim, size: 7.5, max: w - 8 });
       r.text(value, x, 224, { c: color, size: /^\d+%$/.test(value) ? 24 : 14, bold: true, max: w - 8 });
       x += w;
     }
   },
 
-  keys(r, text) { r.text(text, 10, 257, { c: C.dim, size: 7.5, max: 460 }); },
+  keys(r, text) { r.text(text, view.l + 10, 257, { c: C.dim, size: 7.5, max: view.r - view.l - 20 }); },
 };

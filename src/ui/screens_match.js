@@ -3,7 +3,7 @@
 // Here: state, clock and the order of drawing. Everything else the screen can do is in match/, one topic per file; each file is a
 // part of the same object, so `this` is the match screen everywhere.
 import { Cards } from './widgets.js';
-import { W, H } from './renderer.js';
+import { view, H } from './renderer.js';
 import { button } from './chrome.js';
 import { Scoreboard } from './scoreboard.js';
 import { drawFullTime } from './match_hud.js';
@@ -86,7 +86,7 @@ export const match = {
   },
 
   mk(items) {
-    this.list = new Cards({ x: 6, y: CARD_Y, w: 468, h: H - CARD_Y, maxW: 116, items });
+    this.list = new Cards({ x: view.l + 6, y: CARD_Y, w: view.r - view.l - 12, h: H - CARD_Y, maxW: 116, items });
     const first = items.findIndex((i) => !i.disabled);
     this.list.idx = first < 0 ? 0 : first;
     this.est = null;
@@ -182,14 +182,14 @@ export const match = {
     const { watching } = this, rest = this.camera.update(dt, this.over?.cam, this.ballFx.at, this.mode === 'ready' && this.wait?.blow === null && !watching), skin = SKIN[m.arena];
     this.down += ((watching ? WATCH_Y : 0) - this.down) * (1 - Math.exp(-dt * 10));
     if (Math.abs(this.down - (watching ? WATCH_Y : 0)) < 0.3) this.down = watching ? WATCH_Y : 0;
-    const view = this.down ? { ...rest, cy: rest.cy + this.down } : rest;
-    fx.cam = view;
-    if (this.down) r.rect(0, 0, W, H, '#0b120f'); // the dark above the stand and below the pitch
-    withCamera(r, view, () => {
+    const cam = this.down ? { ...rest, cy: rest.cy + this.down } : rest;
+    fx.cam = cam;
+    if (this.down) r.band(0, H, '#0b120f'); // the dark above the stand and below the pitch
+    withCamera(r, cam, () => {
       // everything up to drawActors lies under the players
       drawGrass(r, this.suspense ? { poss: this.an.res.side } : m, skin, this.t); // the bands must not give away who won it
       if (m.arena) drawGround(r, m, this.t);
-      this.stadium.draw(r, view, skin);
+      this.stadium.draw(r, cam, skin);
       this.stadium.atmosphere(r, !m.arena);
       if (this.an?.tl) drawGoal(r, this.an, this.over);
       drawDim(r, this.over);
@@ -200,7 +200,7 @@ export const match = {
       drawHypeFront(r, this.over, this.t, this.an?.res.side === 'away' ? -1 : 1, (id, color) => { const p = this.cast[id]; if (p) drawPlayer(r, p.X, p.Y, { ...p.o, look: flatOf(p.o.look, color), edition: 'base' }); });
       drawSpeedLines(r, this.over, this.t);
     }, watching || ['ready', 'kick'].includes(this.mode) ? H : undefined); // these two have a low panel: the picture goes on behind it
-    if (!watching) withCamera(r, view, () => { // what points at places on the pitch moves with it
+    if (!watching) withCamera(r, cam, () => { // what points at places on the pitch moves with it
       if (this.mode === 'atk' || this.mode === 'skill') this.drawLane(g, r);
       if (this.mode === 'aim') this.drawAim(g, r);
       if (this.mode === 'wallpick') this.drawWallOverlay(g, r);

@@ -2,7 +2,7 @@
 // and it is painted under the players, so it can neither change the game nor cover anybody.
 // The fans are rows cut into blocks out of one bitmap; a block hops as one, which keeps a full house cheap.
 import { accent, OPP } from './theme.js';
-import { FONT } from './renderer.js';
+import { FONT, view as screen } from './renderer.js';
 import { layer, bitmap, smooth, noise, mix, shade } from './layers.js';
 import { FIELD } from './turf.js';
 
@@ -60,7 +60,7 @@ export class Stadium {
 
   // stands, fans, boards. `view` = the camera, to leave out what it cannot see.
   draw(r, view, skin) {
-    const tone = skin ? mix(skin.base, '#131a26', 0.8) : '#18202c', left = view.x - view.cx / view.z, right = view.x + view.cx / view.z;
+    const tone = skin ? mix(skin.base, '#131a26', 0.8) : '#18202c', left = view.x + (screen.x0 - view.cx) / view.z, right = view.x + (screen.x1 - view.cx) / view.z;
     const seesLeft = left < SIDE.left + 8, seesRight = right > SIDE.right - 8;
     if (!layer(r, 'stands', tone, X0, Y0, WIDE, Y1 - Y0, (c) => paintStands(c, tone))) return;
     this.fans(r, view, left, right, seesLeft, seesRight);
@@ -93,8 +93,10 @@ export class Stadium {
       for (let y = 6, k = 0; y < 190; y += 6.2, k++) {
         // both ends are shared, so there is always somebody to cheer behind the goal
         const far = y < 100, L = far ? 'home' : 'away', R = far ? 'away' : 'home';
-        if (seesLeft) block(SIDE.left - w, y, w, k, L === 'home' ? 0 : WIDE - w, L, k);
-        if (seesRight) block(SIDE.right, y, w, k + 1, R === 'home' ? 0 : WIDE - w, R, k + 40);
+        for (const q of [0, 1]) { // the second one is only seen on a screen longer than 16:9
+          if (seesLeft && SIDE.left - w * q > left) block(SIDE.left - w * (q + 1), y, w, k + q, L === 'home' ? w * q : WIDE - w * (q + 1), L, k + q * 17);
+          if (seesRight && SIDE.right + w * q < right) block(SIDE.right + w * q, y, w, k + 1 + q, R === 'home' ? w * q : WIDE - w * (q + 1), R, k + 40 + q * 17);
+        }
       }
     });
     // big flags over the heads, slow while the game is quiet
@@ -171,7 +173,7 @@ export class Stadium {
     for (let i = 0; i < 60; i++) {
       const start = noise(i) * 1.6, fall = 1.6 + noise(i + 5) * 1.6, u = (age - start) / fall;
       if (u < 0 || age > 8) continue;
-      const k = Math.min(1, u), land = 24 + noise(i + 77) ** 1.6 * 146, x = noise(i + 33) * 480 + Math.sin(k * 7 + i) * 5 * (1 - k * 0.4), y = -8 + (land + 8) * k;
+      const k = Math.min(1, u), land = 24 + noise(i + 77) ** 1.6 * 146, x = screen.x0 + noise(i + 33) * screen.w + Math.sin(k * 7 + i) * 5 * (1 - k * 0.4), y = -8 + (land + 8) * k;
       ctx.globalAlpha = 0.75 * clamp01((8 - age) / 2);
       ctx.fillStyle = colors[i % 3];
       const w = u < 1 ? Math.abs(Math.cos(age * 7 + i)) * 2 + 0.4 : 1.8;
@@ -199,7 +201,7 @@ function paintStands(c, tone) { // everything but the grass; the middle stays tr
     for (const y of [52, 146]) for (let q = 0; q < w; q += 3) c.fillRect(x + q, y, 1.6, 5);
   }
   c.fillStyle = shade(tone, 0.2);
-  for (const x of [22, 154, 286, 418]) for (let y = Y0; y < 11; y += 2.7) c.fillRect(x - 1.6, y, 3.2, 1.3);
+  for (const x of [-110, 22, 154, 286, 418, 550]) for (let y = Y0; y < 11; y += 2.7) c.fillRect(x - 1.6, y, 3.2, 1.3);
   // a rail in front of the seats
   c.fillStyle = shade(tone, 0.45); c.fillRect(X0, 11.2, WIDE, 0.6);
   // boards behind the goals, seen from the side: plain blocks of colour

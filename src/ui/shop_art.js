@@ -1,6 +1,6 @@
 // Drawings of the shop: the hall with its four windows, the rooms behind them, chalk boards and packs. Still pictures are painted
 // once (layers.js), the rest every frame.
-import { W, H } from './renderer.js';
+import { H, view } from './renderer.js';
 import { C, UI, COAL, WHITE, mixed, brightness } from './theme.js';
 import { shade, display, halftone } from './chrome.js';
 import { layer } from './layers.js';
@@ -154,41 +154,43 @@ function paintPack(r, it, cx, cy, h, { t = 0, lit = false, off = false, tear = 0
 }
 
 // ---- rooms ----
+// They are painted from edge to edge of the screen (`view`); the counters and shelves at the left go on to that edge.
+const wall = (c, y, h, col) => box(c, view.x0, y, view.w, h, col), left = (c, y, w, h, col) => box(c, view.x0, y, w - view.x0, h, col);
 const PAINT = {
   // the wall where new players are shown to the press, and the counter with the packs
   players(c) {
-    box(c, 0, 0, W, H, '#f3effa');
-    for (let j = 0; j < 6; j++) for (let i = 0; i < 15; i++) mark(c, 12 + i * 34 + (j % 2) * 17, 38 + j * 19, 5, 0.16, '#7a52cc');
-    halftone(c, 0, 150, 320, 66, '#dfd4f3', { step: 6, max: 2.3 });
-    box(c, 0, 218, 318, 24, '#b9a2e6'); box(c, 0, 214.5, 318, 4.5, '#7a52cc'); box(c, 0, 214, 318, 0.9, COAL);
-    box(c, 0, 242, W, 30, UI.page);
+    wall(c, 0, H, '#f3effa');
+    for (let j = 0; j < 6; j++) for (let i = -3; i < 18; i++) mark(c, 12 + i * 34 + (j % 2) * 17, 38 + j * 19, 5, 0.16, '#7a52cc');
+    halftone(c, view.x0, 150, 320 - view.x0, 66, '#dfd4f3', { step: 6, max: 2.3 });
+    left(c, 218, 318, 24, '#b9a2e6'); left(c, 214.5, 318, 4.5, '#7a52cc'); left(c, 214, 318, 0.9, COAL);
+    wall(c, 242, 30, UI.page);
   },
   tactics(c) {
-    box(c, 0, 0, W, H, '#dfe9dc');
-    for (let i = 0; i < 9; i++) for (let j = 0; j < 14; j++) box(c, j * 40 - (i % 2) * 20, 27 + i * 24, 38.8, 22.8, mixed('#f1f6ee', '#e4eee0', ((i * 7 + j * 5) % 4) / 3)); // bricks
-    box(c, 0, 242, W, 30, UI.page);
+    wall(c, 0, H, '#dfe9dc');
+    for (let i = 0; i < 9; i++) for (let j = -3; j < 16; j++) box(c, j * 40 - (i % 2) * 20, 27 + i * 24, 38.8, 22.8, mixed('#f1f6ee', '#e4eee0', ((i * 7 + (j + 4) * 5) % 4) / 3)); // bricks
+    wall(c, 242, 30, UI.page);
   },
   store(c) {
-    box(c, 0, 0, W, H, '#f6ead6');
-    wood(c, 4, 28, 312, 214, ['#fbf1e0', '#f4e4c9'], 9);
-    for (const x of [4, 312]) box(c, x, 28, 4, 214, '#d9a266');
+    wall(c, 0, H, '#f6ead6');
+    wood(c, view.x0, 28, 316 - view.x0, 214, ['#fbf1e0', '#f4e4c9'], 9);
+    for (const x of view.x0 < 0 ? [view.x0, 4, 312] : [4, 312]) box(c, x, 28, 4, 214, '#d9a266');
     for (const y of [106, 210]) {
       const g = c.createLinearGradient(0, y - 76, 0, y); g.addColorStop(0, 'rgba(255,236,190,0.9)'); g.addColorStop(1, 'rgba(255,236,190,0)');
-      c.fillStyle = g; c.fillRect(8, y - 76, 304, 76); box(c, 8, y - 5, 304, 5, 'rgba(120,70,20,0.12)');
-      wood(c, 2, y, 316, 13, ['#f0c795', '#e7b67c'], 5); box(c, 2, y - 0.5, 316, 1, COAL); box(c, 2, y + 13, 316, 3, 'rgba(120,70,20,0.2)');
+      c.fillStyle = g; c.fillRect(view.x0 + 8, y - 76, 304 - view.x0, 76); box(c, view.x0 + 8, y - 5, 304 - view.x0, 5, 'rgba(120,70,20,0.12)');
+      wood(c, view.x0 + 2, y, 316 - view.x0, 13, ['#f0c795', '#e7b67c'], 5); left(c, y - 0.5, 318, 1, COAL); left(c, y + 13, 318, 3, 'rgba(120,70,20,0.2)');
     }
-    box(c, 0, 242, W, 30, UI.page);
+    wall(c, 242, 30, UI.page);
   },
   training(c) {
-    box(c, 0, 0, W, 110, '#e2eff8');
-    for (let i = 0; i < 8; i++) poly(c, [[i * 64 - 8, 26], [i * 64 - 2, 26], [i * 64 + 8, 74], [i * 64 + 2, 74]], '#f3f9fd');
-    box(c, 0, 72, W, 1, '#a9c7e8');
-    for (const x of [60, 160, 260]) { box(c, x - 16, 27, 32, 2.4, '#8fb4cf'); }
+    wall(c, 0, 110, '#e2eff8');
+    for (let i = -2; i < 10; i++) poly(c, [[i * 64 - 8, 26], [i * 64 - 2, 26], [i * 64 + 8, 74], [i * 64 + 2, 74]], '#f3f9fd');
+    wall(c, 72, 1, '#a9c7e8');
+    for (const x of [-40, 60, 160, 260, 360, 460, 560]) { box(c, x - 16, 27, 32, 2.4, '#8fb4cf'); }
     net(c, 112, 62, 96, 28, 0.8);
-    box(c, 0, 90, W, 180, '#a9d6ae');
-    for (let i = -6; i < 8; i += 2) poly(c, [[160 + i * 22, 90], [160 + (i + 1) * 22, 90], [160 + (i + 1) * 74, H], [160 + i * 74, H]], 'rgba(255,255,255,0.22)');
-    c.strokeStyle = WHITE; c.lineWidth = 1; c.beginPath(); c.moveTo(0, 90.5); c.lineTo(W, 90.5); c.moveTo(84, 90); c.lineTo(66, 104); c.lineTo(254, 104); c.lineTo(236, 90); c.stroke();
-    box(c, 0, 153, W, 120, UI.page); box(c, 0, 153, W, 1, COAL);
+    wall(c, 90, 180, '#a9d6ae');
+    for (let i = -10; i < 20; i += 2) poly(c, [[160 + i * 22, 90], [160 + (i + 1) * 22, 90], [160 + (i + 1) * 74, H], [160 + i * 74, H]], 'rgba(255,255,255,0.22)');
+    c.strokeStyle = WHITE; c.lineWidth = 1; c.beginPath(); c.moveTo(view.x0, 90.5); c.lineTo(view.x1, 90.5); c.moveTo(84, 90); c.lineTo(66, 104); c.lineTo(254, 104); c.lineTo(236, 90); c.stroke();
+    wall(c, 153, 120, UI.page); wall(c, 153, 1, COAL);
   },
 };
 function net(c, x, y, w, h, a) {
@@ -198,20 +200,20 @@ function net(c, x, y, w, h, a) {
   c.stroke();
   c.strokeStyle = `rgba(41,41,41,${a})`; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h); c.stroke();
 }
-export const roomOf = (r, id) => layer(r, 'shop room', id, 0, 0, W, H, PAINT[id]);
+export const roomOf = (r, id) => layer(r, 'shop room', id, view.x0, 0, view.w, H, PAINT[id]);
 
 // The hall: four shop windows side by side.
 export const BOOTH = Object.keys(ZONES).map((id, i) => ({ id, x: 10 + i * 116, y: 36, w: 112, h: 194 }));
 export function hall(r) {
-  layer(r, 'shop hall', 'hall', 0, 0, W, H, (c) => {
-    box(c, 0, 0, W, H, UI.page);
-    poly(c, [[300, 0], [W, 0], [W, 120]], UI.blush); halftone(c, 0, 0, 200, 34, '#efd9d3', { step: 5, max: 1.8, up: true });
-    box(c, 0, 230, W, 40, '#eceae3');
+  layer(r, 'shop hall', 'hall', view.x0, 0, view.w, H, (c) => {
+    wall(c, 0, H, UI.page);
+    poly(c, [[300, 0], [view.x1, 0], [view.x1, 120]], UI.blush); halftone(c, view.x0, 0, 200 - view.x0, 34, '#efd9d3', { step: 5, max: 1.8, up: true });
+    wall(c, 230, 40, '#eceae3');
     c.strokeStyle = '#d8d6ce'; c.lineWidth = 0.9; c.beginPath();
-    for (let i = -12; i <= 12; i++) { c.moveTo(240 + i * 26, 230); c.lineTo(240 + i * 58, H); }
-    for (const y of [238, 252]) { c.moveTo(0, y); c.lineTo(W, y); }
+    for (let i = -14; i <= 14; i++) { c.moveTo(240 + i * 26, 230); c.lineTo(240 + i * 58, H); }
+    for (const y of [238, 252]) { c.moveTo(view.x0, y); c.lineTo(view.x1, y); }
     c.stroke();
-    box(c, 0, 229.4, W, 1.4, COAL);
+    wall(c, 229.4, 1.4, COAL);
   });
 }
 

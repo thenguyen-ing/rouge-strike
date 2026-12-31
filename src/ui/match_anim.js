@@ -20,7 +20,7 @@ import { passTimeline, chargeAt, CHARGE_END, slowInto, lungeAt, LUNGE_END } from
 import { dist, other } from '../engine/field.js';
 import { holdsFor, held, wallTime } from './hype_timeline.js';
 import { hypeClock, hypeFrame } from './hype_fx.js';
-import { W } from './renderer.js';
+import { view } from './renderer.js';
 
 export const LOB_PX = 17; // pixels a lob is up when it is just out of reach (lobHeight = 1)
 
@@ -581,18 +581,18 @@ export function drawCutIn(r, an) {
   const { p, side } = an.star;
   const k = an.t / an.intro;
   const slide = k < 0.18 ? 1 - k / 0.18 : k > 0.85 ? (k - 0.85) / 0.15 : 0;
-  const x = slide * (k < 0.5 ? -W : W), y = 66, h = 60;
+  const x = slide * (k < 0.5 ? -view.w : view.w), y = 66, h = 60, x0 = x + view.x0 - 20, wide = view.w + 60;
   const { ctx } = r, tone = sideTone(side === 'home');
-  r.rect(x - 20, y + 3, W + 60, h, COAL);
-  r.rect(x - 20, y, W + 60, h, WHITE);
-  ctx.save(); ctx.beginPath(); ctx.rect(x - 20, y, W + 60, h); ctx.clip();
+  r.rect(x0, y + 3, wide, h, COAL);
+  r.rect(x0, y, wide, h, WHITE);
+  ctx.save(); ctx.beginPath(); ctx.rect(x0, y, wide, h); ctx.clip();
   rays(r, x + 350, y + h / 2, an.t * 6, sk.color, { alpha: 0.3, n: 16 });
   ctx.restore();
   slab(r, x + 60, y, 250, h, tone, { l: 34, rt: 34 });
   for (const dx of [57, 310]) slab(r, x + dx, y, 3, h, COAL, { l: 34, rt: 34 });
   slab(r, x + 118, y, 110, h, 'rgba(255,255,255,0.35)', { l: 34, rt: 34 }); // the shirt has the colour of the slab
-  r.rect(x - 20, y, W + 60, 1.4, sk.color); r.rect(x - 20, y + h - 1.4, W + 60, 1.4, sk.color);
-  for (let i = 0; i < 16; i++) r.rect(x + ((i * 53 + an.t * 700) % W), y + 4 + ((i * 11) % 52), 30 + (i % 3) * 20, 1, i % 2 ? sk.color : 'rgba(41,41,41,0.35)');
+  r.rect(x0, y, wide, 1.4, sk.color); r.rect(x0, y + h - 1.4, wide, 1.4, sk.color);
+  for (let i = 0; i < 16; i++) r.rect(x + view.x0 + ((i * 53 + an.t * 700) % view.w), y + 4 + ((i * 11) % 52), 30 + (i % 3) * 20, 1, i % 2 ? sk.color : 'rgba(41,41,41,0.35)');
   const kit = side === 'home' ? (p.pos === 'GK' ? keeperKit() : homeKit()) : p.pos === 'GK' ? '#9cf07a' : OPP;
   // his face fills the band, the hair breaks out of it
   face(r, lookOf(p), kit, x + 90, y - 30, 170, h + 30, { s: 0.68, cy: 0.68, mood: 'shout', flip: side !== 'home' });
