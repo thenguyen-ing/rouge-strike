@@ -14,6 +14,11 @@ const { placeOf, pathsOf } = await import('../src/ui/screens_map.js');
 const { noticeOf, scorersOf } = await import('../src/ui/notices.js');
 const { collection } = await import('../src/ui/screens_system.js');
 const { Renderer } = await import('../src/ui/renderer.js');
+const { Menu, inside } = await import('../src/ui/widgets.js');
+const { C, D, UI, COAL, inkOf } = await import('../src/ui/theme.js');
+const { sideTone } = await import('../src/ui/chrome.js');
+const { setHomeKit } = await import('../src/ui/kits.js');
+const { LEVELS } = await import('../src/data/levels.js');
 const { Scroll } = await import('../src/ui/scroll.js');
 
 test('every kind of skill has one icon, and every skill a kind', () => {
@@ -121,4 +126,38 @@ test('the winnings on the last screen are what the run gets', () => {
   assert.equal(run.coins, before);
   assert.equal(finishMatch(run, m).coins, pay.coins);
   assert.equal(run.coins, before + pay.coins);
+});
+
+test('the main menu reaches every entry with the arrows, whatever their number, and each has a key of its own', () => {
+  for (let n = 5; n <= 10; n++) {
+    const menu = new Menu({ x: 0, y: 0, w: 190, rowH: 25, items: Array.from({ length: n }, (_, i) => ({ text: `${i}` })), silent: true }), seen = new Set([0]), open = [0];
+    while (open.length) {
+      const from = open.pop();
+      for (const action of ['left', 'right', 'up', 'down']) {
+        menu.idx = from;
+        menu.handle({ type: 'key', action });
+        assert.ok(menu.cur, `${n} entries: ${action} from ${from} leads nowhere`);
+        if (!seen.has(menu.idx)) { seen.add(menu.idx); open.push(menu.idx); }
+      }
+    }
+    assert.equal(seen.size, n);
+    menu.items.forEach((_, i) => { const b = menu.box(i); assert.equal(menu.hit(b.x + b.w / 2, b.y + b.h / 2), i); });
+  }
+});
+
+test('a finger may miss a key by a little, a pointer may not', () => {
+  const b = { x: 10, y: 10, w: 40, h: 20 };
+  assert.equal(inside({ x: 20, y: 32, touch: true }, b), true);
+  assert.equal(inside({ x: 20, y: 32 }, b), false);
+});
+
+test('letters can be read on every surface, and white ones on the plate of every kit', () => {
+  const lum = (c) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).map((s) => (s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const c of Object.values(C)) assert.ok(ratio(c, UI.page) >= 4.5, `${c} on the page`);
+  for (const c of Object.values(D)) assert.ok(ratio(c, COAL) >= 4.5, `${c} on charcoal`);
+  for (const c of ['#ffd24a', '#6ad0ff', '#9cf07a', '#ffffff']) assert.ok(ratio(inkOf(c), '#ffffff') >= 4.5, c);
+  for (const { id } of LEVELS) { setHomeKit(id); assert.ok(ratio('#ffffff', sideTone(true)) >= 4.4, `level ${id}`); }
+  setHomeKit(1);
+  assert.ok(ratio('#ffffff', sideTone(false)) >= 4.5);
 });

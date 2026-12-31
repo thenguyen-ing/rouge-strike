@@ -12,7 +12,7 @@ export const kitMain = (kit) => (typeof kit === 'string' ? kit : kit.main);
 // "LV 3" in the kit's colours: the difficulty badge of every in-run header.
 export function levelBadge(r, level, x, y) {
   const { kit } = levelOf(level);
-  r.rect(x - 0.7, y - 0.7, 25.4, 12.6, '#050914');
+  r.rect(x - 0.7, y - 0.7, 25.4, 12.6, '#292929');
   r.rect(x, y, 24, 10, kit.main);
   r.rect(x, y + 9, 24, 1.5, kit.alt === kit.main ? '#101613' : kit.alt);
   r.text(`LV ${levelOf(level).id}`, x + 12, y + 2.5, { c: { '#f4f6ff': '#a01818', '#ffcf33': '#4a2c00' }[kit.main] ?? '#ffffff', bold: true, size: 6.5, align: 'center' });

@@ -190,17 +190,21 @@ Drawing uses 480×270 logical units, while the canvas matches the real screen pi
 - Icons are vector drawings too: one function per id in `ART` (`icon_art.js`), in a 48×48 box. Keep the shape simple, it is also shown at 10 units. `tests/icons.test.js` fails when new content has no icon.
 - Draw small flat blocks with `r.rect`, which snaps to whole pixels. A direct `ctx.fillRect` can leave seams.
 
-### Look: "Night match"
+### Look: "Match cover"
 
-A stadium after dark. All colours, sizes and durations are tokens in `ui/theme.js`; the shapes are in `ui/chrome.js`, the movement in `ui/motion.js`. A screen puts these together and does not draw boxes of its own.
+The front page of a football manga: warm paper, white slabs that lean forward, one loud red, charcoal letters. All colours, sizes and durations are tokens in `ui/theme.js`; the shapes are in `ui/chrome.js`, the movement in `ui/motion.js`. A screen puts these together and does not draw boxes of its own.
 
-- Meaning of colours: gold = chosen, or the main action; green = open or good; red = bad or too dear; the kit colour (`accent()`) = you; `OPP` blue = them. `sideTone(home)` is dark enough for white text with every kit.
-- One shape: a box with its top right and bottom left corner cut (`cutPath`). Surfaces are `panel`; things you choose are `plate`, `Cards` or `List`; things you press are `button` with one `primary` per screen, `danger` for what cannot be undone.
+- Fills: `UI.main` red = chosen, active or the main action (white letters on it); `UI.sun` yellow = coins, Fame, rewards, important news (charcoal letters); `UI.sel` charcoal = the chosen one of a row of `Cards`; `UI.blush` and `UI.sky` = quiet decoration. No gradients, no dark full screens.
+- Letters: `C` on light surfaces, `D` on charcoal, red or the pitch. Red letters mean bad or too dear, so a highlight is made bigger or bolder, not red. Content colours (rarity, tags) go through `inkOf(color)` on a light surface; text on an unknown colour: `onColor(color)`.
+- Rims: charcoal = can be pressed, grey = only tells you something, red = chosen.
+- One shape: a slab that leans forward (`cutPath`). Surfaces are `panel`; things you choose are `plate`, `Cards`, `List` or `Menu` (two by two, for a thumb); things you press are `button` with one `primary` per screen, `danger` for what cannot be undone. Shadows are hard and flat, moved to the lower right.
+- You = the colour of your kit, them = a muted blue: `sideTone(home)` is dark enough for white text with every kit. `OPP` is only for their shirts.
+- `page` paints the paper with its sheet of colour, speed lines and dots; `header` adds the title on a slab (`banner`). Dots on a screen drawn every frame come from `dots`, which keeps them as a picture; `halftone` is for what is painted once.
 - A pressable thing rises when chosen, sinks while held and springs back (`feel(name, …)`; the name must be unique on the screen). Durations are in `MOTION`. With `prefers-reduced-motion` springs jump and rays stand still.
-- `C` holds the text colours. Content colours (rarity, tags) go through `inkOf(color)` as text. Text on an unknown colour: `onColor(color)`.
-- `display` (slanted, outlined) is for titles, results and events. Sentence case everywhere else; engine messages are upper case, `sent()` and `title()` convert them.
+- A finger gets more room than a pointer: test buttons with `inside(ev, box)` from `widgets.js`.
+- `display` (slanted, with an optional `edge` and hard shadow `drop`) is for titles, results and events. Sentence case everywhere else; engine messages are upper case, `sent()` and `title()` convert them.
 - Rarity is the rim of a card (`RARITY_EDGE`) plus stars; the rank of a skill is the rim of its sign plus the chip.
-- `INK`, `PAPER` and `WHITE` belong to the drawings: manga scenes, icons, players.
+- `INK`, `PAPER` and `WHITE` belong to the drawings: manga scenes, icons, players. The interface uses `COAL` and `UI.page`.
 - News of a match goes to the lower third, never on the pitch, and never before `an.reveal`. A spectator (Auto Mode) gets none.
 
 ### Saves

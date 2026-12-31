@@ -32,7 +32,7 @@ export class Renderer {
   // The same pen on another canvas: for pictures that are painted once and kept.
   on(ctx) { ctx.textBaseline = 'top'; return Object.assign(Object.create(this), { ctx }); }
 
-  clear(c = '#070b18') {
+  clear(c = '#f8f7f2') {
     this.ctx.fillStyle = c;
     this.ctx.fillRect(0, 0, W, H);
   }
@@ -61,7 +61,7 @@ export class Renderer {
   }
 
   // Draws one line of text and returns its width.
-  text(s, x, y, { c = '#eef3ff', size = 8, align = 'left', bold = false, max, measure = false } = {}) {
+  text(s, x, y, { c = '#292929', size = 8, align = 'left', bold = false, max, measure = false } = {}) {
     const ctx = this.ctx;
     const str = keyText(String(s));
     // Letters are drawn about 25% taller than `size`; a condensed face keeps the width of the layout
@@ -75,7 +75,7 @@ export class Renderer {
     return align === 'right' || measure ? Math.min(room, ctx.measureText(str).width) : 0;
   }
 
-  bar(x, y, w, h, frac, c = '#5fe0a0', bg = '#0d1530') {
+  bar(x, y, w, h, frac, c = '#2f9a61', bg = '#e8e7e3') {
     this.rect(x, y, w, h, bg);
     this.rect(x, y, Math.max(0, Math.min(1, frac)) * w, h, c);
   }

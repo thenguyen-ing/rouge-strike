@@ -3,8 +3,8 @@ import { isTouch } from '../device.js';
 import { W, H } from '../renderer.js';
 import { statCard, fmt, STAT_TINY } from '../common.js';
 import { statKeys } from '../../data/stats.js';
-import { UI, C, D, WHITE, LINE, FAINT, OPP, accent, inkOf, sent, slab } from '../theme.js';
-import { panel, shade, sideTone } from '../chrome.js';
+import { UI, C, D, COAL, WHITE, LINE, FAINT, accent, inkOf, sent, slab } from '../theme.js';
+import { panel, sideTone } from '../chrome.js';
 import { kindOf } from '../../data/skill_kinds.js';
 import { kindBadge } from '../kind_icons.js';
 import { isShotSkill } from '../../data/skills.js';
@@ -15,31 +15,30 @@ import { tip } from '../tips.js';
 import { STRIP_HOLD, CMD_KIND, KNOWN, hlOf, PLATE_Y, PLATE_H, INFO_Y, DUEL_Y } from './words.js';
 
 export const drawPlates = {
-  // Two name plates meeting on a diagonal: you on the left in your colour, them on the right in ink. Each
+  // Two name plates meeting on a diagonal: you on the left in your colour, them on the right in blue. Each
   // carries the number that decides the exchange. `L` / `R` = { p, tag, stat: [label, value], hl }.
   // `duel`: a taller strip with Guts and every stat instead, the ones in use (`hl`) underlined.
   plates(r, L, R, duel = false) {
     const y = duel ? DUEL_Y : PLATE_Y, h = PLATE_Y + PLATE_H - y;
     this.floor(r, y);
-    const { ctx } = r;
-    slab(r, 0, y, 250, h, shade(ctx, y, h, sideTone(true)), { rt: 10 });
-    slab(r, 253, y, W - 253, h, shade(ctx, y, h, sideTone(false)), { l: 10 });
-    slab(r, 250, y, 3, h, C.gold, { l: 10, rt: 10 });
-    r.rect(0, y, W, 0.8, 'rgba(255,255,255,0.35)');
+    slab(r, 0, y, 250, h, sideTone(true), { rt: 10 });
+    slab(r, 253, y, W - 253, h, sideTone(false), { l: 10 });
+    slab(r, 249, y, 5, h, WHITE, { l: 10, rt: 10 });
+    r.rect(0, y, W, 1.2, COAL);
     const half = (o, left) => {
       if (!o) return;
-      const { p } = o, c = WHITE, q = 'rgba(255,255,255,0.78)', at = left ? 10 : W - 10, dir = left ? 1 : -1;
+      const { p } = o, c = WHITE, q = 'rgba(255,255,255,0.88)', at = left ? 10 : W - 10, dir = left ? 1 : -1;
       const w = r.text(p.name, at, y + 4, { c, size: 12, bold: true, align: left ? 'left' : 'right', measure: true, max: 104 });
       r.text(o.tag, at + dir * (w + 5), y + 7.5, { c: q, size: 8, align: left ? 'left' : 'right', max: 60 });
       if (duel) {
-        r.text(`${p.guts}/${p.maxGuts} guts`, left ? 234 : 262, y + 5.5, { c: p.guts < p.maxGuts * 0.3 ? '#ffc9bf' : c, size: 9, bold: true, align: left ? 'right' : 'left' });
+        r.text(`${p.guts}/${p.maxGuts} guts`, left ? 234 : 262, y + 5.5, { c: p.guts < p.maxGuts * 0.3 ? UI.sun : c, size: 9, bold: true, align: left ? 'right' : 'left' });
         this.statRow(r, p, left ? 10 : 262, y + 20, 212, { c, hl: o.hl, atk: o.atk });
       } else if (!o.stat) return;
       else this.mainStat(r, o.stat, left, y, c, q);
       const f = gutsF(p);
-      r.rect(left ? 0 : W - 100, y + h - 2, 100, 2, '#00000055'); // Guts
+      r.rect(left ? 0 : W - 100, y + h - 2, 100, 2, 'rgba(41,41,41,0.45)'); // Guts
       const g = 100 * Math.max(0, p.guts / p.maxGuts);
-      r.rect(left ? 0 : W - g, y + h - 2, g, 2, p.guts < p.maxGuts * 0.3 || f < 0.7 ? (left ? UI.deep : D.red) : c);
+      r.rect(left ? 0 : W - g, y + h - 2, g, 2, p.guts < p.maxGuts * 0.3 || f < 0.7 ? UI.sun : c);
     };
     half(L, true);
     half(R, false);
@@ -88,7 +87,7 @@ export const drawPlates = {
         const right = b.x + b.w - 5, level = readLevel(this._g.m.home, it.skill);
         rankChip(r, it.skill.rank, right, b.y + 17, 7);
         if (isShotSkill(it.skill)) tip(r, { name: `Seen ${level} of 3`, desc: KNOWN[level] }, right - 18, b.y + 15, 20, 17);
-        if (isShotSkill(it.skill)) for (let i = 0; i < 3; i++) r.rect(right - 3 - (2 - i) * 5, b.y + 27, 3, 3, i < level ? (sel ? D.red : C.red) : sel ? '#ffffff44' : LINE);
+        if (isShotSkill(it.skill)) for (let i = 0; i < 3; i++) r.rect(right - 3 - (2 - i) * 5, b.y + 27, 3, 3, i < level ? (sel ? D.red : UI.main) : sel ? '#ffffff44' : LINE);
       }
       if (it.cost) r.text(`${it.cost} guts`, x, b.y + 34, { c: sel ? D.dim : C.dim, size: 7 });
       if (lean && idealFor(this._g.m, it.cmd ?? it.id) === lean) r.text('expected', b.x + b.w - 4, b.y + 34, { c: sel ? D.red : C.red, size: 7, bold: true, align: 'right' });
@@ -101,7 +100,7 @@ export const drawPlates = {
     const f = g.input.finger, rest = f && !f.drag && f.y >= DUEL_Y && f.y < INFO_Y && g.input.heldSince(0) > STRIP_HOLD;
     if (!(g.input.stats || rest) || !this.pair) return;
     const { L, R, e } = this.pair;
-    [[L, 92, accent()], [R, 242, OPP]].forEach(([o, x, c]) => {
+    [[L, 92, accent()], [R, 242, sideTone(false)]].forEach(([o, x, c]) => {
       if (!o) return;
       panel(r, x, 38, 146, 142, { top: c, cut: 8, shadow: 4 });
       statCard(r, o.p, x + 10, 46, 126, { head: `${o.p.name}, ${o.p.role ?? o.p.pos}`, hl: o.hl ?? {}, form: gutsF(o.p), cost: o.cost ?? 0 });
@@ -121,19 +120,18 @@ export const drawPlates = {
     this.plates(r, this.pair.L, this.pair.R, duel);
   },
 
-  // the dark board everything in the lower third stands on
+  // the sheet of paper everything in the lower third stands on
   floor(r, y) {
-    const { ctx } = r;
-    ctx.fillStyle = shade(ctx, y, H - y, ['#18234a', '#090f22']); ctx.fillRect(0, y, W, H - y);
-    r.rect(0, y, W, 1, UI.edgeHi);
+    r.rect(0, y, W, H - y, UI.page);
+    r.rect(0, y, W, 1.2, COAL);
   },
 
   // reminder of the way out, on the free space right of the cards or over the grass
   back(r, text, top = PLATE_Y) {
     const w = isTouch() ? 82 : 46;
     if (isTouch()) text = text.replace(/\{\w+\}/, 'Two fingers');
-    panel(r, W - w, top - 14, w + 8, 13.5, { cut: 3, shadow: 0 });
-    r.text(text, W - w / 2, top - 11, { c: WHITE, size: 7.5, align: 'center' });
+    panel(r, W - w, top - 14, w + 8, 13.5, { cut: 7, shadow: 0, edge: COAL });
+    r.text(text, W - w / 2 + 1, top - 11, { size: 7.5, align: 'center' });
   },
 
   // blocks of big figures for the modes where you point at the pitch instead of picking a card

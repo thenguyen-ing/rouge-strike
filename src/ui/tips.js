@@ -119,7 +119,7 @@ export function drawTip(r, mouse, run) {
   const w = 184, h = (e.note ? 29 : 18) + lines.length * 9.5 + 3;
   // below the icon, or above it when there is no room, so that it never hides what it explains
   const x = Math.max(4, Math.min(W - 4 - w, s.x0 - 4)), y = s.y1 + 4 + h <= H - 2 ? s.y1 + 4 : Math.max(2, s.y0 - 4 - h);
-  panel(r, x, y, w, h, { edge: UI.edgeHi, shadow: 3 });
+  panel(r, x, y, w, h, { tone: UI.sel, edge: null, shadow: 2.4, drop: UI.main });
   r.text(e.name, x + 8, y + 4, { c: WHITE, bold: true, size: 9.5, max: 118 });
   r.text(e.kind, x + w - 7, y + 5, { c: D.dim, align: 'right', size: 7.5 });
   if (e.note) r.text(e.note[0], x + 8, y + 16, { c: e.note[1], bold: true, size: 8.5, max: w - 16 });

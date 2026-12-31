@@ -15,7 +15,7 @@ export function drawFlag(r, id, x, y, w = 12, h = 8) {
   const n = NATIONS[id];
   if (!n) return;
   const f = n.flag, cx = x + w / 2, cy = y + h / 2;
-  r.rect(x - 0.5, y - 0.5, w + 1, h + 1, '#0a0e22');
+  r.rect(x - 0.5, y - 0.5, w + 1, h + 1, '#292929');
   const cols = f.h || f.v, k = cols.length;
   cols.forEach((c, i) => (f.h ? r.rect(x, y + (h * i) / k, w, h / k, c) : r.rect(x + (w * i) / k, y, w / k, h, c)));
   switch (f.mark) {

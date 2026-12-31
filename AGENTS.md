@@ -66,7 +66,7 @@ node tools/gen_content_doc.js   # rewrite docs/CONTENT.md after changing src/dat
 
 **UI**
 - Everything is drawn in 480×270 units; the canvas has the real screen pixels.
-- Look "Night match": colours, sizes and durations are tokens in `theme.js`, shapes come from `chrome.js`. Gold = chosen or main action, green = good, red = bad, kit colour = you, blue = them.
+- Look "Match cover" (light): colours, sizes and durations are tokens in `theme.js`, shapes come from `chrome.js`. Red fill = chosen or main action, red letters = bad, green = good, yellow = coins and rewards, kit colour = you, blue = them. Letters: `C` on light, `D` on charcoal or colour.
 - Nothing before `an.reveal` may tell how an exchange ends (score, log, music, fans).
 - No text on the pitch, and nothing of the scene over or on the players.
 - Closing down is hidden: never show the reach or the clock of a defender.

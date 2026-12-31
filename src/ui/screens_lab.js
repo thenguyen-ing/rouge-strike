@@ -1,7 +1,7 @@
 // The Skill Coach: one player makes a skill stronger, or learns one of three.
 import { List, Cards } from './widgets.js';
 import { C, D, header, coinsBar, squadLine, playerColor, avatarIcon, portrait, hints, wrapped, sprite } from './common.js';
-import { UI, WHITE, SLAB, FAINT, OPP, accent } from './theme.js';
+import { UI, COAL, WHITE, LINE, FAINT, OPP, accent } from './theme.js';
 import { panel } from './chrome.js';
 import { homeKit } from './kits.js';
 import { lookOf } from './look.js';
@@ -124,10 +124,10 @@ export const lab = {
   },
   drawDuel(g, r) {
     const d = g.run.lab.duel, n = d.won.length, now = this.said ? d.rounds[n - 1] : d.rounds[n], over = this.mode === 'verdict';
-    panel(r, 12, 42, 456, 134, { cut: 12, shadow: 3, top: C.gold, tone: ['#1f6a43', '#0c2c22'] });
+    panel(r, 12, 42, 456, 134, { cut: 12, shadow: 3, top: UI.main, tone: UI.pitch });
     for (let i = 0; i < DUEL.rounds; i++) { // the rounds so far
       const done = i < n, x = 24 + i * 40;
-      panel(r, x, 54, 36, 24, { tone: done ? (d.won[i] ? UI.green : UI.red) : UI.off, edge: i === n ? C.gold : 'rgba(255,255,255,0.3)', cut: 4, shadow: 1.5 });
+      panel(r, x, 54, 36, 24, { tone: done ? (d.won[i] ? UI.green : UI.red) : WHITE, edge: i === n ? UI.main : done ? null : COAL, cut: 7, shadow: 1.5 });
       r.text(done ? NAME[d.rounds[i].move] : `${i + 1}`, x + 18, 61, { c: done ? WHITE : C.dim, size: 8, bold: true, align: 'center', max: 34 });
     }
     const pose = over ? 'stand' : this.said ? { dribble: 'run', pass: 'kick', shoot: 'kick' }[now.move] : { dribble: 'run', pass: 'stand', shoot: 'wind' }[now.tell];
@@ -136,22 +136,22 @@ export const lab = {
     man(330, OPP, lookOf({ name: 'Skill Coach', pos: 'MF' }), -1, pose);
     const say = (text, note, c) => {
       r.text(text, 24, 98, { c, size: 17, bold: true, max: 140 });
-      r.text(note, 24, 120, { c: D.dim, size: 9, max: 150 });
+      r.text(note, 24, 120, { c: C.dim, size: 9, max: 150 });
       hints(r, '{tap}: continue');
     };
     if (over) {
       const w = duelWins(d);
-      if (w < duelNeed(d.plan)) say('The coach wins', isSigPlan(d.plan) ? 'His own skill takes all three' : 'No lesson this time', D.red);
-      else say(w === DUEL.rounds ? 'Perfect!' : 'Lesson earned', w === DUEL.rounds && !isSigPlan(d.plan) ? `and +${DUEL.bonus} to every stat` : `${w} of ${DUEL.rounds} rounds`, D.green);
+      if (w < duelNeed(d.plan)) say('The coach wins', isSigPlan(d.plan) ? 'His own skill takes all three' : 'No lesson this time', C.red);
+      else say(w === DUEL.rounds ? 'Perfect!' : 'Lesson earned', w === DUEL.rounds && !isSigPlan(d.plan) ? `and +${DUEL.bonus} to every stat` : `${w} of ${DUEL.rounds} rounds`, C.green);
       return;
     }
-    if (this.said) { say(this.said.won ? 'You read him!' : 'He got past you', `It was a ${NAME[now.move].toLowerCase()}`, this.said.won ? D.green : D.red); return; }
-    r.text('It looks like a', 370, 84, { c: D.dim, size: 8 });
-    r.text(NAME[now.tell], 370, 94, { c: WHITE, size: 18, bold: true });
-    r.text(`true ${Math.round(DUEL.tell * 100)}% of the time`, 370, 116, { c: D.dim, size: 7.5 });
-    r.text('He never makes the', 24, 98, { c: WHITE, size: 9, bold: true });
-    r.text('same move twice running.', 24, 109, { c: WHITE, size: 9, bold: true });
-    if (n) r.text(`Last one: ${NAME[d.rounds[n - 1].move].toLowerCase()}`, 24, 124, { c: D.gold, size: 8.5, bold: true });
+    if (this.said) { say(this.said.won ? 'You read him!' : 'He got past you', `It was a ${NAME[now.move].toLowerCase()}`, this.said.won ? C.green : C.red); return; }
+    r.text('It looks like a', 370, 84, { c: C.dim, size: 8 });
+    r.text(NAME[now.tell], 370, 94, { size: 18, bold: true });
+    r.text(`true ${Math.round(DUEL.tell * 100)}% of the time`, 370, 116, { c: C.dim, size: 7.5 });
+    r.text('He never makes the', 24, 98, { size: 9, bold: true });
+    r.text('same move twice running.', 24, 109, { size: 9, bold: true });
+    if (n) r.text(`Last one: ${NAME[d.rounds[n - 1].move].toLowerCase()}`, 24, 124, { c: C.red, size: 8.5, bold: true });
     this.drawChoices(r);
     hints(r, 'Left / Right: choose    {ok}: call it');
   },
@@ -168,22 +168,22 @@ export const lab = {
     coinsBar(g, r);
     if (this.mode === 'duel' || this.mode === 'verdict') { this.drawDuel(g, r); return; }
     if (this.mode === 'how') {
-      r.text('How do you want the lesson?', 12, 43, { size: 10.5, bold: true, c: C.gold });
+      r.text('How do you want the lesson?', 12, 43, { size: 10.5, bold: true });
       wrapped(r, `The coach attacks ${DUEL.rounds} times and you call the counter. What his body says is true ${Math.round(DUEL.tell * 100)}% of the time, and he never makes the same move twice running. Lose, and there is no lesson.`, 12, 62, 50, C.dim);
       this.drawChoices(r);
     } else if (this.mode === 'forget') drawForget(r, this.list, this.p, this.learn, 12, 46);
     else {
-      r.text(this.mode === 'player' ? 'Who takes the lesson?' : `What does ${this.p.name} work on?`, 12, 43, { size: 10.5, bold: true, c: C.gold });
+      r.text(this.mode === 'player' ? 'Who takes the lesson?' : `What does ${this.p.name} work on?`, 12, 43, { size: 10.5, bold: true });
       this.list.draw(r);
     }
-    panel(r, X, 44, 206, 204, { cut: 10, shadow: 3, top: C.gold });
+    panel(r, X, 44, 206, 204, { cut: 10, shadow: 3, top: UI.main });
     const p = this.mode === 'player' ? this.list.cur.p : this.p, it = this.mode === 'how' ? this.plan : this.list.cur;
     if (p) {
       portrait(r, p, X + 1, 54, 204, 51);
       r.text(p.name, X + 8, 109, { bold: true, size: 12, max: 190 });
       skillSlots(r, p, X + 8, 125, { names: 95, rowH: 15 });
     } else r.text('Nobody needs a lesson today', X + 8, 109, { bold: true, size: 11 });
-    r.rect(X + 8, 159, 190, 1, SLAB);
+    r.rect(X + 8, 159, 190, 1, LINE);
     if (this.mode === 'player') { // what he teaches today
       r.text('He can teach', X + 8, 164, { c: C.dim, size: 7.5 });
       const { skills, sig } = g.run.lab, star = sig && g.run.squad.find((q) => q.uid === sig.uid), step = star ? 18.4 : 22;

@@ -3,7 +3,7 @@
 import { stamp, baseW } from './manga.js';
 import { W } from './renderer.js';
 import { SKILL_KINDS } from '../data/skill_kinds.js';
-import { UI, WHITE, mixed } from './theme.js';
+import { COAL, WHITE, mixed } from './theme.js';
 
 const GLYPH = {
   // the ball in the middle of a target
@@ -62,14 +62,12 @@ export function kindGlyph(r, kind, x, y, size, alpha = 1) {
 
 // The badge of a kind: six corners in its colour. `rim` = the colour of the rank around it.
 export function kindBadge(r, kind, x, y, size, { rim = WHITE, off = false } = {}) {
-  const { ctx } = r, color = off ? '#3a4766' : SKILL_KINDS[kind].color, c = size * 0.24;
+  const { ctx } = r, color = off ? '#a9a69c' : SKILL_KINDS[kind].color, c = size * 0.24;
   const hexa = (g) => { ctx.beginPath(); ctx.moveTo(x + c - g, y - g); ctx.lineTo(x + size - c + g, y - g); ctx.lineTo(x + size + g, y + c - g); ctx.lineTo(x + size + g, y + size - c + g); ctx.lineTo(x + size - c + g, y + size + g); ctx.lineTo(x + c - g, y + size + g); ctx.lineTo(x - g, y + size - c + g); ctx.lineTo(x - g, y + c - g); ctx.closePath(); };
   const w = Math.max(0.7, size * 0.07);
-  hexa(0); ctx.fillStyle = '#050914'; ctx.fill();
+  hexa(0); ctx.fillStyle = COAL; ctx.fill();
   hexa(-w * 0.4); ctx.fillStyle = rim; ctx.fill();
   hexa(-w * 1.5);
-  const g = ctx.createLinearGradient(0, y, 0, y + size);
-  g.addColorStop(0, mixed(color, '#ffffff', 0.16)); g.addColorStop(1, mixed(color, UI.night[1], 0.42));
-  ctx.fillStyle = g; ctx.fill();
+  ctx.fillStyle = mixed(color, COAL, 0.12); ctx.fill();
   kindGlyph(r, kind, x + size * 0.17, y + size * 0.17, size * 0.66, off ? 0.45 : 1);
 }

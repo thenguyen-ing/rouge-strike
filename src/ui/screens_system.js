@@ -1,7 +1,7 @@
 // Settings, the pause menu (an overlay over the running screen) and the collection.
 import { List, scrollbar } from './widgets.js';
 import { C, header, hints, button, drawCard, portrait, wrapped } from './common.js';
-import { UI, WHITE, SLAB, LINE, FAINT, POS_COLOR, title as sent } from './theme.js';
+import { UI, COAL, SLAB, LINE, FAINT, POS_COLOR, onColor, mixed, inkOf, title as sent } from './theme.js';
 import { plate, panel, tab, gauge, heading, chip, veil, popup, display } from './chrome.js';
 import { enter as opened } from './motion.js';
 import { GRAPHICS } from './quality.js';
@@ -137,7 +137,7 @@ export const settings = {
         const { s, x, y, w, h } = n, k = this.at(g, s), sw = (w - 16) / s.steps.length, off = audio.muted && s.id !== 'speed';
         plate(r, { x, y, w, h }, { lit: on, press: false, lift: 0.8 }, () => {
           r.text(s.name, x + 8, y + 4, { size: 10.5, bold: true });
-          r.text(off ? 'Muted' : s.show(g.save[s.id]), x + w - 8, y + 1.5, { c: off ? FAINT : C.gold, size: 13, bold: true, align: 'right' });
+          r.text(off ? 'Muted' : s.show(g.save[s.id]), x + w - 8, y + 1.5, { c: off ? FAINT : C.text, size: 13, bold: true, align: 'right' });
           s.steps.forEach((_, j) => gauge(r, x + 8 + j * sw, y + 22, sw - 2.4, 4.6, (s.id === 'speed' ? j === k : j <= k && k > 0) && !off ? 1 : 0));
         });
       } else if (n.mute) button(r, n, audio.muted ? 'Sound is off' : 'Sound is on', { focus: on });
@@ -145,13 +145,13 @@ export const settings = {
       else if (n.a) {
         const wait = this.waiting === n.a.id;
         const key = wait ? 'Press a key' : keyOf(n.a.id);
-        panel(r, n.x, n.y, n.w, n.h - 0.6, { tone: wait ? UI.gold : on ? UI.sel : UI.panel, edge: on || wait ? C.gold : LINE, cut: 2.4, shadow: 0.8, line: 0.6 });
-        r.text(n.a.name, n.x + 9, n.y + 1.3, { c: wait ? UI.goldInk : C.text, bold: on, size: 8.5 });
-        if (wait) r.text(key, n.x + n.w - 8, n.y + 1.3, { c: UI.goldInk, bold: true, size: 8.5, align: 'right' });
-        else chip(r, key, n.x + n.w - 5, n.y + 1.2, { color: '#0a1022', c: C.gold, h: 9.6, size: 7.6, align: 'right', w: Math.max(16, key.length * 4.4 + 8) });
+        panel(r, n.x, n.y, n.w, n.h - 0.6, { tone: wait ? UI.main : on ? UI.lit : UI.panel, edge: on || wait ? UI.main : LINE, cut: 5, shadow: 0.8, line: on ? 1.1 : 0.6 });
+        r.text(n.a.name, n.x + 9, n.y + 1.3, { c: wait ? UI.onMain : C.text, bold: on, size: 8.5 });
+        if (wait) r.text(key, n.x + n.w - 8, n.y + 1.3, { c: UI.onMain, bold: true, size: 8.5, align: 'right' });
+        else chip(r, key, n.x + n.w - 5, n.y + 1.2, { color: COAL, h: 9.6, size: 7.6, align: 'right', w: Math.max(16, key.length * 4.4 + 8) });
       } else button(r, n, n.reset ? 'Default keys' : 'Done', { focus: on, primary: !!n.leave, disabled: !!n.reset && isDefault() });
     });
-    wrapped(r, this.msg || SLIDERS[0].note, 12, 218, 54, this.msg ? C.gold : C.dim);
+    wrapped(r, this.msg || SLIDERS[0].note, 12, 218, 54, this.msg ? C.red : C.dim);
     hints(r, this.waiting ? 'Press the new key    Esc: keep the old one' : 'Left / Right: change    {ok}: choose a key    {back}: back    Arrows, Enter, Space and Esc always work');
   },
 };
@@ -182,7 +182,7 @@ export const pause = {
     const k = opened((performance.now() - this.t0) / 1000);
     veil(r, k);
     popup(r, 136, 62, 208, 144, k, () => {
-      display(r, 'Paused', 152, 72, 23, { fill: ['#ffffff', '#c9d8ff'] });
+      display(r, 'Paused', 152, 72, 23, { fill: UI.main });
       this.list.draw(r);
       r.text(this.tut ? 'The tutorial starts again from the first lesson.' : 'Your run is saved after every step.', 240, 191, { c: C.dim, size: 7.5, align: 'center' });
     });
@@ -325,32 +325,32 @@ export const collection = {
     if (this.rail.length < 2) return;
     this.rail.forEach((k, i) => {
       const b = this.railBox(i), on = i === this.here, { ctx } = r;
-      const color = kind === 'player' ? POS_COLOR[k.id] ?? '#7d90b8' : kind === 'skill' ? SKILL_KINDS[k.id].color : TAGS[k.id]?.color ?? '#7d90b8';
+      const color = kind === 'player' ? POS_COLOR[k.id] ?? COAL : kind === 'skill' ? SKILL_KINDS[k.id].color : TAGS[k.id]?.color ?? '#a9a69c';
       ctx.save();
       ctx.translate(on ? 4 : 0, 0);
-      panel(r, b.x, b.y, b.w, b.h, { tone: [color, color], edge: on ? C.gold : 'rgba(255,255,255,0.25)', cut: Math.min(5, b.h * 0.3), shadow: 1.5 });
-      if (!on) { r.rect(b.x, b.y, b.w - 4, b.h - 4, 'rgba(8,13,28,0.34)'); }
-      if (kind === 'player') r.text(k.id === 'all' ? 'All' : k.id, b.x + b.w / 2, b.y + b.h / 2 - 6, { c: WHITE, size: 11, bold: true, align: 'center' });
-      else if (kind === 'skill') { kindBadge(r, k.id, b.x + 2.5, b.y + (b.h - 11.5) / 2, 11.5); r.text(`${this.counts.get(k.id)}/${k.items.length}`, b.x + b.w - 3.5, b.y + b.h / 2 - 4, { c: WHITE, size: 6.8, bold: true, align: 'right', max: 21 }); }
-      else r.text(k.name.replace('Without a tag', 'No tag'), b.x + b.w / 2, b.y + b.h / 2 - 4.3, { c: WHITE, size: 7.2, bold: true, align: 'center', max: b.w - 4 });
+      panel(r, b.x, b.y, b.w, b.h, { tone: on ? color : mixed(color, '#ffffff', 0.72), edge: on ? COAL : color, cut: Math.min(7, b.h * 0.42), shadow: on ? 2 : 1, drop: on ? COAL : UI.shadow });
+      const ink = on ? onColor(color) : COAL;
+      if (kind === 'player') r.text(k.id === 'all' ? 'All' : k.id, b.x + b.w / 2, b.y + b.h / 2 - 6, { c: ink, size: 11, bold: true, align: 'center' });
+      else if (kind === 'skill') { kindBadge(r, k.id, b.x + 2.5, b.y + (b.h - 11.5) / 2, 11.5); r.text(`${this.counts.get(k.id)}/${k.items.length}`, b.x + b.w - 3.5, b.y + b.h / 2 - 4, { c: ink, size: 6.8, bold: true, align: 'right', max: 21 }); }
+      else r.text(k.name.replace('Without a tag', 'No tag'), b.x + b.w / 2, b.y + b.h / 2 - 4.3, { c: ink, size: 7.2, bold: true, align: 'center', max: b.w - 4 });
       ctx.restore();
-      if (k.items.some((o) => this.fresh.has(o.id))) r.circle(b.x + b.w - 2, b.y + 2, 2, C.green);
+      if (k.items.some((o) => this.fresh.has(o.id))) r.circle(b.x + b.w - 2, b.y + 2, 2, UI.main);
     });
   },
   draw(g, r) {
     const all = ALL, { id: kind } = this.page, { ctx } = r, country = kind === 'player';
     header(r, 'Collection');
-    gauge(r, 330, 14, 100, 4, this.got / all.length);
+    gauge(r, 322, 14, 92, 4, this.got / all.length);
     r.text(`${this.got} of ${all.length}`, 472, 10.5, { size: 9, bold: true, align: 'right' });
     COLLECTION.forEach((c, i) => tab(r, this.tabBox(i), c.name, { on: i === this.tab, badge: i !== this.tab && c.items.some((o) => this.fresh.has(o.id)) }));
     this.drawRail(g, r, kind);
     // the sheet with the cards
-    r.rect(VIEW.x - 4, VIEW.y - 1, VIEW.w + 14, VIEW.h + 2, 'rgba(5,9,20,0.42)');
+    r.rect(VIEW.x - 4, VIEW.y - 1, VIEW.w + 14, VIEW.h + 2, 'rgba(232,231,227,0.6)');
     ctx.save();
     ctx.beginPath(); ctx.rect(VIEW.x - 4, VIEW.y - 1, VIEW.w + 14, VIEW.h + 2); ctx.clip();
     ctx.translate(0, VIEW.y - this.scroll.at);
     const seen = (y, h) => y + h > this.scroll.at - 6 && y < this.scroll.at + VIEW.h + 6;
-    for (const k of this.groups) if (k.name && seen(k.y, HEAD)) heading(r, k.name, VIEW.x + 2, k.y + 3, VIEW.w - (country && !k.y ? 0 : 2) - (country && k.y < 3 ? 102 : 0), { note: `${this.counts.get(k.id)} of ${k.items.length}`, color: kind === 'player' ? POS_COLOR[k.id] : kind === 'skill' ? SKILL_KINDS[k.id].color : TAGS[k.id]?.color ?? C.gold });
+    for (const k of this.groups) if (k.name && seen(k.y, HEAD)) heading(r, k.name, VIEW.x + 2, k.y + 3, VIEW.w - (country && !k.y ? 0 : 2) - (country && k.y < 3 ? 102 : 0), { note: `${this.counts.get(k.id)} of ${k.items.length}`, color: kind === 'player' ? POS_COLOR[k.id] : kind === 'skill' ? SKILL_KINDS[k.id].color : TAGS[k.id]?.color ?? UI.main });
     this.cells.forEach((c, i) => { if (i !== this.sel && seen(c.y, c.h)) this.drawCell(g, r, c, i, kind); });
     if (!paintingLeft()) this.cells.forEach((c, i) => { if (c.y >= this.scroll.at + VIEW.h + 6 && c.y < this.scroll.at + VIEW.h + AHEAD) this.drawCell(g, r, c, i, kind); }); // out of sight: ready before they come into view
     this.drawCell(g, r, this.cells[this.sel], this.sel, kind); // the chosen one over its neighbours
@@ -368,10 +368,10 @@ export const collection = {
     if (this.scroll.at > LAND.h + 4) { this.landGone = true; return; }
     this.landGone = false;
     const y = LAND.y - VIEW.y;
-    panel(r, LAND.x, y, LAND.w, LAND.h, { tone: this.nation ? UI.sel : UI.raised, edge: this.nation ? C.gold : UI.edgeHi, cut: 3, shadow: 1.4 });
+    panel(r, LAND.x, y, LAND.w, LAND.h, { tone: this.nation ? UI.lit : UI.raised, edge: this.nation ? UI.main : COAL, cut: 6, shadow: 1.4 });
     if (this.nation) drawFlag(r, this.nation, LAND.x + 5, y + 3.4, 11, 7.2);
     r.text(this.nation ? NATIONS[this.nation].name : 'All countries', LAND.x + (this.nation ? 20 : 7), y + 2.4, { size: 8.4, bold: true, max: 60 });
-    r.text('v', LAND.x + LAND.w - 8, y + 1.6, { size: 8.4, bold: true, align: 'center', c: C.gold });
+    r.text('v', LAND.x + LAND.w - 8, y + 1.6, { size: 8.4, bold: true, align: 'center', c: C.red });
   },
   drawChoice(g, r) {
     const k = opened((performance.now() - this.choseAt) / 1000);
@@ -380,13 +380,13 @@ export const collection = {
       r.text('Choose a country', 70, 37, { bold: true, size: 13 });
       LANDS.forEach((id, i) => {
         const b = landBox(i);
-        plate(r, b, { lit: i === this.land, name: `land ${i}`, lift: 1.2, rim: id === this.nation ? C.gold : null }, () => {
+        plate(r, b, { lit: i === this.land, name: `land ${i}`, lift: 1.2, rim: id === this.nation ? UI.main : null }, () => {
           if (!id) { r.text('All countries', b.x + b.w / 2, b.y + 5, { bold: true, size: 9.5, align: 'center' }); return; }
           const squad = groupsOf(this.page, { nation: id }).flatMap((q) => q.items);
           drawFlag(r, id, b.x + 6, b.y + 6, 19, 12.6);
-          r.text(`${foundCount(g.save, squad)}/${squad.length}`, b.x + b.w - 6, b.y + 6, { size: 9, bold: true, align: 'right', c: C.gold });
+          r.text(`${foundCount(g.save, squad)}/${squad.length}`, b.x + b.w - 6, b.y + 6, { size: 9, bold: true, align: 'right' });
           r.text(NATIONS[id].name, b.x + 6, b.y + 21, { size: 7.8, bold: true, max: b.w - 10 });
-          if (squad.some((o) => this.fresh.has(o.id))) r.circle(b.x + b.w - 3, b.y + 3, 2, C.green);
+          if (squad.some((o) => this.fresh.has(o.id))) r.circle(b.x + b.w - 3, b.y + 3, 2, UI.main);
         });
       });
     });
@@ -396,12 +396,12 @@ export const collection = {
     if (!found) { // type and rarity are no secret, everything else is
       const v = veiled(o), locked = UNLOCKS.some((k) => k.grants.includes(o.id) && !g.save.unlocks.includes(k.id));
       ctx.save(); ctx.globalAlpha = 0.16; r.text('?', X + WD / 2, Y + 2, { size: 64, bold: true, align: 'center' }); ctx.restore();
-      display(r, 'Not found yet', X + WD / 2, Y + 70, 16, { align: 'center', fill: ['#ffffff', '#b9c9ee'] });
+      display(r, 'Not found yet', X + WD / 2, Y + 70, 16, { align: 'center' });
       let y = Y + 94;
       if (v.pos) { posTag(r, v.pos, x, y, { w: 22, h: 11, size: 8.5 }); stars(r, v.rarity, x + 36, y + 5.5, { size: 3.4, gap: 7 }); r.text(sent(RARITY_NAME[v.rarity]), x + w, y + 1, { c: C.dim, size: 8.5, align: 'right' }); y += 18; }
       if (v.kind) { kindBadge(r, v.kind, x, y - 1, 14); r.text(`${SKILL_KINDS[v.kind].name}, rank ${v.rank}`, x + 20, y + 1.5, { size: 9, bold: true }); y += 20; }
       y = wrapped(r, HOW[o.signature ? 'signature' : kind], x, y + 2, 29, C.dim) + 8;
-      if (locked) { panel(r, x - 3, y, w + 6, 27, { tone: UI.raised, edge: C.gold, cut: 4 }); r.text('Locked for now', x + 4, y + 4, { bold: true, c: C.gold }); r.text('Buy its pack in the club first.', x + 4, y + 14, { c: C.text, size: 7.6, max: w - 6 }); }
+      if (locked) { panel(r, x - 3, y, w + 6, 27, { tone: UI.sun, edge: null, cut: 4 }); r.text('Locked for now', x + 4, y + 4, { bold: true }); r.text('Buy its pack in the club first.', x + 4, y + 14, { c: C.text, size: 7.6, max: w - 6 }); }
       return;
     }
     if (kind === 'player') {
@@ -419,11 +419,11 @@ export const collection = {
     iconTile(r, o.id, x, Y + 11, 42, KIND_STYLE[kind].color, { tip: false, art: true });
     r.wrap(o.name, 11).slice(0, 2).forEach((l, i) => r.text(l, x + 50, Y + 9 + i * 15, { size: 12.5, bold: true, max: w - 48 }));
     const tag = o.tag && TAGS[o.tag].name;
-    r.text(kind === 'skill' ? `${kindName(o)}, rank ${o.rank}` : tag ? `Relic, ${tag.toLowerCase()}` : sent(kind.toUpperCase()), x + 50, Y + 43, { c: kind === 'skill' ? SKILL_KINDS[kindOf(o)].color : C.dim, bold: kind === 'skill', max: w - 48 });
+    r.text(kind === 'skill' ? `${kindName(o)}, rank ${o.rank}` : tag ? `Relic, ${tag.toLowerCase()}` : sent(kind.toUpperCase()), x + 50, Y + 43, { c: kind === 'skill' ? inkOf(SKILL_KINDS[kindOf(o)].color) : C.dim, bold: kind === 'skill', max: w - 48 });
     let y = Y + 64;
     if (kind === 'skill') {
       r.rect(x, y, w, 26, SLAB);
-      r.text(`x${o.mult}`, x + 8, y + 1, { size: 15, bold: true, c: C.gold }); r.text('power', x + 8, y + 16.5, { c: C.dim, size: 7 });
+      r.text(`x${o.mult}`, x + 8, y + 1, { size: 15, bold: true, c: C.red }); r.text('power', x + 8, y + 16.5, { c: C.dim, size: 7 });
       r.text(o.cost, x + 68, y + 1, { size: 15, bold: true }); r.text('Guts', x + 68, y + 16.5, { c: C.dim, size: 7 });
       y += 33;
     }
