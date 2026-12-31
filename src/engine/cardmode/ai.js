@@ -1,9 +1,19 @@
 // Card mode: how the other side answers the questions of rules.js. It knows its own hand, how many cards you hold and
 // what lies open; never which cards you hold.
-import { fxOf, guards, has, keeper, nextMen, zoneFor } from './rules.js';
+import { fxOf, guards, keeper, nextMen, zoneFor, limitOf, sureOf } from './rules.js';
+import { trait, sum, holder } from './skills.js';
 
 const count = (T, type) => T.hand.filter((c) => c.type === type).length;
 const KEEP = { block: 6, shoot: 5.4, intercept: 4, tackle: 4.2, dribble: 4.4, onetwo: 4.6, coach: 3, fast: 5, restrict: 3.6 };
+// What to hold on to when the hand is cut: with the ball what brings a goal, without it what stops one.
+const HOLD = { block: 4.2, shoot: 7, intercept: 2.6, tackle: 2.6, dribble: 4.6, onetwo: 5, coach: 4, fast: 6, restrict: 3.4 }, WAIT = { block: 7, shoot: 5.4, intercept: 5.2, tackle: 5.4, dribble: 3.6, onetwo: 3.8, coach: 3, fast: 5, restrict: 3 };
+const LESS = { block: 1.4, shoot: 2.4, coach: 3 };
+function putDown(T, q) {
+  const W = q.lost ? WAIT : HOLD, left = T.hand.slice(), gone = [];
+  const val = (c) => W[c.type] + (c.rare ? 1 : 0) + (c.sig ? 0.6 : 0) - (left.filter((k) => k.type === c.type).length - 1) * (LESS[c.type] ?? 1.6);
+  while (gone.length < q.n) { const c = left.sort((a, b) => val(a) - val(b))[0]; left.splice(left.indexOf(c), 1); gone.push(c); }
+  return gone;
+}
 // the same kind for the third time is worth less
 const worth = (T, c) => KEEP[c.type] - Math.max(0, count(T, c.type) - 2) * 1.2 + (c.rare ? 1 : 0) + (c.sig ? 0.6 : 0);
 
@@ -25,7 +35,7 @@ export function decide(M, q) {
     }
     case 'duel': { const L = T.hand.slice().sort((a, b) => b.n - a.n); return L.find((c) => c.type !== 'block' && c.n >= L[0].n - 1) ?? L[0]; }
     case 'steal': return q.cards.sort((a, b) => a.n - b.n)[0];
-    case 'discard': return T.hand.slice().sort((a, b) => worth(T, a) - worth(T, b)).slice(0, q.n);
+    case 'discard': return putDown(T, q);
     case 'take': return q.cards.slice().sort((a, b) => worth(T, b) - worth(T, a))[0];
     case 'pick': return M.rng.int(q.n);
     case 'corner': { const L = [0, 1, 2].filter((c) => c !== q.out); return L[M.rng.int(L.length)]; }
@@ -40,30 +50,33 @@ function choose(M, list, T) {
   if (of('fast').length) return of('fast')[0];
   const D = M.teams[1 - M.side], shots = M.z === 3 ? of('shoot') : [], moves = [...of('onetwo'), ...of('dribble')], foes = guards(M), hold = D.hand.length;
   const ahead = M.turn < 3 && nextMen(M).some((m) => zoneFor(M.side, m.at) > M.z), aim = count(T, 'shoot') > 0;
-  const free = moves.find((u) => fxOf(u.card, [M.car]).sure);
+  const free = moves.find((u) => sureOf(M, u));
   if (free && (M.z < 3 || (foes.length && shots.length))) return free;
   if (M.z < 3) {
     if (moves.length && !foes.length) return pure(moves); // nobody there: free ground
     if (!M.used && of('restrict').length && hold) return of('restrict')[0]; // ... and the pass is safe after a card
+    const spare = T.hand.length > limitOf(M, T) ? moves.filter((u) => u.card.type === u.as) : [];
+    if (spare.length) return pure(spare); // it would be put down anyway
     // a pass costs a turn, a run may cost the ball
     if (ahead && (3 - M.turn >= 3 - M.z || !moves.length) && (M.used || hold < 3 || !moves.length)) return null;
     if (!moves.length || (!aim && M.used && M.turn < 3)) return null;
-    return has(M.car, 'lob') && of('onetwo').length ? of('onetwo')[0] : pure(moves);
+    return trait(M.car, 'two') && of('onetwo').length ? of('onetwo')[0] : pure(moves);
   }
-  const strong = has(M.car, 'cannon') || has(M.car, 'silence'), later = M.turn < 3 && !strong && nextMen(M).some((m) => zoneFor(M.side, m.at) === 3 && (has(m, 'cannon') || has(m, 'silence')));
+  const strong = shooter(M.car), later = M.turn < 3 && !strong && nextMen(M).some((m) => zoneFor(M.side, m.at) === 3 && shooter(m));
   if (!shots.length) return !M.used && of('restrict').length ? of('restrict')[0] : null;
   if (of('restrict').length && hold) return of('restrict')[0];
   if (later && foes.length) return null;
   // one man in the way and cards in their hand: past him first, if there is a card to spare for it
-  if (foes.length === 1 && moves.length && hold >= 3 && !has(M.car, 'cannon')) return pure(moves);
+  if (foes.length === 1 && moves.length && hold >= 3 && !sum(M.car, 'need')) return pure(moves);
   if (of('coach').length) return of('coach')[0];
   const K = D.men[0];
   return shots.sort((a, b) => bad(K, a.card) - bad(K, b.card) || good(M, b.card) - good(M, a.card) || (a.card.type === 'shoot' ? 0 : 1) - (b.card.type === 'shoot' ? 0 : 1))[0];
 }
-const good = (M, c) => { const F = fxOf(c, [M.car]); return (F.dmg ?? 0) + (F.need ?? 0) + (F.silent ? 0.5 : 0) + (F.draw ? 0.2 : 0); };
-const bad = (K, c) => (has(K, 'gloves') && c.suit === 'yellow') || (has(K, 'reader') && c.n <= 4) ? 1 : 0;
+const good = (M, c) => { const F = fxOf(c, [M.car]); return (F.dmg ?? 0) + (c.n >= (trait(M.car, 'dmg')?.from ?? 99) ? 1 : 0) + (F.need ?? 0) + (F.silent ? 0.5 : 0) + (F.draw ? 0.2 : 0); };
+const bad = (K, c) => (holder(K, c) ? 1 : 0);
+const shooter = (m) => !!(sum(m, 'need') || trait(m, 'silent') || trait(m, 'dmg'));
 
 function next(M, men, T) {
-  const shoot = count(T, 'shoot') > 0, val = (m) => { const z = zoneFor(M.side, m.at); return (z - M.z) * 2 + (z === 3 && m.pos === 'FW' && shoot ? 2 : 0) + (has(m, 'conductor') ? 0.6 : 0) + (has(m, 'lob') && z < 3 && count(T, 'onetwo') ? 1 : 0); };
+  const shoot = count(T, 'shoot') > 0, val = (m) => { const z = zoneFor(M.side, m.at); return (z - M.z) * 2 + (z === 3 && m.pos === 'FW' && shoot ? 2 : 0) + (trait(m, 'peek') ? 0.6 : 0) + (trait(m, 'two') && z < 3 && count(T, 'onetwo') ? 1 : 0); };
   return men.slice().sort((a, b) => val(b) - val(a))[0];
 }

@@ -5,16 +5,22 @@ import { display, panel, rays } from '../chrome.js';
 import { enter, pop, reduced } from '../motion.js';
 import { audio } from '../../audio.js';
 import { fx } from '../fx.js';
-import { OWN, SUITS, SUIT_IDS } from '../../data/cardmode.js';
+import { OWN, SKILLS, SUITS, SUIT_IDS } from '../../data/cardmode.js';
 import { BOX } from './stage.js';
 import { PILES, HAND } from './flights.js';
 import { drawCard, cardBack, turning, mug, suitIcon } from './art.js';
 
-const SHEET = { x: 104, y: 26, w: 272, h: 118 }, SUN = '#f4d77a';
+export const SHEET = { x: 104, y: 26, w: 272, h: 118 }, SUN = '#f4d77a';
 const JUDGED = { x: 120, y: 53, w: 58, h: 76.5 }; // the card that is turned over
-const SHOWN = [{ x: 146, y: 58, w: 50, h: 66 }, { x: 284, y: 58, w: 50, h: 66 }]; // yours, theirs
-const WORDS = { engine: ['Draw 1 card', 'Nothing'], foul: ['Foul', 'Clean'], wall: ['Block', 'No help'], reflex: ['Saved', 'Beaten'] };
-const ABOUT = { engine: (m) => `${m} runs for the team`, foul: (m) => `${m} tackled: is it a foul?`, wall: (m) => `Does ${m} get in the way?`, reflex: (m) => `Does ${m} reach it?` };
+const SHOWN = [{ x: 146, y: 60, w: 49, h: 65 }, { x: 285, y: 60, w: 49, h: 65 }]; // yours, theirs
+// why there is a judgement, what the two outcomes are called, and what they mean
+const FOUL = { yes: 'Foul', no: 'Clean', ask: 'Was the Tackle of {m} a foul?' };
+const why = (e) => SKILLS[e.reason]?.judge ?? FOUL;
+export function outcome(e) {
+  const w = why(e), when = w.when, us = e.side === 0, it = us ? 'You' : 'They';
+  if (!when) return e.ok ? (e.good.length > 1 ? 'Foul near goal: penalty' : 'Foul: free kick, one area forward') : `Clean: ${e.who.short} has the ball`;
+  return { turn: e.ok ? `${it} draw 1 more card` : 'No extra card', shot: e.ok ? 'It counts as a Block' : 'It does not help', last: e.ok ? `${e.who.short} holds the Shoot` : 'The Shoot gets past him', miss: e.ok ? 'He keeps the ball and may shoot again' : 'The ball is gone' }[when];
+}
 
 export const moments = {
   // ---- judgement ----
@@ -36,8 +42,9 @@ export const moments = {
     ctx.restore();
   },
   drawJudge(r, { e, at, open }) {
-    const [yes, no] = WORDS[e.reason], T = (s, x, y, o = {}) => r.text(s, x, y, { size: 8, ...o }), home = e.side === 0;
-    display(r, 'Judgement', 192, 31, 19, { fill: COAL }); T(ABOUT[e.reason](e.who.short), 192, 54, { bold: true, size: 9, max: 176 });
+    const { yes, no, ask } = why(e), T = (s, x, y, o = {}) => r.text(s, x, y, { size: 8, ...o }), home = e.side === 0;
+    display(r, 'Judgement', 192, 30, 17, { fill: COAL }); T(e.reason === 'foul' ? 'Every Tackle' : `Skill: ${SKILLS[e.reason].name}`, 366, 34, { size: 7.4, bold: true, c: home ? C.red : C.blue, align: 'right', max: 84 });
+    T(ask.replace('{m}', e.who.short), 192, 51, { bold: true, size: 9, max: 176 });
     const b = this.flyBox(PILES[e.side].deck, at, JUDGED, 0.4), t = open === null ? 0 : (this.clock - open) / 0.3 + (reduced() ? 9 : 0);
     if (open === null) cardBack(r, b, home); else turning(r, t, b, () => cardBack(r, b, home), () => drawCard(r, e.card, b));
     T(home ? 'Top of your deck' : 'Top of their deck', JUDGED.x + JUDGED.w / 2, 132, { size: 6.8, c: C.dim, align: 'center', max: 74 });
@@ -49,11 +56,11 @@ export const moments = {
         const z = 15 + p * 3; suitIcon(r, s, x + 20 - z / 2, 79.5 - z / 2, z); T(good ? yes : no, x + 20, 96, { bold: good || hit, size: 7.2, c: good ? C.text : C.dim, align: 'center', max: 37 });
       });
     });
-    if (t >= 1) display(r, `${SUITS[e.card.suit].name}: ${(e.ok ? yes : no).toLowerCase()}`, 192, 114, 17, { fill: e.ok ? UI.main : COAL, max: 172, k: 0.8 + 0.2 * pop(this.clock - open - 0.3, 0.25) }); else T('The suit of the card decides. Nothing to play.', 192, 118, { c: C.dim, max: 176 });
+    if (t >= 1) { display(r, `${SUITS[e.card.suit].name}: ${(e.ok ? yes : no).toLowerCase()}`, 192, 109, 15, { fill: e.ok ? UI.main : COAL, max: 172, k: 0.8 + 0.2 * pop(this.clock - open - 0.3, 0.25) }); T(outcome(e), 192, 129, { size: 8, c: C.text, max: 176 }); } else T('The suit of the card decides. Nothing to play.', 192, 118, { c: C.dim, max: 176 });
   },
   drawDuel(r, S) {
     const T = (s, x, y, o = {}) => r.text(s, x, y, { size: 8, ...o }), car = this.M.car, men = car.side === 0 ? [car, S.by] : [S.by, car], ask = this.mine?.ask === 'duel', t = S.open === null ? 0 : (this.clock - S.open) / 0.3 + (reduced() ? 9 : 0);
-    display(r, 'Duel of numbers', 240, 30, 18, { align: 'center' });
+    display(r, 'Duel of numbers', 240, 29, 17, { align: 'center' }); T(`Skill: Shoulder. ${S.by.short} goes for the ball.`, 240, 47.5, { size: 7.6, bold: true, c: S.by.side === 0 ? C.red : C.blue, align: 'center', max: 250 });
     SHOWN.forEach((b, i) => {
       const q = S.cards[i], m = men[i], fx0 = i ? b.x + b.w + 6 : b.x - 34, won = t >= 1 && S.won === i;
       mug(r, m, fx0, b.y + 6, 28, i === 1); T(m.short, fx0 + 14, b.y + 38, { bold: true, size: 7.4, align: 'center', max: 36 }); T(i ? 'They' : 'You', fx0 + 14, b.y + 48, { size: 6.8, c: i ? C.blue : C.red, align: 'center' });
@@ -65,14 +72,15 @@ export const moments = {
       if (i === 0) up(); else turning(r, t, c, () => cardBack(r, c, false), up);
     });
     if (t >= 1) { display(r, S.won === 0 ? 'You win' : 'They win', 240, 78, 13, { align: 'center', fill: S.won === 0 ? UI.main : '#416f9f', max: 80 }); } else display(r, 'vs', 240, 80, 16, { align: 'center', fill: UI.main });
-    T(ask ? 'Choose a number from your hand. The higher one wins the ball.' : `The higher number wins. Level: ${car.short} keeps the ball.`, 240, 130, { c: C.dim, align: 'center', max: 256 });
+    const won = S.won !== null && men[S.won];
+    T(ask ? 'Choose a number from your hand. The higher one wins the ball.' : t >= 1 && won ? (won === car ? `${S.cards[0].card.n === S.cards[1].card.n ? 'Level: ' : ''}${car.short} keeps the ball, ${S.by.short} is out of the way` : `${won.short} takes the ball from ${car.short}`) : `The higher number wins. Level: ${car.short} keeps the ball.`, 240, 130, { c: t >= 1 ? C.text : C.dim, bold: t >= 1, align: 'center', max: 256 });
   },
 
   // ---- his own card ----
   cutIn(who, card) { this.cut = { who, card, at: this.clock }; fx.flash('#ffffff', 0.18); fx.shake(2, 0.2); audio.play('shine'); audio.play('smash'); },
   drawCut(r) {
     const S = this.cut; if (!S) return;
-    const t = this.clock - S.at, D0 = 1.65; if (t > D0) { this.cut = null; return; }
+    const D0 = 1.65, t = this.ev?.ev === 'bonus' ? Math.min(D0 - 0.23, this.clock - S.at) : this.clock - S.at; if (t > D0) { this.cut = null; return; }
     const { ctx } = r, us = S.who.side === 0, a = reduced() ? 1 : Math.min(1, t / 0.18), z = reduced() ? 0 : Math.max(0, (t - D0 + 0.22) / 0.22), col = us ? accent() : OPP, dir = us ? 1 : -1, y = 42, h = 86, e = 1 - (1 - a) ** 3;
     ctx.save(); ctx.beginPath(); ctx.rect(BOX.x, BOX.y, BOX.w, BOX.h); ctx.clip();
     r.rect(BOX.x, BOX.y, BOX.w, BOX.h, `rgba(41,41,41,${0.4 * e * (1 - z)})`);

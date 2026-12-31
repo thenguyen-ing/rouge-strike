@@ -1,6 +1,6 @@
 # Card Mode, bản 2: kiểu Tam Quốc Sát
 
-Concept của m ngày 2026-12-31. Không còn chỉ số RPG hay phần trăm, chỉ có lá bài và skill. **Đã vào game chính (2026-12-31): màn hình tiêu đề > Card mode.** Code: `docs/ai/cardmode.md`. Demo cũ: `docs/concept/duel-demo.html`.
+Concept của m ngày 2026-12-31. Không còn chỉ số RPG hay phần trăm, chỉ có lá bài và skill. **Đã vào game chính (2026-12-31): màn hình tiêu đề > Card mode.** Code: `docs/ai/cardmode.md`. **Từ 2027-01-01 mode này là một run 3 chặng có map, skill dạy được, giới hạn bài theo máu và stun; luật hiện hành ở `docs/GAMEPLAY.md` > Card mode, phần dưới là lịch sử.** Demo cũ: `docs/concept/duel-demo.html`.
 
 ## Luật của m
 

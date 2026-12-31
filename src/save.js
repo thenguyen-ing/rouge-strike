@@ -3,7 +3,7 @@
 const KEY = 'rogue-strikers-v1';
 const RUN_KEY = 'rogue-strikers-run-v1'; // the run in progress, see engine/snapshot.js
 
-const CARDS_KEY = 'rogue-strikers-cards-v1'; // the run of the card mode, see ui/cardmode/state.js
+const CARDS_KEY = 'rogue-strikers-cards-v2'; // the run of the card mode, see ui/cardmode/screens.js
 
 const empty = () => ({
   best: 0, clears: 0, runs: 0, bestGoals: 0,
