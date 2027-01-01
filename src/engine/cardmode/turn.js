@@ -1,9 +1,10 @@
 // Card mode: what happens in a turn before the man on the ball plays a card: the attack begins, start, judgement, draw.
 import { SUIT_IDS, SKILLS } from '../../data/cardmode.js';
 import { trait, idOf, sum, rule, judges, skillsOf } from './skills.js';
-import { N, out, drop, draw, rob, grab, show, bossEvent } from './hand.js';
+import { N, out, drop, draw, rob, grab, show, real, bossEvent } from './hand.js';
+import { canDuel } from './duel.js';
 import { guards, zoneFor, stepOf } from './field.js';
-import { judge, peekAt } from './steps.js';
+import { judge, duel, peekAt } from './steps.js';
 
 const skillBy = (m, key) => ({ ev: 'skill', who: m, skill: idOf(m, key) });
 
@@ -14,6 +15,8 @@ export function* opening(M) {
     const L = D.men.filter((m) => m.at && !out(M, m) && zoneFor(side, m.at) !== M.z), m = L.length ? yield { ask: 'target', side: D.side, men: L, who: K, skill: idOf(K, 'marshal'), why: 'marshal' } : null;
     if (m) { yield skillBy(K, 'marshal'); m.at += Math.sign(M.car.at - m.at); yield { ev: 'shift', side: D.side, who: m }; }
   }
+  const eye = canDuel(M) ? D.men.find((m) => trait(m, 'stare')) : null;
+  if (eye && (yield { ask: 'may', side: D.side, who: eye, skill: idOf(eye, 'stare'), why: 'stare' }) && (yield* duel(M, eye, idOf(eye, 'stare')))) yield* rob(M, side, sum(eye, 'stare'), 'skill');
   if (rule(D, 'double')) {
     const id = M.worked[side], when = SKILLS[id]?.when;
     for (const q of D.men) q.copy = null;
@@ -21,7 +24,7 @@ export function* opening(M) {
   }
   if (rule(D, 'coin')) { yield bossEvent(D, 'coin'); if (yield* judge(M, side, M.car, 'cointoss', ['red'])) yield* rob(M, side, 1, 'skill'); }
   if (rule(D, 'tribute')) {
-    const c = T.hand.length ? yield { ask: 'give', side, cards: T.hand.slice(), who: D.captain, why: 'tribute' } : null;
+    const c = real(T).length ? yield { ask: 'give', side, cards: real(T), who: D.captain, why: 'tribute' } : null;
     yield bossEvent(D, 'tribute', { paid: !!c });
     if (c) yield* grab(M, D.side, c, 'hand', { who: D.captain }); else yield* draw(M, D.side, rule(D, 'tribute'), 'skill');
   }

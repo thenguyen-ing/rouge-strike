@@ -3,16 +3,17 @@
 //   play     one of `uses` ({ card, as }) or null = end the turn        discard  a list of cards      next  one of `men` (who goes on)
 //   (a cancelled Dribble, 1-2 or pass gives the ball to the man who stopped it)
 //   answer   one of `uses` ({ card, as } | { skill, who } = a duel) or null   steal    a card or null       take  one of `cards`
-//   duel     a card of your hand (the higher number wins)               corner   0..2 (shooter, keeper)
+//   duel     a card of your hand (the higher number wins), null = he thinks better of it (only if `may`)               corner   0..2 (shooter, keeper)
 //   target   one of `men` or null    look     place of the card (0..n-1)   show     `n` of `cards`, a list    give   one of `cards` or null    may   1 or 0
 // Files: field.js (what can be read off), hand.js (cards and men), steps.js (judgement, duel, the ball lost), shot.js, turn.js (what happens before he plays), acts.js (skills he uses
 // himself: { skill, act, who } among `uses`). Any event may carry `skills` = [[man, skill]] that had a hand in it; { ev: 'rule' } = something a boss has.
 import { makeRng } from '../../rng.js';
 import { SKILLS } from '../../data/cardmode.js';
 import { trait, idOf, sum, rule, judges, turner, unstoppable, skillsOf } from './skills.js';
-import { N, take, keeper, stun, drop, draw, once, bossEvent } from './hand.js';
+import { N, take, keeper, stun, drop, draw, grab, once, bossEvent } from './hand.js';
 import { act } from './acts.js';
 import { homeOf, zoneFor, moveTo, guards, nextMen, limitOf, fresh, uses, answers, sureOf, fxOf, isSpecial, AREA } from './field.js';
+import { isCurse } from '../../data/cardmode.js';
 import { bonus, gain, strip, judge, duel, lose } from './steps.js';
 import { shoot, penalty, higher } from './shot.js';
 import { opening, start, judgements, drawing, settle } from './turn.js';
@@ -23,8 +24,8 @@ export { worthOf, hands, isSpecial } from './field.js';
 export function newMatch(seed, home, away) {
   const rng = makeRng(seed);
   const M = { rng, side: 0, z: 1, car: null, turn: 0, turns: N.turns, used: false, shot: false, coach: false, clear: false, done: new Set(), beaten: new Set(), dueled: new Set(), acted: new Set(), winner: null, count: 0, goals: 0,
-    ...FRESH(), auto: new Set(), once: new Set(), span: new Set(), tried: false, passer: null, worked: [null, null], level: false, judged: null,
-    teams: [home, away].map((t, side) => ({ side, name: t.name, hp: t.hp, max: t.hp, rules: t.rules ?? [], extra: t.extra ?? 0, cap: t.cap ?? 99, formation: t.formation, hand: [], open: new Set(), disc: [], bricks: 0, conceded: 0, last: null, draw: rng.shuffle(t.deck.map((c, i) => ({ ...c, id: `${side}${i}`, side }))), men: t.men.map((m, i) => ({ ...m, side, i, skills: [...skillsOf(m)], off: null, lent: null, copy: null, stun: 0, tired: false, at: homeOf(m.pos, side) })) })), resets: 0 };
+    ...FRESH(), auto: new Set(), once: new Set(), span: new Set(), tried: false, passer: null, worked: [null, null], level: false, judged: null, cursed: [],
+    teams: [home, away].map((t, side) => ({ side, name: t.name, hp: t.hp, max: t.hp, rules: t.rules ?? [], extra: t.extra ?? 0, cap: t.cap ?? 99, formation: t.formation, hand: [], open: new Set(), disc: [], bricks: 0, conceded: 0, curses: t.deck.filter(isCurse).length, last: null, draw: rng.shuffle(t.deck.map((c, i) => ({ ...c, id: `${side}${i}`, side }))), men: t.men.map((m, i) => ({ ...m, side, i, skills: [...skillsOf(m)], off: null, lent: null, copy: null, stun: 0, tired: false, at: homeOf(m.pos, side) })) })), resets: 0 };
   M.teams.forEach((T, side) => { T.foe = M.teams[1 - side]; T.captain = T.men[[home, away][side].captain ?? 0]; });
   for (const T of M.teams) for (let i = 0; i < N.start + T.extra; i++) T.hand.push(take(M, T));
   M.side = rng.next() < 0.5 ? 0 : 1;
@@ -32,8 +33,8 @@ export function newMatch(seed, home, away) {
   return M;
 }
 // What is counted anew in every turn: power = HP more his Shoot costs, less = cards fewer he draws, skip = no draw at all, ban = a suit he cannot play,
-// prev = the card he has played before, played = how many, suits / types = which
-function FRESH() { return { power: 0, less: 0, skip: false, ban: null, prev: null, played: 0, climbed: 0, suits: new Set(), types: new Set() }; }
+// played = how many cards, suits / types = which
+function FRESH() { return { power: 0, less: 0, skip: false, ban: null, played: 0, suits: new Set(), types: new Set() }; }
 function lineUp(M) { M.resets++; for (const T of M.teams) for (const m of T.men) { m.at = homeOf(m.pos, T.side); m.stun = 0; } }
 function* trim(M, side, last) {
   const T = M.teams[side], over = T.hand.length - limitOf(M, T);
@@ -125,8 +126,8 @@ function* attack(M, side, first) {
 
 // A card is played. Returns nothing (the turn goes on) or { by } = the attack is over.
 function* use(M, u) {
-  const { side, car } = M, T = M.teams[side], D = T.foe, { card, as } = u, F = fxOf(card, [car]), was = { first: !M.used, prev: M.prev }, special = isSpecial(card);
-  drop(T, card); M.used = true; M.prev = card; M.played++; was.left = T.hand.length;
+  const { side, car } = M, T = M.teams[side], D = T.foe, { card, as } = u, F = fxOf(card, [car]), was = { first: !M.used }, special = isSpecial(card);
+  drop(T, card); M.used = true; M.played++; was.left = T.hand.length;
   const skills = card.type !== as ? [turner([car], card, as)] : as !== 'shoot' && guards(M).length && unstoppable(car, card, as) ? [[car, idOf(car, 'sure')]] : [];
   yield { ev: 'use', side, who: car, use: u, z: M.z, skills };
   // a boss: late cards cost something, and some do nothing at all
@@ -145,8 +146,6 @@ function* use(M, u) {
   M.suits.add(card.suit);
   if (M.suits.size >= 3) yield* gain(M, car, 'colours');
   if (special) yield* gain(M, car, 'show');
-  const climb = idOf(car, 'climb');
-  if (climb && was.prev && card.n > was.prev.n && M.climbed < trait(car, 'climb')) { M.climbed++; yield { ev: 'skill', who: car, skill: climb }; yield* draw(M, side, 1, 'skill'); }
   if (as === 'coach') { M.coach = true; return null; }
   if (as === 'fast') { yield* draw(M, side, 2, 'fast'); return null; }
   if (as === 'restrict') {
@@ -155,6 +154,12 @@ function* use(M, u) {
       drop(D, lost); yield { ev: 'discard', side: 1 - side, cards: [lost], why: 'restrict' };
     }
     yield* bonus(M, side, card, F);
+    return null;
+  }
+  if (as === 'poach') {
+    const c = T.hand.length ? (yield { ask: 'give', side, cards: T.hand.slice(), who: car, why: 'poach' }) ?? T.hand[0] : null;
+    if (c) { drop(T, c); yield { ev: 'discard', side, cards: [c], why: 'pay' }; }
+    if (c && D.hand.length) { const i = yield { ask: 'pick', side, n: D.hand.length, why: 'poach' }; yield* grab(M, side, D.hand[Math.max(0, Math.min(D.hand.length - 1, i ?? 0))], 'hand', { who: car }); }
     return null;
   }
   if (as === 'foresee') {

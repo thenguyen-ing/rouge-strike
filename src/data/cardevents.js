@@ -1,11 +1,13 @@
 // Card mode: what can happen on the way. An event = a text and two or three choices; a choice is data that engine/cardmode/run.js carries out:
 //   need: { coins } you must have (and pay)   coins: you get   free: { gold | suit: n } cards you improve for nothing, on the deck screen
 //   gain: 'card' (one of three gold cards) | 'skill' (one of three skills to teach) | 'random' (a gold card in place of a plain one, by chance)
+//   curse: a curse that goes into your deck ('random' = one or the other)   cure: true = take one out (only if there is one)
 //   next: { you, foe, hp } for the next match: cards more or less you begin with, cards more or less they begin with, HP of their goal
 export const WORKSHOP = { id: 'workshop', name: 'Training ground', text: 'A free afternoon with the ball. What do you work on?', options: [
   { label: 'One card, over and over', note: 'Make 1 plain card gold.', free: { gold: 1 } },
   { label: 'New tricks', note: 'Change the suit of up to 3 cards.', free: { suit: 3 } },
   { label: 'A friendly for the crowd', note: 'Get 3 coins.', coins: 3 },
+  { label: 'Clear your heads', note: 'Take 1 curse out of your deck.', cure: true },
 ] };
 export const EVENTS = [
   { id: 'legend', name: 'The old captain', text: 'An old man watches you train. "I know that move", he says. "I invented it."', options: [
@@ -27,4 +29,14 @@ export const EVENTS = [
   { id: 'cup', name: 'A dusty cup', text: 'In the cellar of the club house stands a cup nobody remembers. It rattles.', options: [
     { label: 'Turn it over', note: 'A plain card turns into a gold card, by chance.', gain: 'random' },
     { label: 'Sell it', note: 'Get 4 coins. They begin the next match with 1 card more.', coins: 4, next: { foe: 1 } } ] },
+  { id: 'envelope', name: 'A black envelope', text: 'It lies on the bench with your name on it. It is thick, and it is cold.', options: [
+    { label: 'Open it', note: 'Get 6 coins. A curse, by chance, goes into your deck.', coins: 6, curse: 'random' },
+    { label: 'Leave it there', note: 'Get 1 coin that lay beside it.', coins: 1 } ] },
+  { id: 'derby', name: 'Street derby', text: 'The boys from the next street play hard, and they play well. Nobody wears shin guards.', options: [
+    { label: 'Play to the end', note: 'Learn 1 of 3 skills. An Injure goes into your deck.', gain: 'skill', curse: 'injure' },
+    { label: 'Hold the coats', note: 'Get 2 coins.', coins: 2 } ] },
+  { id: 'hypnotist', name: 'The hypnotist', text: 'He swings a whistle on a string. "You will forget everything you cannot do", he says.', options: [
+    { label: 'Look at the whistle', note: 'Pick 1 of 3 gold cards. A Confuse goes into your deck.', gain: 'card', curse: 'confuse' },
+    { label: 'Ask him to wake you up', note: 'Pay 1 coin, take 1 curse out of your deck.', need: { coins: 1 }, cure: true },
+    { label: 'Look away', note: 'The next rival begins with 1 card less.', next: { foe: -1 } } ] },
 ];

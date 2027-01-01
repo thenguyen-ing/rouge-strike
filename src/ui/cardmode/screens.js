@@ -38,13 +38,14 @@ export const cards_match = Object.assign(table, {
     const { run } = now, f = R.rival(run), first = !now.match, away = awaySide(run, f);
     now.match ??= { seed: seed(), log: [] };
     this.wait4 = run.wait4 ?? 'key'; this.onWait = (v) => { run.wait4 = v; save(); };
-    this.begin({ ...homeSide(run), men: run.seats.map((s) => ({ ...general(s.skill, 0), skills: [s.skill, ...s.learned] })), deck: faces(R.deckOf(run), 0) },
+    const home = homeSide(run);
+    this.begin({ ...home, men: run.seats.map((s) => ({ ...general(s.skill, 0), skills: [s.skill, ...s.learned] })), deck: faces(home.deck, 0) },
       { ...away, men: f.skills.map((s, i) => ({ ...general(s, 1), skills: [s, ...f.learned[i]] })), deck: faces(away.deck, 1) }, now.match);
     this.onSave = save;
     this.onExit = () => { save(); g.go('title'); };
     this.onEnd = (won) => {
       now.match = null;
-      if (won) R.win(run); else R.lost(run);
+      if (won) R.win(run, this.M.cursed.map((c) => c.type)); else R.lost(run);
       if (run.phase === 'map') { route(g); return; }
       writeCards({ last: run.bosses }); g.go('cards_over', { won }); // the next run meets others
     };

@@ -6,7 +6,7 @@ import { fx } from '../fx.js';
 import { newMatch, play, guards, nextMen, limitOf, AREA } from '../../engine/cardmode/rules.js';
 import { decide } from '../../engine/cardmode/ai.js';
 import { encode, catchUp } from '../../engine/cardmode/replay.js';
-import { SKILLS, SUITS, TYPES, OWN, cardName, extra } from '../../data/cardmode.js';
+import { SKILLS, SUITS, TYPES, OWN, cardName, cardTag, isCurse, extra } from '../../data/cardmode.js';
 import { BOSS_SKILLS } from '../../data/cardbosses.js';
 import { Stage } from './stage.js';
 import { flights, PILES, HAND } from './flights.js';
@@ -16,20 +16,21 @@ import { tableDraw } from './table_draw.js';
 import { drag } from './drag.js';
 import { flare, ACT } from './flare.js';
 import { news } from './news.js';
+import { trackView } from './track_view.js';
 
-const TIME = { kickoff: 1.1, attack: 0.75, turn: 0.3, phase: 0.09, draw: 0.6, bonus: 2.5, use: 0.8, answer: 0.95, judge: 2.5, duel: 3, skill: 1.1, forward: 0.65, beaten: 0.65, pass: 0.6, goal: 1.9, lost: 1.05, penalty: 1.1, kick: 1, discard: 0.75, stun: 0.75, show: 1.5, ready: 1.5, tired: 1.3, swap: 1.4, rule: 1.5, retry: 1.5, grab: 1.1, shift: 0.7, mute: 1, heal: 1.3, veto: 1.4, over: 0.4 };
+const TIME = { kickoff: 1.1, attack: 0.75, turn: 0.3, phase: 0.09, draw: 0.6, bonus: 2.5, use: 0.8, answer: 0.95, judge: 2.5, duel: 3, skill: 1.1, forward: 0.65, beaten: 0.65, pass: 0.6, goal: 1.9, lost: 1.05, penalty: 1.1, kick: 1, discard: 0.75, stun: 0.75, show: 1.5, ready: 1.5, tired: 1.3, swap: 1.4, rule: 1.5, retry: 1.5, grab: 1.1, shift: 0.7, mute: 1, heal: 1.3, veto: 1.4, curse: 2, over: 0.4 };
 // Events that stay on the screen until you confirm them (his wish: nobody could read them in time). `wait` in the top bar: which ones.
-const STOPS = new Set(['judge', 'duel', 'bonus', 'kick', 'show', 'retry', 'veto']);
+const STOPS = new Set(['judge', 'duel', 'bonus', 'kick', 'show', 'retry', 'veto', 'curse']);
 const MORE = new Set([...STOPS, 'skill', 'penalty', 'use', 'answer', 'stun', 'discard', 'lost', 'goal', 'beaten', 'forward', 'ready', 'tired', 'swap', 'rule', 'grab', 'shift', 'mute', 'heal']);
 // A skill that leads to a question or explains itself by what follows does not stop the match
-const GOES_ON = ['duel', 'duelPass', 'fight', 'standoff', 'peek', 'guardPeek', 'stack', 'reveal', 'act', 'swap', 'prove', 'steal', 'push', 'marshal', 'follow', 'mute', 'pair', 'catch', 'veto', 'keepShot'];
+const GOES_ON = ['duel', 'duelPass', 'fight', 'standoff', 'peek', 'guardPeek', 'stack', 'reveal', 'act', 'swap', 'prove', 'steal', 'push', 'marshal', 'follow', 'mute', 'catch', 'veto', 'keepShot', 'stare'];
 
 export const table = Object.assign({
   speed: 1, wait4: 'key',
   // match = { seed, log }: a match that goes on is played again up to your last answer
   begin(home, away, match) {
     this.M = newMatch(match.seed, home, away); this.G = play(this.M); this.stage = new Stage(); this.log = match.log;
-    Object.assign(this, { t: 0, clock: 0, ev: null, ask: null, wait: 0, et: 0, cards: [], air: [], show: null, cut: null, view: null, pop: null, phase: null, say: '', sub: '', sel: null, many: [], focus: 0, top: null, info: null, born: new Map(), boxOf: new Map(), hurt: [-9, -9], win: null, glow: new Map(), rush: false, later: null, kick: null, held: false, keyed: false, grab: null, eat: false, scene: null, sceneAt: null, comes: new Map() });
+    Object.assign(this, { t: 0, clock: 0, ev: null, ask: null, wait: 0, et: 0, cards: [], air: [], show: null, cut: null, view: null, pop: null, phase: null, say: '', sub: '', sel: null, many: [], focus: 0, top: null, info: null, born: new Map(), boxOf: new Map(), hurt: [-9, -9], win: null, glow: new Map(), rush: false, later: null, kick: null, held: false, keyed: false, grab: null, eat: false, scene: null, sceneAt: null, hex: null, comes: new Map() });
     const back = match.log.length > 0, step = back ? catchUp(this.M, this.G, match.log) : null;
     if (!back) { this.M.car = this.M.teams[this.M.side].men.find((m) => m.pos === 'MF') ?? this.M.teams[this.M.side].men[1]; this.M.z = 2; }
     this.hp = this.M.teams.map((T) => T.hp); this.used = this.M.teams.map((T) => T.disc.length);
@@ -40,7 +41,7 @@ export const table = Object.assign({
   take(step) {
     if (step.done) return;
     const v = step.value;
-    if (this.show && !(v.ask === 'duel') && v.ev !== 'duel' && !(v.ask === 'give' && this.show.kind === 'reveal')) this.endShow();
+    if (this.show && !(v.ask === 'duel') && v.ev !== 'duel' && !v.duel && !(v.ask === 'give' && this.show.kind === 'reveal')) this.endShow();
     this.ask = this.ev = this.later = null; this.et = 0; this.held = false;
     if (v.ev) { this.ev = v; this.wait = TIME[v.ev] ?? 0.4; this.happen(v); return; }
     this.ask = v; this.sel = null; this.grab = null; this.many = []; this.focus = 0; this.rush = false;
@@ -50,7 +51,7 @@ export const table = Object.assign({
   },
   reply(a) {
     audio.play('ok'); this.log.push(encode(this.M, this.ask, a));
-    if (this.ask.ask === 'duel') this.showNumber(0, a);
+    if (this.ask.ask === 'duel') { if (a) this.showNumber(0, a); else this.show = null; }
     this.top = null; this.take(this.G.next(a)); this.onSave?.();
   },
   // does what is on the screen wait for you? What you have just done yourself does not.
@@ -72,7 +73,7 @@ export const table = Object.assign({
     if (this.et < this.wait || this.win !== null || this.held) return;
     if (this.stops()) { this.held = true; this.focus = 0; this.top = null; return; }
     if (this.ev?.ev === 'over') { this.finish(this.ev.winner); return; }
-    if (this.ask) { const a = decide(this.M, this.ask); if (this.ask.ask === 'duel') this.showNumber(1, a); this.take(this.G.next(a)); } else { if (this.ev.ev !== 'phase') this.rush = false; this.take(this.G.next()); }
+    if (this.ask) { const a = decide(this.M, this.ask); if (this.ask.ask === 'duel' && a) this.showNumber(1, a); this.take(this.G.next(a)); } else { if (this.ev.ev !== 'phase') this.rush = false; this.take(this.G.next()); }
   },
   tell(a, b = '') { this.say = a; this.sub = b; },
 
@@ -109,8 +110,8 @@ export const table = Object.assign({
     if (e.ev === 'beaten') { S.pose(e.who, 'hit'); S.at(0.25, () => S.pose(e.who, 'down')); tell(`${n(e.who)} is beaten`, guards(M).length ? `${n(guards(M)[0])} is still there` : 'Only the keeper is left'); if (e.as === 'onetwo') S.fly(M.car, 0, 0.3); audio.play('dribble'); S.at(0.3, () => S.setUp(M, 0.3)); }
     if (e.ev === 'pass') { S.fly(e.to, 0, 0.5, 6); audio.play('pass'); tell(`${n(e.to)} takes over`, `Ball: ${AREA[e.z]}`); }
     if (e.ev === 'discard') { this.throwAway(e.side, e.cards); tell(e.why ? `${who} lose ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}` : `${who} put ${e.cards.length} down`, e.why ? e.cards.map(cardName).join(', ') : this.keeps(e.side)); audio.play('cancel'); }
-    if (e.ev === 'show') { this.openReveal(e); tell(us ? `You show ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}` : `${e.skill ? SKILLS[e.skill].name : 'Foreseer'}: ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`} of theirs`, e.cards.map((c) => `${cardName(c)} ${c.n}`).join(', ')); audio.play('shine'); }
-    if (e.ev === 'ready') { this.mark(e.who, e.skill); tell(...{ clear: ['No card can block the next Shoot', 'Only skills can still stop it.'], coach: [`${us ? 'They have' : 'You have'} no Fist`, 'It counts as a Coach: the next Shoot costs 1 HP more.'], block: [`${us ? 'They have' : 'You have'} no other card of this suit`, 'It counts as a Block.'], wall: [`${n(e.who)} counts as a Block`, SKILLS[e.skill].text] }[e.what]); audio.play('coach'); }
+    if (e.ev === 'show') { this.openReveal(e); tell(us ? `You show ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}` : `${e.skill ? SKILLS[e.skill].name : 'Foreseer'}: ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`} of theirs`, e.cards.map(cardTag).join(', ')); audio.play('shine'); }
+    if (e.ev === 'ready') { this.mark(e.who, e.skill); tell(...{ clear: ['No card can block the next Shoot', 'Only skills can still stop it.'], power: ['The next Shoot this turn costs 1 HP more', SKILLS[e.skill].text], coach: [`${us ? 'They have' : 'You have'} no Fist`, 'It counts as a Coach: the next Shoot costs 1 HP more.'], block: [`${us ? 'They have' : 'You have'} no other card of this suit`, 'It counts as a Block.'], wall: [`${n(e.who)} counts as a Block`, SKILLS[e.skill].text] }[e.what]); audio.play('coach'); }
     if (e.ev === 'tired') { this.mark(e.who, null, 'short_breath'); tell(`${n(e.who)} is exhausted`, 'When he next has the ball: judgement, and without yellow no cards are drawn.'); audio.play('cancel'); }
     if (e.ev === 'swap') { const A = us ? e.got : e.gave, B = us ? e.gave : e.got; this.send(A, PILES[1].hand, HAND, { d: 0.6 }); this.send(B, this.boxOf.get(B) ?? HAND, PILES[1].hand, { side: 1, d: 0.6, into: 'hand' }); tell(`${who} take ${cardName(e.got)}`, `${us ? 'They' : 'You'} get ${cardName(e.gave)} for it`); audio.play('pass'); }
     if (e.ev === 'stun') { for (const m of e.men) { this.mark(m, null, 'heavy_legs'); S.pose(m, 'down'); } if (!e.men.length) tell(`${e.skills.map(([m]) => n(m)).join(' and ')} stays on his feet`, SKILLS[e.skills[0][1]].text); else tell(`${e.men.map(n).join(' and ')} ${e.men.length > 1 ? 'are' : 'is'} stunned`, 'Lost the challenge: no part in the next turn'); audio.play('cancel'); }
@@ -140,18 +141,18 @@ export const table = Object.assign({
   prompt(q) {
     const { M } = this, say = (a, b) => this.tell(a, b);
     if (q.ask === 'play') say(q.uses.length ? 'Your turn: play a card or pass the ball on' : 'Nothing to play: pass the ball on', M.z === 3 ? (guards(M).length ? `In the way: ${guards(M).map((m) => m.short).join(', ')}` : 'Nobody in the way') : `Ball: ${AREA[M.z]}. Shoot only near goal.`);
-    if (q.ask === 'play') { const S = [M.clear && 'no card can block it', M.coach && '1 HP more', M.power && `${M.power} HP more this turn`].filter(Boolean), B = this.bossNotes(); if (S.length) this.sub = `Next Shoot: ${S.join(', ')}`; if (B.length) this.sub = `${B.join('. ')}.${S.length ? ` ${this.sub}` : ''}`; }
+    if (q.ask === 'play') { const S = [M.clear && 'no card can block it', M.coach && '1 HP more', M.power && `${M.power} HP more this turn`].filter(Boolean), B = [this.limitNote(), ...this.bossNotes()].filter(Boolean); if (S.length) this.sub = `Next Shoot: ${S.join(', ')}`; if (B.length) this.sub = `${B.join('. ')}.${S.length ? ` ${this.sub}` : ''}`; }
     if (q.ask === 'answer') say(`${M.car.short}: ${TYPES[q.against.as].name}${q.dmg > 1 ? ` for ${q.dmg} HP` : ''}`, q.need > 1 ? `It takes ${q.need} Blocks` : 'Answer it or let it go');
     if (q.ask === 'steal') say(`${M.car.short} passes to ${q.to.short}`, 'He played no card: an Intercept steals the ball');
-    if (q.ask === 'duel') say('Show a number', 'Only the number counts: nothing on the card happens, and the card is gone afterwards.');
+    if (q.ask === 'duel') say('Show a number', this.duelNotes() || 'Only the number counts: nothing on the card happens, and the card is gone afterwards.');
     if (q.ask === 'discard') say(`Put ${q.n} ${q.n === 1 ? 'card' : 'cards'} down`, this.keeps(0));
     if (q.ask === 'next') say('Who gets the ball?', !M.used && guards(M).length ? 'You played no card: they may steal this pass' : 'The ball goes to where he stands');
     if (q.ask === 'take') say(`${q.who.short}: ${SKILLS[q.skill].name}`, q.why === 'stack' ? 'Which one lies on top? It is the next one drawn or turned over.' : 'Take one, the others stay on top');
     if (q.ask === 'target') say(...this.whom(q)); if (q.ask === 'may') say(`${q.who.short}: ${SKILLS[q.skill].name}`, SKILLS[q.skill].text);
     if (q.ask === 'look') say('Foreseer', 'Which of their cards do you want to see?');
     if (q.ask === 'show') say(`Show ${q.n === 1 ? 'a card' : `${q.n} cards`}`, `${q.who.short}: ${SKILLS[q.skill].text}`);
-    if (q.ask === 'give' && !this.asksCard(q, say)) { const S = [...new Set((q.seen ?? []).map((c) => SUITS[c.suit].name))].join(' or '); say(...{ cycle: ['Put a card down?', 'You draw 1 card for it, or 2 if it is yellow.'], catch: [`${q.who.short} can still reach it`, `A higher ${SUITS[q.cards[0].suit].name} card, and he holds the Shoot.`], tell: [`Put down a ${S} card?`, 'Then no card can block the next Shoot this turn.'], scout: [`Put down a ${S} card?`, 'Then you draw 2 cards.'], bluff: ['Put a card down', 'They must show a Fist. If they have none, it counts as a Coach.'], swap: [`Take ${q.seen && cardName(q.seen[0])} for one of yours?`, 'The card you drop goes to them.'] }[q.why]); }
-    if (q.ask === 'pick') say('Restrict', 'Pick one of their cards');
+    if (q.ask === 'give' && !this.asksCard(q, say)) { const S = [...new Set((q.seen ?? []).filter((c) => !isCurse(c)).map((c) => SUITS[c.suit].name))].join(' or '); say(...{ cycle: ['Put a card down?', 'You draw 1 card for it, or 2 if it is yellow.'], catch: [`${q.who.short} can still reach it`, `A higher ${SUITS[q.cards[0].suit].name} card, and he holds the Shoot.`], tell: [`Put down a ${S} card?`, 'Then no card can block the next Shoot this turn.'], scout: [`Put down a ${S} card?`, 'Then you draw 2 cards.'], bluff: ['Put a card down', 'They must show a Fist. If they have none, it counts as a Coach.'], swap: [`Take ${q.seen && cardName(q.seen[0])} for one of yours?`, 'The card you drop goes to them.'] }[q.why]); }
+    if (q.ask === 'pick') say(...(q.why === 'poach' ? ['Poach', 'Pick one of their cards: it is yours'] : ['Restrict', 'Pick one of their cards']));
     if (q.ask === 'corner') say(q.role === 'shoot' ? 'Penalty: where to?' : 'Penalty: which side?', q.out !== null ? 'A skill of the keeper has ruled one out' : '');
     audio.play('move');
   },
@@ -159,6 +160,6 @@ export const table = Object.assign({
   keeps(side) { return `${side ? 'They keep' : 'You keep'} ${this.limit(side)} after this turn${side ? '' : `: your goal has ${this.M.teams[0].hp} HP`}`; },
   over() { return Math.max(0, this.M.teams[0].hand.length - this.limit(0)); },
   more() { return this.M.turn < this.M.turns && nextMen(this.M).length > 0; },
-}, flights, moments, tableInput, tableDraw, drag, flare, news);
+}, flights, moments, tableInput, tableDraw, drag, flare, news, trackView);
 // the question that waits for you
 Object.defineProperty(table, 'mine', { get() { return this.ask?.side === 0 ? this.ask : null; } });

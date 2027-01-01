@@ -17,7 +17,7 @@ export const drag = {
   drops(c) {
     const q = this.mine, one = (label, act) => [{ ...ZONE, label, act }];
     if (!q || !this.can(c)) return [];
-    if (q.uses) { const L = q.uses.filter((u) => u.card === c), w = ZONE.w / L.length; return L.map((u, i) => ({ ...ZONE, x: ZONE.x + i * w, w, label: nameOf(u), act: () => this.reply(u) })); }
+    if (q.uses) { const L = q.uses.filter((u) => u.card === c), w = ZONE.w / L.length; return L.map((u, i) => ({ ...ZONE, x: ZONE.x + i * w, w, label: nameOf(u), sign: this.whySign(u), act: () => this.reply(u) })); }
     if (q.ask === 'steal') return one('Steal the ball', () => this.reply(c));
     if (q.ask === 'duel') return one(`Show the ${c.n}`, () => this.reply(c));
     if (q.ask === 'give') return one(q.why === 'swap' ? 'Give this one' : 'Put it down', () => this.reply(c));
@@ -56,7 +56,7 @@ export const drag = {
       const on = over?.x === z.x, k = spring(`zone ${i}`, on ? 1 : 0, { settle: 0.12 }), b = { x: z.x + 3, y: z.y + 3, w: z.w - 6, h: z.h - 6 };
       ctx.save(); ctx.globalAlpha = 0.1 + 0.26 * k; r.rect(b.x, b.y, b.w, b.h, on ? UI.main : COAL); ctx.restore();
       ctx.save(); ctx.setLineDash([7, 5]); ctx.lineDashOffset = reduced() ? 0 : -this.t * 18; r.outline(b.x, b.y, b.w, b.h, on ? UI.main : WHITE, 1.6 + k); ctx.restore();
-      display(r, z.label, z.x + z.w / 2, 164, 17 + 4 * k, { align: 'center', fill: on ? UI.main : WHITE, edge: on ? WHITE : COAL, drop: COAL, max: z.w - 16 });
+      display(r, z.label, z.x + z.w / 2, 164, 17 + 4 * k, { align: 'center', fill: on ? UI.main : WHITE, edge: on ? WHITE : COAL, drop: COAL, max: z.w - 16 }); this.dropNote(r, z);
     });
   },
   drawHeld(r) {

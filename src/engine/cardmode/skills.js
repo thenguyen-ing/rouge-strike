@@ -1,6 +1,7 @@
 // Card mode: reads the skills (data/cardskills.js) and the rules of a boss (data/cardbosses.js). The rules ask for a key, never for a skill by name.
 import { SKILLS } from '../../data/cardskills.js';
 import { BOSS_SKILLS } from '../../data/cardbosses.js';
+import { isCurse } from '../../data/cardmode.js';
 
 // What a man can do now. off: 'all' (switched off) | 'own' (only what he has learnt); lent, copy: a skill he has for a while. Everything that asks for a skill goes through here.
 export function skillsOf(m) {
@@ -21,7 +22,7 @@ export const judges = (m, when) => traits(m, 'judge').filter(([, j]) => j.when =
 // `against` = the card that is answered
 const fits = (rule, c, against) => rule.suits?.includes(c.suit) || rule.types?.includes(c.type) || c.n <= (rule.max ?? 0) || !!(rule.same && against && against.suit === c.suit);
 // may one of `men` play card `c` as `type`, thanks to a skill?
-export const turnsInto = (men, c, type, against) => c.type !== type && men.some((m) => traits(m, 'as').some(([, a]) => a[type] && fits(a[type], c, against)));
+export const turnsInto = (men, c, type, against) => c.type !== type && !isCurse(c) && men.some((m) => traits(m, 'as').some(([, a]) => a[type] && fits(a[type], c, against)));
 // ... and who of them, with which skill: [man, id]
 export const turner = (men, c, type, against) => { for (const m of men) { const t = traits(m, 'as').find(([, a]) => a[type] && fits(a[type], c, against)); if (t) return [m, t[0]]; } return null; };
 // the skill with which he simply stops this Shoot; `last` = suit of the last Shoot at this goal
@@ -39,3 +40,5 @@ export function whyNotLearn(skill, pos, own, team = own) {
   if (SKILLS[skill].only && SKILLS[skill].only !== pos) return 'Only for a keeper';
   return null;
 }
+// Skills that gave way to others (2027-01): a run on disk may still know the old names
+export const RENAMED = { comeback: 'underdog', fulltank: 'wrestler', colourrush: 'provoke', buildup: 'cardsharp', nothingtolose: 'coolhead', lastditch: 'enforcer', pair: 'staredown' };

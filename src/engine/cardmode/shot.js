@@ -1,18 +1,19 @@
 // Card mode: a Shoot from the foot to the net, a penalty, a goal.
-import { trait, idOf, sum, rule, judges, turner, holder } from './skills.js';
-import { keeper, out, stun, once, bossEvent, drop, grab, show } from './hand.js';
+import { trait, idOf, sum, rule, ruleId, judges, turner, holder } from './skills.js';
+import { keeper, out, stun, once, bossEvent, drop, grab, show, curse } from './hand.js';
 import { guards, ghosts, hands, answers, helper, fxOf, worthOf, zoneFor, stepOf } from './field.js';
+import { canDuel } from './duel.js';
+import { MAX_CURSES, CURSES } from '../../data/cardmode.js';
 import { bonus, gain, strip, judge, duel, lose, held } from './steps.js';
 
-// u = { card, as }, F = its extras, was = { first, left, prev }: his first card of the turn? cards left in the hand, the card before
+// u = { card, as }, F = its extras, was = { first, left }: his first card of the turn? cards left in the hand
 export function* shoot(M, u, F, was) {
   const { side } = M, T = M.teams[side], D = T.foe, car = M.car, c = u.card, K = keeper(D), silent = !!trait(car, 'silent') || !!F.silent, said = [];
   const mark = (v, key) => { if (v) said.push(idOf(car, key)); return v; };
   const duo = T.men.some((m) => m !== car && m.pos === 'FW' && zoneFor(side, m.at) === 3 && !out(M, m));
   mark(silent && trait(car, 'silent'), 'silent');
-  let need = 1 + (F.need ?? 0) + mark(sum(car, 'need'), 'need') + mark(was.first ? sum(car, 'early') : 0, 'early') + mark(was.left >= (trait(car, 'stock') ?? 99) ? 1 : 0, 'stock')
-    + mark(was.prev?.suit === c.suit ? sum(car, 'flow') : 0, 'flow') + mark(duo ? sum(car, 'duo') : 0, 'duo');
-  let dmg = 1 + (M.coach ? 1 : 0) + (F.dmg ?? 0) + M.power + mark(c.n >= (trait(car, 'dmg')?.from ?? 99) ? 1 : 0, 'dmg') + mark(T.hp < D.hp ? sum(car, 'behind') : 0, 'behind')
+  let need = 1 + (F.need ?? 0) + mark(sum(car, 'need'), 'need') + mark(was.first ? sum(car, 'early') : 0, 'early') + mark(duo ? sum(car, 'duo') : 0, 'duo');
+  let dmg = 1 + (M.coach ? 1 : 0) + (F.dmg ?? 0) + M.power + mark(c.n >= (trait(car, 'dmg')?.from ?? 99) ? 1 : 0, 'dmg')
     + mark(D.hand.length <= (trait(car, 'blood') ?? -1) ? 1 : 0, 'blood');
   let clear = M.clear || !!mark(was.left <= (trait(car, 'bullet') ?? -1), 'bullet'), foes = [...guards(M), ...ghosts(M)], last = foes[0] ?? K;
   if (M.z === 2) mark(true, 'range');
@@ -36,7 +37,7 @@ export function* shoot(M, u, F, was) {
     for (const [j, q] of judges(m, 'shot')) if (need > 0 && (yield* judge(M, 1 - side, m, j, q.good))) { need--; last = m; }
   }
   if (!silent) for (const m of [...foes, K]) {
-    const walls = [trait(m, 'bare') && D.hand.length <= 1 && 'bare', trait(m, 'brink') && D.hp === 1 && 'brink', trait(m, 'crowd') && D.hand.length >= T.hand.length + trait(m, 'crowd') && 'crowd'];
+    const walls = [trait(m, 'crowd') && D.hand.length >= T.hand.length + trait(m, 'crowd') && 'crowd'];
     for (const key of walls) if (key && need > 0) { need--; last = m; yield { ev: 'ready', side: 1 - side, who: m, skill: idOf(m, key), what: 'wall' }; }
     const id = idOf(m, 'prove'); if (!id || need <= 0) continue;
     const L = T.hand.filter((q) => q.suit === c.suit); yield { ev: 'skill', who: m, skill: id };
@@ -64,23 +65,18 @@ export function* shoot(M, u, F, was) {
     if (gave) return yield* held(M, how, m, c);
     for (const [j, q] of judges(m, 'last')) if (yield* judge(M, 1 - side, m, j, q.good ?? [], q.higher ? (k) => k.n >= c.n + q.higher : undefined, q.higher ? c.n + q.higher : null)) return yield* held(M, how, m, c);
     const sid = idOf(m, 'standoff');
-    if (sid && !M.span.has(sid) && D.hand.length && T.hand.length && (yield { ask: 'may', side: 1 - side, who: m, skill: sid, why: 'standoff', dmg })) { M.span.add(sid); if (yield* duel(M, m, sid)) return yield* held(M, how, m, c); dmg++; }
+    if (sid && !M.span.has(sid) && canDuel(M) && (yield { ask: 'may', side: 1 - side, who: m, skill: sid, why: 'standoff', dmg })) { M.span.add(sid); if (yield* duel(M, m, sid)) return yield* held(M, how, m, c); dmg++; }
   }
   yield* goal(M, dmg, 'shoot');
   return { goal: true };
 }
-// Cards he puts down to hold a Shoot that has beaten everybody: one higher card of its suit, or two of its suit, whatever their numbers
+// A card he puts down to hold a Shoot that has beaten everybody: a higher one of its suit
 function* pays(M, m, c) {
-  const D = M.teams[1 - M.side], side = D.side, one = idOf(m, 'catch'), two = idOf(m, 'pair');
-  const lay = function* (L, skill) { yield { ev: 'skill', who: m, skill }; for (const q of L) drop(D, q); yield { ev: 'discard', side, cards: L, why: 'pay' }; return true; };
-  const high = one ? D.hand.filter((q) => q.suit === c.suit && q.n > c.n) : [];
-  if (high.length) { const g = yield { ask: 'give', side, cards: high, who: m, skill: one, why: 'catch' }; if (g) return yield* lay([g], one); }
-  const pairs = two ? D.hand.filter((q) => q.suit === c.suit) : [];
-  if (pairs.length > 1) {
-    const a = yield { ask: 'give', side, cards: pairs, who: m, skill: two, why: 'pair' }, b = a && (yield { ask: 'give', side, cards: pairs.filter((q) => q !== a), who: m, skill: two, why: 'pair', first: a });
-    if (b) return yield* lay([a, b], two);
-  }
-  return false;
+  const D = M.teams[1 - M.side], skill = idOf(m, 'catch'), high = skill ? D.hand.filter((q) => q.suit === c.suit && q.n > c.n) : [];
+  const g = high.length ? yield { ask: 'give', side: D.side, cards: high, who: m, skill, why: 'catch' } : null;
+  if (!g) return false;
+  yield { ev: 'skill', who: m, skill }; drop(D, g); yield { ev: 'discard', side: D.side, cards: [g], why: 'pay' };
+  return true;
 }
 // He has stopped card `c` with a higher number
 export function* higher(M, foes, a, c) { const m = a.n > c.n && foes.find((q) => trait(q, 'higher')); if (m) yield* gain(M, m, 'higher'); }
@@ -90,7 +86,7 @@ function* stopped(M, by, c) {
   const { car } = M, T = M.teams[M.side];
   for (const [id, j] of judges(car, 'miss')) if (yield* judge(M, M.side, car, id, j.good)) { M.shot = false; return null; }
   const id = idOf(car, 'fight');
-  if (id && T.hand.length && T.foe.hand.length && once(M, car, 'fight') && (yield { ask: 'may', side: M.side, who: car, skill: id, why: 'scramble' })) {
+  if (id && canDuel(M) && once(M, car, 'fight') && (yield { ask: 'may', side: M.side, who: car, skill: id, why: 'scramble' })) {
     const gone = yield* duel(M, by, id, car);
     // level is not enough to win the ball back
     if (!gone && !M.level) return null;
@@ -109,6 +105,8 @@ function* goal(M, dmg, how) {
   yield* gain(M, M.car, 'goalDraw');
   for (const m of D.men) yield* gain(M, m, 'hurtDraw');
   if (rule(T, 'bailiff') && D.hand.length) { yield bossEvent(T, 'bailiff'); yield* grab(M, T.side, D.hand[M.rng.int(D.hand.length)], 'hand', { who: T.captain }); }
+  // what goes into your deck stays there for the run
+  if (M.cursed.length < (rule(T, 'curse') ?? 0) && D.curses + M.cursed.length < MAX_CURSES) yield* curse(M, D.side, M.rng.pick(CURSES), { who: T.captain, rule: ruleId(T, 'curse') });
 }
 export function* penalty(M) {
   const { side } = M, D = M.teams[1 - side], K = keeper(D); M.tried = true;

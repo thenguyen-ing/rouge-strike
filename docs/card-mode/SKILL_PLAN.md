@@ -20,6 +20,20 @@
 | Bricklayer (Great Wall) | Mỗi lượt không sút 1 gạch, tối đa 2 | Mỗi **đợt** không sút 1 gạch, tối đa 1 | Theo plan thì gần như không sút nổi |
 | The Great Wall | 5 máu | 4 máu | Bot chỉ thắng 9% |
 
+### Đổi ở update curse / đấu điểm (2027-01-01)
+
+7 skill trùng chức năng nhường chỗ cho skill đấu điểm, cầu thủ giữ nguyên. Điểm cộng / trừ áp dụng cho **mọi** lần đấu điểm của đội, kể cả do người khác hoặc đối phương gọi.
+
+| Cũ | Mới | Hiệu ứng |
+|---|---|---|
+| Comeback King (FW) | **Underdog** | Đấu điểm, thắng: Shoot +1 sát thương. Lá của m +4 khi khung thành ít máu hơn |
+| Full Tank (FW) | **Arm Wrestler** | Đấu điểm, thắng: không lá nào block được Shoot kế. Lá đỏ của m +3 |
+| Colour Rush (FW) | **Provocateur** | Đấu điểm, thắng: họ mất thêm 1 lá. Hai lá cùng chất: lá của họ -4 |
+| Build-up (MF) | **Card Sharp** | Đấu điểm, thắng: rút 2. Lá của m +2 |
+| Nothing to Lose (DF) | **Cool Head** | Đấu điểm khi họ Shoot. Lá của m +3 khi còn 3 lá trở xuống |
+| Last Ditch (DF) | **Enforcer** | Đấu điểm khi họ Dribble. Lá của họ -3 |
+| Pair of Hands (GK) | **Stare Down** | Đầu đợt tấn công của họ: được đấu điểm, thắng thì họ mất 1 lá. Lá của m +2 |
+
 ## 1. Tóm tắt
 
 | | Hiện tại | Sau plan |

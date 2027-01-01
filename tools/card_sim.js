@@ -23,6 +23,7 @@ export function grow(run, plan = false) {
   while (run.todo.length) {
     const t = run.todo[0];
     if (t.kind === 'card') { put(run, t.cards.slice().sort((a, b) => LIKE.indexOf(a.rare) - LIKE.indexOf(b.rare))[0]); R.done(run); } else if (t.kind === 'skill') { const want = plan ? bossOf(run).against : []; t.skills.slice().sort((a, b) => want.includes(b) - want.includes(a)).some((s) => teach(run, s)); R.done(run); } else if (t.kind === 'event') { const L = R.eventOf(t).options.filter((o) => R.canChoose(run, o)); R.choose(run, t.id === 'workshop' ? L[0] : run.rng.pick(L)); } else {
+      if (t.cure) { R.cure(run, 0); continue; }
       const what = t.gold ? 'gold' : 'suit', n = run.todo.length, left = t[what];
       for (let i = 0; i < 60 && run.todo[0] === t && t[what] === left; i++) { const a = run.rng.int(5), b = run.rng.int(8); if (what === 'gold') R.gild(run, a, b); else R.dye(run, a, b, 'green'); }
       if (run.todo[0] === t && t[what] === left && n === run.todo.length) R.done(run);
@@ -55,7 +56,7 @@ if (process.argv[1]?.endsWith('card_sim.js')) {
       if (kind === 'boss') { const b = (boss[bossOf(run).name] ??= [0, 0]); b[1]++; if (M.winner === 0) b[0]++; }
       if (M.winner === 0) q[0]++; else ok = false;
       for (const k of [run.formation, ...run.seats.map((m) => m.skill)]) note(k, M.winner === 0);
-      if (M.winner === 0 || keep) R.win(run); else R.lost(run);
+      if (M.winner === 0 || keep) R.win(run, M.cursed.map((c) => c.type)); else R.lost(run);
     }
     if (ok && run.phase === 'won') sum.cleared++;
   }

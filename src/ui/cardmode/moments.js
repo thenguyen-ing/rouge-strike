@@ -5,12 +5,13 @@ import { display, panel, rays } from '../chrome.js';
 import { enter, pop, reduced } from '../motion.js';
 import { audio } from '../../audio.js';
 import { fx } from '../fx.js';
-import { OWN, SKILLS, SUITS, SUIT_IDS } from '../../data/cardmode.js';
+import { OWN, SKILLS, SUITS, SUIT_IDS, isCurse } from '../../data/cardmode.js';
 import { BOSS_SKILLS } from '../../data/cardbosses.js';
 import { BOX } from './stage.js';
 import { PILES, HAND } from './flights.js';
 import { drawCard, cardBack, turning, mug, suitIcon } from './art.js';
 
+const signed = (v) => (v > 0 ? `+${v}` : `${v}`);
 export const SHEET = { x: 104, y: 26, w: 272, h: 118 }, SUN = '#f4d77a';
 const JUDGED = { x: 120, y: 53, w: 58, h: 76.5 }; // the card that is turned over
 const SHOWN = [{ x: 146, y: 60, w: 49, h: 65 }, { x: 285, y: 60, w: 49, h: 65 }]; // yours, theirs
@@ -48,7 +49,7 @@ export const moments = {
   crash(e) {
     const S = this.show, n = (m) => m.short, { car } = this.M, by = (S?.won === e.side) ? car : e.by; if (S?.kind !== 'duel') return;
     audio.play('clash'); fx.shake(S.level ? 2 : 4, 0.25); fx.flash('#ffffff', 0.1); fx.sparks(240, SHOWN[0].y + 32);
-    const what = e.level && e.free ? 'Level: nobody wins' : `${n(by)} wins the duel`, more = e.stakes ? (e.level ? 'Everybody keeps his card' : 'The winner takes both cards') : e.free && e.won ? `${n(car)} plays no cards this turn` : '', num = (c, i) => `${c.n}${S.plus[i] ? `+${S.plus[i]}` : ''}`;
+    const what = e.level && e.free ? 'Level: nobody wins' : `${n(by)} wins the duel`, more = e.stakes ? (e.level ? 'Everybody keeps his card' : 'The winner takes both cards') : e.free && !e.dare && e.won ? `${n(car)} plays no cards this turn` : '', num = (c, i) => `${c.n}${S.plus[i] ? signed(S.plus[i]) : ''}`;
     this.tell(`${num(e.side === 0 ? e.mine : e.theirs, 0)} against ${num(e.side === 0 ? e.theirs : e.mine, 1)}: ${what}`, more);
     this.stage.at(0.15, () => audio.play(S.level && e.free ? 'move' : S.won === 0 ? 'coin' : 'cancel'));
     if (!(e.level && e.free)) this.stage.pose(e.won ? car : e.by, 'down');
@@ -86,7 +87,7 @@ export const moments = {
         const z = 15 + p * 3; suitIcon(r, s, x + 20 - z / 2, 79.5 - z / 2, z); T(good ? yes : no, x + 20, 96, { bold: good || hit, size: 7.2, c: good ? C.text : C.dim, align: 'center', max: 37 });
       });
     });
-    if (t >= 1) { display(r, `${e.forced ? 'Overclock' : e.over ? e.card.n : SUITS[e.card.suit].name}: ${(e.ok ? yes : no).toLowerCase()}`, 192, 109, 15, { fill: e.ok ? UI.main : COAL, max: 172, k: 0.8 + 0.2 * pop(this.clock - open - 0.3, 0.25) }); T(outcome(e), 192, 129, { size: 8, c: C.text, max: 176 }); } else T(e.over ? 'The number of the card decides. Nothing to play.' : 'The suit of the card decides. Nothing to play.', 192, 118, { c: C.dim, max: 176 });
+    if (t >= 1) { display(r, `${e.forced ? 'Overclock' : e.over ? e.card.n : isCurse(e.card) ? 'A curse' : SUITS[e.card.suit].name}: ${(e.ok ? yes : no).toLowerCase()}`, 192, 109, 15, { fill: e.ok ? UI.main : COAL, max: 172, k: 0.8 + 0.2 * pop(this.clock - open - 0.3, 0.25) }); T(outcome(e), 192, 129, { size: 8, c: C.text, max: 176 }); } else T(e.over ? 'The number of the card decides. Nothing to play.' : 'The suit of the card decides. Nothing to play.', 192, 118, { c: C.dim, max: 176 });
   },
   // a judgement that asks for a number: what it takes, and what has come
   drawNumber(r, e, t, open) {
@@ -102,7 +103,7 @@ export const moments = {
   // Both cards turn over, draw back, run into each other, and the lower one is knocked off the sheet.
   drawDuel(r, S) {
     const T = (s, x, y, o = {}) => r.text(s, x, y, { size: 8, ...o }), car = this.M.car, men = car.side === 0 ? [car, S.by] : [S.by, car], ask = this.mine?.ask === 'duel', u = S.open === null ? -1 : reduced() ? 9 : this.clock - S.open, t = u < 0 ? 0 : u / 0.3, hit = u >= HIT, none = S.level && S.free;
-    display(r, 'Duel of numbers', 240, 29, 17, { align: 'center' }); const K = SKILLS[S.skill] ?? SKILLS.duel; T(S.free ? `Skill: ${K.name}. ${car.short} challenges ${S.by.short}.` : `Skill: ${K.name}. ${(K.fight ? car : S.by).short} goes for the ball.`, 240, 47.5, { size: 7.6, bold: true, c: (S.free ? car : S.by).side === 0 ? C.red : C.blue, align: 'center', max: 250 });
+    display(r, 'Duel of numbers', 240, 29, 17, { align: 'center' }); const K = SKILLS[S.skill] ?? SKILLS.duel; T(S.free ? `Skill: ${K.name}. ${car.short} asks for a duel.` : `Skill: ${K.name}. ${(K.fight ? car : S.by).short} goes for the ball.`, 240, 47.5, { size: 7.6, bold: true, c: (S.free ? car : S.by).side === 0 ? C.red : C.blue, align: 'center', max: 250 });
     SHOWN.forEach((b, i) => {
       const m = men[i], fx0 = i ? b.x + b.w + 6 : b.x - 34;
       mug(r, m, fx0, b.y + 6, 28, i === 1); T(m.short, fx0 + 14, b.y + 38, { bold: true, size: 7.4, align: 'center', max: 36 }); T(i ? 'They' : 'You', fx0 + 14, b.y + 48, { size: 6.8, c: i ? C.blue : C.red, align: 'center' });
@@ -120,12 +121,12 @@ export const moments = {
       if (w.a <= 0) continue;
       const up = () => drawCard(r, q.card, c, { num: true, on: hit && !S.level && !lost }), { ctx } = r, cx = c.x + c.w / 2, cy = c.y + c.h / 2;
       ctx.save(); ctx.globalAlpha *= w.a; ctx.translate(cx, cy); ctx.rotate(w.r * d); ctx.translate(-cx, -cy);
-      if (hit && !lost && S.plus[i]) r.text(`+${S.plus[i]}`, c.x + c.w - 4, c.y + 30, { bold: true, size: 10, align: 'right', c: UI.main });
+      if (hit && !lost && S.plus[i]) r.text(signed(S.plus[i]), c.x + c.w - 4, c.y + 30, { bold: true, size: 10, align: 'right', c: S.plus[i] < 0 ? COAL : UI.main });
       if (i === 0) up(); else turning(r, t, c, () => cardBack(r, c, false), up);
       ctx.restore();
     }
-    const won = S.won !== null && men[S.won], end = S.stakes ? (none ? 'The same number: everybody keeps his card' : `${S.won === 0 ? 'You take' : 'They take'} both cards`) : none ? 'The same number: nothing happens, both cards are gone' : K.fight ? (won === car ? `${car.short} has the ball again` : `${S.level ? 'Level: ' : ''}${S.by.short} keeps what he has stopped`) : K.standoff ? (won === car ? 'The Shoot goes in, and costs 1 HP more' : `${S.by.short} holds the Shoot`) : won && (S.free ? (won === car ? `${S.by.short} is stunned` : `${car.short} loses: no cards to play this turn`) : won === car ? `${S.level ? 'Level: ' : ''}${car.short} keeps the ball, ${S.by.short} is out of the way` : `${won.short} takes the ball from ${car.short}`);
-    T(ask ? `Drag a number here. ${S.free ? 'The higher one wins.' : 'The higher one wins the ball.'}` : hit ? end : S.free ? 'The higher number wins.' : K.fight ? `${car.short} needs the higher number.` : `The higher number wins. Level: good for ${car.short}.`, 240, 130, { c: hit ? C.text : C.dim, bold: hit, align: 'center', max: 256 });
+    const won = S.won !== null && men[S.won], end = S.stakes ? (none ? 'The same number: everybody keeps his card' : `${S.won === 0 ? 'You take' : 'They take'} both cards`) : none ? 'The same number: nothing happens, both cards are gone' : K.stare ? (won === car ? 'Nothing happens, both cards are gone' : `${S.by.side ? 'You lose' : 'They lose'} 1 card more`) : K.dare ? (won === car ? { clear: 'No card can block his next Shoot this turn', hp: 'His next Shoot this turn costs 1 HP more', rob: `${car.side ? 'You lose' : 'They lose'} 1 card more`, draw: `${car.side ? 'They' : 'You'} draw ${K.dare.draw} cards` }[Object.keys(K.dare)[0]] : 'Nothing happens, both cards are gone') : K.fight ? (won === car ? `${car.short} has the ball again` : `${S.level ? 'Level: ' : ''}${S.by.short} keeps what he has stopped`) : K.standoff ? (won === car ? 'The Shoot goes in, and costs 1 HP more' : `${S.by.short} holds the Shoot`) : won && (S.free ? (won === car ? `${car.side ? 'One of yours' : 'One of theirs'} is stunned` : `${car.short} loses: no cards to play this turn`) : won === car ? `${S.level ? 'Level: ' : ''}${car.short} keeps the ball, ${S.by.short} is out of the way` : `${won.short} takes the ball from ${car.short}`);
+    T(ask ? `Drag a number here. ${S.free || K.stare ? 'The higher one wins.' : 'The higher one wins the ball.'}` : hit ? end : S.free ? 'The higher number wins.' : K.stare ? 'The higher number wins. Level: nothing happens.' : K.fight ? `${car.short} needs the higher number.` : `The higher number wins. Level: good for ${car.short}.`, 240, 130, { c: hit ? C.text : C.dim, bold: hit, align: 'center', max: 256 });
   },
 
   // ---- his own card ----

@@ -498,15 +498,21 @@ A roguelike of its own on the title screen. Five players bring eight cards each:
 
 **A match.** Each goal has HP; at 0 the match is over. A turn: start, judgement, draw 2, play as many cards as you like (one Shoot), pass the ball on. An attack has at most three turns. Shoot is stopped by Block, Dribble by Tackle, 1-2 by Intercept; whoever stops a move has the ball. After every turn a side keeps as many cards as its goal has HP (at least 2, a rival at most 3, a boss and everybody in the last stage at most 4) and chooses what it puts down.
 
-**Judgement and duel.** Judgement: the top card of a deck is turned over and its suit decides (a Tackle can be a foul this way). Duel of numbers: both sides show a card, the higher number wins the ball, level keeps it with the man on the ball.
+**Judgement and duel.** Judgement: the top card of a deck is turned over and its suit decides (a Tackle can be a foul this way). Duel of numbers: both teams show a card, the higher number wins the ball, level keeps it with the man on the ball. Nobody is picked for a duel: every man on his feet, in both teams, adds what his skill is worth (Arm Wrestler, Underdog, Provocateur, Card Sharp, Cool Head, Enforcer, Stare Down). The card shows what was added or taken.
 
 **Playing a card.** Drag it out of your hand and drop it on the pitch or the table; let go over your hand and it stays. If a card can be used in two ways, each has its own half. Tapping a card only reads it. Numbers for a duel, cards you put down and cards you show work the same way. With keys or a controller: choose, then confirm.
 
 **Foreseer and Exhausted.** Foreseer: look at a card of theirs, it stays open to you while they hold it, and draw 1. Exhausted: put it on one of their players; when he next has the ball there is a judgement, and without yellow they draw no cards that turn.
 
+**Poach.** Put a card of yours down, then take one out of their hand, unseen.
+
+**What has been played before.** Skills that look back keep count for you. A small tab at the player shows what counts now (the suit of the last Shoot for Not Again, the suits played for Full Palette, the types for Learning). A card in your hand has a black cross when it would be in vain now, a green arrow when it is worth more; drag or tap it and it says why. Tap a player: below the skill stands how it is at the moment.
+
+**Curses.** Black cards without suit or number. Confuse does nothing, Injure lets you play at most 3 cards a turn while you hold it. They cannot be played or shown in a duel, and a judgement with one fails. When a boss scores, a curse goes into your deck (twice a match at most); some events bring one too. They stay for the run (8 at most) until Training takes one out for nothing or the shop for 3 coins. At the end of a turn, or for Poach, you can put one down like any other card.
+
 **Cards they must show.** Some skills make a side show cards (Tell, Bluff, Scout, Pickpocket, Read the Shot). Whoever shows picks the card. Poker Face draws a card each time.
 
-**Showdown.** Once a turn, before his first card, a player with this skill may challenge a rival to a duel of numbers. Win: the rival is stunned. Lose: no cards this turn. Level: nothing happens.
+**Showdown.** Once a turn, before his first card, a player with this skill may ask for a duel of numbers. Win: you choose a rival who is stunned. Lose: no cards this turn. Level: nothing happens.
 
 **Cards.** The card with a player's face does more when he plays it himself; gold cards always do more. Tap your deck (shown shuffled) or your discards to look inside. The run is saved after every card, apart from the main run, and pays no Fame.
 
@@ -536,10 +542,10 @@ A roguelike of its own on the title screen. Five players bring eight cards each:
 | Elite | 1 of 3 gold cards, 1 of 3 skills, 6 coins |
 | Boss | twice 1 of 3 gold cards, 1 of 3 skills, 8 coins |
 | Skill coach | 1 of 3 skills (other ones for 1 coin) |
-| Training | a plain card becomes gold, or another suit for 3 cards, or 3 coins |
-| Event | a choice; some of them change how the next match begins |
+| Training | a plain card becomes gold, or another suit for 3 cards, or 3 coins, or a curse leaves your deck |
+| Event | a choice; some of them change how the next match begins, some bring a curse |
 
-The shop is open all the time on the map: gold card 2, skill 4, make a card gold 3, another suit 1, sign another player 4 (three for each position, new goods bring others), one HP more for your goal 5 (once a stage, up to 6), new goods 1. What you have won, bought or taught stays when a player is replaced.
+The shop is open all the time on the map: gold card 2, skill 4, make a card gold 3, another suit 1, sign another player 4 (three for each position, new goods bring others), one HP more for your goal 5 (once a stage, up to 6), a curse out of your deck 3, new goods 1. What you have won, bought or taught stays when a player is replaced.
 
 ## The Club
 
