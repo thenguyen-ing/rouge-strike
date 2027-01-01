@@ -217,5 +217,5 @@ export function lowerThird(r, k, { tag, color, onTag, name, note = '', right = '
   r.text(name, l + 152, y + 11, { size: 20, bold: true, max: 220 });
   r.text(note, l + 152, y + 38, { c: C.dim, size: 9, max: 250 });
   if (right) r.text(right, right0 - 12, y + 9, { size: 30, bold: true, align: 'right' });
-  if (skip) r.text('{hold}: skip', right0 - 12, y + 50, { c: C.dim, size: 7, align: 'right' });
+  if (skip) r.text(skip === true ? '{hold}: skip' : skip, right0 - 12, y + 50, { c: C.dim, size: 7, align: 'right' });
 }

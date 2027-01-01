@@ -17,7 +17,7 @@ import { heart, mug } from './art.js';
 const LABEL = { match: 'Match', elite: 'Elite', boss: 'Boss', lab: 'Skill coach', rest: 'Training', event: 'Event' };
 const TEXT = { lab: 'Choose 1 of 3 skills and teach it to one of your players.', rest: 'Make a plain card gold, or change the suit of three cards.', event: 'Nobody knows. There is always more than one way to answer.' };
 const PRIZE = { match: 'a gold card', elite: 'a gold card, a skill', boss: 'two gold cards, a skill' };
-const PLAY = { x: 326, y: 146, w: 140, h: 21 }, EXIT = { x: 320, y: 5, w: 34, h: 15 };
+const EXIT = { x: 320, y: 5, w: 34, h: 15 };
 
 export const cardMap = Object.assign(Object.create(sheet), {
   open(run, does) { this.run = run; this.does = does; sheet.enter.call(this, null); },
@@ -71,6 +71,6 @@ export const cardMap = Object.assign(Object.create(sheet), {
       r.wrap(TEXT[n.kind], 36).forEach((t, i) => T(t, x, 68 + i * 9.4, { size: 8.2, max: w }));
       T('Leads to', x, 130.5, { c: C.dim, size: 7.5 }); n.next.forEach((id, i) => { const q = run.map.byId[id].kind; iconTile(r, `node_${q}`, x + 38 + i * 17, 127.5, 14, KIND_COLOR[q]); });
     }
-    button(r, PLAY, done ? 'Already done' : can ? (f ? 'Play this match' : 'Go there') : 'Not reachable yet', { primary: true, disabled: !can, focus: this.over === 'play', size: 10, name: 'map play' });
+    this.playKey(r, { can, done, fight: !!f });
   },
 });

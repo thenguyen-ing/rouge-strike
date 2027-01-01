@@ -1,17 +1,19 @@
 // Card mode: a match on disk. A match is its seed and your answers in order; everything else (their answers too) follows from them.
 import { decide } from './ai.js';
 
-const HAND = new Set(['duel', 'discard']), LIST = { play: 'uses', answer: 'uses', steal: 'cards', take: 'cards', next: 'men' };
+const HAND = new Set(['duel', 'discard', 'show']), MANY = new Set(['discard', 'show']), PLACE = new Set(['pick', 'look', 'corner']), LIST = { play: 'uses', answer: 'uses', steal: 'cards', take: 'cards', give: 'cards', next: 'men', target: 'men' };
+// The number of the rules: a match saved under older ones would end elsewhere and begins anew. Raise it with every change of rules, AI, packs or skills.
+export const RULES = 3;
 // an answer as a number (a list of numbers when cards are put down); -1 = none
 export function encode(M, q, a) {
-  if (q.ask === 'pick' || q.ask === 'corner') return a;
+  if (PLACE.has(q.ask)) return a;
   const L = HAND.has(q.ask) ? M.teams[q.side].hand : q[LIST[q.ask]];
-  return q.ask === 'discard' ? a.map((c) => L.indexOf(c)) : a ? L.indexOf(a) : -1;
+  return MANY.has(q.ask) ? a.map((c) => L.indexOf(c)) : a ? L.indexOf(a) : -1;
 }
 export function decode(M, q, v) {
-  if (q.ask === 'pick' || q.ask === 'corner') return v;
+  if (PLACE.has(q.ask)) return v;
   const L = HAND.has(q.ask) ? M.teams[q.side].hand : q[LIST[q.ask]];
-  return q.ask === 'discard' ? v.map((i) => L[i]) : L[v] ?? null;
+  return MANY.has(q.ask) ? v.map((i) => L[i]) : L[v] ?? null;
 }
 // Plays the answers again. Returns the step of the generator the match stands at (a question for you, or the end).
 export function catchUp(M, G, log) {

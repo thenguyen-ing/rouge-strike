@@ -4,9 +4,9 @@ import { fxOf, guards, keeper, nextMen, zoneFor, limitOf, sureOf } from './rules
 import { trait, sum, holder } from './skills.js';
 
 const count = (T, type) => T.hand.filter((c) => c.type === type).length;
-const KEEP = { block: 6, shoot: 5.4, intercept: 4, tackle: 4.2, dribble: 4.4, onetwo: 4.6, coach: 3, fast: 5, restrict: 3.6 };
+const KEEP = { block: 6, shoot: 5.4, intercept: 4, tackle: 4.2, dribble: 4.4, onetwo: 4.6, coach: 3, fast: 5, restrict: 3.6, foresee: 3.4, exhaust: 3.5 };
 // What to hold on to when the hand is cut: with the ball what brings a goal, without it what stops one.
-const HOLD = { block: 4.2, shoot: 7, intercept: 2.6, tackle: 2.6, dribble: 4.6, onetwo: 5, coach: 4, fast: 6, restrict: 3.4 }, WAIT = { block: 7, shoot: 5.4, intercept: 5.2, tackle: 5.4, dribble: 3.6, onetwo: 3.8, coach: 3, fast: 5, restrict: 3 };
+const HOLD = { block: 4.2, shoot: 7, intercept: 2.6, tackle: 2.6, dribble: 4.6, onetwo: 5, coach: 4, fast: 6, restrict: 3.4, foresee: 3.6, exhaust: 3.4 }, WAIT = { block: 7, shoot: 5.4, intercept: 5.2, tackle: 5.4, dribble: 3.6, onetwo: 3.8, coach: 3, fast: 5, restrict: 3, foresee: 3, exhaust: 3 };
 const LESS = { block: 1.4, shoot: 2.4, coach: 3 };
 function putDown(T, q) {
   const W = q.lost ? WAIT : HOLD, left = T.hand.slice(), gone = [];
@@ -37,17 +37,32 @@ export function decide(M, q) {
     case 'steal': return q.cards.sort((a, b) => a.n - b.n)[0];
     case 'discard': return putDown(T, q);
     case 'take': return q.cards.slice().sort((a, b) => worth(T, b) - worth(T, a))[0];
-    case 'pick': return M.rng.int(q.n);
+    case 'pick': { const H = M.teams[1 - q.side], i = H.hand.findIndex((c) => H.open.has(c) && c.type === 'block'); return i >= 0 ? i : M.rng.int(q.n); } // a Block it has seen
+    case 'look': { const H = M.teams[1 - q.side], L = H.hand.map((_, i) => i).filter((i) => !H.open.has(H.hand[i])); return L.length ? L[M.rng.int(L.length)] : 0; }
+    case 'show': return M.rng.shuffle(q.cards).slice(0, q.n);
+    case 'give': return give(T, q);
+    case 'target': return guards(M).find((m) => q.men.includes(m)) ?? (q.why === 'exhaust' ? q.men.find((m) => m.pos === 'DF') : null) ?? q.men[M.rng.int(q.men.length)];
     case 'corner': { const L = [0, 1, 2].filter((c) => c !== q.out); return L[M.rng.int(L.length)]; }
     case 'next': return next(M, q.men, T);
     default: return null;
   }
 }
 
-function choose(M, list, T) {
+// The card that is missed least, but never the last Shoot; null = it is not worth it
+function give(T, q) {
+  const L = q.cards.filter((c) => c.type !== 'shoot' || count(T, 'shoot') > 1).sort((a, b) => worth(T, a) - worth(T, b)), c = L[0] ?? null;
+  return q.why === 'swap' && c && worth(T, q.seen[0]) < worth(T, c) + 0.5 ? null : c;
+}
+
+function choose(M, all, T) {
+  if (!all.length) return null;
+  const list = all.filter((u) => u.card), acts = (k) => all.find((u) => u.act === k), top = Math.max(0, ...T.hand.map((c) => c.n));
+  if (acts('challenge') && top >= 12 && guards(M).length && T.hand.length > 2) return acts('challenge');
+  if (acts('scout')) return acts('scout');
+  if (M.z === 3 && T.hand.length > 2 && list.some((u) => u.as === 'shoot')) { const a = acts('tell') ?? (count(T, 'coach') ? null : acts('bluff')); if (a) return a; }
   if (!list.length) return null;
   const of = (as) => list.filter((u) => u.as === as), pure = (L) => L.slice().sort((a, b) => (a.card.type === a.as ? 0 : 1) - (b.card.type === b.as ? 0 : 1) || worth(T, a.card) - worth(T, b.card))[0];
-  if (of('fast').length) return of('fast')[0];
+  for (const as of ['fast', 'foresee', 'exhaust']) if (of(as).length) return of(as)[0];
   const D = M.teams[1 - M.side], shots = M.z === 3 ? of('shoot') : [], moves = [...of('onetwo'), ...of('dribble')], foes = guards(M), hold = D.hand.length;
   const ahead = M.turn < 3 && nextMen(M).some((m) => zoneFor(M.side, m.at) > M.z), aim = count(T, 'shoot') > 0;
   const free = moves.find((u) => sureOf(M, u));

@@ -4,9 +4,11 @@ import { OPP } from '../theme.js';
 import { px, py, drawPlayer, drawBall, drawGrass } from '../pitch.js';
 import { lookOf } from '../look.js';
 import { Stadium } from '../stadium.js';
-import { pushTrail, drawTrail } from '../skill_fx.js';
+import { pushTrail, drawTrail, drawSkillFx } from '../skill_fx.js';
 import { fx } from '../fx.js';
-import { reduced } from '../motion.js';
+import { reduced, pop } from '../motion.js';
+import { focusLines } from '../manga.js';
+import { drawIcon } from '../icons.js';
 import { guards, out as sitsOut } from '../../engine/cardmode/rules.js';
 
 export const BOX = { x: 66, y: 20, w: 348, h: 129 }; // where the pitch is on the screen
@@ -17,7 +19,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k) => { const q 
 export const toScreen = (x, y) => ({ x: BOX.x + px(x) * S, y: BOX.y + (py(y) - TOP) * S });
 
 export class Stage {
-  constructor() { this.stadium = new Stadium(); this.men = new Map(); this.jobs = []; this.trail = []; this.t = 0; this.ball = { x: 50, y: 16, h: 0, by: null }; this.zone = 0; }
+  constructor() { this.stadium = new Stadium(); this.men = new Map(); this.jobs = []; this.trail = []; this.t = 0; this.ball = { x: 50, y: 16, h: 0, by: null }; this.zone = 0; this.tail = ['fire', '#ffd24a']; this.star = null; }
   // Where everybody belongs now. A man stays where the last play has left him; only who has changed his area, who meets the man on the ball
   // and, after a goal or a ball in the keeper's hands (`M.resets`), everybody moves.
   places(M) {
@@ -55,6 +57,9 @@ export class Stage {
     }
     if (this.ball.by !== M.car) { if (jump) this.ball.by = M.car; else this.fly(M.car, 0, d, 4); }
   }
+  // He acts out his own card: the pitch goes dark, the camera comes closer, and his sign is round him (`look` = one of ACT in flare.js)
+  act(m, look) { this.star = { m, look, at: this.t, end: null, pose: this.men.get(m).pose }; this.pose(m, look.pose); }
+  endAct() { const S = this.star; if (S && S.end === null) { S.end = this.t; this.pose(S.m, S.pose); } }
   job(t0, d, step, end) { this.jobs.push({ t0: this.t + t0, d, step, end }); }
   settle() { for (let i = 0; i < 60 && this.jobs.length; i++) this.update(0.05, true); }
   pose(m, pose) { const q = this.men.get(m); if (q && q.pose !== pose) { q.pose = pose; q.since = this.t; } }
@@ -89,22 +94,35 @@ export class Stage {
     if (!still) this.stadium.update(dt, { f: { ball: { x: this.ball.x } }, poss: this.M?.side === 1 ? 'away' : 'home' }, null, false);
   }
 
-  draw(r, { rings = [], lit = null } = {}) {
-    const { ctx } = r;
+  draw(r, { rings = [], lit = null, flares = [] } = {}) {
+    const { ctx } = r, A = this.star, near = A ? clamp((this.t - A.at) / 0.22, 0, 1) * (A.end === null ? 1 : 1 - clamp((this.t - A.end) / 0.25, 0, 1)) : 0, man = A && this.spot(A.m);
+    if (A && A.end !== null && this.t > A.end + 0.25) this.star = null;
     ctx.save();
     ctx.beginPath(); ctx.rect(BOX.x, BOX.y, BOX.w, BOX.h); ctx.clip();
     ctx.translate(BOX.x, BOX.y - TOP * S); ctx.scale(S, S);
+    if (near && !reduced()) { const z = 1 + 0.55 * ease(near), cx = clamp(px(man.x), 480 * 0.5 / z, 480 - 480 * 0.5 / z), h = BOX.h / S / 2, cy = clamp(py(man.y) - 6, TOP + h / z, TOP + h * 2 - h / z); ctx.translate(240, TOP + h); ctx.scale(z, z); ctx.translate(-240 - (cx - 240) * ease(near), -TOP - h - (cy - TOP - h) * ease(near)); }
     drawGrass(r, null, null, this.t);
     this.stadium.draw(r, VIEW); this.stadium.atmosphere(r, true);
     // the area the ball is in
     if (this.zone) { const a = px([0, 9, 36, 64][this.zone]), b = px([0, 36, 64, 91][this.zone]); ctx.fillStyle = 'rgba(255,255,255,0.17)'; ctx.beginPath(); ctx.moveTo(a + 8, py(0.4)); ctx.lineTo(b + 8, py(0.4)); ctx.lineTo(b - 8, py(31.6)); ctx.lineTo(a - 8, py(31.6)); ctx.fill(); }
     for (const [m, color, strong] of rings) { const q = this.spot(m); if (!q) continue; ctx.beginPath(); ctx.ellipse(px(q.x), py(q.y) + 8, 11, 4.8, 0, 0, 7); ctx.strokeStyle = color; ctx.lineWidth = strong ? 3.2 : 1.8; ctx.stroke(); if (strong) { ctx.globalAlpha = 0.3; ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1; } }
+    // who has just used a skill: light from the ground and a ring that spreads
+    for (const f of flares) {
+      const q = this.spot(f.m); if (!q) continue;
+      const k = reduced() ? 1 : pop(f.age, 0.3), color = f.m.side === 0 ? '#ffd24a' : '#8dd0ff', o = { x: q.x, y: q.y, color, dir: 1 };
+      drawSkillFx(r, [{ ...o, type: 'sun', r: 26 * k, a: 0.75 * f.k }, { ...o, type: 'shock', r: 10 + ((f.age * 1.3) % 1) * 24, a: (1 - ((f.age * 1.3) % 1)) * f.k }], this.t);
+    }
+    const sign = (q, L) => L.map(([type, o]) => ({ type, x: q.x, y: q.y, dir: A.m.side === 0 ? 1 : -1, color: A.look.color, a: near, ...o }));
+    if (near) { ctx.fillStyle = `rgba(16,18,40,${0.62 * near})`; ctx.fillRect(0, 0, 480, 270); if (!reduced()) { ctx.globalAlpha = near; focusLines(ctx, px(man.x), py(man.y) - 4, this.t, { n: 44, inner: 46, color: '#ffffff', wide: 0.7 }); ctx.globalAlpha = 1; } drawSkillFx(r, sign(man, A.look.fx.slice(0, 1)), this.t); }
     for (const [m, q] of [...this.men.entries()].sort((a, b) => a[1].y - b[1].y)) {
       const gk = m.pos === 'GK', col = m.side === 0 ? (gk ? keeperKit() : homeKit()) : gk ? '#9cf07a' : OPP;
-      drawPlayer(r, px(q.x), py(q.y), { col, pose: q.pose, age: this.t - q.since, frame: Math.floor(this.t * (q.pose === 'run' ? 11 : 7)) + m.i * 2, dir: q.dir ?? (m.side === 0 ? 1 : -1), look: lookOf(m.p), scale: lit === m ? 1.9 : 1.7 });
+      if (near && m !== A.m) ctx.globalAlpha = 1 - 0.65 * near;
+      drawPlayer(r, px(q.x), py(q.y), { col, pose: q.pose, age: this.t - q.since, frame: Math.floor(this.t * (q.pose === 'run' ? 11 : 7)) + m.i * 2, dir: q.dir ?? (m.side === 0 ? 1 : -1), look: lookOf(m.p), scale: (lit === m ? 1.9 : 1.7) * (A?.m === m ? 1 + 0.25 * near : 1) }); ctx.globalAlpha = 1;
     }
+    if (near) drawSkillFx(r, sign(man, A.look.fx.slice(1)), this.t);
+    for (const f of flares) { const q = this.spot(f.m); if (!q || !f.icon || A?.m === f.m) continue; const k = reduced() ? 1 : pop(f.age, 0.3), z = 21 * k, x = px(q.x), y = py(q.y) - 29 - (reduced() ? 0 : Math.sin(f.age * 7) * 1.6); ctx.globalAlpha = f.k; r.circle(x, y, z * 0.62, '#292929'); r.circle(x, y, z * 0.54, '#ffffff'); drawIcon(r, f.icon, x - z * 0.4, y - z * 0.4, z * 0.8); ctx.globalAlpha = 1; }
     const X = px(this.ball.x), Y = py(this.ball.y) + 5;
-    if (this.hot && !this.ball.by && !reduced()) { pushTrail(this.trail, X, Y - this.ball.h * 1.6, 'fire'); drawTrail(r, this.trail, 'fire', '#ffd24a', this.t); }
+    if (this.hot && !this.ball.by && !reduced()) { pushTrail(this.trail, X, Y - this.ball.h * 1.6, this.tail[0]); drawTrail(r, this.trail, this.tail[0], this.tail[1], this.t); }
     drawBall(r, X, Y, { h: this.ball.h * 1.6, spin: !this.ball.by, t: this.t, big: true });
     ctx.restore();
   }

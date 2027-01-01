@@ -5,8 +5,10 @@
 // Keys, with the ball: need (Blocks more), silent (no skill against his Shoot), as (cards he may play as something else, by suit or type),
 //   two (this type goes two areas), peek (cards to choose from at the start), sure ({ type, suits }: cannot be stopped), dmg ({ from }: number from which
 //   a Shoot costs 1 HP more), passDraw, beatDraw (cards after a pass, after getting past somebody)
-// In the way: as, duel, hold ({ suit | min | max }: a Shoot he simply stops), corner (rules out a corner at a penalty), winDraw, rob (cards you draw, they lose when he wins the ball)
-// Always: keep (cards more after a turn), guardDraw (when they start an attack), hurtDraw (after a goal against you), steady (never stunned)
+//   act = a skill he uses himself, once a turn: challenge | tell | bluff | scout (engine/cardmode/acts.js)
+// In the way: as, duel, hold ({ suit | min | max }: a Shoot he simply stops), corner (rules out a corner at a penalty), winDraw, rob (cards you draw, they lose when he wins the ball), swap (then they show a card, he may take it for one of his),
+//   prove (against a Shoot: they show another card of its suit, or it counts as a Block)
+// Always: keep (cards more after a turn), guardDraw (when they start an attack), hurtDraw (after a goal against you), steady (never stunned), showDraw (cards when your side has to show some)
 // judge = a judgement: when: turn | shot (counts as a Block) | last (he holds it) | miss (the ball comes back to him), good = suits, yes / no = the outcome in a word or two, ask = the question
 export const WHEN = { ball: 'With the ball', way: 'In the way', team: 'Always' };
 export const SKILLS = {
@@ -40,6 +42,13 @@ export const SKILLS = {
   ironman: { name: 'Iron Man', when: 'team', icon: 'titan_hands', steady: true, text: 'He is never stunned.' },
   captain: { name: 'Captain', when: 'team', icon: 'armband', keep: 1, text: 'Your team keeps 1 card more after a turn.' },
   relay: { name: 'Spare Legs', when: 'team', icon: 'second_wind', guardDraw: 1, text: 'When they start an attack you draw 1 card more.' },
+  showdown: { name: 'Showdown', when: 'ball', icon: 'wrecking_ball', act: 'challenge', text: 'Before his first card: duel of numbers with a rival. Win: he is stunned. Lose: no cards this turn.' },
+  tell: { name: 'Tell', when: 'ball', icon: 'hawk_eye', act: 'tell', text: 'They show a card. Put down one of its suit: no card can block his next Shoot this turn.' },
+  bluff: { name: 'Bluff', when: 'ball', icon: 'wild_card', act: 'bluff', text: 'Put down a card: they must show a Fist. If they have none, it counts as a Coach.' },
+  scout: { name: 'Scout', when: 'ball', icon: 'scout_report', act: 'scout', text: 'They show 2 cards. Put down one with the suit of either: draw 2 cards.' },
+  pickpocket: { name: 'Pickpocket', when: 'way', icon: 'card_trick', swap: true, text: 'When he wins the ball they show a card: he may take it for one of yours.' },
+  proof: { name: 'Read the Shot', when: 'way', icon: 'lane_reader', prove: true, text: 'Against a Shoot they show another card of its suit. If they have none, it counts as a Block.' },
+  poker: { name: 'Poker Face', when: 'team', icon: 'decoy', showDraw: 1, text: 'Whenever they make you show cards: draw 1 card first.' },
   talisman: { name: 'Talisman', when: 'team', icon: 'lucky_coin', hurtDraw: 2, text: 'After a goal against you: draw 2 cards.' },
 };
 export const SKILL_IDS = Object.keys(SKILLS);

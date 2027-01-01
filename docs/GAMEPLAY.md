@@ -496,6 +496,14 @@ A roguelike of its own on the title screen. Five players bring eight cards each:
 
 **Judgement and duel.** Judgement: the top card of a deck is turned over and its suit decides (a Tackle can be a foul this way). Duel of numbers: both sides show a card, the higher number wins the ball, level keeps it with the man on the ball.
 
+**Playing a card.** Drag it out of your hand and drop it on the pitch or the table; let go over your hand and it stays. If a card can be used in two ways, each has its own half. Tapping a card only reads it. Numbers for a duel, cards you put down and cards you show work the same way. With keys or a controller: choose, then confirm.
+
+**Foreseer and Exhausted.** Foreseer: look at a card of theirs, it stays open to you while they hold it, and draw 1. Exhausted: put it on one of their players; when he next has the ball there is a judgement, and without yellow they draw no cards that turn.
+
+**Cards they must show.** Some skills make a side show cards (Tell, Bluff, Scout, Pickpocket, Read the Shot). Whoever shows picks the card. Poker Face draws a card each time.
+
+**Showdown.** Once a turn, before his first card, a player with this skill may challenge a rival to a duel of numbers. Win: the rival is stunned. Lose: no cards this turn. Level: nothing happens.
+
 **Cards.** The card with a player's face does more when he plays it himself; gold cards always do more. Tap your deck (shown shuffled) or your discards to look inside. The run is saved after every card, apart from the main run, and pays no Fame.
 
 **Stunned.** Who loses a challenge (stopped, beaten, a lost duel) takes no part until the next turn is over: no ball, no defending, no skill. Keepers are never stunned. When both sides line up again, everybody is back.
