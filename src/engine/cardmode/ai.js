@@ -59,6 +59,7 @@ function choose(M, all, T) {
   const list = all.filter((u) => u.card), acts = (k) => all.find((u) => u.act === k), top = Math.max(0, ...T.hand.map((c) => c.n));
   if (acts('challenge') && top >= 12 && guards(M).length && T.hand.length > 2) return acts('challenge');
   if (acts('scout')) return acts('scout');
+  if (acts('cycle') && T.hand.length > 1) return acts('cycle');
   if (M.z === 3 && T.hand.length > 2 && list.some((u) => u.as === 'shoot')) { const a = acts('tell') ?? (count(T, 'coach') ? null : acts('bluff')); if (a) return a; }
   if (!list.length) return null;
   const of = (as) => list.filter((u) => u.as === as), pure = (L) => L.slice().sort((a, b) => (a.card.type === a.as ? 0 : 1) - (b.card.type === b.as ? 0 : 1) || worth(T, a.card) - worth(T, b.card))[0];
@@ -77,6 +78,8 @@ function choose(M, all, T) {
     if (!moves.length || (!aim && M.used && M.turn < 3)) return null;
     return trait(M.car, 'two') && of('onetwo').length ? of('onetwo')[0] : pure(moves);
   }
+  const K = D.men[0], shot = () => shots.sort((a, b) => bad(K, a.card) - bad(K, b.card) || good(M, b.card) - good(M, a.card) || (a.card.type === 'shoot' ? 0 : 1) - (b.card.type === 'shoot' ? 0 : 1))[0];
+  if (shots.length && foes.length && !M.used && trait(M.car, 'early')) return shot();
   const strong = shooter(M.car), later = M.turn < 3 && !strong && nextMen(M).some((m) => zoneFor(M.side, m.at) === 3 && shooter(m));
   if (!shots.length) return !M.used && of('restrict').length ? of('restrict')[0] : null;
   if (of('restrict').length && hold) return of('restrict')[0];
@@ -84,14 +87,13 @@ function choose(M, all, T) {
   // one man in the way and cards in their hand: past him first, if there is a card to spare for it
   if (foes.length === 1 && moves.length && hold >= 3 && !sum(M.car, 'need')) return pure(moves);
   if (of('coach').length) return of('coach')[0];
-  const K = D.men[0];
-  return shots.sort((a, b) => bad(K, a.card) - bad(K, b.card) || good(M, b.card) - good(M, a.card) || (a.card.type === 'shoot' ? 0 : 1) - (b.card.type === 'shoot' ? 0 : 1))[0];
+  return shot();
 }
 const good = (M, c) => { const F = fxOf(c, [M.car]); return (F.dmg ?? 0) + (c.n >= (trait(M.car, 'dmg')?.from ?? 99) ? 1 : 0) + (F.need ?? 0) + (F.silent ? 0.5 : 0) + (F.draw ? 0.2 : 0); };
 const bad = (K, c) => (holder(K, c) ? 1 : 0);
-const shooter = (m) => !!(sum(m, 'need') || trait(m, 'silent') || trait(m, 'dmg'));
+const shooter = (m) => !!(sum(m, 'need') || trait(m, 'silent') || trait(m, 'dmg') || trait(m, 'early'));
 
 function next(M, men, T) {
-  const shoot = count(T, 'shoot') > 0, val = (m) => { const z = zoneFor(M.side, m.at); return (z - M.z) * 2 + (z === 3 && m.pos === 'FW' && shoot ? 2 : 0) + (trait(m, 'peek') ? 0.6 : 0) + (trait(m, 'two') && z < 3 && count(T, 'onetwo') ? 1 : 0); };
+  const shoot = count(T, 'shoot') > 0, val = (m) => { const z = zoneFor(M.side, m.at); return (z - M.z) * 2 + (z === 3 && m.pos === 'FW' && shoot ? 2 : 0) + (trait(m, 'peek') ? 0.6 : 0) + (M.acted.has(m) ? 0.5 : 0) + (trait(m, 'two') && z < 3 && count(T, 'onetwo') ? 1 : 0); };
   return men.slice().sort((a, b) => val(b) - val(a))[0];
 }

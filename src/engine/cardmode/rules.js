@@ -48,7 +48,7 @@ function* trim(M, side, lost) {
 // Who stands in the way: everybody of the other side who is in the area of the ball and has not been beaten this turn.
 export const guards = (M) => M.teams[1 - M.side].men.filter((m) => m.at && zoneFor(M.side, m.at) === M.z && !M.beaten.has(m) && !out(M, m));
 // Who may take over, where he stands: this area or the next one, and only once in an attack. The ball goes to him, not he to the ball.
-export const nextMen = (M) => M.teams[M.side].men.filter((m) => m.at && !M.acted.has(m) && m.stun <= M.count && Math.abs(zoneFor(M.side, m.at) - M.z) <= 1);
+export const nextMen = (M) => M.teams[M.side].men.filter((m) => m.at && m !== M.car && (!M.acted.has(m) || trait(m, 'again')) && m.stun <= M.count && Math.abs(zoneFor(M.side, m.at) - M.z) <= 1);
 const moveTo = (M, z) => { M.z = z; M.car.at = zoneFor(M.side, z); };
 
 // Men an Exhausted can be put on: it waits there until he has the ball, one at a time
@@ -62,6 +62,7 @@ export function uses(M) {
   for (const c of T.hand) for (const as of Object.keys(can)) if (can[as] && (c.type === as || turnsInto([M.car], c, as))) add(c, as);
   return [...out, ...actsOf(M)];
 }
+const helper = (M, T) => T.men.find((m) => trait(m, 'alone') && !out(M, m));
 // ... and what the other side can answer with. Against a Shoot the keeper is in the way too.
 export function answers(M, as, foes, silent, sure = false) {
   const T = M.teams[1 - M.side], out = [], want = COUNTER[as];
@@ -71,6 +72,8 @@ export function answers(M, as, foes, silent, sure = false) {
     if ((c.type === want && foes.length) || turnsInto(men, c, want) || (shot && c.sig && !foes.length && fxOf(c, [K]).alone)) out.push({ card: c, as: want });
     if (as === 'dribble' && foes.length && fxOf(c, foes).wide) out.push({ card: c, as: 'intercept' });
   }
+  // with nobody in the way a Block only works thanks to a skill (`helper`)
+  if (shot && !foes.length && !silent && helper(M, T)) for (const c of T.hand) if (c.type === want && !out.some((u) => u.card === c)) out.push({ card: c, as: want });
   const d = as !== 'onetwo' && T.hand.length && M.teams[M.side].hand.length ? men.find((m) => trait(m, 'duel') && !M.dueled.has(m)) : null;
   if (d) out.push({ skill: 'duel', who: d });
   return out;
@@ -83,15 +86,28 @@ function* bonus(M, side, card, F) {
   if (F.lose) yield* rob(M, 1 - side, F.lose, 'card');
   if (F.draw) yield* draw(M, side, F.draw, 'card');
 }
+// He looks at the top `n` cards of his deck and takes one, the others stay on top.
+function* peekAt(M, side, who, id, n) {
+  const T = M.teams[side]; if (T.hand.length >= N.full) return;
+  yield { ev: 'skill', who, skill: id };
+  const top = Array.from({ length: n }, () => take(M, T)).filter(Boolean);
+  if (!top.length) return;
+  const c = (yield { ask: 'take', side, cards: top, who, skill: id }) ?? top[0];
+  T.hand.push(c); T.draw.push(...top.filter((q) => q !== c).reverse());
+  yield { ev: 'draw', side, cards: [c], why: id };
+}
+// Keys that are a number of cards: he draws them (gain), or the others lose them (strip)
+function* gain(M, m, key) { if (trait(m, key)) { yield { ev: 'skill', who: m, skill: idOf(m, key) }; yield* draw(M, m.side, sum(m, key), 'skill'); } }
+function* strip(M, m, key) { if (trait(m, key) && M.teams[1 - m.side].hand.length) { yield { ev: 'skill', who: m, skill: idOf(m, key) }; yield* rob(M, 1 - m.side, sum(m, key), 'skill'); } }
 // The ball is gone. `by` has it now (null: nobody, the keeper kicks off); who lost it to him in a challenge is stunned.
 function* lose(M, why, by, challenge = true) {
   const side = M.side, gk = by?.pos === 'GK';
   yield { ev: 'lost', side, why, by };
   if (challenge && !gk) yield* stun(M, [M.car], side);
   if (challenge && by) {
-    if (trait(by, 'winDraw')) { yield { ev: 'skill', who: by, skill: idOf(by, 'winDraw') }; yield* draw(M, 1 - side, sum(by, 'winDraw'), 'skill'); }
+    yield* gain(M, by, 'winDraw');
     if (trait(by, 'swap')) yield* swap(M, by, side, idOf(by, 'swap'));
-    if (trait(by, 'rob') && M.teams[side].hand.length) { yield { ev: 'skill', who: by, skill: idOf(by, 'rob') }; yield* rob(M, side, sum(by, 'rob'), 'skill'); }
+    yield* strip(M, by, 'rob');
   }
   return gk || !by ? {} : { by };
 }
@@ -132,15 +148,9 @@ function* attack(M, side, first) {
     // start
     yield { ev: 'phase', phase: 'start' };
     const peek = sum(M.car, 'peek');
-    if (peek) {
-      const id = idOf(M.car, 'peek'); yield { ev: 'skill', who: M.car, skill: id };
-      const top = Array.from({ length: peek }, () => take(M, T)).filter(Boolean);
-      if (top.length) {
-        const c = (yield { ask: 'take', side, cards: top, who: M.car, skill: id }) ?? top[0];
-        T.hand.push(c); T.draw.push(...top.filter((q) => q !== c).reverse());
-        yield { ev: 'draw', side, cards: [c], why: id };
-      }
-    }
+    if (peek) yield* peekAt(M, side, M.car, idOf(M.car, 'peek'), peek);
+    const shut = M.teams[1 - side].hand.filter((c) => !M.teams[1 - side].open.has(c));
+    if (trait(M.car, 'reveal') && shut.length) { const id = idOf(M.car, 'reveal'); yield { ev: 'skill', who: M.car, skill: id }; yield* show(M, 1 - side, shut, sum(M.car, 'reveal'), M.car, id); }
     // judgement
     yield { ev: 'phase', phase: 'judge' };
     let rest = false;
@@ -148,8 +158,13 @@ function* attack(M, side, first) {
     for (const m of T.men.filter((q) => !out(M, q))) for (const [id, j] of judges(m, 'turn')) if (yield* judge(M, side, m, id, j.good)) yield* draw(M, side, j.draw, id);
     // draw
     yield { ev: 'phase', phase: 'draw' };
-    if (!rest) yield* draw(M, side, N.draw + (T.hp <= 2 ? rule(T, 'lowDraw') ?? 0 : 0), 'turn');
-    if (M.turn === 1) { const L = M.teams[1 - side].men.filter((m) => trait(m, 'guardDraw')); yield* draw(M, 1 - side, N.guard + L.reduce((a, m) => a + sum(m, 'guardDraw'), 0), 'guard', L.map((m) => [m, idOf(m, 'guardDraw')])); }
+    const late = T.hp <= 2 ? T.men.filter((m) => trait(m, 'lateDraw')) : [];
+    if (!rest) yield* draw(M, side, N.draw + (T.hp <= 2 ? rule(T, 'lowDraw') ?? 0 : 0) + late.reduce((a, m) => a + sum(m, 'lateDraw'), 0), 'turn', late.map((m) => [m, idOf(m, 'lateDraw')]));
+    if (M.turn === 1) {
+      const O = M.teams[1 - side].men, L = O.filter((m) => trait(m, 'guardDraw')), eye = O.find((m) => trait(m, 'guardPeek'));
+      if (eye) yield* peekAt(M, 1 - side, eye, idOf(eye, 'guardPeek'), trait(eye, 'guardPeek')); // instead of the blind one
+      yield* draw(M, 1 - side, (eye ? 0 : N.guard) + L.reduce((a, m) => a + sum(m, 'guardDraw'), 0), 'guard', L.map((m) => [m, idOf(m, 'guardDraw')]));
+    }
     // play
     yield { ev: 'phase', phase: 'play' };
     for (;;) {
@@ -172,14 +187,15 @@ function* attack(M, side, first) {
       if (c) { const F = fxOf(c, foes), by = F.by ?? foes[0]; drop(D, c); yield { ev: 'answer', side: 1 - side, use: { card: c, as: 'intercept' }, who: by, steal: true }; yield* bonus(M, 1 - side, c, F); return yield* lose(M, 'steal', by); }
     }
     const from = M.car; M.car = to; M.z = zoneFor(side, to.at);
-    yield { ev: 'pass', side, to, z: M.z };
-    if (trait(from, 'passDraw')) { yield { ev: 'skill', who: from, skill: idOf(from, 'passDraw') }; yield* draw(M, side, sum(from, 'passDraw'), 'skill'); }
+    yield { ev: 'pass', side, to, z: M.z, skills: M.acted.has(to) ? [[to, idOf(to, 'again')]] : [] };
+    yield* gain(M, from, 'passDraw');
+    if (!M.used) yield* gain(M, from, 'calmDraw');
   }
 }
 
 // A card is played. Returns nothing (the turn goes on) or { by } = the attack is over.
 function* use(M, u) {
-  const { side } = M, T = M.teams[side], D = M.teams[1 - side], { card, as } = u, F = fxOf(card, [M.car]);
+  const { side } = M, T = M.teams[side], D = M.teams[1 - side], { card, as } = u, F = fxOf(card, [M.car]), first = !M.used;
   drop(T, card); M.used = true;
   const skills = card.type !== as ? [turner([M.car], card, as)] : as !== 'shoot' && guards(M).length && unstoppable(M.car, card, as) ? [[M.car, idOf(M.car, 'sure')]] : [];
   yield { ev: 'use', side, who: M.car, use: u, z: M.z, skills };
@@ -204,18 +220,21 @@ function* use(M, u) {
     m.tired = true; yield { ev: 'tired', side, who: m };
     return null;
   }
-  if (as === 'shoot') return yield* shoot(M, u, F);
+  if (as === 'shoot') return yield* shoot(M, u, F, first);
   // Dribble and 1-2: the men of this area may stop it
-  const foes = guards(M), list = answers(M, as, foes, false, sureOf(M, u)), a = list.length ? yield { ask: 'answer', side: 1 - side, uses: list, against: u, need: 1 } : null;
+  const foes = guards(M);
+  if (as === 'onetwo' && !sureOf(M, u)) for (const m of foes) for (const [id, j] of judges(m, 'pass')) if (yield* judge(M, 1 - side, m, id, j.good)) return yield* lose(M, 'cut', m);
+  const list = answers(M, as, foes, false, sureOf(M, u)), a = list.length ? yield { ask: 'answer', side: 1 - side, uses: list, against: u, need: 1 } : null;
   if (a?.skill) {
     const won = yield* duel(M, a.who);
     if (won) return yield* lose(M, 'duel', a.who);
   } else if (a) {
     const A = fxOf(a.card, foes), turn = a.card.type !== a.as ? turner(foes, a.card, a.as) : null, by = A.by ?? turn?.[0] ?? foes[0];
-    drop(D, a.card); yield { ev: 'answer', side: 1 - side, use: a, who: by, stops: true, skills: turn ? [turn] : [] };
+    const fair = a.as === 'tackle' && !A.clean ? foes.find((m) => trait(m, 'clean')) : null;
+    drop(D, a.card); yield { ev: 'answer', side: 1 - side, use: a, who: by, stops: true, skills: [...(turn ? [turn] : []), ...(fair ? [[fair, idOf(fair, 'clean')]] : [])] };
     yield* bonus(M, 1 - side, a.card, A);
     // a Tackle can be a foul: judgement of the man who made it
-    if (a.as === 'tackle' && !A.clean && (yield* judge(M, 1 - side, by, 'foul', M.z === 3 ? ['red', 'yellow'] : ['red']))) {
+    if (a.as === 'tackle' && !A.clean && !fair && (yield* judge(M, 1 - side, by, 'foul', M.z === 3 ? ['red', 'yellow'] : ['red']))) {
       if (M.z === 3) return yield* penalty(M);
       moveTo(M, M.z + 1); yield { ev: 'forward', side, z: M.z, why: 'freekick' };
       yield* stun(M, [by], 1 - side);
@@ -223,13 +242,13 @@ function* use(M, u) {
     }
     return yield* lose(M, a.as === 'tackle' ? 'tackle' : 'cut', by); // cancelled: the ball is his
   }
-  const past = function* () { if (foes.length && trait(M.car, 'beatDraw')) { yield { ev: 'skill', who: M.car, skill: idOf(M.car, 'beatDraw') }; yield* draw(M, side, sum(M.car, 'beatDraw'), 'skill'); } };
-  if (M.z === 3) { const m = guards(M)[0]; if (m) { M.beaten.add(m); yield { ev: 'beaten', side, who: m, as }; yield* stun(M, [m], 1 - side); yield* past(); } return null; }
+  const past = function* (L) { if (L.length) { yield* gain(M, M.car, 'beatDraw'); yield* strip(M, M.car, 'beatRob'); } for (const m of L) yield* gain(M, m, 'pastDraw'); };
+  if (M.z === 3) { const m = guards(M)[0]; if (m) { M.beaten.add(m); yield { ev: 'beaten', side, who: m, as }; yield* stun(M, [m], 1 - side); yield* past([m]); } return null; }
   const far = trait(M.car, 'two') === as && M.z === 1;
   moveTo(M, Math.min(3, M.z + (far || F.two ? 2 : 1)));
   yield { ev: 'forward', side, z: M.z, why: as, skills: far ? [[M.car, idOf(M.car, 'two')]] : [] };
   yield* stun(M, foes, 1 - side);
-  yield* past();
+  yield* past(foes);
   return null;
 }
 
@@ -244,12 +263,14 @@ function* duel(M, by) {
   return won;
 }
 
-function* shoot(M, u, F) {
+function* shoot(M, u, F, first) {
   const { side } = M, D = M.teams[1 - side], car = M.car, c = u.card, clear = M.clear, silent = !!trait(car, 'silent') || !!F.silent, K = keeper(D);
-  const hard = c.n >= (trait(car, 'dmg')?.from ?? 99) ? 1 : 0, dmg = 1 + (M.coach ? 1 : 0) + (F.dmg ?? 0) + hard;
-  let foes = guards(M), need = 1 + sum(car, 'need') + (F.need ?? 0), last = foes[0];
+  const hard = c.n >= (trait(car, 'dmg')?.from ?? 99) ? 1 : 0, early = first ? sum(car, 'early') : 0;
+  let dmg = 1 + (M.coach ? 1 : 0) + (F.dmg ?? 0) + hard, foes = guards(M), need = 1 + sum(car, 'need') + early + (F.need ?? 0), last = foes[0];
   M.shot = true; M.coach = false; M.clear = false;
-  for (const id of [trait(car, 'silent') && idOf(car, 'silent'), sum(car, 'need') && idOf(car, 'need'), hard && idOf(car, 'dmg')]) if (id) yield { ev: 'skill', who: car, skill: id };
+  for (const id of [trait(car, 'silent') && idOf(car, 'silent'), sum(car, 'need') && idOf(car, 'need'), early && idOf(car, 'early'), hard && idOf(car, 'dmg')]) if (id) yield { ev: 'skill', who: car, skill: id };
+  for (const [id, j] of judges(car, 'strike')) if (yield* judge(M, side, car, id, j.good)) dmg++;
+  if (!silent) for (const m of foes) yield* strip(M, m, 'shotRob');
   // everybody in this area has a go: first the skills that work by themselves, then the cards
   if (!silent) for (const m of foes) {
     const id = holder(m, c);
@@ -266,8 +287,9 @@ function* shoot(M, u, F) {
     if (!a) break;
     if (a.skill) { if (yield* duel(M, a.who)) return yield* lose(M, 'duel', a.who); yield* stun(M, [a.who], 1 - side); foes = guards(M); continue; }
     const A = fxOf(a.card, hands(M, foes)), turn = a.card.type !== a.as ? turner([...foes, K], a.card, a.as) : null; last = A.by ?? turn?.[0] ?? foes[0] ?? K; need = Math.max(0, need - (A.worth ?? 1));
+    const help = !foes.length && !turn && !A.alone ? helper(M, D) : null;
     drop(D, a.card);
-    yield { ev: 'answer', side: 1 - side, use: a, who: last, stops: need === 0, need, skills: turn ? [turn] : [] };
+    yield { ev: 'answer', side: 1 - side, use: a, who: last, stops: need === 0, need, skills: turn ? [turn] : help ? [[help, idOf(help, 'alone')]] : [] };
     yield* bonus(M, 1 - side, a.card, A);
   }
   if (need <= 0) return yield* stopped(M, last);
@@ -276,6 +298,8 @@ function* shoot(M, u, F) {
     const id = m === K ? holder(m, c) : null;
     if (id) { yield { ev: 'skill', who: m, skill: id }; return yield* lose(M, 'save', m); }
     if (m === K) { for (const [j, q] of judges(m, 'shot')) if (need > 0 && (yield* judge(M, 1 - side, m, j, q.good))) need--; if (need <= 0) return yield* lose(M, 'save', m); }
+    const hold = idOf(m, 'catch'), cards = hold ? D.hand.filter((q) => q.suit === c.suit && q.n > c.n) : [], g = cards.length ? yield { ask: 'give', side: 1 - side, cards, who: m, skill: hold, why: 'catch' } : null;
+    if (g) { yield { ev: 'skill', who: m, skill: hold }; drop(D, g); yield { ev: 'discard', side: 1 - side, cards: [g], why: 'pay' }; return yield* lose(M, m === K ? 'save' : 'block', m); }
     for (const [j, q] of judges(m, 'last')) if (yield* judge(M, 1 - side, m, j, q.good)) return yield* lose(M, m === K ? 'save' : 'block', m);
   }
   yield* goal(M, dmg, 'shoot');
@@ -287,11 +311,13 @@ function* stopped(M, by) {
   return yield* lose(M, by.pos === 'GK' ? 'save' : 'block', by);
 }
 function* goal(M, dmg, how) {
-  const D = M.teams[1 - M.side];
+  const D = M.teams[1 - M.side], S = dmg > 1 && how === 'shoot' ? D.men.find((m) => trait(m, 'soft')) : null;
+  if (S) { dmg = Math.max(1, dmg - sum(S, 'soft')); yield { ev: 'skill', who: S, skill: idOf(S, 'soft') }; }
   D.hp = Math.max(0, D.hp - dmg); M.goals++;
   yield { ev: 'goal', side: M.side, who: M.car, dmg, hp: D.hp, how };
   if (!D.hp) { M.winner = M.side; return; }
-  for (const m of D.men) if (trait(m, 'hurtDraw')) { yield { ev: 'skill', who: m, skill: idOf(m, 'hurtDraw') }; yield* draw(M, D.side, sum(m, 'hurtDraw'), 'skill'); }
+  yield* gain(M, M.car, 'goalDraw');
+  for (const m of D.men) yield* gain(M, m, 'hurtDraw');
 }
 function* penalty(M) {
   const { side } = M, D = M.teams[1 - side], K = keeper(D);

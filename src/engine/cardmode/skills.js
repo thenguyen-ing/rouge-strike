@@ -9,7 +9,7 @@ export const idOf = (m, key) => traits(m, key)[0]?.[0] ?? null;
 export const sum = (m, key) => traits(m, key).reduce((a, [, v]) => a + v, 0);
 export const rule = (T, key) => BOSS_RULES[T.rule]?.[key]; // what the whole team of a boss has
 export const judges = (m, when) => traits(m, 'judge').filter(([, j]) => j.when === when);
-const fits = (rule, c) => rule.suits?.includes(c.suit) || rule.types?.includes(c.type) || false;
+const fits = (rule, c) => rule.suits?.includes(c.suit) || rule.types?.includes(c.type) || c.n <= (rule.max ?? 0);
 // may one of `men` play card `c` as `type`, thanks to a skill?
 export const turnsInto = (men, c, type) => c.type !== type && men.some((m) => traits(m, 'as').some(([, a]) => a[type] && fits(a[type], c)));
 // ... and who of them, with which skill: [man, id]

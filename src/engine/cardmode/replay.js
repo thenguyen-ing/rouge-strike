@@ -3,7 +3,7 @@ import { decide } from './ai.js';
 
 const HAND = new Set(['duel', 'discard', 'show']), MANY = new Set(['discard', 'show']), PLACE = new Set(['pick', 'look', 'corner']), LIST = { play: 'uses', answer: 'uses', steal: 'cards', take: 'cards', give: 'cards', next: 'men', target: 'men' };
 // The number of the rules: a match saved under older ones would end elsewhere and begins anew. Raise it with every change of rules, AI, packs or skills.
-export const RULES = 3;
+export const RULES = 4;
 // an answer as a number (a list of numbers when cards are put down); -1 = none
 export function encode(M, q, a) {
   if (PLACE.has(q.ask)) return a;

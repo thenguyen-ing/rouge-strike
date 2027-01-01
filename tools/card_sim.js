@@ -1,8 +1,11 @@
-// Card mode, whole runs played by the AI on both sides: node tools/card_sim.js [runs]. Says how far it gets and how long it takes.
+// Card mode, whole runs played by the AI on both sides: node tools/card_sim.js [runs] [all] [fixed] [skills]. Says how far it gets and how long it takes.
+// The five are drafted at random; fixed = always the team YOU. skills = matches won by formation and by starting skill (best with all).
 import { YOU, STAGES, TYPES } from '../src/data/cardmode.js';
 import { decide } from '../src/engine/cardmode/ai.js';
 import { newMatch, play } from '../src/engine/cardmode/rules.js';
 import { homeSide, awaySide, plainMen } from '../src/engine/cardmode/rivals.js';
+import { newDraft, chooseShape, choosePlayer, offerOf, stepOf } from '../src/engine/cardmode/draft.js';
+import { makeRng } from '../src/rng.js';
 import * as R from '../src/engine/cardmode/run.js';
 
 const LIKE = ['power', 'double', 'talk', 'longone', 'sprint', 'slalom', 'clean', 'press', 'reading', 'curler'];
@@ -35,9 +38,10 @@ export function fight(run, seed) {
   return { M, stops, kind: f.kind };
 }
 if (process.argv[1]?.endsWith('card_sim.js')) {
-  const n = +(process.argv[2] ?? 300), S = STAGES.map(() => ({ match: [0, 0], elite: [0, 0], boss: [0, 0] })), sum = { fights: 0, turns: 0, stops: 0, cleared: 0 }, keep = process.argv[3] === 'all'; // all: goes on after a defeat, so that every stage is seen
+  const n = +(process.argv[2] ?? 300), S = STAGES.map(() => ({ match: [0, 0], elite: [0, 0], boss: [0, 0] })), sum = { fights: 0, turns: 0, stops: 0, cleared: 0 }, keep = process.argv.includes('all'), fixed = process.argv.includes('fixed'), by = {}, note = (k, won) => { const q = (by[k] ??= [0, 0]); q[1]++; if (won) q[0]++; }; // all: goes on after a defeat, so that every stage is seen
   for (let s = 1; s <= n; s++) {
-    const run = R.newRun(YOU.skills, YOU.formation, s * 7);
+    const d = newDraft(s), dice = makeRng(s); chooseShape(d, dice.pick(d.formations)); while (stepOf(d)) choosePlayer(d, dice.pick(offerOf(d)));
+    const run = fixed ? R.newRun(YOU.skills, YOU.formation, s * 7) : R.newRun(d.picks, d.formation, s * 7);
     let ok = true;
     for (let i = 0; i < 99 && !['over', 'won'].includes(run.phase); i++) {
       grow(run);
@@ -46,10 +50,12 @@ if (process.argv[1]?.endsWith('card_sim.js')) {
       const { M, stops, kind } = fight(run, s * 100 + i), q = S[run.stageIdx][kind];
       q[1]++; sum.fights++; sum.turns += M.count; sum.stops += stops;
       if (M.winner === 0) q[0]++; else ok = false;
+      for (const k of [run.formation, ...run.seats.map((m) => m.skill)]) note(k, M.winner === 0);
       if (M.winner === 0 || keep) R.win(run); else R.lost(run);
     }
     if (ok && run.phase === 'won') sum.cleared++;
   }
+  if (process.argv.includes('skills')) for (const [k, [w, m]] of Object.entries(by).sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1])) console.log(k.padEnd(12), `${Math.round((100 * w) / m)}% of ${m}`);
   S.forEach((q, i) => console.log(STAGES[i].name.padEnd(14), Object.entries(q).map(([k, [w, m]]) => `${k} ${m ? Math.round((100 * w) / m) : '-'}% of ${m}`).join(', ')));
   console.log(`runs cleared ${((100 * sum.cleared) / n).toFixed(1)}%, ${(sum.fights / n).toFixed(1)} matches a run, ${(sum.turns / sum.fights).toFixed(1)} turns and ${(sum.stops / sum.fights).toFixed(1)} judgements or duels a match`);
 }

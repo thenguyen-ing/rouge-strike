@@ -9,6 +9,7 @@ const MAY = {
   challenge: (M, T, D) => !M.used && T.hand.length > 0 && D.hand.length > 0 && rivals(M).length > 0, // before his first card: else there would be nothing to lose
   tell: (M, T, D) => !M.shot && !M.clear && T.hand.length > 1 && D.hand.length > 0,
   bluff: (M, T) => !M.shot && !M.coach && T.hand.length > 1,
+  cycle: (M, T) => T.hand.length > 0,
   scout: (M, T, D) => T.hand.length > 0 && D.hand.length > 0,
 };
 export const actsOf = (M) => traits(M.car, 'act').filter(([id, k]) => !M.done.has(id) && MAY[k](M, M.teams[M.side], M.teams[1 - M.side])).map(([skill, act]) => ({ skill, act, who: M.car }));
@@ -42,6 +43,13 @@ const ACTS = {
     yield { ev: 'skill', who, skill }; yield* pay(T, c, side);
     const L = D.hand.filter((q) => q.suit === 'red');
     if (L.length) yield* show(M, 1 - side, L, 1, who, skill); else { M.coach = true; yield { ev: 'ready', side, who, skill, what: 'coach' }; }
+    return null;
+  },
+  // a card for another one, two for a yellow one
+  * cycle(M, { who, skill }, T) {
+    const { side } = M, c = yield { ask: 'give', side, cards: T.hand.slice(), who, skill, why: 'cycle' };
+    if (!c) { M.done.delete(skill); return null; }
+    yield { ev: 'skill', who, skill }; yield* pay(T, c, side); yield* draw(M, side, c.suit === 'yellow' ? 2 : 1, 'skill');
     return null;
   },
   // they show two: one of yours with the suit of either, and you draw two

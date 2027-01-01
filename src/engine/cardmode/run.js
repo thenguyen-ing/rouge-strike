@@ -4,7 +4,7 @@
 //   { kind: 'card', cards }  { kind: 'skill', skills, from }  { kind: 'free', gold | suit: n }  { kind: 'event', id }
 import { makeRng, hashSeed } from '../../rng.js';
 import { generateStageMap } from '../map.js';
-import { GENERALS, SKILLS, SUIT_IDS, RARES, STAGES, YOU, goldOf } from '../../data/cardmode.js';
+import { GENERALS, SKILLS, SUIT_IDS, RARES, STAGES, YOU, EXTRA_HP, goldOf } from '../../data/cardmode.js';
 import { SKILL_IDS } from '../../data/cardskills.js';
 import { EVENTS, WORKSHOP } from '../../data/cardevents.js';
 import { packOf, special, isDefence, MIN_DEFENCE } from './cards.js';
@@ -20,7 +20,7 @@ export const FIGHTS = ['match', 'elite', 'boss'];
 const PLACES = [{ match: 0.8, elite: 0.2 }, { lab: 0.4, rest: 0.3, event: 0.3 }, { match: 0.45, elite: 0.35, event: 0.2 }, { lab: 0.35, rest: 0.35, event: 0.3 }, { rest: 0.4, lab: 0.4, event: 0.2 }];
 
 export function newRun(skills, formation, seed) {
-  const run = { v: 2, seed, rng: makeRng(hashSeed('cards', seed)), formation, hp: YOU.hp, coins: 2, stageIdx: 0, phase: 'map', todo: [], next: null, won: 0, met: [], seats: skills.map((skill) => ({ skill, learned: [], cards: packOf(skill) })) };
+  const run = { v: 2, seed, rng: makeRng(hashSeed('cards', seed)), formation, hp: YOU.hp + (EXTRA_HP[formation] ?? 0), coins: 2, stageIdx: 0, phase: 'map', todo: [], next: null, won: 0, met: [], seats: skills.map((skill) => ({ skill, learned: [], cards: packOf(skill) })) };
   startStage(run, 0);
   return run;
 }

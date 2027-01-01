@@ -32,7 +32,7 @@ export function outcome(e) {
   const w = why(e), when = w.when, us = e.side === 0, it = us ? 'You' : 'They';
   if (e.reason === 'tired') return e.ok ? `${it} draw as always` : `${it} draw no cards this turn`;
   if (!when) return e.ok ? (e.good.length > 1 ? 'Foul near goal: penalty' : 'Foul: free kick, one area forward') : `Clean: ${e.who.short} has the ball`;
-  return { turn: e.ok ? `${it} draw 1 more card` : 'No extra card', shot: e.ok ? 'It counts as a Block' : 'It does not help', last: e.ok ? `${e.who.short} holds the Shoot` : 'The Shoot gets past him', miss: e.ok ? 'He keeps the ball and may shoot again' : 'The ball is gone' }[when];
+  return { turn: e.ok ? `${it} draw 1 more card` : 'No extra card', shot: e.ok ? 'It counts as a Block' : 'It does not help', last: e.ok ? `${e.who.short} holds the Shoot` : 'The Shoot gets past him', strike: e.ok ? 'This Shoot costs 1 HP more' : 'A Shoot like any other', pass: e.ok ? `Offside: ${e.who.short} has the ball` : 'The 1-2 goes on', miss: e.ok ? 'He keeps the ball and may shoot again' : 'The ball is gone' }[when];
 }
 
 export const moments = {

@@ -20,7 +20,7 @@ export function drawRules(r, pageNo, pages = 2) {
     SUIT_IDS.forEach((s, i) => { suitIcon(r, s, 26 + i * 74, 206, 14); T(SUITS[s].name, 43 + i * 74, 209, { bold: true, c: SUITS[s].color }); });
     T('Judgement: the top card of a deck is turned over, its suit decides. Duel: both show a card, the higher number wins.', 26, 225, { c: C.dim, max: 420 });
   } else if (pageNo === 2) {
-    line('Five players, one deck', 'Every player brings eight cards. All five play from the same hand.', 44);
+    line('Five players, one deck', 'You pick a formation and the players for it, each brings eight cards. All five play from the same hand.', 44);
     line('The card with his face', 'Anybody may play it. When he plays it himself it does more. A yellow mark at his name: his card is in your hand.', 76);
     line('Skills can be taught', 'Everybody keeps the skill he comes with and can learn two more, whichever they are. Tap a player at the side to read them.', 108);
     line('After a win', 'Pick a gold card (it does more, whoever plays it) for an old one. An elite also teaches a skill. The shop is always open on the map.', 142);
