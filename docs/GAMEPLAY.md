@@ -492,6 +492,10 @@ Boards keep the 10 best results, and the last 30 days of dailies.
 
 A roguelike of its own on the title screen. Five players bring eight cards each: one deck of 40, one hand for the whole team. Every card is answered by a card, there are no stats.
 
+**The start.** Pick one of three formations (drawn from six: 1-2-1, 2-1-1, 1-1-2, 2-2-0, 2-0-2, 0-2-2; the last one leaves your keeper alone, so your goal has 1 HP more). Then pick your players position by position, keeper first: five are on offer each time, out of eight for every position, each with a skill of his own. Back takes the last pick back.
+
+**Deck and shop.** Your 40 cards lie there as one deck, sorted by type, suit or number. Below are the counts of every suit and type; tap one to pick those cards out. The page Players shows who knows which skill and is where you sign somebody else.
+
 **A match.** Each goal has HP; at 0 the match is over. A turn: start, judgement, draw 2, play as many cards as you like (one Shoot), pass the ball on. An attack has at most three turns. Shoot is stopped by Block, Dribble by Tackle, 1-2 by Intercept; whoever stops a move has the ball. After every turn a side keeps as many cards as its goal has HP (at least 2, an elite at most 3, a boss at most 4) and chooses what it puts down.
 
 **Judgement and duel.** Judgement: the top card of a deck is turned over and its suit decides (a Tackle can be a foul this way). Duel of numbers: both sides show a card, the higher number wins the ball, level keeps it with the man on the ball.

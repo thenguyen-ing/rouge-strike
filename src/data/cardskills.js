@@ -5,11 +5,15 @@
 // Keys, with the ball: need (Blocks more), silent (no skill against his Shoot), as (cards he may play as something else, by suit or type),
 //   two (this type goes two areas), peek (cards to choose from at the start), sure ({ type, suits }: cannot be stopped), dmg ({ from }: number from which
 //   a Shoot costs 1 HP more), passDraw, beatDraw (cards after a pass, after getting past somebody)
-//   act = a skill he uses himself, once a turn: challenge | tell | bluff | scout (engine/cardmode/acts.js)
+//   early (Blocks more when the Shoot is his first card of the turn), beatRob (cards they lose when he gets past somebody), goalDraw (cards after his goal),
+//   calmDraw (cards when he passes on without having played one), reveal (cards they show at the start of his turn), again (he may have the ball twice in an attack)
+//   act = a skill he uses himself, once a turn: challenge | tell | bluff | scout | cycle (engine/cardmode/acts.js)
 // In the way: as, duel, hold ({ suit | min | max }: a Shoot he simply stops), corner (rules out a corner at a penalty), winDraw, rob (cards you draw, they lose when he wins the ball), swap (then they show a card, he may take it for one of his),
 //   prove (against a Shoot: they show another card of its suit, or it counts as a Block)
-// Always: keep (cards more after a turn), guardDraw (when they start an attack), hurtDraw (after a goal against you), steady (never stunned), showDraw (cards when your side has to show some)
-// judge = a judgement: when: turn | shot (counts as a Block) | last (he holds it) | miss (the ball comes back to him), good = suits, yes / no = the outcome in a word or two, ask = the question
+//   clean (Tackles there are never a foul), shotRob (cards they lose when they shoot there), pastDraw (cards when they get past him), catch (a higher card of its suit holds a Shoot)
+// Always: soft (a Shoot for more than 1 HP costs 1 less), alone (Blocks work with nobody in the way), lateDraw (cards more a turn at 2 HP or less), guardPeek (when they start an attack: one of the top cards, not a blind one),
+//   keep (cards more after a turn), guardDraw (when they start an attack), hurtDraw (after a goal against you), steady (never stunned), showDraw (cards when your side has to show some)
+// judge = a judgement: when: turn | shot (counts as a Block) | strike (his Shoot costs 1 HP more) | pass (cuts out a 1-2) | last (he holds it) | miss (the ball comes back to him), good = suits, yes / no = the outcome in a word or two, ask = the question
 export const WHEN = { ball: 'With the ball', way: 'In the way', team: 'Always' };
 export const SKILLS = {
   // ---- somebody comes with them ----
@@ -25,6 +29,26 @@ export const SKILLS = {
   gloves: { name: 'Iron Gloves', pos: 'GK', when: 'way', icon: 'golden_gloves', hold: { suit: 'yellow' }, text: 'He stops every yellow Shoot.' },
   reader: { name: 'Mind Reader', pos: 'GK', when: 'way', icon: 'mind', hold: { max: 4 }, corner: true, text: 'He stops a Shoot with number 1 to 4. As a keeper he rules out a wrong corner at a penalty.' },
   reflex: { name: 'Reflex', pos: 'GK', when: 'way', icon: 'cat_reflex', judge: { when: 'last', good: ['green'], yes: 'Saved', no: 'Beaten', ask: 'Does {m} still reach the Shoot?' }, text: 'A Shoot that beats everybody: judgement. Green, and he holds it.' },
+  onfire: { name: 'On Fire', pos: 'FW', when: 'ball', icon: 'hot_streak', goalDraw: 3, text: 'When he scores: draw 3 cards.' },
+  firsttouch: { name: 'First Touch', pos: 'FW', when: 'ball', icon: 'falcon_volley', early: 1, text: 'If a Shoot is his first card of the turn, it needs 1 Block more.' },
+  improviser: { name: 'Improviser', pos: 'FW', when: 'ball', icon: 'rainbow_flick', as: { shoot: { types: ['dribble', 'onetwo'] } }, text: 'He may play a Dribble or a 1-2 as a Shoot.' },
+  bulldozer: { name: 'Bulldozer', pos: 'FW', when: 'ball', icon: 'battering_ram', beatRob: 1, text: 'When he gets past somebody: they lose 1 card.' },
+  allin: { name: 'All or Nothing', pos: 'FW', when: 'ball', icon: 'all_in', judge: { when: 'strike', good: ['red'], yes: '1 HP more', no: 'As always', ask: 'Does {m} hit it with all he has?' }, text: 'His Shoot: judgement. Red, and it costs 1 HP more.' },
+  metronome: { name: 'Metronome', pos: 'MF', when: 'ball', icon: 'metronome', calmDraw: 2, text: 'When he passes on without having played a card: draw 2 cards.' },
+  mindgames: { name: 'Mind Games', pos: 'MF', when: 'ball', icon: 'telepathy', reveal: 2, text: 'At the start of his turn they show 2 cards.' },
+  nonstop: { name: 'Non-stop', pos: 'MF', when: 'team', icon: 'energy_drink', again: true, text: 'He may have the ball twice in one attack.' },
+  recycler: { name: 'Recycler', pos: 'MF', when: 'ball', icon: 'tiki_taka', act: 'cycle', text: 'Once a turn, put a card down: draw 1 card, or 2 if it was yellow.' },
+  control: { name: 'Close Control', pos: 'MF', when: 'ball', icon: 'step_over', as: { dribble: { max: 5 } }, text: 'He may play any card with number 1 to 5 as a Dribble.' },
+  lesson: { name: 'Lesson Learned', pos: 'DF', when: 'way', icon: 'rebound_hunter', pastDraw: 2, text: 'When they get past him: draw 2 cards.' },
+  offside: { name: 'Offside Trap', pos: 'DF', when: 'way', icon: 'checkmate', judge: { when: 'pass', good: ['purple'], yes: 'Offside', no: 'Play on', ask: 'Does {m} catch them offside?' }, text: 'A 1-2 against him: judgement. Purple, and the ball is his.' },
+  frontfoot: { name: 'Front Foot', pos: 'DF', when: 'way', icon: 'slide_tackle', as: { tackle: { types: ['block'] }, intercept: { types: ['block'] } }, text: 'You may play a Block as a Tackle or an Intercept while he stands there.' },
+  timing: { name: 'Perfect Timing', pos: 'DF', when: 'way', icon: 'clean_sweep', clean: true, text: 'Your Tackles are never a foul while he stands there.' },
+  inyourface: { name: 'In Your Face', pos: 'DF', when: 'way', icon: 'avalanche', shotRob: 1, text: 'When they shoot against him, they lose 1 card first.' },
+  organiser: { name: 'Organiser', pos: 'GK', when: 'team', icon: 'great_wall', guardPeek: 3, text: 'When they start an attack you do not draw blind: take 1 of the top 3 cards.' },
+  softhands: { name: 'Soft Hands', pos: 'GK', when: 'team', icon: 'velvet_paw', soft: 1, text: 'A Shoot that costs you more than 1 HP costs 1 HP less.' },
+  stretch: { name: 'Full Stretch', pos: 'GK', when: 'way', icon: 'sky_somersault', catch: true, text: 'A Shoot beats everybody: put down a higher card of its suit, and he holds it.' },
+  rushout: { name: 'Sweeper Keeper', pos: 'GK', when: 'team', icon: 'fortress', alone: true, text: 'You may play Blocks even with nobody in the way.' },
+  backs: { name: 'Backs to the Wall', pos: 'GK', when: 'team', icon: 'last_gasp', lateDraw: 1, text: 'While your goal has 2 HP or less: draw 1 card more every turn.' },
   // ---- only learnt ----
   sweet: { name: 'Sweet Strike', when: 'ball', icon: 'power_volley', dmg: { from: 11 }, text: 'His Shoot with number 11 or more costs 1 HP more.' },
   nutmeg: { name: 'Nutmeg', when: 'ball', icon: 'elastico', sure: { type: 'dribble', suits: ['green', 'yellow'] }, text: 'Nobody can stop his green and yellow Dribbles.' },

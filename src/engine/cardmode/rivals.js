@@ -1,6 +1,6 @@
 // Card mode: the teams you meet. A place on the map always has the same rival (seed of the run + id of the place), so the map can show him.
 import { makeRng, hashSeed } from '../../rng.js';
-import { STAGES, CAP, FORMATIONS, AREA_POS, GENERALS, RARES } from '../../data/cardmode.js';
+import { STAGES, CAP, FORMATIONS, AREA_POS, GENERALS, RARES, EXTRA_HP } from '../../data/cardmode.js';
 import { SKILL_IDS } from '../../data/cardskills.js';
 import { packOf } from './cards.js';
 import { SLOTS, whyNotLearn } from './skills.js';
@@ -19,7 +19,7 @@ export function rivalAt(run, node) {
   }
   const golds = {}, deck = skills.flatMap(packOf), plain = rng.shuffle(deck.map((_, i) => i).filter((i) => !deck[i].sig));
   for (const i of plain.slice(0, S.gold[kind])) golds[i] = Object.keys(RARES).find((k) => RARES[k].type === deck[i].type);
-  return { kind, name: boss?.name ?? rng.pick(S.teams), hp: S.hp[kind], cap: CAP[kind], formation, skills, learned, golds, rule: boss?.rule ?? null };
+  return { kind, name: boss?.name ?? rng.pick(S.teams), hp: S.hp[kind] + (EXTRA_HP[formation] ?? 0), cap: CAP[kind], formation, skills, learned, golds, rule: boss?.rule ?? null };
 }
 export function rivalDeck(f) {
   const deck = f.skills.flatMap(packOf);

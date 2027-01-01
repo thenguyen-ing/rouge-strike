@@ -27,7 +27,7 @@ export const table = Object.assign({
     this.M = newMatch(match.seed, home, away); this.G = play(this.M); this.stage = new Stage(); this.log = match.log;
     Object.assign(this, { t: 0, clock: 0, ev: null, ask: null, wait: 0, et: 0, cards: [], air: [], show: null, cut: null, view: null, pop: null, phase: null, say: '', sub: '', sel: null, many: [], focus: 0, top: null, info: null, born: new Map(), boxOf: new Map(), hurt: [-9, -9], win: null, glow: new Map(), rush: false, later: null, kick: null, held: false, keyed: false, grab: null, eat: false, scene: null, sceneAt: null });
     const back = match.log.length > 0, step = back ? catchUp(this.M, this.G, match.log) : null;
-    if (!back) { this.M.car = this.M.teams[this.M.side].men.find((m) => m.pos === 'MF'); this.M.z = 2; }
+    if (!back) { this.M.car = this.M.teams[this.M.side].men.find((m) => m.pos === 'MF') ?? this.M.teams[this.M.side].men[1]; this.M.z = 2; }
     this.hp = this.M.teams.map((T) => T.hp); this.used = this.M.teams.map((T) => T.disc.length);
     this.stage.setUp(this.M, 0, true);
     if (!back) { for (const T of this.M.teams) this.deal(T.side, T.hand, 0.3); this.take(this.G.next()); } else if (step.done) this.finish(this.M.winner); else { this.phase = 'play'; this.take(step); }
@@ -52,7 +52,7 @@ export const table = Object.assign({
   // does what is on the screen wait for you? What you have just done yourself does not.
   stops() { const e = this.ev; if (!e || this.wait4 === 'off') return false;
     if (e.ev === 'show' && (e.then || (e.side === 0 && this.wait4 !== 'all'))) return false; // a question about it follows, or you have chosen it yourself
-    if (e.ev === 'skill') { const k = SKILLS[e.skill]; return !k.duel && !k.peek && !k.act && !k.swap && !k.prove && (this.wait4 === 'all' || e.who.side === 1 || !!k.hold); } // a duel explains itself, after a look at the deck you choose anyway
+    if (e.ev === 'skill') { const k = SKILLS[e.skill]; return !k.duel && !k.peek && !k.guardPeek && !k.reveal && !k.act && !k.swap && !k.prove && (this.wait4 === 'all' || e.who.side === 1 || !!k.hold); } // a duel explains itself, after a look at the deck you choose anyway
     return this.wait4 === 'all' ? MORE.has(e.ev) && !(e.ev === 'use' && e.side === 0) : STOPS.has(e.ev); },
   goOn() { audio.play('ok'); this.cut = null; this.held = false; this.rush = false; this.take(this.G.next()); },
   finish(winner) { this.win = winner; this.t0 = this.t; audio.play(winner === 0 ? 'win' : 'lose'); audio.setMusic(winner === 0 ? 'victory' : 'defeat', { then: 'menu' }); if (winner === 0) { fx.confetti(240, 40); fx.confetti(120, 60); fx.confetti(360, 60); } },
@@ -144,7 +144,7 @@ export const table = Object.assign({
     if (q.ask === 'target') say(q.why === 'exhaust' ? 'Who is exhausted?' : `${q.who.short} challenges`, q.why === 'exhaust' ? 'It waits on him until he has the ball.' : 'Win and he is stunned. Lose and you play no cards this turn.');
     if (q.ask === 'look') say('Foreseer', 'Which of their cards do you want to see?');
     if (q.ask === 'show') say(`Show ${q.n === 1 ? 'a card' : `${q.n} cards`}`, `${q.who.short}: ${SKILLS[q.skill].text}`);
-    if (q.ask === 'give') { const S = [...new Set((q.seen ?? []).map((c) => SUITS[c.suit].name))].join(' or '); say(...{ tell: [`Put down a ${S} card?`, 'Then no card can block the next Shoot this turn.'], scout: [`Put down a ${S} card?`, 'Then you draw 2 cards.'], bluff: ['Put a card down', 'They must show a Fist. If they have none, it counts as a Coach.'], swap: [`Take ${q.seen && cardName(q.seen[0])} for one of yours?`, 'The card you drop goes to them.'] }[q.why]); }
+    if (q.ask === 'give') { const S = [...new Set((q.seen ?? []).map((c) => SUITS[c.suit].name))].join(' or '); say(...{ cycle: ['Put a card down?', 'You draw 1 card for it, or 2 if it is yellow.'], catch: [`${q.who.short} can still reach it`, `A higher ${SUITS[q.cards[0].suit].name} card, and he holds the Shoot.`], tell: [`Put down a ${S} card?`, 'Then no card can block the next Shoot this turn.'], scout: [`Put down a ${S} card?`, 'Then you draw 2 cards.'], bluff: ['Put a card down', 'They must show a Fist. If they have none, it counts as a Coach.'], swap: [`Take ${q.seen && cardName(q.seen[0])} for one of yours?`, 'The card you drop goes to them.'] }[q.why]); }
     if (q.ask === 'pick') say('Restrict', 'Pick one of their cards');
     if (q.ask === 'corner') say(q.role === 'shoot' ? 'Penalty: where to?' : 'Penalty: which side?', q.out !== null ? 'A skill of the keeper has ruled one out' : '');
     audio.play('move');
