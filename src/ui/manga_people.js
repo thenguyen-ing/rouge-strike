@@ -2,7 +2,7 @@
 // by. They look to the right, flip them with person(..., { flip }). Eyes near (0,0), chin near y 41, cut off at y 135.
 import { INK, WHITE } from './theme.js';
 import { clothes, kitId } from './parts.js';
-import { path, stamp, baseW } from './manga.js';
+import { path, stamp, stampIfTime, baseW } from './manga.js';
 import { CLIPS, pose } from './rig.js';
 import { drawBody, drawArm } from './body.js';
 
@@ -36,7 +36,9 @@ export function shoulder(look, d) { const { J, at } = placed(look); return at((d
 
 // Painted once per size class (`stamp`): the smaller he is shown, the bolder the lines.
 // mood: set (at rest) | stern | blow | shock | sad | shout | joy | pain
-export function bust(ctx, look, mood, kit, { arms = false } = {}) { // arms: the caller draws them
+// `kept`: copies the kept picture of him even into another picture that is being kept (his face is the dear part). `soon`: not at all when there is no time
+// left for it in this frame. Returns whether he was drawn.
+export function bust(ctx, look, mood, kit, { arms = false, kept = false, soon = false } = {}) { // arms: the caller draws them
   const t = ctx.getTransform(), q = (Math.hypot(t.a, t.b) * 480) / baseW(ctx);
   const [zoom, bold] = q < 0.32 ? [0.32, 2] : q < 0.62 ? [0.62, 1.35] : [1.4, 1];
   const paint = (c) => {
@@ -44,8 +46,8 @@ export function bust(ctx, look, mood, kit, { arms = false } = {}) { // arms: the
     c.translate(x, y); c.scale(s, s);
     drawBody(c, look, CLIPS.bust, 0, { kit: clothes(kit, look.gloves), mood, arms: !arms, bold });
   };
-  if (ctx.canvas.base) { ctx.save(); paint(ctx); ctx.restore(); } // part of a picture that is kept as a whole
-  else stamp(ctx, `bust|${look.key}|${mood}|${kitId(kit)}|${arms}`, -118, -116, 236, 251, zoom, paint);
+  if (ctx.canvas.base && !kept) { ctx.save(); paint(ctx); ctx.restore(); return true; } // part of a picture that is kept as a whole
+  return (soon ? stampIfTime : stamp)(ctx, `bust|${look.key}|${mood}|${kitId(kit)}|${arms}`, -118, -116, 236, 251, zoom, paint) !== false;
 }
 
 // ---- arms and hands ----

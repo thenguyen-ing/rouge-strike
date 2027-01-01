@@ -3,6 +3,8 @@ import { homeKit, keeperKit } from '../kits.js';
 import { OPP } from '../theme.js';
 import { px, py, drawPlayer, drawBall, drawGrass } from '../pitch.js';
 import { lookOf } from '../look.js';
+import { figure, POSES } from '../figure.js';
+import { timeLeft } from '../manga.js';
 import { Stadium } from '../stadium.js';
 import { pushTrail, drawTrail, drawSkillFx } from '../skill_fx.js';
 import { fx } from '../fx.js';
@@ -15,11 +17,13 @@ export const BOX = { x: 66, y: 20, w: 348, h: 129 }; // where the pitch is on th
 const S = BOX.w / 480, TOP = 9; // scale; the first line of the scene that is seen
 const VIEW = { x: 240, y: 93, z: 1, cx: 240, cy: 93, x0: 0, x1: 480 };
 const AREA_X = [3, 21, 46, 71]; // keeper and the three areas, for the side that plays to the right
+const WARM = ['run', 'stand', 'down', 'slide', 'hit', 'kick', 'wind', 'dive', 'jump', 'cheer']; // in the order they are likely to be needed
+const kitFor = (m) => (m.side === 0 ? (m.pos === 'GK' ? keeperKit() : homeKit()) : m.pos === 'GK' ? '#9cf07a' : OPP);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k) => { const q = clamp(k, 0, 1); return q * q * (3 - 2 * q); }, lerp = (a, b, k) => a + (b - a) * k;
 export const toScreen = (x, y) => ({ x: BOX.x + px(x) * S, y: BOX.y + (py(y) - TOP) * S });
 
 export class Stage {
-  constructor() { this.stadium = new Stadium(); this.men = new Map(); this.jobs = []; this.trail = []; this.t = 0; this.ball = { x: 50, y: 16, h: 0, by: null }; this.zone = 0; this.tail = ['fire', '#ffd24a']; this.star = null; }
+  constructor() { this.stadium = new Stadium(); this.men = new Map(); this.jobs = []; this.trail = []; this.t = 0; this.ball = { x: 50, y: 16, h: 0, by: null }; this.zone = 0; this.tail = ['fire', '#ffd24a']; this.star = null; this.todo = null; }
   // Where everybody belongs now. A man stays where the last play has left him; only who has changed his area, who meets the man on the ball
   // and, after a goal or a ball in the keeper's hands (`M.resets`), everybody moves.
   places(M) {
@@ -115,7 +119,7 @@ export class Stage {
     const sign = (q, L) => L.map(([type, o]) => ({ type, x: q.x, y: q.y, dir: A.m.side === 0 ? 1 : -1, color: A.look.color, a: near, ...o }));
     if (near) { ctx.fillStyle = `rgba(16,18,40,${0.62 * near})`; ctx.fillRect(0, 0, 480, 270); if (!reduced()) { ctx.globalAlpha = near; focusLines(ctx, px(man.x), py(man.y) - 4, this.t, { n: 44, inner: 46, color: '#ffffff', wide: 0.7 }); ctx.globalAlpha = 1; } drawSkillFx(r, sign(man, A.look.fx.slice(0, 1)), this.t); }
     for (const [m, q] of [...this.men.entries()].sort((a, b) => a[1].y - b[1].y)) {
-      const gk = m.pos === 'GK', col = m.side === 0 ? (gk ? keeperKit() : homeKit()) : gk ? '#9cf07a' : OPP;
+      const col = kitFor(m);
       if (near && m !== A.m) ctx.globalAlpha = 1 - 0.65 * near;
       drawPlayer(r, px(q.x), py(q.y), { col, pose: q.pose, age: this.t - q.since, frame: Math.floor(this.t * (q.pose === 'run' ? 11 : 7)) + m.i * 2, dir: q.dir ?? (m.side === 0 ? 1 : -1), look: lookOf(m.p), scale: (lit === m ? 1.9 : 1.7) * (A?.m === m ? 1 + 0.25 * near : 1) }); ctx.globalAlpha = 1;
     }
@@ -124,6 +128,16 @@ export class Stage {
     const X = px(this.ball.x), Y = py(this.ball.y) + 5;
     if (this.hot && !this.ball.by && !reduced()) { pushTrail(this.trail, X, Y - this.ball.h * 1.6, this.tail[0]); drawTrail(r, this.trail, this.tail[0], this.tail[1], this.t); }
     drawBall(r, X, Y, { h: this.ball.h * 1.6, spin: !this.ball.by, t: this.t, big: true });
+    ctx.restore();
+  }
+  // Paints what the ten will need before they need it, as far as there is time in this frame: when everybody sets off at once, up to ten new pictures
+  // would fall into one frame. Nothing of it is seen. The last ones are for the closer look at a man who plays his own card.
+  warm(r) {
+    if (!this.M) return;
+    this.todo ??= [...WARM.flatMap((pose) => POSES[pose].flatMap((at, n) => this.M.teams.flatMap((T) => T.men.filter((m) => pose !== 'dive' || m.pos === 'GK').map((m) => [m, pose, n, at[2], 1])))), ...this.M.teams.flatMap((T) => T.men.map((m) => [m, 'stand', 0, 0, 1.55]))].reverse();
+    if (!this.todo.length || !timeLeft() || !r.on || !globalThis.document?.createElement) return;
+    const { ctx } = r; ctx.save(); ctx.globalAlpha = 0;
+    while (this.todo.length && timeLeft()) { const [m, pose, n, age, z] = this.todo.at(-1); ctx.save(); ctx.scale(S * 1.7 * z, S * 1.7 * z); const done = figure(ctx, lookOf(m.p), kitFor(m), pose, n, age, true); ctx.restore(); if (!done) break; this.todo.pop(); }
     ctx.restore();
   }
   hit(x, y, men, reach = 14) { let best = null, d = reach; for (const m of men) { const q = this.spot(m), p = toScreen(q.x, q.y), k = Math.hypot(p.x - x, p.y - 4 - y); if (k < d) { d = k; best = m; } } return best; }

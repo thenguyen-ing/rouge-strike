@@ -373,13 +373,13 @@ export function seatIcon(r, x, y, size) {
 const shirtOf = (p) => p.kit || (p.pos === 'GK' ? keeperKit() : homeKit());
 
 // Head and shoulders in a box: the same drawing as in the cutscenes. `s` = size, `cy` = height of the face.
-export function face(r, look, kit, x, y, w, h, { s = h / 138, cx = 0.5, cy = 0.59, mood = 'set', flip = false } = {}) {
+export function face(r, look, kit, x, y, w, h, { s = h / 138, cx = 0.5, cy = 0.59, mood = 'set', flip = false, kept = false, soon = false } = {}) {
   const { ctx } = r;
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   ctx.translate(x + w * cx, y + h * cy);
   ctx.scale(flip ? -s : s, s);
-  bust(ctx, look, mood, kit);
+  bust(ctx, look, mood, kit, { kept, soon });
   ctx.restore();
 }
 

@@ -15,10 +15,11 @@ export function general(skill, side) {
 // a player's own card shows his face
 export const faces = (deck, side) => deck.map((c) => (c.sig ? { ...c, man: general(c.sig, side) } : c));
 
+// `still`: nothing on them moves by itself, so main.js draws them only after an input or while something is on its way.
 // A screen made of places to tap: spots(g) = [{ id, x, y, w, h, act, off, main, back }]. Keys and the gamepad go to the nearest one in a direction.
 export function tapScreen(o) {
   return Object.assign({
-    focus: null, t: 0,
+    still: true, focus: null, t: 0,
     update(g, dt) { this.t += dt; },
     press(s) { if (s.off) audio.play('error'); else { audio.play('ok'); s.act(); } },
     event(g, ev) {
