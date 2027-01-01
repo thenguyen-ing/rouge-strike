@@ -312,6 +312,7 @@ The game has to run on cheap phones. What costs time is painting something for t
 
 - `ui/quality.js`: levels of graphics (`save.graphics`): width of the canvas, pixels kept as stamps, ms per frame for new ones, `lite()` = nothing shimmers and menus are drawn at half speed. `auto` guesses, then watches the frames (`Watch`) and goes down as long as that helps.
 - `stampIfTime` (`ui/manga.js`): new pictures only while there is `budget` in this frame. Whole cards (`cards.js`) and packs (`shop_art.js`) are one stamp each. Inside a stamp measure with `baseW(ctx)`, never `ctx.canvas.width`, and draw with `r.on(ctx)`. `canvas.base` means "inside a stamp": never set it on the canvas of the screen, or icons and faces are painted anew in every frame (`view.test.js` watches that).
+- Measure in a real browser: counting canvas calls in Node misses what the graphics card does. `imageSmoothingQuality = 'high'` on a big picture shown smaller cost 20 ms a frame; `stamp` switches it on only where needed and off again. Clips, and strokes over large areas, are dear; big still drawings are a `layer` (pitch, map sheet).
 - `still: true` on a screen: nothing on it moves by itself, so `main.js` draws it only after an input, or while something is on its way (`restless()`; what shimmers uses `now()` of `common.js`, which says so). A screen with a clock of its own must not have it.
 - Runs are written to disk 400 ms after the last input, or when the page goes away (`flush` in `main.js`).
 

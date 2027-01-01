@@ -11,7 +11,7 @@ import { BOSS_SKILLS } from '../../data/cardbosses.js';
 import { drawIcon } from '../icons.js';
 import { BOX } from './stage.js';
 import { drawCard, cardBack, turning, heart, mug, whoIs } from './art.js';
-import { keep } from './kept.js';
+import { keep, ahead } from './kept.js';
 import { drawRules } from './help.js';
 import { PILES } from './flights.js';
 import { DONE, GOAL, GO_ON, TOPS } from './table_input.js';
@@ -25,7 +25,10 @@ export const tableDraw = {
   draw(g, r) {
     page(r);
     const q = this.mine, M = this.M, rings = [];
-    this.stage.warm(r);
+    // your cards as they lie in the hand, all cards as they lie on the table, then the ten players: painted before they are needed
+    const lay = (T, w, h) => [...T.hand, ...T.draw].map((c) => () => drawCard(r, c, { x: 0, y: 0, w, h }));
+    this.soon ??= [...M.teams.flatMap((T) => lay(T, 29, 38)), ...lay(M.teams[0], 44, 58).reverse()];
+    if (!this.stage.jobs.length && !this.air.length && !this.show && !this.cut && this.clock - Math.max(0, ...this.born.values()) > 0.4) { ahead(r, this.soon); this.stage.warm(r); } // only while nothing moves: nobody sees a late picture then
     this.topBox = this.top === null ? null : this.extras()[this.top];
     if (this.win === null && M.car) { rings.push([M.car, '#ffffff', true]); for (const m of guards(M)) rings.push([m, '#ff6a5a', false]); }
     if (q?.ask === 'next') for (const m of q.men) rings.push([m, '#8dffb4', true]);

@@ -27,27 +27,28 @@ function paintBack(r, b, col) {
   football(r, x + w / 2, y + h / 2, Math.min(w, h) * 0.2, 0.4);
 }
 
-// Number and suit in the corner like a playing card, what it does in the middle, its name below. The card itself is one picture that is kept (kept.js);
-// only what changes by itself lies over it: the suit when the next card covers its corner, the eye, the cross. `seen` = how much of its width is free.
+// Number and suit in the corner like a playing card, what it does in the middle, its name below. Two pictures that are kept (kept.js): the blank card,
+// one for all of them in each state (chosen, pale, gold), and what is printed on it, the same in every state. So choosing a card or making forty of them
+// pale paints nothing new. Live over it: the suit when the next card covers its corner, the eye, the cross. `seen` = how much of its width is free.
 export function drawCard(r, c, b, { on = false, lit = false, known = false, off = false, dead = false, as = null, name = null, star = false, num = false, seen = b.w } = {}) {
   const { ctx } = r, { x, y, w, h } = b, k = w / 44, gold = !!(c.rare || star), man = !num && c.man ? c.man : null, apart = seen < w - 2.5 * k;
-  const key = `card ${as ?? c.type} ${!!as} ${c.suit} ${c.n} ${on} ${off} ${gold} ${num} ${apart} ${man ? whoIs(man) : ''}`;
+  const key = `card ${as ?? c.type} ${!!as} ${c.suit} ${c.n} ${gold} ${num} ${apart} ${man ? whoIs(man) : ''}`, size = sizeOf(b);
   moved(ctx, b, name ? feel(name, { hot: lit || on }) : { up: 0, down: 0 }, () => {
     ctx.save();
     if (dead) ctx.globalAlpha *= 0.55;
-    keep(r, key, b, 4, (q, box) => paintCard(q, c, box, { on, off, as, gold, num, man, apart }), sizeOf(b));
-    if (apart) { ctx.save(); if (off) ctx.globalAlpha *= 0.5; suitIcon(r, c.suit, x + seen - 13 * k, y + 2.4 * k, 12.5 * k); ctx.restore(); }
+    keep(r, `blank ${on} ${off} ${gold}`, b, 4, (q, a) => panel(q, a.x, a.y, a.w, a.h, { tone: off ? UI.off : WHITE, edge: on ? UI.main : COAL, cut: 4, shadow: on ? 3.2 : 1.8, drop: on ? UI.main : gold ? GOLD : UI.shadow, line: on ? 1.8 : 0.9 }), size);
+    ctx.save(); if (off) ctx.globalAlpha *= 0.5;
+    keep(r, key, b, 1, (q, a) => paintCard(q, c, a, { as, gold, num, man, apart }), size);
+    if (apart) suitIcon(r, c.suit, x + seen - 13 * k, y + 2.4 * k, 12.5 * k);
     if (known) { r.circle(x + 7 * k, y + h * 0.68, 5.6 * k, WHITE); drawIcon(r, 'hawk_eye', x + 2 * k, y + h * 0.68 - 5 * k, 10 * k); } // the other side has seen it
+    ctx.restore();
     ctx.restore();
     if (dead) { ctx.strokeStyle = UI.main; ctx.lineWidth = 2.6 * k + 0.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + w * 0.2, y + h * 0.24); ctx.lineTo(x + w * 0.8, y + h * 0.76); ctx.moveTo(x + w * 0.8, y + h * 0.24); ctx.lineTo(x + w * 0.2, y + h * 0.76); ctx.stroke(); }
   }, { lift: 5, grow: 0.02 });
 }
 // Everything it shows must be in `key` above.
-function paintCard(r, c, { x, y, w, h }, { on, off, as, gold, num, man, apart }) {
+function paintCard(r, c, { x, y, w, h }, { as, gold, num, man, apart }) {
   const { ctx } = r, T = TYPES[as ?? c.type], su = SUITS[c.suit], tone = KIND[T.kind], k = w / 44;
-  ctx.save();
-  panel(r, x, y, w, h, { tone: off ? UI.off : WHITE, edge: on ? UI.main : COAL, cut: 4, shadow: on ? 3.2 : 1.8, drop: on ? UI.main : gold ? GOLD : UI.shadow, line: on ? 1.8 : 0.9 });
-  if (off) ctx.globalAlpha *= 0.5;
   ctx.save(); cutPath(ctx, x + 0.9, y + 0.9, w - 1.8, h - 1.8, 4); ctx.clip(); ctx.fillStyle = mixed(su.color, '#ffffff', 0.86); ctx.fillRect(x, y, w, h * 0.3); ctx.fillStyle = num ? '#8d8b84' : tone; ctx.fillRect(x, y + h * 0.78, w, h); ctx.restore();
   if (gold) { cutPath(ctx, x + 1.6, y + 1.6, w - 3.2, h - 3.2, 4); ctx.strokeStyle = GOLD; ctx.lineWidth = 1.5 + k * 0.6; ctx.stroke(); }
   if (!num) r.text(c.n, x + 5.4 * k, y + h * 0.045, { c: su.color, bold: true, size: 11 * k });
@@ -58,7 +59,6 @@ function paintCard(r, c, { x, y, w, h }, { on, off, as, gold, num, man, apart })
   else if (ART[c.type] && !as) drawIcon(r, ART[c.type], X - s / 2, Y - s / 2, s);
   else { ctx.fillStyle = tone; ctx.beginPath(); ctx.arc(X, Y, s * 0.47, 0, 7); ctx.fill(); kindGlyph(r, T.glyph, X - s * 0.35, Y - s * 0.35, s * 0.7); }
   r.text(T.name, X - 0.6, y + h * 0.8, { c: WHITE, bold: true, size: Math.max(6, 8 * k), align: 'center', max: w - 5 });
-  ctx.restore();
 }
 export function turning(r, k, b, back, front) {
   const { ctx } = r, s = Math.abs(Math.cos(Math.PI * Math.max(0, Math.min(1, k)))), cx = b.x + b.w / 2;

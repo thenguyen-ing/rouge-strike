@@ -8,6 +8,7 @@ import { C, UI, COAL, WHITE, LINE, FAINT, accent, sent, title as named, mixed } 
 import { page, panel, button, chip, gauge, heading, banner, cutPath, shade, sideTone } from './chrome.js';
 import { spring, pop, reduced } from './motion.js';
 import { Scroll } from './scroll.js';
+import { layer } from './layers.js';
 import { KIND_COLOR, coinsBar, sprite, face } from './common.js';
 import { drawIcon, iconTile, ownedTiles, KIND_STYLE } from './icons.js';
 import { KIND_DESC, tip } from './tips.js';
@@ -134,7 +135,9 @@ export const map = {
   },
 
   // ---- the pitch under the map ----
-  drawPitch(r) {
+  // the whole sheet is one picture, scrolling only moves it
+  drawPitch(r) { if (!layer(r, 'map sheet', '', view.x0, 0, VIEW.w - view.x0, SHEET, (c) => this.paintPitch(r.on(c)))) this.paintPitch(r); },
+  paintPitch(r) {
     const { ctx } = r, mid = SHEET / 2, step = 35;
     for (let y = 0, i = 0; y < SHEET; y += step, i++) { ctx.fillStyle = i % 2 ? '#e9f1e2' : '#f1f5ea'; ctx.fillRect(view.x0, y, VIEW.w - view.x0, step + 0.5); }
     ctx.strokeStyle = '#c3d3bd'; ctx.lineWidth = 1.4;

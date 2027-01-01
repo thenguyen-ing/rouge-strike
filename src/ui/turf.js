@@ -67,7 +67,9 @@ export function drawTurf(r, P, skin, natural) {
   if (!layer(r, 'turf', `${S.base}${S.stripe}`, x0, y0, x1 - x0, y1 - y0, (c) => paint(c, P, S, natural))) r.rect(x0, y0, x1 - x0, y1 - y0, S.base);
 }
 
-export function drawMarkings(r, P, skin, t) {
+export function drawMarkings(r, P, skin, t) { drawLines(r, P, skin); drawFlags(r, P, t); }
+export function drawFlags({ ctx }, P, t) { for (const x of [P.x, P.x + P.w]) for (const y of [P.y, P.y + P.h]) flag(ctx, x, y, t); }
+export function drawLines(r, P, skin) {
   const L = skin?.line ?? GRASS.line, { ctx } = r, R = P.x + P.w, B = P.y + P.h;
   ctx.save();
   // chalk: a wide faint edge under a clean line
@@ -90,7 +92,6 @@ export function drawMarkings(r, P, skin, t) {
   ellipse(ctx, P.cx, P.cy, 1.7, 1.5, L);
   for (const x of [P.x + P.spot, R - P.spot]) ellipse(ctx, x, P.cy, 1.3, 1.1, L);
   ctx.restore();
-  for (const [x, y] of [[P.x, P.y], [R, P.y], [P.x, B], [R, B]]) flag(ctx, x, y, t);
 }
 
 function flag(ctx, x, y, t) {
