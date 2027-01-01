@@ -33,7 +33,7 @@ export const table = Object.assign({
     const back = match.log.length > 0, step = back ? catchUp(this.M, this.G, match.log) : null;
     if (!back) { this.M.car = this.M.teams[this.M.side].men.find((m) => m.pos === 'MF') ?? this.M.teams[this.M.side].men[1]; this.M.z = 2; }
     this.hp = this.M.teams.map((T) => T.hp); this.used = this.M.teams.map((T) => T.disc.length);
-    this.stage.setUp(this.M, 0, true);
+    this.stage.setUp(this.M, 0, true); this.soon = null;
     if (!back) { for (const T of this.M.teams) this.deal(T.side, T.hand, 0.3); this.take(this.G.next()); } else if (step.done) this.finish(this.M.winner); else { this.phase = 'play'; this.take(step); }
   },
   // ---- step by step ----

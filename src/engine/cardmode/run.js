@@ -154,4 +154,4 @@ export function sign(run, seat, skill) { if (!candidates(run, seat).includes(ski
 
 // ---- on disk ----
 export function pack(run) { const { rng, ...rest } = run; return { ...rest, rs: rng.state() }; }
-export function unpack(d) { if (d?.v !== 2) return null; const { rs, ...rest } = d, run = { ...rest, rng: makeRng(0, rs) }; run.bosses ??= BOSSES.map((L) => L[0].id); if (!run.market) restock(run); return run; } // an older run has neither
+export function unpack(d) { if (d?.v !== 2) return null; const { rs, ...rest } = d, run = { ...rest, rng: makeRng(0, rs) }; run.bosses ??= BOSSES.map((L) => L[0].id); if (!run.market) restock(run); run.map = { ...run.map, floors: run.map.floors.map((L) => L.map((n) => run.map.byId[n.id])) }; return run; } // on disk a place is written twice; here it must be one thing again, or the map does not know its own open places; // an older run has neither

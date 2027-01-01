@@ -353,3 +353,11 @@ test('deck and match are cheap to draw: cards, seats and faces are painted once,
   let drawn = 0; keep(g.r, 'test', { x: 1, y: 1, w: 20, h: 20 }, 2, () => { drawn++; }); keep(g.r, 'test', { x: 50, y: 9, w: 20, h: 20 }, 2, () => { drawn++; }); assert.equal(drawn, 1);
   assert.ok(club.still && draft.still); assert.ok(!table.still && !cardMap.still, 'these have a clock of their own');
 });
+
+test('a run that comes back from disk still knows its open places on the map: they can be seen, tapped and chosen', () => {
+  const run = R.unpack(JSON.parse(JSON.stringify(R.pack(R.newRun(YOU.skills, YOU.formation, 4))))), all = run.map.floors.flat();
+  assert.ok(R.openNodes(run).length); for (const n of R.openNodes(run)) assert.ok(all.includes(n));
+  const { g } = openMatch(1), screen = Object.create(cardMap); let gone = 0; screen.open(run, { go: () => { gone++; }, shop() {}, exit() {} }); screen.scroll.at = screen.scroll.to;
+  const n = R.openNodes(run).at(-1), p = placeOf(n); screen.event(g, { type: 'move', x: p.x, y: p.y - screen.scroll.at }); screen.draw(g, g.r);
+  assert.equal(screen.nodes(g)[screen.sel], n); screen.event(g, { type: 'click', x: p.x, y: p.y - screen.scroll.at }); assert.equal(gone, 1); assert.equal(run.cur, n.id);
+});

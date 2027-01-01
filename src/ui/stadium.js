@@ -58,11 +58,14 @@ export class Stadium {
   get party() { return this.goal ? clamp01(1.25 - this.goal.age / 7) : 0; }
   get color() { return this.goal?.side === 'away' ? OPP : accent(); }
 
+  // the stands without anybody on them
+  stands(r, skin) { const tone = skin ? mix(skin.base, '#131a26', 0.8) : '#18202c'; return layer(r, 'stands', tone, X0, Y0, WIDE, Y1 - Y0, (c) => paintStands(c, tone)); }
+
   // stands, fans, boards. `view` = the camera, to leave out what it cannot see.
   draw(r, view, skin) {
-    const tone = skin ? mix(skin.base, '#131a26', 0.8) : '#18202c', { x0, x1 } = view.x1 ? view : screen, left = view.x + (x0 - view.cx) / view.z, right = view.x + (x1 - view.cx) / view.z; // (card mode shows it in a box of its own)
+    const { x0, x1 } = view.x1 ? view : screen, left = view.x + (x0 - view.cx) / view.z, right = view.x + (x1 - view.cx) / view.z; // (card mode shows it in a box of its own)
     const seesLeft = left < SIDE.left + 8, seesRight = right > SIDE.right - 8;
-    if (!layer(r, 'stands', tone, X0, Y0, WIDE, Y1 - Y0, (c) => paintStands(c, tone))) return;
+    if (!this.stands(r, skin)) return;
     this.fans(r, view, left, right, seesLeft, seesRight);
     this.boards(r);
     if (this.party > 0 || this.up.home + this.up.away > 0.9) this.flashes(r);
@@ -141,23 +144,19 @@ export class Stadium {
   }
 
   // Light and air over the grass, still under the players: beams, lamps, dust in the light, the party after a goal.
-  atmosphere(r, natural) {
+  // `box` = the part that is seen: then the light is one picture that is kept and only its strength breathes.
+  atmosphere(r, natural, box = null) {
     const { ctx } = r, t = calm ? 0 : this.t, party = this.party;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const breathe = 1 + Math.sin(t * 0.7) * 0.08;
-    for (const [x, d] of [[-8, 1], [488, -1]]) {
-      beam(ctx, x, 2, x + d * 190, 196, 46, '255,255,225', 0.075 * breathe);
-      beam(ctx, x, 2, x + d * 330, 150, 34, '255,255,225', 0.05 * breathe);
-    }
+    ctx.globalAlpha = breathe / 1.08;
+    const kept = box && layer(r, 'light', '', box.x, box.y, box.w, box.h, (c) => { c.globalCompositeOperation = 'lighter'; lamps(c, 1.08); c.globalCompositeOperation = 'source-over'; });
+    ctx.globalAlpha = 1;
+    if (!kept) lamps(ctx, breathe);
     if (party > 0) { // coloured lights sweep the pitch
       const c = this.color, rgb = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join();
       for (const [x, d] of [[-8, 1], [488, -1]]) for (const q of [0, 2.4]) beam(ctx, x, 2, x + d * (200 + Math.sin(t * 1.7 + q) * 150), 200, 30, rgb, 0.24 * party);
-    }
-    for (const x of [-8, 488]) { // the lamps themselves
-      const g = ctx.createRadialGradient(x, 2, 0, x, 2, 34);
-      g.addColorStop(0, `rgba(255,255,235,${0.6 * breathe})`); g.addColorStop(0.25, 'rgba(255,255,220,0.2)'); g.addColorStop(1, 'rgba(255,255,220,0)');
-      ctx.fillStyle = g; ctx.fillRect(x - 34, -32, 68, 68);
     }
     if (natural && !calm) for (let i = 0; i < 18; i++) { // midges and grass dust drifting through the light
       const x = ((noise(i) * 520 + t * (3 + noise(i + 9) * 5)) % 520) - 20, y = 24 + noise(i + 31) * 146 + Math.sin(t * 0.8 + i * 2) * 5;
@@ -180,6 +179,16 @@ export class Stadium {
       ctx.fillRect(x - w / 2, y, w, 1.2);
     }
     ctx.globalAlpha = 1;
+  }
+}
+
+function lamps(ctx, breathe) { // the lamps and their beams
+  for (const [x, d] of [[-8, 1], [488, -1]]) {
+    beam(ctx, x, 2, x + d * 190, 196, 46, '255,255,225', 0.075 * breathe);
+    beam(ctx, x, 2, x + d * 330, 150, 34, '255,255,225', 0.05 * breathe);
+    const g = ctx.createRadialGradient(x, 2, 0, x, 2, 34);
+    g.addColorStop(0, `rgba(255,255,235,${0.6 * breathe})`); g.addColorStop(0.25, 'rgba(255,255,220,0.2)'); g.addColorStop(1, 'rgba(255,255,220,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 34, -32, 68, 68);
   }
 }
 

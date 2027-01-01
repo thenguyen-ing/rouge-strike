@@ -77,19 +77,24 @@ export function stamp(ctx, key, x, y, w, h, zoom, draw) {
       stamps.delete(k);
     }
   }
-  const smooth = ctx.imageSmoothingEnabled;
+  // 'high' makes a browser work out smaller copies of the picture anew in every frame: only for what is shown much smaller than it was painted, and never
+  // left switched on for whoever draws next (turf and fans with it took two thirds of a picture of the card match)
+  const smooth = ctx.imageSmoothingEnabled, t = ctx.getTransform();
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = Math.hypot(t.a, t.b) < s * 0.6 ? 'high' : 'low';
   ctx.drawImage(img, x, y, img.width / s, img.height / s);
   ctx.imageSmoothingEnabled = smooth;
+  ctx.imageSmoothingQuality = 'low';
 }
 
 // Painting many things at once makes a picture late. `budget` (once per frame, main.js) says how many ms may go into new stamps;
 // `stampIfTime` paints and returns true, or returns false when there is no time left: draw something simple, and ask again next time.
-let time = Infinity, late = false;
-export function budget(ms) { time = ms; late = false; }
+let time = Infinity, full = Infinity, late = false, turn = 0;
+export function budget(ms) { time = full = ms; late = false; turn++; }
 export const paintingLeft = () => late; // somebody was turned away in this frame
-export const timeLeft = () => time > 0;
+// for painting ahead: one new picture in every third frame, and only when nothing else had to be painted in it. More is seen: 3 ms in every frame, and
+// what the graphics card does with them, took the card match from 90 pictures a second to 40.
+export const spare = () => time === full && (full === Infinity || turn % 3 === 0);
 export function stampIfTime(ctx, key, x, y, w, h, zoom, draw) {
   if (!stamps.has(idOf(ctx, key, zoom))) {
     if (time <= 0) { late = true; return false; }
