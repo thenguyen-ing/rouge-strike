@@ -23,7 +23,7 @@ export const flights = {
     const T = this.M.teams[side], P = PILES[side];
     if (T.disc.length < this.used[side]) for (let i = 0; i < 4; i++) this.send(null, P.disc, P.deck, { side, wait: i * 0.05, d: 0.3, face: 'down', into: 'deck' }); // the discards are the new deck
     this.used[side] = T.disc.length;
-    cards.forEach((c, i) => { if (side === 0) this.born.set(c, this.clock + wait + i * STEP); else this.send(c, P.deck, P.hand, { side, wait: wait + i * STEP, face: 'down', into: 'hand' }); });
+    cards.forEach((c, i) => { if (side === 0) { this.born.set(c, this.clock + wait + i * STEP); this.comes.delete(c); } else this.send(c, P.deck, P.hand, { side, wait: wait + i * STEP, face: 'down', into: 'hand' }); });
   },
   // a card is played: out of the hand onto the table
   put(card, side, more = {}) { this.cards.push({ card, side, at: this.clock, from: side === 0 ? this.boxOf.get(card) ?? HAND : PILES[1].hand, ...more }); this.used[side] = this.M.teams[side].disc.length; },

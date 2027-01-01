@@ -22,9 +22,9 @@ export function drawRules(r, pageNo, pages = 2) {
   } else if (pageNo === 2) {
     line('Five players, one deck', 'You pick a formation and the players for it, each brings eight cards. All five play from the same hand.', 44);
     line('The card with his face', 'Anybody may play it. When he plays it himself it does more. A yellow mark at his name: his card is in your hand.', 76);
-    line('Skills can be taught', 'Everybody keeps the skill he comes with and can learn two more, whichever they are. Tap a player at the side to read them.', 108);
+    line('Skills can be taught', 'Everybody keeps his own and can learn two more, but no skill is twice in a team. Tap a player at the side to read them.', 108);
     line('After a win', 'Pick a gold card (it does more, whoever plays it) for an old one. An elite also teaches a skill. The shop is always open on the map.', 142);
-    line('Three stages, three bosses', 'Choose your way on the map. Your goal is whole again before each match. Lose one, and the run is over.', 176);
+    line('Three stages, three bosses', 'The map shows the boss from the start: grow with him in mind. Your goal is whole before each match. Lose one, and the run is over.', 176);
     line('Lose a challenge, miss a turn', 'Stopped, beaten or a lost duel: he is stunned until the next turn is over. No ball, no defending, no skill.', 208);
   } else {
     line('A turn has five phases', 'Start, judgement, draw 2 cards, play as many as you like (one Shoot), then pass the ball on. Drag a card up to play it.', 40);

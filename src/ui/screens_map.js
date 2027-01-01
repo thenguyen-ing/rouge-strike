@@ -213,7 +213,7 @@ export const map = {
   },
 
   drawBoss(r, run, n, stage, { sel, avail, done }) {
-    const { ctx } = r, p = placeOf(n), rad = p.r * (1 + 0.06 * spring('node boss', sel ? 1 : 0, { settle: 0.18, bounce: 0.35 })), look = lookOf({ name: stage.boss.name, id: stage.boss.name });
+    const { ctx } = r, p = placeOf(n), rad = p.r * (1 + 0.06 * spring('node boss', sel ? 1 : 0, { settle: 0.18, bounce: 0.35 })), look = lookOf(stage.boss.face ?? { name: stage.boss.name, id: stage.boss.name });
     if (!done) { // a jagged burst that breathes
       ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1 + (reduced() ? 0 : 0.025 * Math.sin(this.t * 2.4)), 1); ctx.fillStyle = UI.blush; ctx.beginPath();
       for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2, q = rad * (i % 2 ? 1.3 : 1.62 + (i % 3) * 0.12); ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); }

@@ -492,11 +492,11 @@ Boards keep the 10 best results, and the last 30 days of dailies.
 
 A roguelike of its own on the title screen. Five players bring eight cards each: one deck of 40, one hand for the whole team. Every card is answered by a card, there are no stats.
 
-**The start.** Pick one of three formations (drawn from six: 1-2-1, 2-1-1, 1-1-2, 2-2-0, 2-0-2, 0-2-2; the last one leaves your keeper alone, so your goal has 1 HP more). Then pick your players position by position, keeper first: five are on offer each time, out of eight for every position, each with a skill of his own. Back takes the last pick back.
+**The start.** Pick one of three formations (drawn from six: 1-2-1, 2-1-1, 1-1-2, 2-2-0, 2-0-2, 0-2-2; the last one leaves your keeper alone, so your goal has 1 HP more). Then pick your players position by position, keeper first: five are on offer each time, out of twenty for every position, each with a skill of his own. Back takes the last pick back.
 
 **Deck and shop.** Your 40 cards lie there as one deck, sorted by type, suit or number. Below are the counts of every suit and type; tap one to pick those cards out. The page Players shows who knows which skill and is where you sign somebody else.
 
-**A match.** Each goal has HP; at 0 the match is over. A turn: start, judgement, draw 2, play as many cards as you like (one Shoot), pass the ball on. An attack has at most three turns. Shoot is stopped by Block, Dribble by Tackle, 1-2 by Intercept; whoever stops a move has the ball. After every turn a side keeps as many cards as its goal has HP (at least 2, an elite at most 3, a boss at most 4) and chooses what it puts down.
+**A match.** Each goal has HP; at 0 the match is over. A turn: start, judgement, draw 2, play as many cards as you like (one Shoot), pass the ball on. An attack has at most three turns. Shoot is stopped by Block, Dribble by Tackle, 1-2 by Intercept; whoever stops a move has the ball. After every turn a side keeps as many cards as its goal has HP (at least 2, a rival at most 3, a boss and everybody in the last stage at most 4) and chooses what it puts down.
 
 **Judgement and duel.** Judgement: the top card of a deck is turned over and its suit decides (a Tackle can be a foul this way). Duel of numbers: both sides show a card, the higher number wins the ball, level keeps it with the man on the ball.
 
@@ -514,7 +514,19 @@ A roguelike of its own on the title screen. Five players bring eight cards each:
 
 **Go on.** A judgement, a duel of numbers, a player's own card and a skill of the other side stay on the screen until you press Go on. "Stops" at the top changes that: key, all or off.
 
-**Skills.** Everybody keeps the skill he comes with and can learn two more, whichever they are (a keeper only those that do not need the ball). They work with the ball, in the way of it, or always.
+**Skills.** Everybody keeps the skill he comes with and can learn two more (a keeper only those that do not need the ball, two skills only a keeper). A team never has the same skill twice: what somebody knows is not on offer, and nobody with such a skill of his own can be signed. The same goes for rivals. A skill that works by itself does so once a turn. They work with the ball, in the way of it, or always.
+
+**Cards that change hands.** Some skills take a card from the other side. It is played like any other; used up, it goes back to the pile of its owner.
+
+**HP back.** Physio gives your goal 1 HP back (never above the start), Second Life leaves it 1 HP when it would break. Each once a match.
+
+**Bosses.** Every stage has one of three, never the one of your last run. The map shows him from the first step on (button with his name, or B): who plays for him, and two or three things his whole team can do. Nobody can learn, copy or switch those off; the third one of a last boss only comes at 3 HP or less. Among three skills on offer there is always one that helps against him.
+
+| Stage | Bosses |
+|---|---|
+| Park Cup | Iron Gloves Gus (Blocks count more until he lets one in), Mad Dog Milo (you lose cards with the ball), Lady Lucky (duels and judgements) |
+| Harbor League | The Great Wall (few cards, a wall if you do not shoot), Professor Chalk (rules out a suit every turn), The Taxman (costs you cards for holding and playing many) |
+| Crown Final | The Phantom (never stunned, copies your last skill), King Kasimir (1 HP a Shoot at most, wants tribute), The Machine (another rule for each turn of your attack) |
 
 **A run.** Three stages (Park Cup, Harbor League, Crown Final), each a map of five rounds and a boss. Goal HP is full before every match; lose one and the run is over.
 
@@ -527,7 +539,7 @@ A roguelike of its own on the title screen. Five players bring eight cards each:
 | Training | a plain card becomes gold, or another suit for 3 cards, or 3 coins |
 | Event | a choice; some of them change how the next match begins |
 
-The shop is open all the time on the map: gold card 2, skill 4, make a card gold 3, another suit 1, sign another player 4, one HP more for your goal 5 (once a stage, up to 6), new goods 1. What you have won, bought or taught stays when a player is replaced.
+The shop is open all the time on the map: gold card 2, skill 4, make a card gold 3, another suit 1, sign another player 4 (three for each position, new goods bring others), one HP more for your goal 5 (once a stage, up to 6), new goods 1. What you have won, bought or taught stays when a player is replaced.
 
 ## The Club
 

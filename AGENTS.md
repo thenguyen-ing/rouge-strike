@@ -11,7 +11,7 @@ This file is loaded in every session: **keep it short** (under about 12,000 char
 | a file you do not know | its row in `docs/ai/files.md` (grep the file name, do not read it all) |
 | the match: `src/engine/match/`, `src/ui/match/`, `field.js`, `auto.js`, `preview.js`, set pieces, fouls, tactics | the tables at the top of `docs/ai/match.md` (which file, which tests), then grep it for the topic |
 | run, map, shop, packs, players, skills, relics, `src/data` | `docs/ai/run.md` |
-| the card mode: `cardmode.js`, `cardskills.js`, `cardevents.js`, `cardmode/` | `docs/ai/cardmode.md` |
+| the card mode: `src/data/card*.js`, `cardmode/` | `docs/ai/cardmode.md` |
 | anything in `src/ui` | `docs/ai/ui.md` |
 | new content, balance numbers, saves, performance | that section of `docs/DEVELOPMENT.md` (grep `^##` first) |
 

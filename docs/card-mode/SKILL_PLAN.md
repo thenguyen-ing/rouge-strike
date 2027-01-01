@@ -1,6 +1,24 @@
 # Card Mode: plan 80 cầu thủ, 9 boss, luật dạy skill
 
-Bản nháp 2027-01-01, chờ m duyệt. Chưa có gì trong này vào code. Tên skill và lá riêng đều là tên tự đặt, chữ trong game sẽ viết tiếng Anh.
+**Đã vào game.** M duyệt 2027-01-01: 3 boss mỗi stage, làm mới cả 48 skill, cho hồi máu và thoát chết, skill boss miễn nhiễm. Các bảng skill dưới đây đã sửa theo bản trong game; phần 5 tới 7 là plan lúc đầu, giữ lại để tham khảo.
+
+### Đổi so với plan, vì chạy thử thấy lệch
+
+| Skill / boss | Plan | Trong game | Lý do |
+|---|---|---|---|
+| Pair of Hands | 2 lá cùng chất bất kỳ | 2 lá cùng chất **với cú Shoot** | Bot thắng 94%, có trận không bao giờ kết thúc |
+| Stand-off | Thua thì như thường | Thua thì cú sút gây thêm 1 sát thương | Quá mạnh |
+| Reads the Bounce | Cao hơn ít nhất 3 | Cao hơn ít nhất 4 | Quá mạnh |
+| Full House | Nhiều bài hơn họ | Nhiều hơn ít nhất 2 lá | Quá mạnh |
+| Last Bullet | Shoot là lá cuối cùng | Sút xong còn 0 hoặc 1 lá | Gần như không bao giờ kích hoạt |
+| Inspired | Có signature của người chuyền | Thêm: rút 1 | Quá yếu |
+| Quick Throw | Bắt đầu ở khu giữa | Thêm: rút 3; lá riêng thành Block | Quá yếu |
+| Keeps the Ball | Lấy lá Shoot | Thêm: rút 2 | Quá yếu |
+| Stop the Clock | Từ 2 máu trở xuống | Từ 3 máu trở xuống | Quá yếu |
+| Loud Voice | Vẫn dùng được skill | Vẫn tính là đang cản đường, nên ra Block được | Quá yếu |
+| Marshal | Dời sang khu kề bất kỳ | Dời một khu về phía bóng | Đỡ một bước chọn |
+| Bricklayer (Great Wall) | Mỗi lượt không sút 1 gạch, tối đa 2 | Mỗi **đợt** không sút 1 gạch, tối đa 1 | Theo plan thì gần như không sút nổi |
+| The Great Wall | 5 máu | 4 máu | Bot chỉ thắng 9% |
 
 ## 1. Tóm tắt
 
@@ -45,7 +63,7 @@ Cột **Trục**: Chất, Số, Loại (basic/special), Vị trí, Phán xét, �
 |---|---|---|---|---|
 | 1 | **Comeback King** | Khung thành của m ít máu hơn của họ: cú sút của anh ta gây thêm 1 sát thương | Máu | Never Say Die (Shoot đỏ): rút 2 |
 | 2 | **Full Tank** | Sút xong tay vẫn còn từ 4 lá: cần thêm 1 Block | Tay | Deep Breath (Fast đỏ): rút thêm 1 |
-| 3 | **Last Bullet** | Shoot là lá cuối cùng trên tay: không lá nào block được (skill thì vẫn cản được) | Tay | One Left (Shoot tím): họ mất 1 lá |
+| 3 | **Last Bullet** | Sút xong tay còn 0 hoặc 1 lá: không lá nào block được (skill thì vẫn cản được) | Tay | One Left (Shoot tím): họ mất 1 lá |
 | 4 | **Colour Rush** | Lá ngay trước trong lượt cùng chất với Shoot: cần thêm 1 Block | Chất | Paint Job (Dribble đỏ): rút 1 |
 | 5 | **Matching Boots** | Khi sút: phán xét. Cùng chất với Shoot thì không lá nào block được | Phán xét, Chất | Tailor Made (Shoot vàng): rút 1, họ mất 1 |
 | 6 | **Scramble** | Bị block: đấu điểm với người vừa cản, 1 lần mỗi lượt. Thắng thì giữ bóng, nhưng lượt này không sút nữa | Đấu điểm | Second Bite (Shoot đỏ): cần thêm 1 Block |
@@ -54,7 +72,7 @@ Cột **Trục**: Chất, Số, Loại (basic/special), Vị trí, Phán xét, �
 | 9 | **Strike Partner** | Có một FW khác của m ở cận thành, không bị stun: Shoot cần thêm 1 Block | Vị trí | For You (1-2 đỏ): không cản được |
 | 10 | **Straight to Goal** | Được bỏ phase rút bài: Shoot lượt này thêm 1 sát thương | Phase | Nothing Fancy (Shoot đỏ): không skill nào cản |
 | 11 | **Smells Blood** | Họ còn từ 2 lá trở xuống: Shoot thêm 1 sát thương | Tay | Fresh Meat (Restrict đỏ): họ mất thêm 1 |
-| 12 | **Inspired** | Trong lượt của mình, có luôn signature của người vừa chuyền cho anh ta | Skill | Same Idea (1-2 tím): rút 2 |
+| 12 | **Inspired** | Nhận bóng: rút 1, và trong lượt này có luôn signature của người vừa chuyền | Skill | Same Idea (1-2 tím): rút 2 |
 
 ### MF
 
@@ -97,17 +115,17 @@ Lá riêng của GK là Block thì luôn dùng được cả khi không còn ai 
 | # | Skill | Hiệu ứng | Trục | Lá riêng |
 |---|---|---|---|---|
 | 1 | **Not Again** | Cản mọi Shoot cùng chất với cú sút trước đó vào khung thành m | Chất | Not Twice (Block vàng): rút 1 |
-| 2 | **Pair of Hands** | Shoot qua hết mọi người: bỏ 2 lá cùng chất để bắt bóng | Chất, Tay | Both Hands (Block tím): tính 2 Block |
-| 3 | **Stand-off** | Shoot qua hết mọi người: đấu điểm với người sút, 1 lần mỗi đợt. Thắng thì bắt được | Đấu điểm, Số | Blink First (Block đỏ): họ mất 1 |
-| 4 | **Reads the Bounce** | Shoot qua hết mọi người: phán xét. Số cao hơn Shoot ít nhất 3 thì bắt được | Phán xét, Số | Friendly Bounce (Block xanh): rút 1 |
+| 2 | **Pair of Hands** | Shoot qua hết mọi người: bỏ 2 lá cùng chất với cú Shoot để bắt bóng | Chất, Tay | Both Hands (Block tím): tính 2 Block |
+| 3 | **Stand-off** | Shoot qua hết mọi người: đấu điểm với người sút, 1 lần mỗi đợt. Thắng thì bắt được, thua thì cú sút thêm 1 sát thương | Đấu điểm, Số | Blink First (Block đỏ): họ mất 1 |
+| 4 | **Reads the Bounce** | Shoot qua hết mọi người: phán xét. Số cao hơn Shoot ít nhất 4 thì bắt được | Phán xét, Số | Friendly Bounce (Block xanh): rút 1 |
 | 5 | **Punch Clear** | Lá special nào cũng dùng làm Block được | Loại | Clear the Area (Block vàng): tính 2 Block |
-| 6 | **Full House** | Họ sút khi m nhiều bài hơn họ: tính là 1 Block | Tay | All Mine (Block xanh): rút 2 |
+| 6 | **Full House** | Họ sút khi m nhiều hơn họ ít nhất 2 lá: tính là 1 Block | Tay | All Mine (Block xanh): rút 2 |
 | 7 | **Second Life** | 1 lần mỗi trận: bàn thua đáng lẽ hết máu thì còn 1 máu. Chỉ GK | Máu | Not Yet (Block đỏ): tính 2 Block |
-| 8 | **Quick Throw** | Anh ta bắt bóng xong: đợt tấn công của m bắt đầu ở khu giữa, với MF. Chỉ GK | Phase, Vị trí | Go, Go, Go (Fast vàng): rút thêm 2 |
-| 9 | **Marshal** | Họ mở đợt tấn công: m được dời 1 cầu thủ sang khu kề bên | Vị trí | Line Up (Block tím): họ mất 1 |
-| 10 | **Loud Voice** | Cầu thủ của m ở cận thành vẫn dùng được skill cản sút dù đã bị qua hay stun | Skill | Wake Up Back There (Block đỏ): rút 1 |
-| 11 | **Keeps the Ball** | Đội m cản được Shoot: m lấy luôn lá Shoot đó | Tay | Come to Papa (Block vàng): rút 2 |
-| 12 | **Stop the Clock** | Khung thành còn từ 2 máu trở xuống: đợt tấn công của họ ngắn đi 1 lượt | Máu, Phase | No Hurry (Block xanh): họ mất 1 |
+| 8 | **Quick Throw** | Anh ta bắt bóng xong: rút 3, đợt tấn công của m bắt đầu ở khu giữa, với MF. Chỉ GK | Phase, Vị trí | Go, Go, Go (Block vàng): rút 2 |
+| 9 | **Marshal** | Họ mở đợt tấn công: m được dời 1 cầu thủ một khu về phía bóng | Vị trí | Line Up (Block tím): họ mất 1 |
+| 10 | **Loud Voice** | Khi họ sút, cầu thủ của m ở cận thành vẫn cản đường dù đã bị qua hay stun | Skill | Wake Up Back There (Block đỏ): rút 1 |
+| 11 | **Keeps the Ball** | Đội m cản được Shoot: m lấy luôn lá Shoot đó và rút 2 | Tay | Come to Papa (Block vàng): rút 2 |
+| 12 | **Stop the Clock** | Khung thành còn từ 3 máu trở xuống: đợt tấn công của họ ngắn đi 1 lượt | Máu, Phase | No Hurry (Block xanh): họ mất 1 |
 
 ### Độ phủ của 48 skill mới
 
@@ -155,7 +173,7 @@ Một skill có thể nằm ở 2 trục. Ba trục gần như trống ở 56 sk
 
 | Boss | Skill boss | Kiểm tra gì | Khắc chế |
 |---|---|---|---|
-| **The Great Wall** (đã có), 2-1-1 | **No Way Out** (đã có): m giữ ít đi 1 lá, tối thiểu 2. **Bricklayer**: lượt nào m không sút, họ thêm 1 viên gạch (tối đa 2); cú sút kế phải phá hết gạch, mỗi viên là 1 Block. **No Gaps**: lần đầu m qua 1 người ở cận thành mỗi đợt, 1 người khu giữa lùi về thế chỗ | Tốc độ | Sút sớm và thường xuyên, Cannon, Power Shot, Long Ranger, stun khu giữa trước |
+| **The Great Wall** (đã có), 2-1-1 | **No Way Out** (đã có): m giữ ít đi 1 lá, tối thiểu 2. **Bricklayer**: đợt tấn công nào m không sút, họ dựng 1 bức tường; nó là 1 Block trước cú sút kế. **No Gaps**: lần đầu m qua 1 người ở cận thành mỗi đợt, 1 người khu giữa lùi về thế chỗ | Tốc độ | Sút sớm và thường xuyên, Cannon, Power Shot, Long Ranger, stun khu giữa trước |
 | **Professor Chalk**, 1-2-1 | **Subject of the Day**: đầu mỗi lượt của m, ông ta cấm 1 chất, hiện rõ; lá chất đó không ra được. **Homework**: m ra lá special thì ông ta rút 1, tối đa 1 lần mỗi lượt. **Red Pen**: 1 lần mỗi lượt, thay lá phán xét bằng lá trên tay ông ta | Đa dạng chất | Bộ bài đủ màu, Full Palette, ít dựa vào special và phán xét |
 | **The Taxman**, 2-2-0 | **Income Tax**: đầu lượt m có từ 4 lá thì nộp 1 lá tự chọn. **Late Fee**: lá thứ 4 trong lượt trở đi, mỗi lá ông ta rút 1. **Bailiff**: ông ta ghi bàn thì lấy 1 lá úp của m | Quản lý tay bài | Tay gọn, Last Bullet, Nothing to Lose, Metronome |
 
@@ -171,17 +189,27 @@ Một skill có thể nằm ở 2 trục. Ba trục gần như trống ở 56 sk
 
 | Boss | Đội |
 |---|---|
-| Gus | Iron Gloves, Wall (Counter), Engine, Ice Cold, Cannon |
-| Milo | Marshal, Front Foot (Hard Man), Pressing Trap, Robin Hood, Bulldozer |
-| Lucky | Reads the Bounce, Offside Trap, Roll On, High Stakes, All or Nothing (Scramble) |
-| Great Wall | Reflex (Mirror Man, thay Wall bị trùng), Wall (Hard Man), Last Man, Through Ball (Blind Pass), Cannon |
-| Professor | Not Again (Pair of Hands), Mirror Man (No Nonsense), Full Palette, Second Opinion, Matching Boots (Sweet Strike) |
-| Taxman | Keeps the Ball, Smother (Hard Man), In Your Face, Robin Hood (Pickpocket), Mind Games (Smells Blood) |
+| Gus | Iron Gloves, Wall (Hound), Engine, Ice Cold, Cannon |
+| Milo | Marshal, Front Foot, Pressing Trap, Robin Hood, Bulldozer (Quick Feet) |
+| Lucky | Reads the Bounce, Offside Trap (Shoulder), Roll On, High Stakes, All or Nothing |
+| Great Wall | Reflex (Backs to the Wall), Wall, Last Man, Through Ball (Blind Pass), Cannon (Bulldozer) |
+| Professor | Not Again (Keeps the Ball), Mirror Man (No Nonsense), Full Palette, Second Opinion, Matching Boots (Sweet Strike) |
+| Taxman | Keeps the Ball (Full Stretch), Smother (Hard Man), In Your Face, Robin Hood, Mind Games (Smells Blood) |
 | Phantom | Mind Reader (Reflex), Shoulder (Hound), Conductor (Nutmeg), Through Ball (Playmaker), Any Foot (Cannon) + 1 skill ngẫu nhiên |
-| King | Full House (High Claim), Man to Man (Shadow), Overlap (Playmaker), Strike Partner (Sweet Strike), Ice Cold (On Fire) + 1 skill ngẫu nhiên |
+| King | Full House (Reads the Bounce), Man to Man (Shadow), Overlap (Playmaker), Strike Partner (Sweet Strike), Ice Cold (On Fire) + 1 skill ngẫu nhiên |
 | Machine | Reads the Bounce, Wall (Hound), Engine (Showman), Roll On (Playmaker), All or Nothing (Sweet Strike) + 2 skill ngẫu nhiên |
 
 ## 5. Cân bằng
+
+**Kết quả trong game** (bot thắng, 2500 run, đi tiếp cả khi thua):
+
+| | Match | Elite | Boss | Boss, bot biết chọn skill khắc chế |
+|---|---|---|---|---|
+| Stage 1 | 76% | 55% | 55% | 63% |
+| Stage 2 | 71% | 66% | 37% | 48% |
+| Stage 3 | 72% | 54% | 36% | 54% |
+
+Bot thắng cả run 3,6%, biết chọn skill khắc chế thì 8,8%. 3 boss cùng stage lệch nhau tối đa 6 điểm. Dưới đây là plan lúc đầu.
 
 Số nền tôi vừa đo, bot đánh cả hai bên, 500 run, đội ngẫu nhiên và lớn lên không có kế hoạch:
 
