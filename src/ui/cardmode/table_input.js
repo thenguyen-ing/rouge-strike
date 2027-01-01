@@ -1,16 +1,16 @@
 // Card mode: how you answer on the table: cards, buttons, places to look at. Mouse, finger, keys and gamepad. Part of table.js.
 import { audio } from '../../audio.js';
 import { guards, fxOf } from '../../engine/cardmode/rules.js';
-import { SKILLS, SUITS, TYPES, cardName, extra } from '../../data/cardmode.js';
+import { SKILLS, SUITS, TYPES, cardName, isCurse, extra } from '../../data/cardmode.js';
 import { HAND } from './flights.js';
 import { SHEET } from './moments.js';
 
-const YES = { straight: ['Skip the draw', 'Draw'], pace: ['Skip the draw', 'Draw'], scramble: ['Duel for it', 'Let it go'], standoff: ['Duel for it', 'Let it in'], follow: ['Go with him', 'Stay there'] };
+const YES = { straight: ['Skip the draw', 'Draw'], pace: ['Skip the draw', 'Draw'], scramble: ['Duel for it', 'Let it go'], standoff: ['Duel for it', 'Let it in'], follow: ['Go with him', 'Stay there'], stare: ['Duel', 'Not now'] };
 export const WAITS = ['key', 'all', 'off'];
 
 export const inside = (e, b, m = 0) => e.x >= b.x - m && e.x < b.x + b.w + m && e.y >= b.y - m && e.y < b.y + b.h + m;
 const BTN = [0, 1, 2].map((i) => ({ x: 392, y: 203 + i * 22, w: 82, h: 20 }));
-const ORDER = ['shoot', 'dribble', 'onetwo', 'coach', 'fast', 'restrict', 'block', 'tackle', 'intercept'];
+const ORDER = ['shoot', 'dribble', 'onetwo', 'coach', 'fast', 'restrict', 'poach', 'foresee', 'exhaust', 'block', 'tackle', 'intercept', 'confuse', 'injure'];
 export const TOPS = [{ id: 'rules', x: 370, y: 2, w: 27, h: 14 }, { id: 'wait', x: 399, y: 2, w: 35, h: 14 }, { id: 'speed', x: 436, y: 2, w: 16, h: 14 }, { id: 'exit', x: 454, y: 2, w: 23, h: 14 }];
 export const GO_ON = { x: 392, y: 236, w: 82, h: 26 };
 const PILE_BOX = { deck: { x: 3, y: 204, w: 36, h: 31 }, disc: { x: 3, y: 236, w: 36, h: 32 }, open: { x: 388, y: 161, w: 30, h: 39 } };
@@ -21,7 +21,7 @@ export const tableInput = {
   hand() { const num = this.mine?.ask === 'duel'; return this.M.teams[0].hand.slice().sort((a, b) => (num ? 0 : ORDER.indexOf(a.type) - ORDER.indexOf(b.type)) || b.n - a.n); },
   boxes(L) { const step = Math.min(HAND.w + 3, (HAND.room - HAND.w) / Math.max(1, L.length - 1)); return L.map((c, i) => ({ x: HAND.x + i * step, y: HAND.y, w: HAND.w, h: HAND.h })); },
   // may this card be used for the question at hand?
-  can(c) { const q = this.mine; if (!q) return false; if (q.uses) return q.uses.some((u) => u.card === c); if (q.ask === 'steal') return q.cards.includes(c); if (q.ask === 'show' || q.ask === 'give') return q.cards.includes(c); return q.ask === 'duel' || q.ask === 'discard'; },
+  can(c) { const q = this.mine; if (!q) return false; if (q.uses) return q.uses.some((u) => u.card === c); if (q.ask === 'steal') return q.cards.includes(c); if (q.ask === 'show' || q.ask === 'give') return q.cards.includes(c); return q.ask === 'discard' || (q.ask === 'duel' && !isCurse(c)); },
   // his own card, and he is the one who would play it
   star(c) { const q = this.mine; if (!q || !c.sig || !this.can(c)) return false; return !!fxOf(c, q.ask === 'play' ? [this.M.car] : q.ask === 'answer' || q.ask === 'steal' ? [...guards(this.M), this.M.teams[0].men[0]] : []).by; },
   // At most three: the skills he can use himself and the way out. What a chosen card does stands here only for keys and the gamepad; else it is pulled (drag.js).
@@ -38,18 +38,19 @@ export const tableInput = {
       if (u) add(u.as === c.type ? `Play ${TYPES[u.as].name}` : `As ${TYPES[u.as].name}`, () => this.reply(u), { primary: true });
       if (d) add(`${d.who.short}: duel`, () => this.reply(d), { primary: !u });
       add('Let it go', () => this.reply(null));
-    } else if (q.ask === 'steal') { if (c) add('Steal it', () => this.reply(c), { primary: true }); add('Let it go', () => this.reply(null)); } else if (q.ask === 'duel') add(c ? `Show the ${c.n}` : 'Choose a number', () => c && this.reply(c), { primary: !!c, off: !c }); else if (q.ask === 'give') { const no = { bluff: 'Never mind', cycle: 'Never mind', heal: 'Never mind', catch: 'Let it go', pair: 'Let it go', veto: 'Let it work', retry: 'Leave it', tribute: 'Let him draw', tax: null }; if (c) add(q.why === 'swap' ? 'Give this one' : 'Put it down', () => this.reply(c), { primary: true }); if (no[q.why] !== null) add(no[q.why] ?? 'Keep my cards', () => this.reply(null)); } else if (q.ask === 'may') { const [yes, no] = YES[q.why]; add(yes, () => this.reply(1), { primary: true, skill: q.skill }); add(no, () => this.reply(0)); } else if (q.ask === 'target') { if (q.why !== 'exhaust') add(['challenge', 'stakes'].includes(q.why) ? 'Never mind' : 'Nobody', () => this.reply(null)); } else if (q.ask === 'show' && q.n === 1) { if (c) add('Show it', () => this.reply([c]), { primary: true }); } else if (q.ask === 'discard' || q.ask === 'show') { const ok = this.many.length === q.n; add(`${q.ask === 'show' ? 'Show' : 'Put down'} ${this.many.length} of ${q.n}`, () => ok && this.reply(this.many), { primary: ok, off: !ok }); } else if (q.ask === 'next') for (const m of q.men) add(`${m.pos} ${m.short}`, () => this.reply(m), { primary: true });
+    } else if (q.ask === 'steal') { if (c) add('Steal it', () => this.reply(c), { primary: true }); add('Let it go', () => this.reply(null)); } else if (q.ask === 'duel') { add(c ? `Show the ${c.n}` : 'Choose a number', () => c && this.reply(c), { primary: !!c, off: !c }); if (q.may) add('Never mind', () => this.reply(null)); } else if (q.ask === 'give') { const no = { bluff: 'Never mind', cycle: 'Never mind', heal: 'Never mind', catch: 'Let it go', veto: 'Let it work', retry: 'Leave it', tribute: 'Let him draw', tax: null, poach: null }; if (c) add(q.why === 'swap' ? 'Give this one' : 'Put it down', () => this.reply(c), { primary: true }); if (no[q.why] !== null) add(no[q.why] ?? 'Keep my cards', () => this.reply(null)); } else if (q.ask === 'may') { const [yes, no] = YES[q.why]; add(yes, () => this.reply(1), { primary: true, skill: q.skill }); add(no, () => this.reply(0)); } else if (q.ask === 'target') { if (!['exhaust', 'challenge'].includes(q.why)) add('Nobody', () => this.reply(null)); } else if (q.ask === 'show' && q.n === 1) { if (c) add('Show it', () => this.reply([c]), { primary: true }); } else if (q.ask === 'discard' || q.ask === 'show') { const ok = this.many.length === q.n; add(`${q.ask === 'show' ? 'Show' : 'Put down'} ${this.many.length} of ${q.n}`, () => ok && this.reply(this.many), { primary: ok, off: !ok }); } else if (q.ask === 'next') for (const m of q.men) add(`${m.pos} ${m.short}`, () => this.reply(m), { primary: true });
     return L.map((b, i) => ({ ...b, box: BTN[i + 3 - L.length] }));
   },
   tapCard(c) {
     const q = this.mine; this.info = null;
-    if (!q || !this.can(c)) { audio.play('error'); this.sub = !q ? this.sub : q.ask === 'play' && c.suit === this.M.ban ? `${this.M.teams[1].captain.short} has ruled out ${SUITS[c.suit].name} for this turn` : 'Not now'; return; }
+    if (!q || !this.can(c)) { audio.play('error'); this.sub = !q ? this.sub : q.ask === 'play' && c.suit === this.M.ban ? `${this.M.teams[1].captain.short} has ruled out ${SUITS[c.suit].name} for this turn` : isCurse(c) ? `${cardName(c)}: ${TYPES[c.type].text}` : q.ask === 'play' && this.limitNote()?.includes('no more') ? `${this.limitNote()}.` : 'Not now'; return; }
     if (q.ask === 'discard' || (q.ask === 'show' && q.n > 1)) { const i = this.many.indexOf(c); if (i >= 0) this.many.splice(i, 1); else if (this.many.length < q.n) this.many.push(c); audio.play('move'); return; }
     if (this.sel === c) { const b = this.buttons().filter((k) => k.primary); if (this.keyed && b.length === 1) b[0].act(); else if (!this.keyed) { this.sel = null; audio.play('move'); } return; } // only keys play a card this way
     this.sel = c; audio.play('move');
     if (q.ask === 'duel') return; // only its number counts
     const own = c.sig && this.M.teams[0].men.find((m) => m.skill === c.sig);
     if (own || c.rare) { this.say = cardName(c); this.sub = extra(c, own?.short); } else { if (q.ask === 'play') this.say = TYPES[c.type].name; this.sub = TYPES[c.type].text; }
+    const S = q.ask === 'play' ? q.uses.filter((u) => u.card === c).map((u) => this.whySign(u)).filter(Boolean) : [], why = S.find((k) => k.bad) ?? S[0]; if (why) this.sub = why.text; // what it would come to just now
   },
   popCards() { // cards laid out in the middle: the top three, or the backs of theirs
     const q = this.mine; if (!q || !['take', 'pick', 'look', 'target'].includes(q.ask)) return null;

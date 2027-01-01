@@ -9,22 +9,24 @@
 //   a Shoot costs 1 HP more), passDraw, beatDraw (cards after a pass, after getting past somebody)
 //   early (Blocks more when the Shoot is his first card of the turn), beatRob (cards they lose when he gets past somebody), goalDraw (cards after his goal),
 //   calmDraw (cards when he passes on without having played one), reveal (cards they show at the start of his turn), again (he may have the ball twice in an attack)
-//   behind, blood (HP more: your goal has fewer HP | they hold that many cards at most), stock (1 Block more: you still hold that many), flow (the card before has the suit of the Shoot), duo (another forward near goal),
+//   blood (HP more: they hold that many cards at most), duo (1 Block more: another forward near goal),
 //   bullet (no card blocks a Shoot that leaves you so few cards), fight (a duel for the blocked ball), range (shoots from the middle), rush / slow (skips the draw: HP more | a turn more), echo (cards, and the skill of who passed to him),
-//   stack (which card lies on top), colours (cards for 3 suits), climb (cards for a higher number, how often), show (cards for the first special one), steal, push (a teammate goes forward), mute (a rival without skills)
-//   act = a skill he uses himself, once a turn: challenge | stakes | tell | bluff | scout | cycle | heal (engine/cardmode/acts.js)
-// In the way: as, duel, hold ({ suit | min | max }: a Shoot he simply stops), corner (rules out a corner at a penalty), winDraw, rob (cards you draw, they lose when he wins the ball), swap (then they show a card, he may take it for one of his),
+//   stack (which card lies on top), colours (cards for 3 suits), show (cards for the first special one), steal, push (a teammate goes forward), mute (a rival without skills)
+//   act = a skill he uses himself, once a turn: challenge | stakes | dare | tell | bluff | scout | cycle | heal (engine/cardmode/acts.js); dare = what a won duel brings: { clear | hp | rob | draw }
+// In the way: as, duel (true, or only against 'shoot' | 'dribble'), hold ({ suit | min | max }: a Shoot he simply stops), corner (rules out a corner at a penalty), winDraw, rob (cards you draw, they lose when he wins the ball), swap (then they show a card, he may take it for one of his),
 //   prove (against a Shoot: they show another card of its suit, or it counts as a Block)
 //   clean (Tackles there are never a foul), shotRob (cards they lose when they shoot there), pastDraw (cards when they get past him), catch (a higher card of its suit holds a Shoot)
-//   duelPass (a duel against a 1-2), higher (cards for stopping with a higher number), veto (cancels a special card), bare, brink, crowd (counts as a Block: you hold that many at most | 1 HP left | that many more than they do),
-//   line (cards when two of you stand there), follow (goes with a pass), smother (cards they keep less), mark (no own skill for the man with the ball), repeat (the suit of the last Shoot), pair (2 cards of its suit hold a Shoot),
+//   duelPass (a duel against a 1-2), higher (cards for stopping with a higher number), veto (cancels a special card), crowd (counts as a Block: you hold that many more than they do),
+//   line (cards when two of you stand there), follow (goes with a pass), smother (cards they keep less), mark (no own skill for the man with the ball), repeat (the suit of the last Shoot),
 //   standoff (a duel for a Shoot that beats everybody), throws (cards, and your attack begins in the middle)
 // Always: retry (another card for a judgement), extraLife, marshal (a man moves when they attack), voice (beaten men still stand in the way of a Shoot), keepShot (you get the Shoot you stop), clock (their attacks are shorter at that many HP),
 //   soft (a Shoot for more than 1 HP costs 1 less), alone (Blocks work with nobody in the way), lateDraw (cards more a turn at 2 HP or less), guardPeek (when they start an attack: one of the top cards, not a blind one),
+//   edge (every duel of his side, whoever asks for it, as long as he is not stunned: mine = your card counts that much more, theirs = theirs less; only if suit: yours has it | same: both have the same | behind: your goal has fewer HP | few: you hold that many at most),
+//   stare (when they start an attack: a duel if you like, cards they lose)
 //   keep (cards more after a turn), guardDraw (when they start an attack), hurtDraw (after a goal against you), steady (never stunned), showDraw (cards when your side has to show some)
 // judge = a judgement: when: turn | shot (counts as a Block) | start (again and again, he keeps the card) | press (they draw 1 less) | match (no card blocks his Shoot) | strike (his Shoot costs 1 HP more) | pass (cuts out a 1-2) | last (he holds it) | miss (the ball comes back to him), good = suits (or same = the suit of the Shoot, higher = a number that much higher), yes / no = the outcome in a word or two, ask = the question
 export const WHEN = { ball: 'With the ball', way: 'In the way', team: 'Always' };
-const TACTICS = ['coach', 'fast', 'restrict', 'foresee', 'exhaust'];
+const TACTICS = ['coach', 'fast', 'restrict', 'foresee', 'exhaust', 'poach'];
 export const SKILLS = {
   // ---- somebody comes with them ----
   cannon: { name: 'Cannon', pos: 'FW', when: 'ball', icon: 'howitzer', need: 1, text: 'His Shoot needs 1 Block more.' },
@@ -60,10 +62,10 @@ export const SKILLS = {
   rushout: { name: 'Sweeper Keeper', pos: 'GK', when: 'team', icon: 'fortress', alone: true, text: 'You may play Blocks even with nobody in the way.' },
   backs: { name: 'Backs to the Wall', pos: 'GK', when: 'team', icon: 'last_gasp', lateDraw: 1, text: 'While your goal has 2 HP or less: draw 1 card more every turn.' },
   // ---- the 48 of 2027-01-02 ----
-  comeback: { name: 'Comeback King', pos: 'FW', when: 'ball', icon: 'rising_tigers', behind: 1, text: 'While your goal has fewer HP than theirs, his Shoot costs 1 HP more.' },
-  fulltank: { name: 'Full Tank', pos: 'FW', when: 'ball', icon: 'afterburner', stock: 4, text: 'His Shoot needs 1 Block more if you still hold 4 cards or more.' },
+  underdog: { name: 'Underdog', pos: 'FW', when: 'ball', icon: 'rising_tigers', act: 'dare', dare: { hp: 1 }, edge: { mine: 4, behind: true }, text: 'Once a turn: duel. Win: his Shoot costs 1 HP more. In all your duels: 4 more while behind in HP.' },
+  wrestler: { name: 'Arm Wrestler', pos: 'FW', when: 'ball', icon: 'stamina_freak', act: 'dare', dare: { clear: true }, edge: { mine: 3, suit: 'red' }, text: 'Once a turn: duel. Win: no card can block his next Shoot. In all your duels a red card counts 3 more.' },
   lastbullet: { name: 'Last Bullet', pos: 'FW', when: 'ball', icon: 'eye_of_needle', bullet: 1, text: 'If his Shoot leaves you with 1 card or none, no card can block it.' },
-  colourrush: { name: 'Colour Rush', pos: 'FW', when: 'ball', icon: 'samba_school', flow: 1, text: 'His Shoot needs 1 Block more if the card he played just before has the same suit.' },
+  provoke: { name: 'Provocateur', pos: 'FW', when: 'ball', icon: 'sonic_shot', act: 'dare', dare: { rob: 1 }, edge: { theirs: 4, same: true }, text: 'Once a turn: duel. Win: they lose 1 card more. In all your duels: same suit, theirs counts 4 less.' },
   matchboots: { name: 'Matching Boots', pos: 'FW', when: 'ball', icon: 'lucky_boots', judge: { when: 'match', same: true, yes: 'Clean hit', no: 'As always', ask: 'Does {m} hit it clean?' }, text: 'His Shoot: judgement. The suit of the Shoot, and no card can block it.' },
   scramble: { name: 'Scramble', pos: 'FW', when: 'ball', icon: 'pounce', fight: true, text: 'Once a turn, his Shoot is blocked: duel of numbers. Win, he keeps the ball but shoots no more.' },
   trickshot: { name: 'Trick Shot', pos: 'FW', when: 'ball', icon: 'magic_whistle', as: { shoot: { types: TACTICS } }, text: 'He may play any special card as a Shoot.' },
@@ -76,28 +78,28 @@ export const SKILLS = {
   rollon: { name: 'Roll On', pos: 'MF', when: 'ball', icon: 'carnival_shot', judge: { when: 'start', good: ['green', 'yellow'], max: 3, yes: 'Take it', no: 'Stop', ask: 'Does it keep rolling for {m}?' }, text: 'Start of his turn: judgement. Green or yellow, take the card and turn another, up to 3.' },
   settable: { name: 'Set the Table', pos: 'MF', when: 'ball', icon: 'sixth_sense', stack: 3, text: 'Start of his turn: look at the top 3 cards of your deck and choose which one lies on top.' },
   palette: { name: 'Full Palette', pos: 'MF', when: 'ball', icon: 'full_spectrum', colours: 2, text: 'When he has played 3 different suits in a turn: draw 2 cards.' },
-  buildup: { name: 'Build-up', pos: 'MF', when: 'ball', icon: 'crescendo', climb: 2, text: 'A card with a higher number than his last one this turn: draw 1 card. Twice a turn at most.' },
+  cardsharp: { name: 'Card Sharp', pos: 'MF', when: 'ball', icon: 'chest_turn', act: 'dare', dare: { draw: 2 }, edge: { mine: 2 }, text: 'Once a turn: duel. Win: draw 2 cards. In all your duels your card counts 2 more.' },
   showman: { name: 'Showman', pos: 'MF', when: 'ball', icon: 'hat_trick', show: 1, text: 'The first special card he plays in a turn: draw 1 card.' },
   robinhood: { name: 'Robin Hood', pos: 'MF', when: 'ball', icon: 'piggy_bank', steal: 1, text: 'Start of his turn, if they hold more cards than you: take one of theirs, unseen.' },
   pace: { name: 'Change of Pace', pos: 'MF', when: 'ball', icon: 'last_waltz', slow: 1, text: 'Once an attack he may skip his draw: the attack lasts 1 turn longer.' },
   overlap: { name: 'Overlap', pos: 'MF', when: 'ball', icon: 'touchline_jet', push: true, text: 'Before he passes on, one of his teammates may move an area forward.' },
   mute: { name: 'Off Switch', pos: 'MF', when: 'ball', icon: 'total_eclipse', mute: true, text: 'Start of his turn: choose a rival, his skills do not work until the turn is over.' },
   physio: { name: 'Physio', pos: 'MF', when: 'ball', icon: 'pep', act: 'heal', text: 'Once a match, put 2 red cards down: your goal gets 1 HP back.' },
-  stakes: { name: 'High Stakes', pos: 'MF', when: 'ball', icon: 'tango_for_two', act: 'stakes', text: 'Once a turn, before his first card: duel of numbers with a rival. The winner takes both cards.' },
+  stakes: { name: 'High Stakes', pos: 'MF', when: 'ball', icon: 'tango_for_two', act: 'stakes', text: 'Once a turn, before his first card: duel of numbers. The winner takes both cards.' },
   shadow: { name: 'Shadow', pos: 'DF', when: 'way', icon: 'shadow_step', duelPass: true, text: 'Once a turn, against a 1-2: duel of numbers. Win it and he takes the ball.' },
   pressing: { name: 'Pressing Trap', pos: 'DF', when: 'way', icon: 'bad_press', judge: { when: 'press', good: ['green', 'purple'], yes: '1 less', no: 'Nothing', ask: 'Does {m} close them down?' }, text: 'They begin a turn in his area: judgement. Green or purple, they draw 1 card less.' },
   mirror: { name: 'Mirror Man', pos: 'DF', when: 'way', icon: 'mirage_run', as: { block: { same: true } }, text: 'Any card with the suit of their Shoot can be a Block while he stands there.' },
   reads: { name: 'Reads the Numbers', pos: 'DF', when: 'way', icon: 'sniper_scope', higher: 1, text: 'Once a turn, you stop a card with a higher number while he stands there: draw 1 card.' },
   nononsense: { name: 'No Nonsense', pos: 'DF', when: 'way', icon: 'iron_palm', veto: true, text: 'Once a turn, put down a special card: a special card of theirs does nothing.' },
-  nothingtolose: { name: 'Nothing to Lose', pos: 'DF', when: 'way', icon: 'ghost_boots', bare: 1, text: 'They shoot while you hold 1 card or none: he counts as a Block.' },
-  lastditch: { name: 'Last Ditch', pos: 'DF', when: 'way', icon: 'sliding_finish', brink: 1, text: 'While your goal has 1 HP left, he counts as a Block.' },
+  coolhead: { name: 'Cool Head', pos: 'DF', when: 'way', icon: 'ghost_boots', duel: 'shoot', edge: { mine: 3, few: 3 }, text: 'Once a turn, against a Shoot: duel. In all your duels: 3 more while you hold 3 cards or fewer.' },
+  enforcer: { name: 'Enforcer', pos: 'DF', when: 'way', icon: 'sliding_finish', duel: 'dribble', edge: { theirs: 3 }, text: 'Once a turn, against a Dribble: duel. In all your duels their card counts 3 less.' },
   backline: { name: 'Back Line', pos: 'DF', when: 'way', icon: 'northern_steel', line: 1, text: 'They begin a turn against him and another man of yours: draw 1 card.' },
   trackback: { name: 'Tracks Back', pos: 'DF', when: 'way', icon: 'night_run', follow: true, text: 'Once an attack, when they pass from his area into the next one, he may go with the ball.' },
   smother: { name: 'Smother', pos: 'DF', when: 'way', icon: 'vacuum_grip', smother: 1, text: 'When their turn ends in his area they keep 1 card less, but never under 2.' },
   mantoman: { name: 'Man to Man', pos: 'DF', when: 'way', icon: 'body_feint', mark: true, text: 'In his area the own skill of the man with the ball does not work. What he has learnt does.' },
   reversal: { name: 'Turn the Tables', pos: 'DF', when: 'way', icon: 'whirlwind', as: { tackle: { types: ['dribble'] }, intercept: { types: ['onetwo'] } }, text: 'You may play a Dribble as a Tackle and a 1-2 as an Intercept while he stands there.' },
   sameagain: { name: 'Not Again', pos: 'GK', when: 'way', icon: 'sky_guard', repeat: true, text: 'He stops a Shoot with the same suit as the last Shoot at your goal.' },
-  pair: { name: 'Pair of Hands', pos: 'GK', when: 'way', icon: 'super_save', pair: true, text: 'A Shoot beats everybody: put down 2 cards of its suit, and he holds it.' },
+  staredown: { name: 'Stare Down', pos: 'GK', when: 'team', icon: 'super_save', stare: 1, edge: { mine: 2 }, text: 'They start an attack: duel, if you like. Win: they lose 1 card. In all your duels you count 2 more.' },
   standoff: { name: 'Stand-off', pos: 'GK', when: 'way', icon: 'quick_hands', standoff: true, text: 'Once an attack, a Shoot beats everybody: duel of numbers. Win, he holds it. Lose, it costs 1 HP more.' },
   bounce: { name: 'Reads the Bounce', pos: 'GK', when: 'way', icon: 'trapeze_save', judge: { when: 'last', higher: 4, yes: 'Saved', no: 'Beaten', ask: 'Does {m} read the bounce?' }, text: 'A Shoot beats everybody: judgement. A number at least 4 higher, and he holds it.' },
   punch: { name: 'Punch Clear', pos: 'GK', when: 'way', icon: 'catapult_fist', as: { block: { types: TACTICS } }, text: 'You may play any special card as a Block.' },
@@ -125,7 +127,7 @@ export const SKILLS = {
   ironman: { name: 'Iron Man', when: 'team', icon: 'titan_hands', steady: true, text: 'He is never stunned.' },
   captain: { name: 'Captain', when: 'team', icon: 'armband', keep: 1, text: 'Your team keeps 1 card more after a turn.' },
   relay: { name: 'Spare Legs', when: 'team', icon: 'second_wind', guardDraw: 1, text: 'When they start an attack you draw 1 card more.' },
-  showdown: { name: 'Showdown', when: 'ball', icon: 'wrecking_ball', act: 'challenge', text: 'Before his first card: duel of numbers with a rival. Win: he is stunned. Lose: no cards this turn.' },
+  showdown: { name: 'Showdown', when: 'ball', icon: 'wrecking_ball', act: 'challenge', text: 'Before his first card: duel of numbers. Win: you stun a rival. Lose: no cards this turn.' },
   tell: { name: 'Tell', when: 'ball', icon: 'hawk_eye', act: 'tell', text: 'They show a card. Put down one of its suit: no card can block his next Shoot this turn.' },
   bluff: { name: 'Bluff', when: 'ball', icon: 'wild_card', act: 'bluff', text: 'Put down a card: they must show a Fist. If they have none, it counts as a Coach.' },
   scout: { name: 'Scout', when: 'ball', icon: 'scout_report', act: 'scout', text: 'They show 2 cards. Put down one with the suit of either: draw 2 cards.' },

@@ -1,8 +1,9 @@
 // Card mode: what can be read off a match without changing it: who stands where, who is in the way, what may be played and with what it can be answered.
-import { COUNTER, AREA_POS, RARES, OWN, TYPES } from '../../data/cardmode.js';
+import { COUNTER, AREA_POS, RARES, OWN, TYPES, INJURED, isCurse } from '../../data/cardmode.js';
 import { trait, traits, idOf, sum, rule, turnsInto, unstoppable } from './skills.js';
 import { N, keeper, out } from './hand.js';
 import { actsOf } from './acts.js';
+import { canDuel } from './duel.js';
 
 export const AREA = { 1: 'centre', 2: 'middle', 3: 'near goal' };
 export const isSpecial = (c) => TYPES[c.type].kind === 'tactic';
@@ -43,12 +44,15 @@ export const fresh = (M) => M.teams[1 - M.side].men.filter((m) => m.at && !m.tir
 // The step of a boss's program that holds in this turn (0: none)
 export const stepOf = (M) => (rule(M.teams[1 - M.side], 'program') ? Math.min(3, M.turn) : 0);
 
+// Cards the side with the ball may still play in this turn: only an Injure in its hand sets a limit
+export const cardsLeft = (M) => (M.teams[M.side].hand.some((c) => c.type === 'injure') ? Math.max(0, INJURED - M.played) : Infinity);
+
 // What the man on the ball can do with his cards now.
 export function uses(M) {
   const T = M.teams[M.side], D = T.foe, foes = guards(M), L = [], run = M.z < 3 || foes.length > 0, free = stepOf(M) !== 2;
   const can = { shoot: (M.z === 3 || (M.z === 2 && !!trait(M.car, 'range'))) && !M.shot, dribble: run, onetwo: run, coach: free && !M.coach && !M.shot, fast: free, restrict: free && D.hand.length > 0,
-    foresee: free && D.hand.some((c) => !D.open.has(c)), exhaust: free && fresh(M).length > 0 };
-  for (const c of T.hand) if (c.suit !== M.ban) for (const as of Object.keys(can)) if (can[as] && (c.type === as || turnsInto([M.car], c, as))) L.push({ card: c, as });
+    foresee: free && D.hand.some((c) => !D.open.has(c)), exhaust: free && fresh(M).length > 0, poach: free && D.hand.length > 0 && T.hand.length > 1 };
+  if (!(cardsLeft(M) <= 0)) for (const c of T.hand) if (!isCurse(c) && c.suit !== M.ban) for (const as of Object.keys(can)) if (can[as] && (c.type === as || turnsInto([M.car], c, as))) L.push({ card: c, as });
   return [...L, ...actsOf(M)];
 }
 // He may play Blocks with nobody in the way
@@ -64,8 +68,8 @@ export function answers(M, as, foes, silent, sure = false, c = null) {
   }
   // with nobody in the way a Block only works thanks to a skill (`helper`)
   if (shot && !foes.length && !silent && helper(M, T)) for (const q of T.hand) if (q.type === want && !L.some((u) => u.card === q)) L.push({ card: q, as: want });
-  const key = as === 'onetwo' ? 'duelPass' : 'duel', d = T.hand.length && M.teams[M.side].hand.length ? men.find((m) => trait(m, key) && !M.dueled.has(m)) : null;
-  if (d) L.push({ skill: idOf(d, key), who: d });
+  const key = as === 'onetwo' ? 'duelPass' : 'duel', duels = (m) => traits(m, key).find(([, v]) => v === true || v === as)?.[0], d = canDuel(M) ? men.find((m) => duels(m) && !M.dueled.has(m)) : null;
+  if (d) L.push({ skill: duels(d), who: d });
   return L;
 }
 export const sureOf = (M, u) => !!fxOf(u.card, [M.car]).sure || unstoppable(M.car, u.card, u.as);

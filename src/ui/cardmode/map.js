@@ -59,10 +59,10 @@ export const cardMap = Object.assign(Object.create(sheet), {
     coin(r, 446, 13, 6); T(run.coins, W - 9, 7, { bold: true, size: 12, align: 'right' });
     if (shown) this.drawPlace(r, shown, av);
     const n = run.next ?? {}, sign = (v) => (v > 0 ? `+${v}` : v), next = [n.you && `you ${sign(n.you)} cards`, n.foe && `they ${sign(n.foe)} cards`, n.hp && `their goal ${n.hp} HP`].filter(Boolean).join(', '), gold = R.deckOf(run).filter((c) => c.rare).length;
-    keep(r, `team ${run.seats.map((s) => [s.skill, ...s.learned])} ${next} ${gold}`, { x: 320, y: 176, w: 156, h: 64 }, 1, (q, b) => {
+    keep(r, `team ${run.seats.map((s) => [s.skill, ...s.learned])} ${next} ${gold} ${run.curses.length}`, { x: 320, y: 176, w: 156, h: 64 }, 1, (q, b) => {
       const p = q.ctx; p.save(); p.translate(b.x - 320, b.y - 176); heading(q, 'Your team', 320, 178, 154, { size: 8 });
       run.seats.forEach((s, i) => [s.skill, ...s.learned].forEach((k, j) => drawIcon(q, SKILLS[k].icon, 320 + i * 31.4 + j * 9.6, 214, 9)));
-      q.text(next ? `Next match: ${next}` : `${gold} gold cards in a deck of 40`, 320, 228.5, { size: 7.8, c: next ? C.red : C.dim, bold: !!next, max: 154 }); p.restore();
+      q.text(next ? `Next match: ${next}` : `${gold} gold cards in a deck of ${40 + run.curses.length}${run.curses.length ? `, ${run.curses.length} ${run.curses.length === 1 ? 'curse' : 'curses'}` : ''}`, 320, 228.5, { size: 7.8, c: next ? C.red : C.dim, bold: !!next, max: 154 }); p.restore();
     });
     run.seats.forEach((s, i) => mug(r, general(s.skill, 0), 320 + i * 31.4, 190, 22));
     button(r, { x: 320, y: 243, w: 154, h: 21 }, 'Deck and shop', { focus: this.over === 'shop' || this.over === 'squad', sub: isTouch() ? '' : '{menu}', size: 9.4, name: 'map shop' });
@@ -70,16 +70,16 @@ export const cardMap = Object.assign(Object.create(sheet), {
     this.soon ??= faces(R.deckOf(run), 0).map((c) => () => drawCard(r, c, { x: 0, y: 0, w: 31, h: 41 })); if (Math.abs(this.scroll.at - this.scroll.to) < 0.5) ahead(r, this.soon); // the deck, before you open it
   },
   drawBossPage(r) {
-    const f = this.bossPage, x = 26, T = (s, a, b, o = {}) => r.text(s, a, b, { size: 7.8, ...o });
+    const f = this.bossPage, x = 26, step = f.rules.length > 3 ? 27 : 31, T = (s, a, b, o = {}) => r.text(s, a, b, { size: 7.8, ...o });
     veil(r, 1);
     popup(r, 12, 8, 456, 254, comes(this.t - this.pageAt, 0.2), () => {
       mug(r, general(f.skills[f.captain], 1), x, 18, 46, true); T(`The boss of the ${STAGES[this.run.stageIdx].name}`, x + 56, 19, { c: C.red, bold: true }); T(f.name, x + 56, 29, { bold: true, size: 17, max: 220 });
       for (let i = 0; i < f.hp; i++) heart(r.ctx, x + 61 + i * 11.5, 56, 4.8, UI.main); T(`${f.formation}, keeps ${Math.min(f.cap, f.hp)} cards`, x + 66 + f.hp * 11.5, 52, { c: C.dim });
       f.rules.forEach((id, i) => {
-        const b = BOSS_SKILLS[id], y = 72 + i * 31; panel(r, x, y, 428, 28, { tone: '#fdf1e2', edge: COAL, cut: 5, shadow: 1.4 }); drawIcon(r, b.icon, x + 6, y + 4, 20);
-        T(b.name, x + 33, y + 4, { bold: true, size: 9.4, c: C.red }); T(b.text, x + 33, y + 16, { max: 388, size: 8 });
+        const b = BOSS_SKILLS[id], y = 72 + i * step; panel(r, x, y, 428, step - 3, { tone: '#fdf1e2', edge: COAL, cut: 5, shadow: 1.4 }); drawIcon(r, b.icon, x + 6, y + 4, 20);
+        T(b.name, x + 33, y + 4, { bold: true, size: 9.4, c: C.red }); T(b.text, x + 33, y + step - 14.5, { max: 388, size: 8 });
       });
-      const y = 76 + f.rules.length * 31, n = f.skills.length, w = 428 / n;
+      const y = 76 + f.rules.length * step, n = f.skills.length, w = 428 / n;
       f.skills.forEach((s, i) => {
         const m = general(s, 1), X = x + i * w; mug(r, m, X, y, 20, true); posTag(r, m.pos, X + 23, y + 1, { w: 14, h: 7.4 }); T(m.short, X + 23, y + 10, { bold: true, size: 7.6, max: w - 27 });
         [s, ...f.learned[i]].slice(0, 2).forEach((k, q) => { drawIcon(r, SKILLS[k].icon, X, y + 24 + q * 11, 10); T(SKILLS[k].name, X + 12, y + 25.4 + q * 11, { size: 6.8, max: w - 15 }); });

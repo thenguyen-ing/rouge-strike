@@ -16,16 +16,17 @@ export function drawRules(r, pageNo, pages = 2) {
       T('needs', x + 55.5, 66, { size: 6, align: 'center', c: C.red, bold: true, max: 17 });
       r.wrap(text, 34).forEach((t, j) => T(t, x, 106 + j * 9, { c: C.dim, max: 134 }));
     });
-    [['coach', 'Your next Shoot this turn costs 2 HP.'], ['fast', 'Draw 2 cards.'], ['restrict', 'They lose a card, you pick it face down.'], ['foresee', 'See a card of theirs, draw 1.'], ['exhaust', 'On a player: with the ball he needs yellow to draw.']].forEach(([a, text], i) => { const x = 26 + i * 87; drawCard(r, card(a, SUIT_IDS[(3 + i) % 4], 9), { x, y: 142, w: 38, h: 50 }); r.wrap(text, 11).slice(0, 5).forEach((t, j) => T(t, x + 42, 145 + j * 9, { c: C.dim, size: 7.4, max: 43 })); });
+    [['coach', 'Your next Shoot costs 1 HP more.'], ['fast', 'Draw 2 cards.'], ['restrict', 'They lose a card, unseen.'], ['foresee', 'See a card of theirs, draw 1.'], ['exhaust', 'He needs yellow to draw.'], ['poach', 'Put one down, take one of theirs.']].forEach(([a, text], i) => { const x = 26 + i * 72; drawCard(r, card(a, SUIT_IDS[(3 + i) % 4], 9), { x, y: 144, w: 31, h: 41 }); r.wrap(text, 9).slice(0, 5).forEach((t, j) => T(t, x + 34, 144 + j * 8.6, { c: C.dim, size: 7, max: 36 })); });
     SUIT_IDS.forEach((s, i) => { suitIcon(r, s, 26 + i * 74, 206, 14); T(SUITS[s].name, 43 + i * 74, 209, { bold: true, c: SUITS[s].color }); });
-    T('Judgement: the top card of a deck is turned over, its suit decides. Duel: both show a card, the higher number wins.', 26, 225, { c: C.dim, max: 420 });
+    T('Judgement: the top card of a deck is turned over, its suit decides. Duel: both teams show a card, the higher number wins.', 26, 225, { c: C.dim, max: 420 });
   } else if (pageNo === 2) {
-    line('Five players, one deck', 'You pick a formation and the players for it, each brings eight cards. All five play from the same hand.', 44);
-    line('The card with his face', 'Anybody may play it. When he plays it himself it does more. A yellow mark at his name: his card is in your hand.', 76);
-    line('Skills can be taught', 'Everybody keeps his own and can learn two more, but no skill is twice in a team. Tap a player at the side to read them.', 108);
-    line('After a win', 'Pick a gold card (it does more, whoever plays it) for an old one. An elite also teaches a skill. The shop is always open on the map.', 142);
-    line('Three stages, three bosses', 'The map shows the boss from the start: grow with him in mind. Your goal is whole before each match. Lose one, and the run is over.', 176);
-    line('Lose a challenge, miss a turn', 'Stopped, beaten or a lost duel: he is stunned until the next turn is over. No ball, no defending, no skill.', 208);
+    line('Five players, one deck', 'You pick a formation and the players for it, each brings eight cards. All five play from the same hand.', 38);
+    line('The card with his face', 'Anybody may play it. When he plays it himself it does more. A yellow mark at his name: his card is in your hand.', 68);
+    line('Skills can be taught', 'Everybody keeps his own and can learn two more, but no skill is twice in a team. Tap a player at the side to read them.', 98);
+    line('After a win', 'Pick a gold card (it does more, whoever plays it) for an old one. An elite also teaches a skill. The shop is always open on the map.', 128);
+    line('Three stages, three bosses', 'The map shows the boss from the start: grow with him in mind. Your goal is whole before each match. Lose one, and the run is over.', 158);
+    line('Lose a challenge, miss a turn', 'Stopped, beaten or a lost duel: he is stunned until the next turn is over. No ball, no defending, no skill.', 188);
+    line('Black cards are curses', 'Bosses and events put them into your deck. No suit, no number, no use. Training and the shop take them out.', 214);
   } else {
     line('A turn has five phases', 'Start, judgement, draw 2 cards, play as many as you like (one Shoot), then pass the ball on. Drag a card up to play it.', 40);
     line('Stopped means the ball is gone', 'A cancelled Dribble, 1-2 or pass gives the ball to the man who stopped it. After a shot, or three turns without one, it is theirs too.', 67);

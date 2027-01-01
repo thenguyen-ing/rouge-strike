@@ -1,6 +1,7 @@
 // Card mode: the steps an exchange is made of: a judgement, a duel, a card that does more, the ball lost. Generators like `play` in rules.js.
 import { trait, idOf, sum, rule, ruleId } from './skills.js';
-import { N, take, out, stun, once, bossEvent, drop, draw, rob, grab, counts } from './hand.js';
+import { N, take, out, stun, once, bossEvent, drop, draw, rob, grab, real } from './hand.js';
+import { weigh } from './duel.js';
 import { swap } from './acts.js';
 
 // The extras of a card that has been played by `side`: cards drawn, cards the others lose
@@ -36,9 +37,9 @@ export function* judge(M, side, who, reason, good, test = (c) => good.includes(c
   let ok = test(card), forced = false;
   for (const s of [M.side, 1 - M.side]) {
     const U = M.teams[s], m = U.men.find((q) => trait(q, 'retry') && !out(M, q)), pen = m ? null : ruleId(U, 'retry');
-    if (!(m || pen) || M.auto.has(`retry${s}`) || !U.hand.length) continue;
+    if (!(m || pen) || M.auto.has(`retry${s}`) || !real(U).length) continue;
     const skill = m ? idOf(m, 'retry') : null, by = m ?? U.captain;
-    const c = yield { ask: 'give', side: s, cards: U.hand.slice(), seen: [card], who: by, skill, why: 'retry', judge: { who, reason, good, over, ok }, test, likes: (s === side) !== BAD.has(reason) };
+    const c = yield { ask: 'give', side: s, cards: real(U), seen: [card], who: by, skill, why: 'retry', judge: { who, reason, good, over, ok }, test, likes: (s === side) !== BAD.has(reason) };
     if (!c) continue;
     M.auto.add(`retry${s}`); drop(U, c);
     yield { ev: 'retry', side: s, who: by, skill, rule: pen, was: card, card: c };
@@ -55,9 +56,9 @@ export function* duel(M, by, skill, who = by) {
   const { side } = M, A = M.teams[side], D = A.foe;
   yield { ev: 'skill', who, skill };
   const d = yield { ask: 'duel', side: 1 - side, who: by, skill }, a = yield { ask: 'duel', side, who: M.car, against: by, skill };
+  const w = weigh(M, a, d), won = w.theirs > w.mine; M.level = w.theirs === w.mine;
   drop(D, d); drop(A, a);
-  const won = counts(D, d) > counts(A, a); M.level = counts(D, d) === counts(A, a);
-  yield { ev: 'duel', side, by, mine: a, theirs: d, plus: [counts(A, a) - a.n, counts(D, d) - d.n], won, skill };
+  yield { ev: 'duel', side, by, mine: a, theirs: d, plus: w.plus, skills: w.skills, won, skill };
   return won;
 }
 

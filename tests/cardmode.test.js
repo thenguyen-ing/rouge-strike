@@ -16,6 +16,7 @@ import { decide } from '../src/engine/cardmode/ai.js';
 import { encode, catchUp } from '../src/engine/cardmode/replay.js';
 import { hasIcon } from '../src/ui/icons.js';
 
+const REAL = Object.keys(TYPES).filter((t) => TYPES[t].kind !== 'curse'); // what a deck is made of
 const NODES = [['match', 0], ['elite', 1], ['boss', 2], ['boss', 0], ['boss', 1]];
 // the two sides of a match in stage `st`; your men know two skills more each, others with every seed
 function sides(kind, st, seed) {
@@ -35,7 +36,7 @@ function healthy(run) {
 test('every player has a skill, eight cards and a card of his own; every type can become gold', () => {
   assert.equal(GENERALS.length, Object.values(SKILLS).filter((s) => s.pos).length);
   for (const g of GENERALS) { assert.ok(PLAYERS.some((p) => p.id === g.who), g.who); assert.equal(R.packOf(g.skill).length, 8); assert.ok(OWN[g.skill].text); assert.ok(PACKS[g.skill]); }
-  for (const t of Object.keys(TYPES)) assert.equal(RARES[goldOf(t)].type, t);
+  for (const t of REAL) assert.equal(RARES[goldOf(t)].type, t);
   for (const s of SKILL_IDS) { assert.ok(hasIcon(SKILLS[s].icon), s); assert.ok(WHEN[SKILLS[s].when], s); assert.ok(SKILLS[s].text.length < 105, s); }
 });
 
@@ -51,7 +52,7 @@ test('a match keeps every card, ends, and moves nobody but the man on the ball',
       if (v.ev === 'pass') assert.ok(M.teams[v.side].hand.length <= M.kept);
       if (v.ask === 'play') assert.ok(M.car.stun < M.count && guards(M).every((m) => m.stun < M.count), 'a stunned man takes part');
       for (const T of M.teams) { assert.ok(T.hand.length <= N.full); }
-      if (v.ask !== 'take') { const all = M.teams.flatMap((T) => [...T.hand, ...T.draw, ...T.disc]); assert.equal(all.length, 80); assert.equal(new Set(all).size, 80); } // a card may sit in the other hand for a while
+      if (v.ask !== 'take') { const all = M.teams.flatMap((T) => [...T.hand, ...T.draw, ...T.disc]); assert.equal(all.length, 80 + M.cursed.length); assert.equal(new Set(all).size, all.length); } // a card may sit in the other hand for a while
       const at = M.teams.flatMap((T) => T.men).map((m) => m.at).join('');
       if (v.ev && was !== null && !['forward', 'kickoff', 'shift'].includes(v.ev) && resets === M.resets && !(v.ev === 'attack' && v.fresh)) assert.equal(at, was, v.ev);
       if (v.ev) { was = at; resets = M.resets; }
@@ -107,7 +108,7 @@ test('a run: three stages, every place leads on, what waits is always done, and 
       stages.add(run.stageIdx); healthy(run);
       if (i % 3 === 0) { const back = R.unpack(JSON.parse(JSON.stringify(R.pack(run)))); assert.deepEqual(R.pack(back), R.pack(run)); run = back; }
       const t = run.todo[0];
-      if (t?.kind === 'event') { met.add(t.id); const L = R.eventOf(t).options.filter((o) => R.canChoose(run, o)); assert.ok(L.length); R.choose(run, run.rng.pick(L)); } else if (t?.kind === 'free') { const n = run.todo.length, w = t.gold ? 'gold' : 'suit', a = run.rng.int(5), b = 1 + run.rng.int(7), c = run.coins; if (w === 'gold') R.gild(run, a, b); else R.dye(run, a, b, run.rng.pick(['red', 'green'])); assert.equal(run.coins, c); assert.ok(run.todo.length >= n - 1); } else if (t) { if (t.kind === 'card') { assert.equal(t.cards.length, 3); R.swap(run, run.rng.int(5), 1 + run.rng.int(7), t.cards[0]); } else assert.ok(t.skills.length); R.done(run); } else if (run.phase === 'match') { const f = R.rival(run); assert.deepEqual(f, R.rival(run)); assert.equal(f.skills.length, 5); R.win(run); } else { R.thicken(run); if (run.rng.chance(0.3)) R.newStock(run); R.goTo(run, run.rng.pick(R.openNodes(run)).id); }
+      if (t?.kind === 'event') { met.add(t.id); const L = R.eventOf(t).options.filter((o) => R.canChoose(run, o)); assert.ok(L.length); R.choose(run, run.rng.pick(L)); } else if (t?.cure) { const n = run.curses.length; assert.ok(R.cure(run, 0)); assert.equal(run.curses.length, n - 1); } else if (t?.kind === 'free') { const n = run.todo.length, w = t.gold ? 'gold' : 'suit', a = run.rng.int(5), b = 1 + run.rng.int(7), c = run.coins; if (w === 'gold') R.gild(run, a, b); else R.dye(run, a, b, run.rng.pick(['red', 'green'])); assert.equal(run.coins, c); assert.ok(run.todo.length >= n - 1); } else if (t) { if (t.kind === 'card') { assert.equal(t.cards.length, 3); R.swap(run, run.rng.int(5), 1 + run.rng.int(7), t.cards[0]); } else assert.ok(t.skills.length); R.done(run); } else if (run.phase === 'match') { const f = R.rival(run); assert.deepEqual(f, R.rival(run)); assert.equal(f.skills.length, 5); R.win(run); } else { R.thicken(run); if (run.rng.chance(0.3)) R.newStock(run); R.goTo(run, run.rng.pick(R.openNodes(run)).id); }
     }
     assert.equal(run.phase, 'won'); assert.equal(stages.size, STAGES.length); assert.ok(run.won >= 6);
   }
@@ -159,11 +160,11 @@ test('map with a finger: a tap on the place you stand on, or a look at a closed 
 // the real table with a match on it; `learned` = skills for your men by seat
 function openTable(seed = 3, learned = {}, boss = null) {
   const { g } = openMatch(1), run = R.newRun(YOU.skills, YOU.formation, 4); R.goTo(run, R.openNodes(run)[0].id);
-  if (boss) { run.stageIdx = BOSSES.findIndex((L) => L.some((b) => b.id === boss)); run.bosses[run.stageIdx] = boss; run.cur = Object.values(run.map.byId).find((n) => n.kind === 'boss').id; }
+  if (boss) { run.stageIdx = BOSSES.findIndex((L) => L.some((b) => b.id === boss)); run.bosses[run.stageIdx] = boss; run.cur = Object.values(run.map.byId).find((n) => n.kind === 'boss').id; for (const s of run.seats) s.cards[6] = { ...s.cards[6], type: 'poach' }; R.addCurse(run, 'injure'); R.addCurse(run, 'confuse'); }
   for (const [i, L] of Object.entries(learned)) for (const s of L) R.learn(run, +i, s);
   const f = R.rival(run), away = awaySide(run, f); if (Object.keys(learned).length && !boss) f.learned = f.learned.map((_, i) => (i > 1 ? ['scout', 'tell'] : ['proof']));
   const T = Object.assign(Object.create(table), { wait4: 'key', speed: 1, onSave() {}, onExit() {}, onEnd() {} });
-  T.begin({ ...homeSide(run), men: run.seats.map((s) => ({ ...general(s.skill, 0), skills: [s.skill, ...s.learned] })), deck: faces(R.deckOf(run), 0) }, { ...away, men: f.skills.map((s, i) => ({ ...general(s, 1), skills: [s, ...f.learned[i]] })), deck: faces(away.deck, 1) }, { seed, log: [] });
+  T.begin({ ...homeSide(run), men: run.seats.map((s) => ({ ...general(s.skill, 0), skills: [s.skill, ...s.learned] })), deck: faces(R.fullDeck(run), 0) }, { ...away, men: f.skills.map((s, i) => ({ ...general(s, 1), skills: [s, ...f.learned[i]] })), deck: faces(away.deck, 1) }, { seed, log: [] });
   const at = (c) => { const L = T.hand(), b = T.boxes(L)[L.indexOf(c)]; return { x: b.x + 4, y: b.y + 20 }; };
   const untilPlay = () => { for (let i = 0; i < 5000 && T.mine?.ask !== 'play' && T.win === null; i++) { T.update(g, 0.05); if (T.held) T.goOn(); else if (T.mine && T.mine.ask !== 'play') T.reply(decide({ ...T.M, rng: makeRng(i) }, T.mine)); } T.clock += 5; };
   // a card pulled to a point, with a finger or with the mouse (which sends a click afterwards)
@@ -194,7 +195,7 @@ test('a card is played by pulling it onto the table, never by tapping it twice; 
 
 test('whole matches by hand: every question can be answered on the screen, with fingers, mouse or keys', slow, () => {
   const asked = new Set(), seen = new Set(), LEARN = [{ 4: ['tell', 'showdown'], 2: ['bluff', 'scout'], 1: ['pickpocket', 'proof'], 3: ['showdown', 'poker'] }, { 4: ['scout', 'bluff'], 3: ['tell', 'showdown'], 2: ['showdown', 'captain'] }, { 0: ['stretch', 'organiser'], 2: ['recycler', 'mindgames'], 3: ['recycler', 'nonstop'], 4: ['allin', 'firsttouch'], 1: ['offside', 'stretch'] }];
-  const NEW = [{ 0: ['pair', 'voice'], 1: ['nononsense', 'trackback'], 2: ['secondopinion', 'settable'], 3: ['mute', 'pace'], 4: ['stakes', 'scramble'] }, { 0: ['standoff', 'bounce'], 1: ['shadow', 'mirror'], 2: ['physio', 'rollon'], 3: ['overlap', 'robinhood'], 4: ['straight', 'matchboots'] }, { 0: ['marshal', 'keepsball'], 1: ['reversal', 'mantoman'], 2: ['stakes', 'secondopinion'], 3: ['physio', 'settable'], 4: ['inspired', 'longranger'] }];
+  const NEW = [{ 0: ['staredown', 'voice'], 1: ['nononsense', 'trackback'], 2: ['secondopinion', 'settable'], 3: ['mute', 'pace'], 4: ['stakes', 'scramble'] }, { 0: ['standoff', 'bounce'], 1: ['shadow', 'mirror'], 2: ['physio', 'rollon'], 3: ['overlap', 'robinhood'], 4: ['straight', 'matchboots'] }, { 0: ['marshal', 'keepsball'], 1: ['reversal', 'mantoman'], 2: ['stakes', 'secondopinion'], 3: ['physio', 'settable'], 4: ['inspired', 'longranger'] }];
   for (let s = 1; s <= 32; s++) {
     const { g, T, pull } = openTable(s, s > 14 ? NEW[s % 3] : LEARN[s % 3], s > 14 ? BOSSES.flat()[(s - 15) % 9].id : null), rnd = makeRng(s), way = (s >> 1) % 3; let stuck = 0;
     for (let i = 0; i < 30000 && T.win === null; i++) {
@@ -210,8 +211,8 @@ test('whole matches by hand: every question can be answered on the screen, with 
     }
     assert.notEqual(T.win, null, `match ${s} has no end`); T.draw(g, g.r);
   }
-  for (const a of ['play', 'answer', 'duel', 'discard', 'next', 'target', 'look', 'show', 'give', 'take', 'cycle', 'catch', 'may', 'retry', 'tribute', 'tax', 'stack', 'mute', 'push', 'heal', 'stakes', 'pair']) assert.ok(asked.has(a), `never asked: ${a}`);
-  for (const e of ['show', 'ready', 'tired', 'swap', 'bonus', 'duel', 'scene', 'rule', 'grab', 'shift', 'mute', 'retry', 'heal']) assert.ok(seen.has(e), `never seen: ${e}`);
+  for (const a of ['play', 'answer', 'duel', 'discard', 'next', 'target', 'look', 'show', 'give', 'take', 'cycle', 'catch', 'may', 'retry', 'tribute', 'tax', 'stack', 'mute', 'push', 'heal', 'stare', 'poach']) assert.ok(asked.has(a), `never asked: ${a}`);
+  for (const e of ['show', 'ready', 'tired', 'swap', 'bonus', 'duel', 'scene', 'rule', 'grab', 'shift', 'mute', 'retry', 'heal', 'curse']) assert.ok(seen.has(e), `never seen: ${e}`);
 });
 
 // ---- new cards and skills of 2027-01 ----
@@ -229,10 +230,9 @@ function near(mine, theirs, skills = [], z = 3) {
 test('Showdown: only before the first card; win and he is stunned, lose and no card is played, level and nothing happens', () => {
   for (const [n, d, what] of [[13, 2, 'win'], [2, 13, 'lose'], [7, 7, 'level']]) {
     const { M, go, use } = near([put('fast', 'red', n, 0), put('coach', 'green', 1, 0)], [put('tackle', 'green', d, 1), put('tackle', 'red', d, 1)], ['showdown']);
-    let r = go(use((u) => u.act === 'challenge')); assert.equal(r.q.ask, 'target'); assert.ok(r.q.men.every((m) => m.pos !== 'GK'));
-    const foe = r.q.men[0]; r = go(foe); assert.equal(r.q.side, 1); r = go(r.q.side === 1 ? M.teams[1].hand[0] : null); assert.equal(r.q.ask, 'duel');
-    r = go(M.teams[0].hand.find((c) => c.n === n));
-    assert.equal(foe.stun >= M.count && foe.stun > 0, what === 'win');
+    let r = go(use((u) => u.act === 'challenge')); assert.equal(r.q.ask, 'duel'); assert.equal(r.q.side, 0); assert.ok(r.q.may, 'nobody is picked, and he may think better of it');
+    r = go(M.teams[0].hand.find((c) => c.n === n)); assert.equal(r.q.side, 1); r = go(M.teams[1].hand[0]);
+    if (what === 'win') { assert.equal(r.q.ask, 'target'); assert.ok(r.q.men.every((m) => m.pos !== 'GK')); const foe = r.q.men.at(-1); r = go(foe); assert.ok(foe.stun >= M.count && foe.stun > 0); } else assert.notEqual(r.q.ask, 'target');
     assert.equal(r.L.some((e) => e.phase === 'end'), what === 'lose');
     if (what !== 'lose') { assert.equal(r.q.ask, 'play'); assert.ok(!r.q.uses.some((u) => u.act === 'challenge'), 'once a turn'); }
   }
@@ -306,7 +306,7 @@ test('draft with a finger: a tap only looks, the button takes, Back gives the la
 test('shop: one deck in order, every card there once, the counts are right, and a tap changes the card that was tapped', () => {
   const { g } = openMatch(1), run = R.newRun(YOU.skills, YOU.formation, 4), T = Object.create(club), deck = R.deckOf(run), n = tally(deck);
   T.open(run, { leave() {}, exit() {}, save() {} }); T.draw(g, g.r);
-  for (const k of Object.keys(TYPES)) assert.equal(n.type[k], deck.filter((c) => c.type === k).length);
+  for (const k of REAL) assert.equal(n.type[k], deck.filter((c) => c.type === k).length);
   for (const L of [n.type, n.suits, n.kinds]) assert.equal(Object.values(L).reduce((a, b) => a + b), 40);
   for (const by of ['type', 'suit', 'number']) {
     press(g, T, `by ${by}`); const L = T.cards().map((q) => q.c); assert.equal(new Set(L).size, 40); assert.deepEqual(L, sorted(deck, by));

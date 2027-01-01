@@ -29,6 +29,6 @@ export function rivalDeck(f) {
   return deck;
 }
 // The two sides as rules.js wants them, but for faces: the screen adds those.
-export const homeSide = (run) => ({ name: 'You', hp: run.hp, formation: run.formation, extra: run.next?.you ?? 0, deck: run.seats.flatMap((s) => s.cards) });
+export const homeSide = (run) => ({ name: 'You', hp: run.hp, formation: run.formation, extra: run.next?.you ?? 0, deck: [...run.seats.flatMap((s) => s.cards), ...run.curses] });
 export const awaySide = (run, f) => ({ name: f.name, hp: Math.max(1, f.hp + (run.next?.hp ?? 0)), cap: f.cap, formation: f.formation, rules: f.rules, captain: f.captain, extra: run.next?.foe ?? 0, deck: rivalDeck(f) });
 export const plainMen = (skills, learned) => skills.map((s, i) => { const g = GENERALS.find((q) => q.skill === s); return { ...g, skills: [s, ...learned[i]] }; });

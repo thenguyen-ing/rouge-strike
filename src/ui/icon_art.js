@@ -326,6 +326,9 @@ const ART = {
   },
 
   // ---- curses ----
+  poach: (k) => { k.at(-3, 2, -0.3, 0.9, () => paper(k)); k.at(9, 10, 0.25, 0.82, () => glove(k, VIOLET)); k.fx('M4 6 L10 10 M3 15 L9 16', VIOLET, 2.6); },
+  curse_confuse: (k) => { k.l('M24 26 Q20 20 26 18 Q34 18 33 27 Q30 37 20 35 Q9 31 12 19 Q17 7 30 8 Q43 12 42 27 Q40 40 29 44', 8); k.l('M24 26 Q20 20 26 18 Q34 18 33 27 Q30 37 20 35 Q9 31 12 19 Q17 7 30 8 Q43 12 42 27 Q40 40 29 44', 4.4, VIOLET); k.star(9, 41, 5, GOLD); k.star(7, 8, 4.4, GOLD); },
+  curse_injure: (k) => { k.at(24, 24, 0.78, 1, () => { k.s('M-20 -7 H20 V7 H-20Z', SKIN); k.f('M-6 -7 H6 V7 H-6Z', BONE); }); k.at(24, 24, -0.78, 1, () => { k.s('M-20 -7 H20 V7 H-20Z', SKIN); k.s('M-7 -7 H7 V7 H-7Z', BONE, { cut: 0, line: 1.6 }); k.l('M-3 0 H3 M0 -3 V3', 2.6, RED); }); },
   heavy_legs: (k) => { k.l('M17 14 Q17 3 24 3 Q31 3 31 14', 7.4); k.l('M17 14 Q17 3 24 3 Q31 3 31 14', 3.6, STEEL); k.s('M13 13 H35 L44 44 H4Z', IRON, { cut: 5 }); k.l('M17 24 V37 M31 24 V37 M17 30.5 H31', 3.4, WHITE); },
   butterfingers: (k) => { k.at(1, -2, 0, 0.82, () => glove(k, STEEL)); k.s('M7 26 Q24 20 41 26 L43 34 Q41 46 38 40 Q35 34 32 40 Q29 48 26 40 Q22 34 19 39 Q15 46 12 38 Q8 38 5 33Z', GOLD, { cut: 0 }); k.shine('M12 29 Q22 25 32 28'); },
   cold_feet: (k) => { boot(k, SKY); k.s('M3 34 H45 V46 L41 40 L37 47 L32 40 L27 46 L22 40 L17 47 L12 40 L7 45Z', '#d8f2ff', { cut: 0 }); k.fx('M38 3 V17 M32 6.5 L44 13.5 M44 6.5 L32 13.5', WHITE, 2.4); },

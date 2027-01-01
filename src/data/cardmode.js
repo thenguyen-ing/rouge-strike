@@ -25,7 +25,13 @@ export const TYPES = {
   restrict: { name: 'Restrict', kind: 'tactic', icon: 'restrict', text: 'They lose a card you pick from their hand, face down.' },
   foresee: { name: 'Foreseer', kind: 'tactic', icon: 'foresee', text: 'Look at a card of theirs, it stays open to you. Draw 1 card.' },
   exhaust: { name: 'Exhausted', kind: 'tactic', icon: 'exhaust', text: 'On one of their players. When he next has the ball: judgement, and without yellow they do not draw.' },
+  poach: { name: 'Poach', kind: 'tactic', icon: 'poach', text: 'Put a card down, then take a card out of their hand, unseen.' },
+  // curses: black, no suit and no number (suit 'black', n 0); they come into your deck on the way and stay until you take them out
+  confuse: { name: 'Confuse', kind: 'curse', icon: 'curse_confuse', text: 'Does nothing. It only takes up a place in your hand.' },
+  injure: { name: 'Injure', kind: 'curse', icon: 'curse_injure', text: 'While you hold it you play at most 3 cards a turn.' },
 };
+export const CURSES = ['confuse', 'injure'], INJURED = 3, MAX_CURSES = 8; // INJURED = cards a turn with an Injure in the hand, MAX_CURSES = most of them in a deck
+export const isCurse = (c) => c.suit === 'black', curseCard = (type) => ({ type, suit: 'black', n: 0 });
 export const COUNTER = { shoot: 'block', dribble: 'tackle', onetwo: 'intercept' };
 
 
@@ -45,8 +51,11 @@ export const RARES = {
   press: { name: 'Full Press', type: 'restrict', fx: { lose: 1 }, text: 'They lose 1 card more.' },
   openbook: { name: 'Open Book', type: 'foresee', fx: { all: true }, text: 'You see their whole hand.' },
   burnout: { name: 'Burnout', type: 'exhaust', fx: { draw: 1 }, text: 'Draw 1 card.' },
+  raid: { name: 'Raid', type: 'poach', fx: { draw: 2 }, text: 'Draw 2 cards first.' },
 };
 export const cardName = (c) => (c.sig ? OWN[c.sig].name : c.rare ? RARES[c.rare].name : TYPES[c.type].name);
+// how a card is called in a text: with its number, or by its suit and number (a curse has neither)
+export const cardTag = (c) => (isCurse(c) ? cardName(c) : `${cardName(c)} ${c.n}`), suitTag = (c) => (isCurse(c) ? 'A curse, no suit' : `${SUITS[c.suit].name} ${c.n}`);
 export const goldOf = (type) => Object.keys(RARES).find((k) => RARES[k].type === type); // what a plain card becomes
 // What makes it more than its type ('' for a plain card)
 export const extra = (c, who = 'He') => [c.sig ? `${who} plays it: ${OWN[c.sig].text}` : '', c.rare ? RARES[c.rare].text : ''].filter(Boolean).join(' ');

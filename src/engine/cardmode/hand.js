@@ -1,4 +1,5 @@
 // Card mode: what happens to the cards of a side, and to men who have lost a challenge. Used by everything that carries out the rules.
+import { isCurse, curseCard } from '../../data/cardmode.js';
 import { trait, idOf, sum, rule, ruleId } from './skills.js';
 
 export const N = { start: 4, draw: 2, guard: 1, turns: 3, full: 10, floor: 2, stun: 1 };
@@ -6,6 +7,7 @@ export const N = { start: 4, draw: 2, guard: 1, turns: 3, full: 10, floor: 2, st
 // full = most cards you may hold at any time (no drawing in circles), floor = you always keep this many after a turn, stun = turns that whoever loses a challenge sits out
 
 export function take(M, T) { if (!T.draw.length) { T.draw = M.rng.shuffle(T.disc); T.disc = []; } return T.draw.pop() ?? null; }
+export const real = (T) => T.hand.filter((c) => !isCurse(c)); // the hand without curses: they have no suit and no number
 export const keeper = (T) => T.men[0];
 export const out = (M, m) => m.stun > 0 && m.stun >= M.count; // he has lost a challenge: no part in this turn (m.stun = the last turn he misses)
 export const steady = (M, m) => m.pos === 'GK' || !!trait(m, 'steady') || !!rule(M.teams[m.side], 'steadyAll'); // never stunned
@@ -43,11 +45,16 @@ export function* grab(M, side, c, from, by) {
 }
 // `side` has to show `n` of `cards`, which ones it says itself. `who` and `skill` ask for it. then(list) = does a question about them follow?
 export function* show(M, side, cards, n, who, skill, then = () => false) {
-  const T = M.teams[side], list = cards.length <= n ? cards.slice() : yield { ask: 'show', side, cards: cards.slice(), n, who, skill };
+  const T = M.teams[side], good = cards.filter((c) => !isCurse(c)); if (good.length) cards = good; // a curse is only shown when there is nothing else
+  const list = cards.length <= n ? cards.slice() : yield { ask: 'show', side, cards: cards.slice(), n, who, skill };
   for (const m of T.men) if (!out(M, m) && trait(m, 'showDraw') && once(M, m, 'showDraw')) { yield { ev: 'skill', who: m, skill: idOf(m, 'showDraw') }; yield* draw(M, side, sum(m, 'showDraw'), 'skill'); }
   for (const c of list) T.open.add(c);
   yield { ev: 'show', side, cards: list, who, skill, then: then(list) };
   return list;
 }
-// A duel of numbers between `a` (the side with the ball) and `d`: what a card counts for its side
-export const counts = (T, c) => c.n + (rule(T, 'plus') ?? 0);
+// A curse goes into the deck of `side`, at a place nobody knows, and stays there for the whole run (`M.cursed` is what the run takes over)
+export function* curse(M, side, type, by) {
+  const T = M.teams[side], card = { ...curseCard(type), id: `c${side}${M.cursed.length}`, side };
+  M.cursed.push({ side, type }); T.draw.splice(M.rng.int(T.draw.length + 1), 0, card);
+  yield { ev: 'curse', side, card, ...by };
+}
