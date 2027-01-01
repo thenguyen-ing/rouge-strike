@@ -1,5 +1,5 @@
 // Card mode: what stops the match for a moment, on a sheet of its own over the pitch so that nobody takes it for a card being played:
-// a judgement, a duel of numbers, and the cut-in when a player plays his own card. Part of the table (table.js).
+// a judgement, a duel of numbers, cards that have to be shown, and the cut-in when a player plays his own card. Part of the table (table.js).
 import { C, D, COAL, WHITE, UI, LINE, OPP, accent, slab } from '../theme.js';
 import { display, panel, rays } from '../chrome.js';
 import { enter, pop, reduced } from '../motion.js';
@@ -13,11 +13,24 @@ import { drawCard, cardBack, turning, mug, suitIcon } from './art.js';
 export const SHEET = { x: 104, y: 26, w: 272, h: 118 }, SUN = '#f4d77a';
 const JUDGED = { x: 120, y: 53, w: 58, h: 76.5 }; // the card that is turned over
 const SHOWN = [{ x: 146, y: 60, w: 49, h: 65 }, { x: 285, y: 60, w: 49, h: 65 }]; // yours, theirs
+const GONE = [{ ...SHOWN[0], x: SHOWN[0].x - 130, y: 40 }, { ...SHOWN[1], x: SHOWN[1].x + 130, y: 40 }]; // where the lower card of a duel has been knocked
+// A duel after both have chosen, in seconds: turned over, back, run, HIT. Returns how far a card is from its place (x towards the other one)
+export const HIT = 0.8;
+const MEET = 45.5; // half the gap between the two
+function clash(u, lost) {
+  const o = { x: 0, y: 0, r: 0, a: 1 }, k = (a, d) => Math.max(0, Math.min(1, (u - a) / d)), out = (v) => 1 - (1 - v) ** 3;
+  if (u < 0) return o;
+  if (u < HIT) { const b = out(k(0.36, 0.26)), f = k(0.64, HIT - 0.64) ** 2; o.x = -13 * b + (MEET + 13) * f; o.r = -0.1 * b * (1 - f) + 0.07 * f; return o; }
+  if (!lost) { const b = k(HIT + 0.16, 0.34); o.x = MEET * (1 - out(b)) + 6 * out(k(HIT, 0.1)) * (1 - b); return o; }
+  const f = k(HIT, 0.5); o.x = MEET - (MEET + 130) * out(f); o.y = -20 * Math.sin(Math.PI * Math.min(1, f * 0.8)); o.r = -2.4 * out(f); o.a = 1 - Math.max(0, f - 0.55) / 0.45; return o;
+}
 // why there is a judgement, what the two outcomes are called, and what they mean
 const FOUL = { yes: 'Foul', no: 'Clean', ask: 'Was the Tackle of {m} a foul?' };
-const why = (e) => SKILLS[e.reason]?.judge ?? FOUL;
+const TIRED = { yes: 'Draws', no: 'No cards', ask: 'Has {m} any strength left?' };
+const why = (e) => SKILLS[e.reason]?.judge ?? (e.reason === 'tired' ? TIRED : FOUL);
 export function outcome(e) {
   const w = why(e), when = w.when, us = e.side === 0, it = us ? 'You' : 'They';
+  if (e.reason === 'tired') return e.ok ? `${it} draw as always` : `${it} draw no cards this turn`;
   if (!when) return e.ok ? (e.good.length > 1 ? 'Foul near goal: penalty' : 'Foul: free kick, one area forward') : `Clean: ${e.who.short} has the ball`;
   return { turn: e.ok ? `${it} draw 1 more card` : 'No extra card', shot: e.ok ? 'It counts as a Block' : 'It does not help', last: e.ok ? `${e.who.short} holds the Shoot` : 'The Shoot gets past him', miss: e.ok ? 'He keeps the ball and may shoot again' : 'The ball is gone' }[when];
 }
@@ -26,11 +39,24 @@ export const moments = {
   // ---- judgement ----
   openJudge(e) { this.show = { kind: 'judge', e, at: this.clock, open: null, cards: [{ card: e.card, side: e.side, at: this.clock }] }; this.used[e.side] = this.M.teams[e.side].disc.length; },
   // ---- duel: both choose a number ----
-  openDuel(q) { if (this.show?.kind !== 'duel') { if (this.show) this.endShow(); this.show = { kind: 'duel', by: q.against ?? q.who, at: this.clock, open: null, won: null, cards: [null, null] }; } },
+  openDuel(q) { if (this.show?.kind !== 'duel') { if (this.show) this.endShow(); this.show = { kind: 'duel', free: !!q.free, by: q.who === this.M.car ? q.against : q.who, at: this.clock, open: null, won: null, level: false, cards: [null, null] }; } },
   showNumber(side, card) { if (this.show) this.show.cards[side] = { card, side, at: this.clock, from: side === 0 ? this.boxOf.get(card) ?? HAND : PILES[1].hand }; },
+  // the two cards meet
+  crash(e) {
+    const S = this.show, n = (m) => m.short, { car } = this.M, by = e.won ? e.by : car; if (S?.kind !== 'duel') return;
+    audio.play('clash'); fx.shake(S.level ? 2 : 4, 0.25); fx.flash('#ffffff', 0.1); fx.sparks(240, SHOWN[0].y + 32);
+    const what = e.level && e.free ? 'Level: nobody wins' : `${n(by)} wins the duel`, more = e.free && e.won ? `${n(car)} plays no cards this turn` : '';
+    this.tell(`${e.side === 0 ? e.mine.n : e.theirs.n} against ${e.side === 0 ? e.theirs.n : e.mine.n}: ${what}`, more);
+    this.stage.at(0.15, () => audio.play(S.level && e.free ? 'move' : S.won === 0 ? 'coin' : 'cancel'));
+    if (!(e.level && e.free)) this.stage.pose(e.won ? car : e.by, 'down');
+  },
+  // ---- cards a side has to show ----
+  openReveal(e) { if (this.show) this.endShow(); this.show = { kind: 'reveal', side: e.side, who: e.who, skill: e.skill ?? null, at: this.clock, cards: e.cards.map((card) => ({ card, side: e.side, at: this.clock, from: e.side ? PILES[1].hand : this.boxOf.get(card) ?? HAND })) }; },
+  revealBox(i, n) { const w = Math.min(49, 250 / n - 5), step = w + 6; return { x: 240 - ((n - 1) * step + w) / 2 + i * step, y: 84 - (w * 1.32) / 2, w, h: w * 1.32 }; },
   endShow() {
     const S = this.show; this.show = null;
-    S.cards.forEach((q) => { if (q) { this.send(q.card, S.kind === 'judge' ? JUDGED : SHOWN[q.side], PILES[q.side].disc, { side: q.side, into: 'disc', d: 0.4 }); this.used[q.side] = this.M.teams[q.side].disc.length; } });
+    if (S.kind === 'reveal') { S.cards.forEach((q, i) => { if (S.side === 1 && this.M.teams[1].hand.includes(q.card)) this.send(q.card, this.revealBox(i, S.cards.length), PILES[1].hand, { side: 1, into: 'hand' }); }); return; }
+    S.cards.forEach((q) => { if (q) { this.send(q.card, S.kind === 'judge' ? JUDGED : S.won !== null && !S.level && S.won !== q.side ? GONE[q.side] : SHOWN[q.side], PILES[q.side].disc, { side: q.side, into: 'disc', d: 0.4 }); this.used[q.side] = this.M.teams[q.side].disc.length; } });
   },
   drawShow(r) {
     const S = this.show; if (!S) return;
@@ -38,12 +64,12 @@ export const moments = {
     ctx.save(); ctx.globalAlpha = k;
     r.rect(BOX.x, BOX.y, BOX.w, BOX.h, 'rgba(248,247,242,0.55)');
     panel(r, SHEET.x, SHEET.y, SHEET.w, SHEET.h, { tone: WHITE, edge: COAL, cut: 9, shadow: 3, drop: S.kind === 'judge' ? SUN : UI.main });
-    if (S.kind === 'judge') this.drawJudge(r, S); else this.drawDuel(r, S);
+    if (S.kind === 'judge') this.drawJudge(r, S); else if (S.kind === 'reveal') this.drawReveal(r, S); else this.drawDuel(r, S);
     ctx.restore();
   },
   drawJudge(r, { e, at, open }) {
     const { yes, no, ask } = why(e), T = (s, x, y, o = {}) => r.text(s, x, y, { size: 8, ...o }), home = e.side === 0;
-    display(r, 'Judgement', 192, 30, 17, { fill: COAL }); T(e.reason === 'foul' ? 'Every Tackle' : `Skill: ${SKILLS[e.reason].name}`, 366, 34, { size: 7.4, bold: true, c: home ? C.red : C.blue, align: 'right', max: 84 });
+    display(r, 'Judgement', 192, 30, 17, { fill: COAL }); T(e.reason === 'foul' ? 'Every Tackle' : e.reason === 'tired' ? 'Exhausted' : `Skill: ${SKILLS[e.reason].name}`, 366, 34, { size: 7.4, bold: true, c: home ? C.red : C.blue, align: 'right', max: 84 });
     T(ask.replace('{m}', e.who.short), 192, 51, { bold: true, size: 9, max: 176 });
     const b = this.flyBox(PILES[e.side].deck, at, JUDGED, 0.4), t = open === null ? 0 : (this.clock - open) / 0.3 + (reduced() ? 9 : 0);
     if (open === null) cardBack(r, b, home); else turning(r, t, b, () => cardBack(r, b, home), () => drawCard(r, e.card, b));
@@ -58,29 +84,47 @@ export const moments = {
     });
     if (t >= 1) { display(r, `${SUITS[e.card.suit].name}: ${(e.ok ? yes : no).toLowerCase()}`, 192, 109, 15, { fill: e.ok ? UI.main : COAL, max: 172, k: 0.8 + 0.2 * pop(this.clock - open - 0.3, 0.25) }); T(outcome(e), 192, 129, { size: 8, c: C.text, max: 176 }); } else T('The suit of the card decides. Nothing to play.', 192, 118, { c: C.dim, max: 176 });
   },
+  drawReveal(r, S) {
+    const T = (s, x, y, o = {}) => r.text(s, x, y, { size: 8, ...o }), n = S.cards.length, q = this.mine?.ask === 'give' ? this.mine : null, us = S.who.side === 0;
+    display(r, S.side ? 'Their cards' : 'You show', 116, 30, 16, { fill: COAL }); mug(r, S.who, 342, 30, 20, !us); T(`${S.who.short}: ${S.skill ? SKILLS[S.skill].name : 'Foreseer'}`, 338, 36, { bold: true, size: 7.8, c: us ? C.red : C.blue, align: 'right', max: 120 });
+    S.cards.forEach((c, i) => { const b = this.flyBox(c.from, c.at + i * 0.06, this.revealBox(i, n), 0.4), up = () => drawCard(r, c.card, b); if (S.side) turning(r, (this.clock - c.at - i * 0.06) / 0.4, b, () => cardBack(r, b, false), up); else up(); });
+    T(q ? { tell: 'A card of this suit from your hand: nothing can block the next Shoot', scout: 'A card of one of these suits from your hand: draw 2', swap: 'Drop one of yours here to take it' }[q.why] ?? '' : S.side ? 'These cards stay open to you (tap their hand)' : 'They have seen it now', 240, 129, { c: q ? C.text : C.dim, bold: !!q, align: 'center', max: 258 });
+  },
+  // Both cards turn over, draw back, run into each other, and the lower one is knocked off the sheet.
   drawDuel(r, S) {
-    const T = (s, x, y, o = {}) => r.text(s, x, y, { size: 8, ...o }), car = this.M.car, men = car.side === 0 ? [car, S.by] : [S.by, car], ask = this.mine?.ask === 'duel', t = S.open === null ? 0 : (this.clock - S.open) / 0.3 + (reduced() ? 9 : 0);
-    display(r, 'Duel of numbers', 240, 29, 17, { align: 'center' }); T(`Skill: Shoulder. ${S.by.short} goes for the ball.`, 240, 47.5, { size: 7.6, bold: true, c: S.by.side === 0 ? C.red : C.blue, align: 'center', max: 250 });
+    const T = (s, x, y, o = {}) => r.text(s, x, y, { size: 8, ...o }), car = this.M.car, men = car.side === 0 ? [car, S.by] : [S.by, car], ask = this.mine?.ask === 'duel', u = S.open === null ? -1 : reduced() ? 9 : this.clock - S.open, t = u < 0 ? 0 : u / 0.3, hit = u >= HIT, none = S.level && S.free;
+    display(r, 'Duel of numbers', 240, 29, 17, { align: 'center' }); T(S.free ? `Skill: Showdown. ${car.short} challenges ${S.by.short}.` : `Skill: Shoulder. ${S.by.short} goes for the ball.`, 240, 47.5, { size: 7.6, bold: true, c: (S.free ? car : S.by).side === 0 ? C.red : C.blue, align: 'center', max: 250 });
     SHOWN.forEach((b, i) => {
-      const q = S.cards[i], m = men[i], fx0 = i ? b.x + b.w + 6 : b.x - 34, won = t >= 1 && S.won === i;
+      const m = men[i], fx0 = i ? b.x + b.w + 6 : b.x - 34;
       mug(r, m, fx0, b.y + 6, 28, i === 1); T(m.short, fx0 + 14, b.y + 38, { bold: true, size: 7.4, align: 'center', max: 36 }); T(i ? 'They' : 'You', fx0 + 14, b.y + 48, { size: 6.8, c: i ? C.blue : C.red, align: 'center' });
-      if (!q) { // an empty place that waits for a card
-        const beat = ask && !i && !reduced() ? Math.sin(this.t * 6) * 1.2 : 0; r.ctx.setLineDash([4, 3]); r.outline(b.x - beat, b.y - beat, b.w + beat * 2, b.h + beat * 2, !i && ask ? UI.main : '#a9a69c', 1.6); r.ctx.setLineDash([]);
-        T('?', b.x + b.w / 2, b.y + 20, { bold: true, size: 24, align: 'center', c: !i && ask ? UI.main : '#a9a69c' }); return;
-      }
-      const c = this.flyBox(q.from, q.at, b, 0.35), up = () => drawCard(r, q.card, c, { num: true, dead: t >= 1 && !won, on: won });
-      if (i === 0) up(); else turning(r, t, c, () => cardBack(r, c, false), up);
+      if (S.cards[i]) return; // an empty place that waits for a card
+      const beat = ask && !i && !reduced() ? Math.sin(this.t * 6) * 1.2 : 0; r.ctx.setLineDash([4, 3]); r.outline(b.x - beat, b.y - beat, b.w + beat * 2, b.h + beat * 2, !i && ask ? UI.main : '#a9a69c', 1.6); r.ctx.setLineDash([]);
+      T('?', b.x + b.w / 2, b.y + 20, { bold: true, size: 24, align: 'center', c: !i && ask ? UI.main : '#a9a69c' });
     });
-    if (t >= 1) { display(r, S.won === 0 ? 'You win' : 'They win', 240, 78, 13, { align: 'center', fill: S.won === 0 ? UI.main : '#416f9f', max: 80 }); } else display(r, 'vs', 240, 80, 16, { align: 'center', fill: UI.main });
-    const won = S.won !== null && men[S.won];
-    T(ask ? 'Choose a number from your hand. The higher one wins the ball.' : t >= 1 && won ? (won === car ? `${S.cards[0].card.n === S.cards[1].card.n ? 'Level: ' : ''}${car.short} keeps the ball, ${S.by.short} is out of the way` : `${won.short} takes the ball from ${car.short}`) : `The higher number wins. Level: ${car.short} keeps the ball.`, 240, 130, { c: t >= 1 ? C.text : C.dim, bold: t >= 1, align: 'center', max: 256 });
+    if (u < 0.3) display(r, 'vs', 240, 80, 16, { align: 'center', fill: UI.main });
+    if (hit && u < HIT + 0.3) { const k = (u - HIT) / 0.3; r.ctx.save(); r.ctx.globalAlpha *= 1 - k; for (let i = 0; i < 10; i++) { const a = i * 0.628 + 0.2, d0 = 10 + k * 26, d1 = d0 + 16 * (1 - k) + 4; r.ctx.beginPath(); r.ctx.moveTo(240 + Math.cos(a) * d0, 92 + Math.sin(a) * d0); r.ctx.lineTo(240 + Math.cos(a) * d1, 92 + Math.sin(a) * d1); r.ctx.strokeStyle = i % 2 ? UI.main : COAL; r.ctx.lineWidth = 2.6; r.ctx.stroke(); } r.ctx.restore(); }
+    if (u > HIT + 0.45) display(r, none ? 'Level' : S.won === 0 ? 'You win' : 'They win', 240, 78, 13, { align: 'center', fill: none ? COAL : S.won === 0 ? UI.main : '#416f9f', max: 80, k: 0.7 + 0.3 * pop(u - HIT - 0.45, 0.2) });
+    // the one that loses first, so that the winner lies over it
+    for (const i of S.won === 0 ? [1, 0] : [0, 1]) {
+      const q = S.cards[i]; if (!q) continue;
+      const b = SHOWN[i], lost = !S.level && S.won !== null && S.won !== i, w = clash(u, lost), d = i ? -1 : 1, c = { ...this.flyBox(q.from, q.at, b, 0.35) }; c.x += w.x * d; c.y += w.y;
+      if (w.a <= 0) continue;
+      const up = () => drawCard(r, q.card, c, { num: true, on: hit && !S.level && !lost }), { ctx } = r, cx = c.x + c.w / 2, cy = c.y + c.h / 2;
+      ctx.save(); ctx.globalAlpha *= w.a; ctx.translate(cx, cy); ctx.rotate(w.r * d); ctx.translate(-cx, -cy);
+      if (i === 0) up(); else turning(r, t, c, () => cardBack(r, c, false), up);
+      ctx.restore();
+    }
+    const won = S.won !== null && men[S.won], end = none ? 'The same number: nothing happens, both cards are gone' : won && (S.free ? (won === car ? `${S.by.short} is stunned` : `${car.short} loses: no cards to play this turn`) : won === car ? `${S.level ? 'Level: ' : ''}${car.short} keeps the ball, ${S.by.short} is out of the way` : `${won.short} takes the ball from ${car.short}`);
+    T(ask ? `Drag a number here. ${S.free ? 'The higher one wins.' : 'The higher one wins the ball.'}` : hit ? end : S.free ? 'The higher number wins.' : `The higher number wins. Level: ${car.short} keeps the ball.`, 240, 130, { c: hit ? C.text : C.dim, bold: hit, align: 'center', max: 256 });
   },
 
   // ---- his own card ----
   cutIn(who, card) { this.cut = { who, card, at: this.clock }; fx.flash('#ffffff', 0.18); fx.shake(2, 0.2); audio.play('shine'); audio.play('smash'); },
+  // a goal against you: a short one
+  concede(e) { this.cut = { who: e.who, goal: e.dmg, at: this.clock + 0.35 }; },
   drawCut(r) {
     const S = this.cut; if (!S) return;
-    const D0 = 1.65, t = this.ev?.ev === 'bonus' ? Math.min(D0 - 0.23, this.clock - S.at) : this.clock - S.at; if (t > D0) { this.cut = null; return; }
+    const D0 = S.goal ? 1.05 : 1.2, t = this.clock - S.at; if (t < 0) return; if (t > D0) { this.cut = null; return; }
     const { ctx } = r, us = S.who.side === 0, a = reduced() ? 1 : Math.min(1, t / 0.18), z = reduced() ? 0 : Math.max(0, (t - D0 + 0.22) / 0.22), col = us ? accent() : OPP, dir = us ? 1 : -1, y = 42, h = 86, e = 1 - (1 - a) ** 3;
     ctx.save(); ctx.beginPath(); ctx.rect(BOX.x, BOX.y, BOX.w, BOX.h); ctx.clip();
     r.rect(BOX.x, BOX.y, BOX.w, BOX.h, `rgba(41,41,41,${0.4 * e * (1 - z)})`);
@@ -94,9 +138,9 @@ export const moments = {
     ctx.save(); ctx.translate(push, 0); mug(r, S.who, X, y - 6, 102, !us); ctx.restore();
     const tx = us ? 196 : 82, p = reduced() ? 1 : pop(t - 0.14, 0.24);
     if (t > 0.14 || reduced()) {
-      r.text(`${S.who.short} plays his own card`, tx, y + 14, { c: WHITE, bold: true, size: 9.4, max: 200 });
-      display(r, OWN[S.card.sig].name, tx, y + 25, 30, { fill: us ? SUN : WHITE, edge: COAL, drop: COAL, max: 200, k: 0.7 + 0.3 * p });
-      const s = OWN[S.card.sig].text; r.wrap(s[0].toUpperCase() + s.slice(1), 44).slice(0, 2).forEach((l, i) => r.text(l, tx, y + 62 + i * 10, { c: D.text, size: 8.8, max: 204 }));
+      r.text(S.goal ? `${S.who.short} scores` : `${S.who.short} plays his own card`, tx, y + 14, { c: WHITE, bold: true, size: 9.4, max: 200 });
+      display(r, S.goal ? 'Goal' : OWN[S.card.sig].name, tx, y + 25, 30, { fill: us ? SUN : WHITE, edge: COAL, drop: COAL, max: 200, k: 0.7 + 0.3 * p });
+      const s = S.goal ? `your goal loses ${S.goal} HP` : OWN[S.card.sig].text; r.wrap(s[0].toUpperCase() + s.slice(1), 44).slice(0, 2).forEach((l, i) => r.text(l, tx, y + 62 + i * 10, { c: D.text, size: 8.8, max: 204 }));
     }
     ctx.restore();
   },

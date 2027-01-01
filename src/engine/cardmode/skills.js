@@ -12,6 +12,8 @@ export const judges = (m, when) => traits(m, 'judge').filter(([, j]) => j.when =
 const fits = (rule, c) => rule.suits?.includes(c.suit) || rule.types?.includes(c.type) || false;
 // may one of `men` play card `c` as `type`, thanks to a skill?
 export const turnsInto = (men, c, type) => c.type !== type && men.some((m) => traits(m, 'as').some(([, a]) => a[type] && fits(a[type], c)));
+// ... and who of them, with which skill: [man, id]
+export const turner = (men, c, type) => { for (const m of men) { const t = traits(m, 'as').find(([, a]) => a[type] && fits(a[type], c)); if (t) return [m, t[0]]; } return null; };
 // the skill with which he simply stops this Shoot
 export const holder = (m, c) => traits(m, 'hold').find(([, h]) => h.suit === c.suit || c.n <= (h.max ?? 0) || c.n >= (h.min ?? 99))?.[0] ?? null;
 // nobody can stop this card when he plays it

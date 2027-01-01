@@ -9,6 +9,7 @@ import { loadCards, writeCards } from '../../save.js';
 import { makeRng } from '../../rng.js';
 import { cardName, extra, FORMATIONS, GENERALS, SKILLS, STAGES, SUIT_IDS, TYPES, YOU } from '../../data/cardmode.js';
 import * as R from '../../engine/cardmode/run.js';
+import { RULES } from '../../engine/cardmode/replay.js';
 import { homeSide, awaySide, posOf } from '../../engine/cardmode/rivals.js';
 import { general, faces, tapScreen } from './people.js';
 import { table } from './table.js';
@@ -20,8 +21,8 @@ import { drawCard, heart, mug, suitIcon } from './art.js';
 
 // ---- the run: now = { run, match: { seed, log } | null } ----
 let now = null;
-const save = () => { if (now) writeCards({ run: R.pack(now.run), match: now.match }); };
-function load() { const d = loadCards(), run = R.unpack(d?.run); return run && !['over', 'won'].includes(run.phase) ? { run, match: d.match ?? null } : null; }
+const save = () => { if (now) writeCards({ run: R.pack(now.run), match: now.match, rules: RULES }); };
+function load() { const d = loadCards(), run = R.unpack(d?.run); return run && !['over', 'won'].includes(run.phase) ? { run, match: d.rules === RULES ? d.match ?? null : null } : null; }
 export const savedCards = () => load()?.run ?? null; // for the title screen, which can go straight on with it
 export function resumeCards(g) { now = load(); if (now) route(g); else g.go('cards'); }
 const seed = () => Math.floor(Math.random() * 1e9);
@@ -109,7 +110,7 @@ export const cards = tapScreen({
     // the whole deck
     const all = this.skills.flatMap(R.packOf), n = (f) => all.filter(f).length;
     panel(p, 366, 146, 102, 84, { tone: WHITE, edge: COAL, cut: 6, shadow: 2 }); T('Deck of 40', 373, 149, { bold: true, size: 8.6 });
-    Object.keys(TYPES).forEach((t, i) => { const X = 373 + (i % 2) * 47, Y = 161 + Math.floor(i / 2) * 10; T(TYPES[t].name, X, Y, { size: 7, c: C.dim }); T(n((k) => k.type === t), X + 42, Y, { size: 7.4, bold: true, align: 'right' }); });
+    Object.keys(TYPES).forEach((t, i) => { const X = 373 + (i % 2) * 47, Y = 160 + Math.floor(i / 2) * 8.8; T(TYPES[t].name, X, Y, { size: 7, c: C.dim }); T(n((k) => k.type === t), X + 42, Y, { size: 7.4, bold: true, align: 'right' }); });
     SUIT_IDS.forEach((k, i) => { suitIcon(p, k, 372 + i * 23.5, 214, 11); T(n((q) => q.suit === k), 384 + i * 23.5, 215, { bold: true, size: 7.4 }); });
     button(p, { x: 366, y: 236, w: 102, h: 26 }, 'Start the run', { primary: true, focus: lit('go'), size: 11 });
     button(p, EXIT, 'Exit', { focus: lit('exit'), size: 7.8, name: 'exit' });

@@ -16,7 +16,7 @@ export function drawRules(r, pageNo, pages = 2) {
       T('needs', x + 55.5, 66, { size: 6, align: 'center', c: C.red, bold: true, max: 17 });
       r.wrap(text, 34).forEach((t, j) => T(t, x, 106 + j * 9, { c: C.dim, max: 134 }));
     });
-    [['coach', 'Your next Shoot this turn costs 2 HP.'], ['fast', 'Draw 2 cards.'], ['restrict', 'They lose a card, you pick it face down.']].forEach(([a, text], i) => { const x = 26 + i * 146; drawCard(r, card(a, SUIT_IDS[3 - i], 9), { x, y: 142, w: 38, h: 50 }); r.wrap(text, 20).forEach((t, j) => T(t, x + 46, 152 + j * 9, { c: C.dim, max: 86 })); });
+    [['coach', 'Your next Shoot this turn costs 2 HP.'], ['fast', 'Draw 2 cards.'], ['restrict', 'They lose a card, you pick it face down.'], ['foresee', 'See a card of theirs, draw 1.'], ['exhaust', 'On a player: with the ball he needs yellow to draw.']].forEach(([a, text], i) => { const x = 26 + i * 87; drawCard(r, card(a, SUIT_IDS[(3 + i) % 4], 9), { x, y: 142, w: 38, h: 50 }); r.wrap(text, 11).slice(0, 5).forEach((t, j) => T(t, x + 42, 145 + j * 9, { c: C.dim, size: 7.4, max: 43 })); });
     SUIT_IDS.forEach((s, i) => { suitIcon(r, s, 26 + i * 74, 206, 14); T(SUITS[s].name, 43 + i * 74, 209, { bold: true, c: SUITS[s].color }); });
     T('Judgement: the top card of a deck is turned over, its suit decides. Duel: both show a card, the higher number wins.', 26, 225, { c: C.dim, max: 420 });
   } else if (pageNo === 2) {
@@ -27,7 +27,7 @@ export function drawRules(r, pageNo, pages = 2) {
     line('Three stages, three bosses', 'Choose your way on the map. Your goal is whole again before each match. Lose one, and the run is over.', 176);
     line('Lose a challenge, miss a turn', 'Stopped, beaten or a lost duel: he is stunned until the next turn is over. No ball, no defending, no skill.', 208);
   } else {
-    line('A turn has five phases', 'Start, judgement, draw 2 cards, play as many as you like (one Shoot), then pass the ball to a teammate.', 40);
+    line('A turn has five phases', 'Start, judgement, draw 2 cards, play as many as you like (one Shoot), then pass the ball on. Drag a card up to play it.', 40);
     line('Stopped means the ball is gone', 'A cancelled Dribble, 1-2 or pass gives the ball to the man who stopped it. After a shot, or three turns without one, it is theirs too.', 67);
     line('Everybody stays where the play has left him', 'The ball goes to a man in the same area or the next. Only who stands in the area of the ball can stop you. After a goal or a save all line up again.', 94);
     line('Never pass without having played a card', 'If you do nothing in your turn, an Intercept steals your pass.', 121);

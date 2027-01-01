@@ -12,7 +12,7 @@ import { SUITS, TYPES } from '../../data/cardmode.js';
 
 export const KIND = { attack: '#c9402c', defence: '#2f6596', tactic: '#8a6a12' };
 const GOLD = '#e0a21c';
-const ART = { coach: 'tactician', fast: 'sports_drink', restrict: 'heavy_legs' };
+const ART = { coach: 'tactician', fast: 'sports_drink', restrict: 'heavy_legs', foresee: 'glass_ball', exhaust: 'short_breath' };
 
 export function suitIcon(r, suit, x, y, s) { stamp(r.ctx, `suit ${suit}`, x, y, s, s, 6, (q) => drawIcon(r.on(q), SUITS[suit].icon, x, y, s)); }
 
@@ -26,7 +26,7 @@ export function cardBack(r, b, home) {
 }
 
 // Number and suit in the corner like a playing card, what it does in the middle, its name below.
-export function drawCard(r, c, b, { on = false, lit = false, off = false, dead = false, as = null, name = null, star = false, num = false, seen = b.w } = {}) {
+export function drawCard(r, c, b, { on = false, lit = false, known = false, off = false, dead = false, as = null, name = null, star = false, num = false, seen = b.w } = {}) {
   const { ctx } = r, { x, y, w, h } = b, T = TYPES[as ?? c.type], su = SUITS[c.suit], tone = KIND[T.kind], k = w / 44;
   const f = name ? feel(name, { hot: lit || on }) : { up: 0, down: 0 };
   moved(ctx, b, f, () => {
@@ -44,6 +44,7 @@ export function drawCard(r, c, b, { on = false, lit = false, off = false, dead =
     else if (ART[c.type] && !as) stamp(ctx, `duel ${c.type}`, X - s / 2, Y - s / 2, s, s, 4, (q) => drawIcon(r.on(q), ART[c.type], X - s / 2, Y - s / 2, s));
     else { ctx.fillStyle = tone; ctx.beginPath(); ctx.arc(X, Y, s * 0.47, 0, 7); ctx.fill(); kindGlyph(r, T.glyph, X - s * 0.35, Y - s * 0.35, s * 0.7); }
     r.text(T.name, X - 0.6, y + h * 0.8, { c: WHITE, bold: true, size: Math.max(6, 8 * k), align: 'center', max: w - 5 });
+    if (known) { r.circle(x + 7 * k, y + h * 0.68, 5.6 * k, WHITE); drawIcon(r, 'hawk_eye', x + 2 * k, y + h * 0.68 - 5 * k, 10 * k); } // the other side has seen it
     ctx.restore();
     if (dead) { ctx.strokeStyle = UI.main; ctx.lineWidth = 2.6 * k + 0.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + w * 0.2, y + h * 0.24); ctx.lineTo(x + w * 0.8, y + h * 0.76); ctx.moveTo(x + w * 0.8, y + h * 0.24); ctx.lineTo(x + w * 0.2, y + h * 0.76); ctx.stroke(); }
   }, { lift: 5, grow: 0.02 });

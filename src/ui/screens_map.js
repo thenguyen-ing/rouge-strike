@@ -93,17 +93,19 @@ export const map = {
       else if (ev.action === 'ok') this.go(g, av[this.sel]);
       else if (ev.action === 'cancel') this.toSquad(g);
     } else if (ev.type === 'move' || ev.type === 'click') {
-      const press = ev.type === 'click', was = this.over;
+      const press = ev.type === 'click', was = this.over, looking = ev.touch && this.hover && !av.includes(this.hover);
       this.over = inBox(ev, PLAY) ? 'play' : inBox(ev, SHOP) ? 'shop' : inBox(ev, SQUAD) ? 'squad' : null;
       if (this.over) {
         this.hover = null;
         if (this.over !== was) audio.play('move');
         if (!press) return;
+        if (this.over === 'play' && looking) { this.over = null; choose(this.sel); return; } // the board showed another place
         if (this.over === 'play') this.go(g, av[this.sel]); else if (this.over === 'shop') this.toShop(g); else { audio.play('ok'); this.toSquad(g); }
         return;
       }
       const at = { x: ev.x, y: ev.y + this.scroll.at };
       const n = onMap(ev) ? this.runOf(g).map.floors.flat().find((k) => { const p = placeOf(k); return Math.hypot(at.x - p.x, at.y - p.y) < p.r + 5; }) : null;
+      if (press && ev.touch && n && n.id === this.runOf(g).cur) { this.hover = null; choose(this.sel); audio.play('move'); return; } // where you stand: what can be done from here
       this.hover = n ?? null;
       const hit = av.indexOf(n);
       if (hit >= 0) {
@@ -112,6 +114,11 @@ export const map = {
         if (press && confirms(this, n.id, ev)) this.go(g, n);
       } else if (n && press) audio.play(ev.touch ? 'move' : 'error'); // a tap only looks
     }
+  },
+  // The main button of the board. A finger has no hover to take away, so a look at a closed place must not leave a dead button: it leads back to the open one.
+  playKey(r, { can, done, fight }) {
+    const back = !can && isTouch();
+    button(r, PLAY, back ? 'Back to what is open' : done ? 'Already played' : can ? (fight ? 'Play this match' : 'Go there') : 'Not reachable yet', { primary: !back, disabled: !can && !back, focus: this.over === 'play', size: 10, name: 'map play' });
   },
   go(g, node) {
     audio.play('node');
@@ -305,7 +312,7 @@ export const map = {
       r.text('Leads to', x, 130.5, { c: C.dim, size: 7.5 });
       n.next.forEach((id, i) => { const q = m.byId[id].kind; iconTile(r, `node_${q}`, x + 38 + i * 17, 127.5, 14, KIND_COLOR[q]); });
     }
-    button(r, PLAY, done ? 'Already played' : can ? (fight ? 'Play this match' : 'Go there') : 'Not reachable yet', { primary: true, disabled: !can, focus: this.over === 'play', size: 10, name: 'map play' });
+    this.playKey(r, { can, done, fight });
   },
 
   // what you bring along

@@ -175,6 +175,6 @@ export function drawCelebration(r, c) {
   ctx.restore();
   lowerThird(r, clamp01((t - 0.1) / 0.3), {
     tag: 'Goal!', color: accent(), onTag: onAccent(), name: title(scorer.name), note: c.note,
-    right: `${c.score.home} - ${c.score.away}`, skip: canSkip(c),
+    right: c.right ?? `${c.score.home} - ${c.score.away}`, skip: canSkip(c) && (c.skip ?? true), // the card mode has words of its own
   });
 }

@@ -20,13 +20,15 @@ export const TYPES = {
   coach: { name: 'Coach', kind: 'tactic', icon: 'coach', text: 'The next Shoot this turn costs 1 HP more. One per turn.' },
   fast: { name: 'Fast', kind: 'tactic', icon: 'fast', text: 'Draw 2 cards.' },
   restrict: { name: 'Restrict', kind: 'tactic', icon: 'restrict', text: 'They lose a card you pick from their hand, face down.' },
+  foresee: { name: 'Foreseer', kind: 'tactic', icon: 'foresee', text: 'Look at a card of theirs, it stays open to you. Draw 1 card.' },
+  exhaust: { name: 'Exhausted', kind: 'tactic', icon: 'exhaust', text: 'On one of their players. When he next has the ball: judgement, and without yellow they do not draw.' },
 };
 export const COUNTER = { shoot: 'block', dribble: 'tackle', onetwo: 'intercept' };
 
 
 // ---- decks put together by the five players (the run, run.js) ----
 // What a card can do beyond its type: need = Blocks more, sure = cannot be answered, silent = no skill helps against it, two = two areas,
-// worth = Blocks it counts for, clean = never a foul, draw, lose = cards they lose, dmg = HP more, alone = works with nobody in the way.
+// worth = Blocks it counts for, clean = never a foul, draw, lose = cards they lose, dmg = HP more, alone = works with nobody in the way, all = every card of their hand.
 export const RARES = {
   power: { name: 'Power Shot', type: 'shoot', fx: { need: 1 }, text: 'It takes 1 Block more.' },
   curler: { name: 'Curler', type: 'shoot', fx: { silent: true, draw: 1 }, text: 'No skill can stop it. Draw 1 card.' },
@@ -38,6 +40,8 @@ export const RARES = {
   talk: { name: 'Team Talk', type: 'coach', fx: { draw: 2 }, text: 'Draw 2 cards as well.' },
   sprint: { name: 'Second Lung', type: 'fast', fx: { draw: 2 }, text: 'Draw 4 cards, not 2.' },
   press: { name: 'Full Press', type: 'restrict', fx: { lose: 1 }, text: 'They lose 1 card more.' },
+  openbook: { name: 'Open Book', type: 'foresee', fx: { all: true }, text: 'You see their whole hand.' },
+  burnout: { name: 'Burnout', type: 'exhaust', fx: { draw: 1 }, text: 'Draw 1 card.' },
 };
 // The card a player brings that carries his name. Anybody may play it; the extra only comes when he does.
 export const OWN = {
@@ -59,14 +63,14 @@ export const PACKS = {
   cannon: 'shoot:r shoot:r shoot:r shoot:y dribble:r dribble:y onetwo:p coach:r',
   silence: 'shoot:p shoot:p shoot:g shoot:p onetwo:p onetwo:y dribble:g restrict:p',
   finisher: 'shoot:y shoot:r shoot:y dribble:y dribble:r dribble:y onetwo:r fast:y',
-  engine: 'fast:g shoot:g shoot:p onetwo:g onetwo:p dribble:g tackle:g fast:p',
-  lob: 'onetwo:y onetwo:y onetwo:p shoot:y shoot:g dribble:y intercept:y coach:r',
-  conductor: 'coach:p onetwo:p onetwo:r shoot:p shoot:r dribble:p intercept:p restrict:g',
+  engine: 'fast:g shoot:g shoot:p onetwo:g onetwo:p dribble:g tackle:g exhaust:p',
+  lob: 'onetwo:y onetwo:y onetwo:p shoot:y shoot:g foresee:y intercept:y coach:r',
+  conductor: 'coach:p onetwo:p onetwo:r shoot:p foresee:r dribble:p intercept:p restrict:g',
   wall: 'block:g block:g tackle:y intercept:g dribble:r dribble:g onetwo:p shoot:y',
-  duel: 'tackle:r tackle:y block:r intercept:r dribble:r onetwo:p shoot:r shoot:g',
+  duel: 'tackle:r tackle:y block:r intercept:r dribble:r onetwo:p shoot:r exhaust:g',
   allround: 'intercept:p tackle:p block:p tackle:y dribble:g onetwo:p onetwo:y shoot:p',
   gloves: 'block:r block:y block:g tackle:r intercept:g onetwo:y dribble:r fast:g',
-  reader: 'block:p block:g block:p tackle:y intercept:p onetwo:g dribble:y restrict:p',
+  reader: 'block:p block:g block:p tackle:y intercept:p onetwo:g foresee:y restrict:p',
   reflex: 'block:g block:y block:g tackle:g intercept:r onetwo:g dribble:y fast:g',
 };
 export const cardName = (c) => (c.sig ? OWN[c.sig].name : c.rare ? RARES[c.rare].name : TYPES[c.type].name);
