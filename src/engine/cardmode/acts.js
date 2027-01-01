@@ -1,12 +1,15 @@
 // Card mode: skills the man on the ball uses himself, once a turn (the key `act` in data/cardskills.js). Each one is a generator like those of
 // rules.js; 'over' = he may play no more cards this turn.
 import { trait, traits } from './skills.js';
-import { out, steady, stun, drop, draw, show } from './hand.js';
+import { N, out, steady, stun, drop, draw, show, counts } from './hand.js';
 
 // Men of the other side he may challenge: nobody who sits out already or cannot be stunned, so that no card is wasted
 const rivals = (M) => M.teams[1 - M.side].men.filter((m) => !out(M, m) && !steady(M, m));
+const reds = (T) => T.hand.filter((c) => c.suit === 'red');
 const MAY = {
   challenge: (M, T, D) => !M.used && T.hand.length > 0 && D.hand.length > 0 && rivals(M).length > 0, // before his first card: else there would be nothing to lose
+  stakes: (M, T, D) => !M.used && T.hand.length > 0 && D.hand.length > 0 && D.men.some((m) => m.at && !out(M, m)),
+  heal: (M, T) => T.hp < T.max && !M.once.has(`heal${T.side}`) && reds(T).length > 1,
   tell: (M, T, D) => !M.shot && !M.clear && T.hand.length > 1 && D.hand.length > 0,
   bluff: (M, T) => !M.shot && !M.coach && T.hand.length > 1,
   cycle: (M, T) => T.hand.length > 0,
@@ -21,11 +24,35 @@ const ACTS = {
     const { side } = M, foe = yield { ask: 'target', side, men: rivals(M), who, skill, why: 'challenge' };
     if (!foe) { M.done.delete(skill); return null; }
     yield { ev: 'skill', who, skill };
-    const d = yield { ask: 'duel', side: 1 - side, who: foe, against: who, free: true }, a = yield { ask: 'duel', side, who, against: foe, free: true };
+    const d = yield { ask: 'duel', side: 1 - side, who: foe, against: who, free: true, skill }, a = yield { ask: 'duel', side, who, against: foe, free: true, skill };
     drop(D, d); drop(T, a);
-    yield { ev: 'duel', side, by: foe, mine: a, theirs: d, won: d.n > a.n, level: d.n === a.n, free: true, skill };
-    if (a.n > d.n) yield* stun(M, [foe], 1 - side);
-    return d.n > a.n ? 'over' : null;
+    const mine = counts(T, a), theirs = counts(D, d);
+    yield { ev: 'duel', side, by: foe, mine: a, theirs: d, plus: [mine - a.n, theirs - d.n], won: theirs > mine, level: theirs === mine, free: true, skill };
+    if (mine > theirs) yield* stun(M, [foe], 1 - side);
+    return theirs > mine ? 'over' : null;
+  },
+  // the same, but for the two cards: the winner takes both, level = everybody keeps his own
+  * stakes(M, { who, skill }, T, D) {
+    const { side } = M, foe = yield { ask: 'target', side, men: D.men.filter((m) => m.at && !out(M, m)), who, skill, why: 'stakes' };
+    if (!foe) { M.done.delete(skill); return null; }
+    yield { ev: 'skill', who, skill };
+    const d = yield { ask: 'duel', side: 1 - side, who: foe, against: who, free: true, skill }, a = yield { ask: 'duel', side, who, against: foe, free: true, skill };
+    const mine = counts(T, a), theirs = counts(D, d), W = mine > theirs ? T : theirs > mine ? D : null;
+    drop(D, d); drop(T, a);
+    // out of the discards again, if there is room in his hand
+    const back = (to, c) => { const pile = (c.side === T.side ? T : D).disc; if (to.hand.length < N.full) { pile.splice(pile.indexOf(c), 1); to.hand.push(c); to.open.add(c); return true; } return false; };
+    const got = W ? [d, a].filter((c) => back(W, c)) : []; if (!W) { back(T, a); back(D, d); }
+    yield { ev: 'duel', side, by: foe, mine: a, theirs: d, plus: [mine - a.n, theirs - d.n], won: theirs > mine, level: theirs === mine, free: true, stakes: true, takes: W ? W.side : null, got, skill };
+    return null;
+  },
+  // two red cards for an HP of your goal
+  * heal(M, { who, skill }, T) {
+    const { side } = M, a = yield { ask: 'give', side, cards: reds(T), who, skill, why: 'heal' }, b = a && (yield { ask: 'give', side, cards: reds(T).filter((c) => c !== a), who, skill, why: 'heal', first: a });
+    if (!b) { M.done.delete(skill); return null; }
+    M.once.add(`heal${side}`);
+    yield { ev: 'skill', who, skill }; drop(T, a); drop(T, b); yield { ev: 'discard', side, cards: [a, b], why: 'pay' };
+    T.hp++; yield { ev: 'heal', side, who, hp: T.hp };
+    return null;
   },
   // they show a card: one of the same suit, and no card of theirs can block
   * tell(M, { who, skill }, T, D) {

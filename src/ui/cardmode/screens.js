@@ -46,7 +46,7 @@ export const cards_match = Object.assign(table, {
       now.match = null;
       if (won) R.win(run); else R.lost(run);
       if (run.phase === 'map') { route(g); return; }
-      writeCards(null); g.go('cards_over', { won });
+      writeCards({ last: run.bosses }); g.go('cards_over', { won }); // the next run meets others
     };
     if (first && !run.told) { run.told = true; this.pop = { page: 0, t: 0 }; }
     save();
@@ -54,7 +54,7 @@ export const cards_match = Object.assign(table, {
 });
 
 // ---- on the way ----
-export const cards_map = Object.assign(cardMap, { song, enter(g) { this.open(now.run, { go: () => route(g), shop: () => g.go('cards_club'), exit: ways(g).exit }); } });
+export const cards_map = Object.assign(cardMap, { song, enter(g) { this.open(now.run, { go: () => route(g), shop: () => g.go('cards_club'), exit: ways(g).exit }); if (now.run.shown !== now.run.stageIdx) { now.run.shown = now.run.stageIdx; this.showBoss(); save(); } } });
 export const cards_club = Object.assign(club, { touch: () => [['back', 'Back']], enter(g) { this.open(now.run, ways(g)); } });
 export const cards_learn = Object.assign(learn, { song, touch: () => [], enter(g) { this.open(now.run, now.run.todo[0]?.from === 'shop' ? { ...ways(g), leave: () => g.go('cards_club') } : ways(g)); } }); // a skill bought in the shop leads back there
 export const cards_event = Object.assign(event, { song, touch: () => [], enter(g) { this.open(now.run, ways(g)); } });
@@ -62,7 +62,7 @@ export const cards_event = Object.assign(event, { song, touch: () => [], enter(g
 // ---- a new run: the draft (draft.js). A run on disk is asked about first. ----
 export const cards = Object.assign(draft, {
   enter(g, data) { // `fresh`: the title screen has asked already
-    this.open({ saved: data?.fresh ? null : load(), exit: () => g.go('title'), resume: () => { now = this.saved; route(g); }, begin: (d) => { now = { run: R.newRun(d.picks, d.formation, seed()), match: null }; route(g); } }, seed);
+    this.open({ saved: data?.fresh ? null : load(), exit: () => g.go('title'), resume: () => { now = this.saved; route(g); }, begin: (d) => { const old = loadCards(); now = { run: R.newRun(d.picks, d.formation, seed(), old?.run?.bosses ?? old?.last ?? []), match: null }; route(g); } }, seed);
   },
 });
 

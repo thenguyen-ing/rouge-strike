@@ -1,5 +1,5 @@
-// Card mode: what happens to the cards of a side, and to men who have lost a challenge. Used by rules.js (a match) and acts.js (skills he uses himself).
-import { trait, idOf, sum, rule } from './skills.js';
+// Card mode: what happens to the cards of a side, and to men who have lost a challenge. Used by everything that carries out the rules.
+import { trait, idOf, sum, rule, ruleId } from './skills.js';
 
 export const N = { start: 4, draw: 2, guard: 1, turns: 3, full: 10, floor: 2, stun: 1 };
 // start = cards at kick-off (one more for the side that waits), draw = per turn, guard = for the side without the ball at every attack, turns of an attack,
@@ -12,10 +12,17 @@ export const steady = (M, m) => m.pos === 'GK' || !!trait(m, 'steady') || !!rule
 export function* stun(M, L, side) {
   const all = L.filter(Boolean), men = all.filter((m) => !steady(M, m)), firm = all.filter((m) => m.pos !== 'GK' && trait(m, 'steady'));
   for (const m of men) m.stun = M.count + N.stun;
+  const T = M.teams[side]; if (!men.length && all.some((m) => m.pos !== 'GK') && rule(T, 'steadyAll') && !M.span.has('steadyAll')) { M.span.add('steadyAll'); yield bossEvent(T, 'steadyAll'); } // said once an attack
   if (men.length || firm.length) yield { ev: 'stun', side, men, skills: firm.map((m) => [m, idOf(m, 'steady')]) };
 }
-// `T.open` = cards of this hand the other side has seen
-export const drop = (T, c) => { T.hand.splice(T.hand.indexOf(c), 1); T.open.delete(c); T.disc.push(c); };
+// A skill that works by itself does so once a turn: true the first time
+export function once(M, m, key) { const k = `${m.side}${m.i}${key}`; if (M.auto.has(k)) return false; M.auto.add(k); return true; }
+// Something a boss has for his whole team. `more` = what it did
+export const bossEvent = (T, key, more = {}) => ({ ev: 'rule', side: T.side, who: T.captain, rule: ruleId(T, key), ...more });
+
+// `T.open` = cards of this hand the other side has seen. A card goes to the discards of the side it belongs to, whoever holds it.
+const home = (T, c) => (c.side === undefined || c.side === T.side ? T : T.foe);
+export const drop = (T, c) => { T.hand.splice(T.hand.indexOf(c), 1); T.open.delete(c); home(T, c).disc.push(c); };
 export function* draw(M, side, n, why, skills) {
   const T = M.teams[side], got = [];
   for (let i = 0; i < n && T.hand.length < N.full; i++) { const c = take(M, T); if (c) { T.hand.push(c); got.push(c); } }
@@ -27,11 +34,20 @@ export function* rob(M, side, n, why) {
   for (let i = 0; i < n && O.hand.length; i++) { const c = O.hand[M.rng.int(O.hand.length)]; drop(O, c); L.push(c); }
   if (L.length) yield { ev: 'discard', side, cards: L, why };
 }
+// `side` gets a card of the other side: out of its hand, or (from = 'pile') the one that has just been played. It knows what it has lost.
+export function* grab(M, side, c, from, by) {
+  const T = M.teams[side], O = T.foe, L = from === 'pile' ? home(O, c).disc : O.hand;
+  if (T.hand.length >= N.full || !L.includes(c)) return;
+  L.splice(L.indexOf(c), 1); O.open.delete(c); T.hand.push(c); T.open.add(c);
+  yield { ev: 'grab', side, card: c, from, ...by };
+}
 // `side` has to show `n` of `cards`, which ones it says itself. `who` and `skill` ask for it. then(list) = does a question about them follow?
 export function* show(M, side, cards, n, who, skill, then = () => false) {
   const T = M.teams[side], list = cards.length <= n ? cards.slice() : yield { ask: 'show', side, cards: cards.slice(), n, who, skill };
-  for (const m of T.men) if (!out(M, m) && trait(m, 'showDraw')) { yield { ev: 'skill', who: m, skill: idOf(m, 'showDraw') }; yield* draw(M, side, sum(m, 'showDraw'), 'skill'); }
+  for (const m of T.men) if (!out(M, m) && trait(m, 'showDraw') && once(M, m, 'showDraw')) { yield { ev: 'skill', who: m, skill: idOf(m, 'showDraw') }; yield* draw(M, side, sum(m, 'showDraw'), 'skill'); }
   for (const c of list) T.open.add(c);
   yield { ev: 'show', side, cards: list, who, skill, then: then(list) };
   return list;
 }
+// A duel of numbers between `a` (the side with the ball) and `d`: what a card counts for its side
+export const counts = (T, c) => c.n + (rule(T, 'plus') ?? 0);

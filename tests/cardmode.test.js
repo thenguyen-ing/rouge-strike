@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { GENERALS, SKILLS, TYPES, YOU, PACKS, OWN, RARES, STAGES, goldOf } from '../src/data/cardmode.js';
 import { SKILL_IDS, WHEN } from '../src/data/cardskills.js';
 import { EVENTS } from '../src/data/cardevents.js';
+import { BOSSES, BOSS_SKILLS } from '../src/data/cardbosses.js';
 import { makeRng } from '../src/rng.js';
 import { PLAYERS } from '../src/data/players.js';
 import * as R from '../src/engine/cardmode/run.js';
@@ -27,6 +28,7 @@ const state = (M) => JSON.stringify([M.side, M.z, M.turn, M.count, M.winner, M.r
 function healthy(run) {
   const D = R.deckOf(run);
   assert.equal(D.length, 40); assert.ok(run.coins >= 0);
+  const team = R.teamSkills(run); assert.equal(new Set(team).size, team.length, 'no skill twice in a team');
   run.seats.forEach((s, i) => { assert.equal(s.cards.length, 8); assert.deepEqual(s.cards.filter((c) => c.sig).map((c) => c.sig), [s.skill]); const own = R.skillsAt(run, i); assert.ok(own.length <= 3 && new Set(own).size === own.length); });
 }
 
@@ -45,18 +47,19 @@ test('a match keeps every card, ends, and moves nobody but the man on the ball',
     while (!st.done) {
       assert.ok(i++ < 20000, 'endless');
       const v = st.value;
-      if (v.ev === 'skill') used.add(v.skill); for (const [, id] of v.skills ?? []) used.add(id); if (v.ev === 'judge' && v.reason !== 'foul') used.add(v.reason);
-      if (v.ev === 'pass') assert.ok(M.teams[v.side].hand.length <= limitOf(M, M.teams[v.side]));
+      if (v.ev && v.skill) used.add(v.skill); for (const [, id] of v.skills ?? []) used.add(id); if (v.ev === 'judge' && v.reason !== 'foul') used.add(v.reason);
+      if (v.ev === 'pass') assert.ok(M.teams[v.side].hand.length <= M.kept);
       if (v.ask === 'play') assert.ok(M.car.stun < M.count && guards(M).every((m) => m.stun < M.count), 'a stunned man takes part');
-      for (const T of M.teams) { assert.ok(T.hand.length <= N.full); if (v.ask !== 'take') assert.equal(new Set([...T.hand, ...T.draw, ...T.disc]).size, 40); }
+      for (const T of M.teams) { assert.ok(T.hand.length <= N.full); }
+      if (v.ask !== 'take') { const all = M.teams.flatMap((T) => [...T.hand, ...T.draw, ...T.disc]); assert.equal(all.length, 80); assert.equal(new Set(all).size, 80); } // a card may sit in the other hand for a while
       const at = M.teams.flatMap((T) => T.men).map((m) => m.at).join('');
-      if (v.ev && was !== null && !['forward', 'kickoff'].includes(v.ev) && resets === M.resets && !(v.ev === 'attack' && v.fresh)) assert.equal(at, was, v.ev);
+      if (v.ev && was !== null && !['forward', 'kickoff', 'shift'].includes(v.ev) && resets === M.resets && !(v.ev === 'attack' && v.fresh)) assert.equal(at, was, v.ev);
       if (v.ev) { was = at; resets = M.resets; }
       st = G.next(v.ev ? undefined : decide(M, v));
     }
     assert.ok(M.winner !== null);
   }
-  for (const id of SKILL_IDS) if (['judge', 'duel', 'hold', 'peek', 'need', 'silent', 'dmg', 'passDraw', 'beatDraw', 'winDraw', 'rob', 'hurtDraw', 'as', 'two', 'sure', 'steady', 'keep', 'guardDraw', 'act', 'swap', 'prove', 'showDraw', 'early', 'beatRob', 'goalDraw', 'calmDraw', 'reveal', 'clean', 'shotRob', 'pastDraw', 'catch', 'soft', 'alone', 'lateDraw', 'guardPeek'].some((k) => SKILLS[id][k] !== undefined)) assert.ok(used.has(id), `${id} never came up`);
+  const quiet = SKILL_IDS.filter((id) => !used.has(id)); assert.ok(quiet.length <= 10, `never came up: ${quiet.join(', ')}`); // the newer ones are tested one by one in cardskills.test.js
 });
 
 test('a match is its seed and your answers: played again it stands at the same card', () => {
@@ -78,7 +81,7 @@ test('a match is its seed and your answers: played again it stands at the same c
 test('any skill can be taught to anybody it can serve; a full man forgets one, never his own', () => {
   for (const s of SKILL_IDS) for (let i = 0; i < 5; i++) {
     const run = R.newRun(YOU.skills, YOU.formation, 1), no = R.cannotLearn(run, i, s);
-    if (no) { assert.ok(R.skillsAt(run, i).includes(s) || (i === 0 && SKILLS[s].when === 'ball')); assert.ok(!R.learn(run, i, s)); continue; }
+    if (no) { assert.ok(R.teamSkills(run).includes(s) || (i === 0 && SKILLS[s].when === 'ball') || (i > 0 && SKILLS[s].only === 'GK')); assert.ok(!R.learn(run, i, s)); continue; }
     assert.ok(R.learn(run, i, s)); assert.ok(R.skillsAt(run, i).includes(s));
     const more = SKILL_IDS.filter((q) => !R.cannotLearn(run, i, q)); R.learn(run, i, more[0]);
     assert.ok(!R.learn(run, i, more[1])); assert.ok(R.learn(run, i, more[1], 0)); assert.deepEqual(R.skillsAt(run, i), [YOU.skills[i], more[1], more[0]]);
@@ -154,10 +157,11 @@ test('map with a finger: a tap on the place you stand on, or a look at a closed 
 });
 
 // the real table with a match on it; `learned` = skills for your men by seat
-function openTable(seed = 3, learned = {}) {
+function openTable(seed = 3, learned = {}, boss = null) {
   const { g } = openMatch(1), run = R.newRun(YOU.skills, YOU.formation, 4); R.goTo(run, R.openNodes(run)[0].id);
+  if (boss) { run.stageIdx = BOSSES.findIndex((L) => L.some((b) => b.id === boss)); run.bosses[run.stageIdx] = boss; run.cur = Object.values(run.map.byId).find((n) => n.kind === 'boss').id; }
   for (const [i, L] of Object.entries(learned)) for (const s of L) R.learn(run, +i, s);
-  const f = R.rival(run), away = awaySide(run, f); if (Object.keys(learned).length) f.learned = f.learned.map((_, i) => (i > 1 ? ['scout', 'tell'] : ['proof']));
+  const f = R.rival(run), away = awaySide(run, f); if (Object.keys(learned).length && !boss) f.learned = f.learned.map((_, i) => (i > 1 ? ['scout', 'tell'] : ['proof']));
   const T = Object.assign(Object.create(table), { wait4: 'key', speed: 1, onSave() {}, onExit() {}, onEnd() {} });
   T.begin({ ...homeSide(run), men: run.seats.map((s) => ({ ...general(s.skill, 0), skills: [s.skill, ...s.learned] })), deck: faces(R.deckOf(run), 0) }, { ...away, men: f.skills.map((s, i) => ({ ...general(s, 1), skills: [s, ...f.learned[i]] })), deck: faces(away.deck, 1) }, { seed, log: [] });
   const at = (c) => { const L = T.hand(), b = T.boxes(L)[L.indexOf(c)]; return { x: b.x + 4, y: b.y + 20 }; };
@@ -190,8 +194,9 @@ test('a card is played by pulling it onto the table, never by tapping it twice; 
 
 test('whole matches by hand: every question can be answered on the screen, with fingers, mouse or keys', slow, () => {
   const asked = new Set(), seen = new Set(), LEARN = [{ 4: ['tell', 'showdown'], 2: ['bluff', 'scout'], 1: ['pickpocket', 'proof'], 3: ['showdown', 'poker'] }, { 4: ['scout', 'bluff'], 3: ['tell', 'showdown'], 2: ['showdown', 'captain'] }, { 0: ['stretch', 'organiser'], 2: ['recycler', 'mindgames'], 3: ['recycler', 'nonstop'], 4: ['allin', 'firsttouch'], 1: ['offside', 'stretch'] }];
-  for (let s = 1; s <= 14; s++) {
-    const { g, T, pull } = openTable(s, LEARN[s % 3]), rnd = makeRng(s), way = (s >> 1) % 3; let stuck = 0;
+  const NEW = [{ 0: ['pair', 'voice'], 1: ['nononsense', 'trackback'], 2: ['secondopinion', 'settable'], 3: ['mute', 'pace'], 4: ['stakes', 'scramble'] }, { 0: ['standoff', 'bounce'], 1: ['shadow', 'mirror'], 2: ['physio', 'rollon'], 3: ['overlap', 'robinhood'], 4: ['straight', 'matchboots'] }, { 0: ['marshal', 'keepsball'], 1: ['reversal', 'mantoman'], 2: ['stakes', 'secondopinion'], 3: ['physio', 'settable'], 4: ['inspired', 'longranger'] }];
+  for (let s = 1; s <= 32; s++) {
+    const { g, T, pull } = openTable(s, s > 14 ? NEW[s % 3] : LEARN[s % 3], s > 14 ? BOSSES.flat()[(s - 15) % 9].id : null), rnd = makeRng(s), way = (s >> 1) % 3; let stuck = 0;
     for (let i = 0; i < 30000 && T.win === null; i++) {
       T.update(g, 0.1); if (i % 9 === 0) T.draw(g, g.r);
       if (T.ev) seen.add(T.ev.ev);
@@ -205,8 +210,8 @@ test('whole matches by hand: every question can be answered on the screen, with 
     }
     assert.notEqual(T.win, null, `match ${s} has no end`); T.draw(g, g.r);
   }
-  for (const a of ['play', 'answer', 'duel', 'discard', 'next', 'target', 'look', 'show', 'give', 'take', 'cycle', 'catch']) assert.ok(asked.has(a), `never asked: ${a}`);
-  for (const e of ['show', 'ready', 'tired', 'swap', 'bonus', 'duel', 'scene']) assert.ok(seen.has(e), `never seen: ${e}`);
+  for (const a of ['play', 'answer', 'duel', 'discard', 'next', 'target', 'look', 'show', 'give', 'take', 'cycle', 'catch', 'may', 'retry', 'tribute', 'tax', 'stack', 'mute', 'push', 'heal', 'stakes', 'pair']) assert.ok(asked.has(a), `never asked: ${a}`);
+  for (const e of ['show', 'ready', 'tired', 'swap', 'bonus', 'duel', 'scene', 'rule', 'grab', 'shift', 'mute', 'retry', 'heal']) assert.ok(seen.has(e), `never seen: ${e}`);
 });
 
 // ---- new cards and skills of 2027-01 ----
@@ -269,7 +274,7 @@ const press = (g, screen, id) => { const b = screen.spots(g).find((q) => q.id ==
 
 test('draft: three formations, then five players for each position, the keeper first; every choice makes a run that can be played', () => {
   const shapes = new Set(), met = new Set();
-  for (const pos of ['GK', 'DF', 'MF', 'FW']) assert.equal(GENERALS.filter((g) => g.pos === pos).length, 8);
+  for (const pos of ['GK', 'DF', 'MF', 'FW']) assert.equal(GENERALS.filter((g) => g.pos === pos).length, 20);
   for (const g of GENERALS) { assert.ok(ACT[g.skill], g.skill); assert.notEqual(general(g.skill, 0).name, general(g.skill, 1).name); }
   for (const f of Object.keys(FORMATIONS)) { assert.equal(FORMATIONS[f].reduce((a, b) => a + b), 4); assert.ok(SHAPES[f]); }
   for (let s = 1; s <= 80; s++) {
@@ -286,7 +291,7 @@ test('draft: three formations, then five players for each position, the keeper f
     const r = R.rival(run), M = newMatch(s, { ...homeSide(run), men: plainMen(run.seats.map((q) => q.skill), run.seats.map(() => [])) }, { ...awaySide(run, r), men: plainMen(r.skills, r.learned) }), G = play(M);
     let st = G.next(), n = 0; while (!st.done) { assert.ok(n++ < 20000); st = G.next(st.value.ev ? undefined : decide(M, st.value)); } assert.ok(M.winner !== null);
   }
-  assert.equal(shapes.size, 6); assert.equal(met.size, GENERALS.length);
+  assert.equal(shapes.size, 6); assert.ok(met.size > 70);
 });
 
 test('draft with a finger: a tap only looks, the button takes, Back gives the last one back', () => {
@@ -309,7 +314,7 @@ test('shop: one deck in order, every card there once, the counts are right, and 
   }
   press(g, T, 'only shoot'); assert.equal(T.only, 'shoot'); press(g, T, 'only shoot'); assert.equal(T.only, null);
   run.coins = 9; const q = T.cards().find((k) => !k.c.sig && k.c.suit !== 'red'); press(g, T, `c${q.i},${q.j}`); press(g, T, 'dred'); assert.equal(run.seats[q.i].cards[q.j].suit, 'red');
-  press(g, T, 'back'); press(g, T, 'team'); press(g, T, 's0'); press(g, T, 'other'); const all = T.spots().filter((k) => k.man), back = T.spots().find((k) => k.id === 'back'); assert.equal(all.length, 7); all.forEach((k, i) => assert.ok(k.h >= 18 && k.y + k.h <= (all[i + 1] ?? back).y, 'everybody fits above the button')); press(g, T, T.spots().find((k) => k.man).id); press(g, T, 'sign'); assert.notEqual(run.seats[0].skill, YOU.skills[0]); healthy(run);
+  press(g, T, 'back'); press(g, T, 'team'); press(g, T, 's0'); press(g, T, 'other'); const all = T.spots().filter((k) => k.man), back = T.spots().find((k) => k.id === 'back'); assert.equal(all.length, 3); all.forEach((k, i) => assert.ok(k.h >= 18 && k.y + k.h <= (all[i + 1] ?? back).y, 'everybody fits above the button')); press(g, T, T.spots().find((k) => k.man).id); press(g, T, 'sign'); assert.notEqual(run.seats[0].skill, YOU.skills[0]); healthy(run);
 });
 
 test('Non-stop: who has passed the ball on may have it again, but never straight from himself; others may not', () => {

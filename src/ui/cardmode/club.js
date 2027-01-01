@@ -65,7 +65,7 @@ export const club = tapScreen({
       add('back', key(100, 239), () => { this.sel = null; }, { label: 'Back', back: true });
     } else if (this.seat !== null) {
       if (this.look) add('sign', key(100, 218), () => { R.sign(run, this.seat, this.look); this.to('shop'); }, { label: 'Sign him', primary: true, cost: R.COST.sign, off: run.coins < R.COST.sign });
-      else if (this.signing) R.candidates(run, this.seat).forEach((s, i, L) => { const step = Math.min(30, 148 / L.length); add(`n${s}`, key(100, 88 + i * step, step - 2), () => { this.look = s; }, { man: s }); });
+      else if (this.signing) R.candidates(run, this.seat).forEach((s, i) => { add(`n${s}`, key(100, 104 + i * 32, 28), () => { this.look = s; }, { man: s }); });
       else if (R.candidates(run, this.seat).length) add('other', key(100, 218), () => { this.signing = true; this.focus = null; }, { label: 'Sign another' });
       add('back', key(100, 239), () => { if (this.look) this.look = null; else if (this.signing) this.signing = false; else this.seat = null; }, { label: 'Back', back: true });
     } else if (mode === 'free') {
@@ -125,7 +125,7 @@ export const club = tapScreen({
     } else if (this.seat !== null) {
       const s = this.look ? R.seatWith(run, this.seat, this.look) : run.seats[this.seat], m = general(s.skill, 0), pickNew = this.signing && !this.look;
       mug(p, m, IN, 38, 22); T(m.short, IN + 28, 40, { bold: true, size: 9.4, max: 70 }); T(pickNew ? 'Who comes instead?' : `${s.learned.length + 1} of 3 skills`, IN + 28, 51, { c: C.dim, max: 70 });
-      if (pickNew) wrap('What you have taught, won and paid for stays.', 27, IN, 68, {}, 2);
+      if (pickNew) wrap('What you have taught, won and paid for stays. New goods bring other names.', 27, IN, 66, {}, 4);
       else [s.skill, ...s.learned].forEach((k, i) => { const y = 66 + i * 49; drawIcon(p, SKILLS[k].icon, IN, y, 12); T(SKILLS[k].name, IN + 16, y + 1, { bold: true, size: 8.6, c: C.red, max: 84 }); wrap(SKILLS[k].text, 28, IN, y + 14, { c: C.text, size: 7.2 }, 4); });
     } else if (free) {
       T('For nothing', IN, 40, { bold: true, size: 10 }); wrap(free.gold ? 'One plain card becomes a gold card. It keeps its suit and its number.' : 'The suit decides judgements, and what your skills can do with a card.', 27, IN, 55);

@@ -1,10 +1,11 @@
 // Card mode: how you answer on the table: cards, buttons, places to look at. Mouse, finger, keys and gamepad. Part of table.js.
 import { audio } from '../../audio.js';
 import { guards, fxOf } from '../../engine/cardmode/rules.js';
-import { SKILLS, TYPES, cardName, extra } from '../../data/cardmode.js';
+import { SKILLS, SUITS, TYPES, cardName, extra } from '../../data/cardmode.js';
 import { HAND } from './flights.js';
 import { SHEET } from './moments.js';
 
+const YES = { straight: ['Skip the draw', 'Draw'], pace: ['Skip the draw', 'Draw'], scramble: ['Duel for it', 'Let it go'], standoff: ['Duel for it', 'Let it in'], follow: ['Go with him', 'Stay there'] };
 export const WAITS = ['key', 'all', 'off'];
 
 export const inside = (e, b, m = 0) => e.x >= b.x - m && e.x < b.x + b.w + m && e.y >= b.y - m && e.y < b.y + b.h + m;
@@ -37,12 +38,12 @@ export const tableInput = {
       if (u) add(u.as === c.type ? `Play ${TYPES[u.as].name}` : `As ${TYPES[u.as].name}`, () => this.reply(u), { primary: true });
       if (d) add(`${d.who.short}: duel`, () => this.reply(d), { primary: !u });
       add('Let it go', () => this.reply(null));
-    } else if (q.ask === 'steal') { if (c) add('Steal it', () => this.reply(c), { primary: true }); add('Let it go', () => this.reply(null)); } else if (q.ask === 'duel') add(c ? `Show the ${c.n}` : 'Choose a number', () => c && this.reply(c), { primary: !!c, off: !c }); else if (q.ask === 'give') { if (c) add(q.why === 'swap' ? 'Give this one' : 'Put it down', () => this.reply(c), { primary: true }); add(['bluff', 'cycle'].includes(q.why) ? 'Never mind' : q.why === 'catch' ? 'Let it go' : 'Keep my cards', () => this.reply(null)); } else if (q.ask === 'target') { if (q.why === 'challenge') add('Never mind', () => this.reply(null)); } else if (q.ask === 'show' && q.n === 1) { if (c) add('Show it', () => this.reply([c]), { primary: true }); } else if (q.ask === 'discard' || q.ask === 'show') { const ok = this.many.length === q.n; add(`${q.ask === 'show' ? 'Show' : 'Put down'} ${this.many.length} of ${q.n}`, () => ok && this.reply(this.many), { primary: ok, off: !ok }); } else if (q.ask === 'next') for (const m of q.men) add(`${m.pos} ${m.short}`, () => this.reply(m), { primary: true });
+    } else if (q.ask === 'steal') { if (c) add('Steal it', () => this.reply(c), { primary: true }); add('Let it go', () => this.reply(null)); } else if (q.ask === 'duel') add(c ? `Show the ${c.n}` : 'Choose a number', () => c && this.reply(c), { primary: !!c, off: !c }); else if (q.ask === 'give') { const no = { bluff: 'Never mind', cycle: 'Never mind', heal: 'Never mind', catch: 'Let it go', pair: 'Let it go', veto: 'Let it work', retry: 'Leave it', tribute: 'Let him draw', tax: null }; if (c) add(q.why === 'swap' ? 'Give this one' : 'Put it down', () => this.reply(c), { primary: true }); if (no[q.why] !== null) add(no[q.why] ?? 'Keep my cards', () => this.reply(null)); } else if (q.ask === 'may') { const [yes, no] = YES[q.why]; add(yes, () => this.reply(1), { primary: true, skill: q.skill }); add(no, () => this.reply(0)); } else if (q.ask === 'target') { if (q.why !== 'exhaust') add(['challenge', 'stakes'].includes(q.why) ? 'Never mind' : 'Nobody', () => this.reply(null)); } else if (q.ask === 'show' && q.n === 1) { if (c) add('Show it', () => this.reply([c]), { primary: true }); } else if (q.ask === 'discard' || q.ask === 'show') { const ok = this.many.length === q.n; add(`${q.ask === 'show' ? 'Show' : 'Put down'} ${this.many.length} of ${q.n}`, () => ok && this.reply(this.many), { primary: ok, off: !ok }); } else if (q.ask === 'next') for (const m of q.men) add(`${m.pos} ${m.short}`, () => this.reply(m), { primary: true });
     return L.map((b, i) => ({ ...b, box: BTN[i + 3 - L.length] }));
   },
   tapCard(c) {
     const q = this.mine; this.info = null;
-    if (!q || !this.can(c)) { audio.play('error'); this.sub = q ? 'Not now' : this.sub; return; }
+    if (!q || !this.can(c)) { audio.play('error'); this.sub = !q ? this.sub : q.ask === 'play' && c.suit === this.M.ban ? `${this.M.teams[1].captain.short} has ruled out ${SUITS[c.suit].name} for this turn` : 'Not now'; return; }
     if (q.ask === 'discard' || (q.ask === 'show' && q.n > 1)) { const i = this.many.indexOf(c); if (i >= 0) this.many.splice(i, 1); else if (this.many.length < q.n) this.many.push(c); audio.play('move'); return; }
     if (this.sel === c) { const b = this.buttons().filter((k) => k.primary); if (this.keyed && b.length === 1) b[0].act(); else if (!this.keyed) { this.sel = null; audio.play('move'); } return; } // only keys play a card this way
     this.sel = c; audio.play('move');
@@ -108,6 +109,7 @@ export const tableInput = {
       return;
     }
     // keys: along the cards (or what is laid out), then the buttons
+    if (this.mine.ask === 'may' && this.focus < L.length) this.focus = L.length; // only the buttons answer
     if (!shown && ['left', 'right', 'ok'].includes(key)) { audio.play('move'); return; }
     const first = P ? P.length : L.length, n = first + K.length;
     if (key === 'left' || key === 'right') { this.focus = (this.focus + (key === 'left' ? n - 1 : 1)) % n; audio.play('move'); } else if (key === 'ok') { if (this.focus >= first) K[Math.min(K.length - 1, this.focus - first)]?.act(); else if (P) this.choose(this.focus); else this.tapCard(L[this.focus]); } else if (key === 'cancel') { this.sel = null; this.info = null; }

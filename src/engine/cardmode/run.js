@@ -6,21 +6,25 @@ import { makeRng, hashSeed } from '../../rng.js';
 import { generateStageMap } from '../map.js';
 import { GENERALS, SKILLS, SUIT_IDS, RARES, STAGES, YOU, EXTRA_HP, goldOf } from '../../data/cardmode.js';
 import { SKILL_IDS } from '../../data/cardskills.js';
+import { BOSSES } from '../../data/cardbosses.js';
 import { EVENTS, WORKSHOP } from '../../data/cardevents.js';
 import { packOf, special, isDefence, MIN_DEFENCE } from './cards.js';
 import { SLOTS, whyNotLearn } from './skills.js';
-import { rivalAt } from './rivals.js';
+import { rivalAt, bossOf } from './rivals.js';
 export { packOf, special, MIN_DEFENCE };
 
 export const COST = { suit: 1, gold: 3, rare: 2, sign: 4, hp: 5, skill: 4, stock: 1, again: 1 };
 export const PAY = { match: 4, elite: 6, boss: 8 }; // coins for a win
 export const MAX_HP = 6;
+export const OFFERED = 3; // players for each position in the shop
 export const FIGHTS = ['match', 'elite', 'boss'];
 // play, grow, play, grow, get ready, boss
 const PLACES = [{ match: 0.8, elite: 0.2 }, { lab: 0.4, rest: 0.3, event: 0.3 }, { match: 0.45, elite: 0.35, event: 0.2 }, { lab: 0.35, rest: 0.35, event: 0.3 }, { rest: 0.4, lab: 0.4, event: 0.2 }];
 
-export function newRun(skills, formation, seed) {
+// `last` = bosses of the run before: they do not come again at once
+export function newRun(skills, formation, seed, last = []) {
   const run = { v: 2, seed, rng: makeRng(hashSeed('cards', seed)), formation, hp: YOU.hp + (EXTRA_HP[formation] ?? 0), coins: 2, stageIdx: 0, phase: 'map', todo: [], next: null, won: 0, met: [], seats: skills.map((skill) => ({ skill, learned: [], cards: packOf(skill) })) };
+  run.bosses = BOSSES.map((L) => run.rng.pick(L.filter((b) => !last.includes(b.id))).id);
   startStage(run, 0);
   return run;
 }
@@ -48,11 +52,11 @@ export function goTo(run, id) {
 export const rival = (run) => rivalAt(run, run.map.byId[run.cur]);
 export function win(run) {
   const { kind } = run.map.byId[run.cur];
-  run.won++; run.coins += PAY[kind]; run.next = null; run.phase = 'map';
+  run.won++; run.coins += PAY[kind]; run.next = null; run.phase = 'map'; run.leave = kind === 'boss' && run.stageIdx < STAGES.length - 1;
   if (kind === 'boss' && run.stageIdx === STAGES.length - 1) { run.phase = 'won'; return; }
   run.todo.push({ kind: 'card', cards: rares(run, 3) });
   if (kind === 'elite') run.todo.push({ kind: 'skill', skills: someSkills(run, 3), from: 'win' });
-  if (kind === 'boss') { run.todo.push({ kind: 'card', cards: rares(run, 3) }, { kind: 'skill', skills: someSkills(run, 3), from: 'win' }); run.leave = true; }
+  if (kind === 'boss') { run.todo.push({ kind: 'card', cards: rares(run, 3) }, { kind: 'skill', skills: someSkills(run, 3), from: 'win' }); }
 }
 export function lost(run) { run.phase = 'over'; }
 // What was on the screen is done. After a boss the next stage begins when everything has been picked.
@@ -88,14 +92,22 @@ function luck(run) {
 
 // ---- skills ----
 // Skills to choose from: only such that somebody in the team can still learn.
-export function someSkills(run, n, not = []) { return run.rng.shuffle(SKILL_IDS.filter((s) => !not.includes(s) && run.seats.some((_, i) => !cannotLearn(run, i, s)))).slice(0, n); }
-export const cannotLearn = (run, seat, skill) => whyNotLearn(skill, posAt(run, seat), skillsAt(run, seat));
+// Among three there is always one that helps against the boss of the stage (after a boss: of the next one).
+export function someSkills(run, n, not = []) {
+  const all = run.rng.shuffle(SKILL_IDS.filter((s) => !not.includes(s) && teachable(run, s))), L = all.slice(0, n), { against } = bossOf(run, run.stageIdx + (run.leave ? 1 : 0));
+  if (n >= 3 && !L.some((s) => against.includes(s))) { const s = all.find((q) => against.includes(q)); if (s) L[run.rng.int(L.length)] = s; }
+  return L;
+}
+export const teamSkills = (run) => run.seats.flatMap((_, i) => skillsAt(run, i));
+export const cannotLearn = (run, seat, skill) => whyNotLearn(skill, posAt(run, seat), skillsAt(run, seat), teamSkills(run));
+const teachable = (run, s) => run.seats.some((_, i) => !cannotLearn(run, i, s));
 export const full = (run, seat) => run.seats[seat].learned.length >= SLOTS - 1;
 // `forget` = place among the learnt ones when there is no room left
 export function learn(run, seat, skill, forget = null) {
   const L = run.seats[seat].learned;
   if (cannotLearn(run, seat, skill) || (full(run, seat) && !L[forget])) return false;
   if (full(run, seat)) L[forget] = skill; else L.push(skill);
+  freshBook(run);
   return true;
 }
 export function otherSkills(run) { const t = run.todo[0]; if (t?.kind !== 'skill' || t.from !== 'lab' || !pay(run, 'again')) return false; t.skills = someSkills(run, 3, t.skills); return true; }
@@ -103,7 +115,12 @@ export function otherSkills(run) { const t = run.todo[0]; if (t?.kind !== 'skill
 // ---- the shop, open all the time ----
 const rareCard = (run, id) => ({ type: RARES[id].type, suit: run.rng.pick(SUIT_IDS), n: 1 + run.rng.int(13), rare: id });
 const rares = (run, n) => run.rng.shuffle(Object.keys(RARES)).slice(0, n).map((id) => rareCard(run, id));
-function restock(run) { run.sale = rares(run, 3); run.book = someSkills(run, 1)[0] ?? null; }
+function restock(run) {
+  run.sale = rares(run, 3); run.book = someSkills(run, 1)[0] ?? null;
+  const team = teamSkills(run); run.market = Object.fromEntries(['GK', 'DF', 'MF', 'FW'].map((pos) => [pos, run.rng.shuffle(GENERALS.filter((g) => g.pos === pos && !team.includes(g.skill))).slice(0, OFFERED).map((g) => g.skill)]));
+}
+// The book in the shop is about a skill the team has got elsewhere in the meantime: another one, for nothing
+function freshBook(run) { if (run.book && !teachable(run, run.book)) run.book = someSkills(run, 1)[0] ?? null; }
 export function newStock(run) { if (!pay(run, 'stock')) return false; restock(run); return true; }
 export function pay(run, what) { if (run.coins < COST[what]) return false; run.coins -= COST[what]; return true; }
 export function buyBook(run) { if (!run.book || !pay(run, 'skill')) return false; run.todo.unshift({ kind: 'skill', skills: [run.book], from: 'shop' }); run.book = null; return true; }
@@ -125,15 +142,16 @@ export function gild(run, seat, i) { const c = run.seats[seat].cards[i]; if (c.r
 export function dye(run, seat, i, suit) { const c = run.seats[seat].cards[i]; if (c.suit === suit || !spend(run, 'suit')) return false; run.seats[seat].cards[i] = { ...c, suit, own: true }; return true; }
 export function thicken(run) { if (run.grown || run.hp >= MAX_HP || !pay(run, 'hp')) return false; run.grown = true; run.hp++; return true; } // one HP more for your goal, once a stage
 
-export const candidates = (run, seat) => GENERALS.filter((g) => g.pos === posAt(run, seat) && !run.seats.some((s) => s.skill === g.skill)).map((g) => g.skill);
+// Who could take his place: three for each position, new goods bring others. Nobody whose own skill a teammate has (his own place may know it: it is forgotten then).
+export const candidates = (run, seat) => run.market[posAt(run, seat)].filter((s) => !run.seats.some((_, i) => (i === seat ? run.seats[i].skill === s : skillsAt(run, i).includes(s))));
 // What his place would look like: what you have won, paid for or taught stays, his own cards fill the rest. (The old player takes his own card along.)
 export function seatWith(run, seat, skill) {
   const old = run.seats[seat], kept = old.cards.filter((c) => special(c) && !c.sig), fresh = packOf(skill);
   for (const c of kept) { let k = fresh.findLastIndex((q) => !q.sig && !q.out && q.type === c.type); if (k < 0) k = fresh.findLastIndex((q) => !q.sig && !q.out && isDefence(q) === isDefence(c)); if (k < 0) k = fresh.findLastIndex((q) => !q.sig && !q.out); fresh[k] = { out: true, c }; }
   return { skill, learned: old.learned.filter((s) => s !== skill), cards: fresh.map((q) => (q.out ? q.c : q)) };
 }
-export function sign(run, seat, skill) { if (!candidates(run, seat).includes(skill) || !pay(run, 'sign')) return false; run.seats[seat] = seatWith(run, seat, skill); return true; }
+export function sign(run, seat, skill) { if (!candidates(run, seat).includes(skill) || !pay(run, 'sign')) return false; run.seats[seat] = seatWith(run, seat, skill); freshBook(run); return true; }
 
 // ---- on disk ----
 export function pack(run) { const { rng, ...rest } = run; return { ...rest, rs: rng.state() }; }
-export function unpack(d) { if (d?.v !== 2) return null; const { rs, ...run } = d; return { ...run, rng: makeRng(0, rs) }; }
+export function unpack(d) { if (d?.v !== 2) return null; const { rs, ...rest } = d, run = { ...rest, rng: makeRng(0, rs) }; run.bosses ??= BOSSES.map((L) => L[0].id); if (!run.market) restock(run); return run; } // an older run has neither
