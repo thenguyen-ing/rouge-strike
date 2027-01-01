@@ -339,3 +339,17 @@ test('First Touch and All or Nothing; Recycler; Sweeper Keeper, Full Stretch and
   t = alone(['stretch'], [put('fast', 'green', 4, 1), put('fast', 'green', 9, 1)]); r = t.go(t.use((u) => u.as === 'shoot')); assert.equal(r.q.why, 'catch'); assert.deepEqual(r.q.cards.map((k) => k.n), [9]); r = t.go(r.q.cards[0]); assert.ok(r.L.some((e) => e.why === 'save'));
   t = alone(['softhands'], [], [put('coach', 'red', 2, 0)]); t.M.teams[1].hp = 6; t.go(t.use((u) => u.as === 'coach')); r = t.go(t.use((u) => u.as === 'shoot')); const J = r.L.find((e) => e.reason === 'allin'); assert.equal(r.L.find((e) => e.ev === 'goal').dmg, J.ok ? 2 : 1);
 });
+
+test('deck and match are cheap to draw: cards, seats and faces are painted once, then copied; screens where nothing moves say so', async () => {
+  const { keep } = await import('../src/ui/cardmode/kept.js'), { g, T, untilPlay } = openTable(); untilPlay();
+  const make = document.createElement, run = R.newRun(YOU.skills, YOU.formation, 4), shop = Object.create(club);
+  shop.open(run, { leave() {}, exit() {}, save() {} });
+  for (const show of [() => T.draw(g, g.r), () => shop.draw(g, g.r)]) {
+    show(); let made = 0, cuts = 0;
+    document.createElement = (...a) => { made++; return make(...a); }; g.r.ctx.clip = () => { cuts++; };
+    try { show(); } finally { document.createElement = make; delete g.r.ctx.clip; }
+    assert.equal(made, 0, 'nothing is painted anew'); assert.ok(cuts < 12, `${cuts} clips in one picture`);
+  }
+  let drawn = 0; keep(g.r, 'test', { x: 1, y: 1, w: 20, h: 20 }, 2, () => { drawn++; }); keep(g.r, 'test', { x: 50, y: 9, w: 20, h: 20 }, 2, () => { drawn++; }); assert.equal(drawn, 1);
+  assert.ok(club.still && draft.still); assert.ok(!table.still && !cardMap.still, 'these have a clock of their own');
+});

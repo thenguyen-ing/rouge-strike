@@ -89,6 +89,7 @@ export function stamp(ctx, key, x, y, w, h, zoom, draw) {
 let time = Infinity, late = false;
 export function budget(ms) { time = ms; late = false; }
 export const paintingLeft = () => late; // somebody was turned away in this frame
+export const timeLeft = () => time > 0;
 export function stampIfTime(ctx, key, x, y, w, h, zoom, draw) {
   if (!stamps.has(idOf(ctx, key, zoom))) {
     if (time <= 0) { late = true; return false; }

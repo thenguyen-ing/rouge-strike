@@ -10,7 +10,8 @@ import { WHEN } from '../../data/cardskills.js';
 import { BOSS_SKILLS } from '../../data/cardbosses.js';
 import { drawIcon } from '../icons.js';
 import { BOX } from './stage.js';
-import { drawCard, cardBack, turning, heart, mug } from './art.js';
+import { drawCard, cardBack, turning, heart, mug, whoIs } from './art.js';
+import { keep } from './kept.js';
 import { drawRules } from './help.js';
 import { PILES } from './flights.js';
 import { DONE, GOAL, GO_ON, TOPS } from './table_input.js';
@@ -24,6 +25,7 @@ export const tableDraw = {
   draw(g, r) {
     page(r);
     const q = this.mine, M = this.M, rings = [];
+    this.stage.warm(r);
     this.topBox = this.top === null ? null : this.extras()[this.top];
     if (this.win === null && M.car) { rings.push([M.car, '#ffffff', true]); for (const m of guards(M)) rings.push([m, '#ff6a5a', false]); }
     if (q?.ask === 'next') for (const m of q.men) rings.push([m, '#8dffb4', true]);
@@ -55,15 +57,9 @@ export const tableDraw = {
   },
   drawSeat(r, { man: m, x, y, w, h }) {
     const on = this.M.car === m, glow = this.glowOf(m), stunned = out(this.M, m), down = stunned || this.M.beaten.has(m), ask = ['next', 'target'].includes(this.mine?.ask) && this.mine.men.includes(m), sees = this.info === m || this.topBox?.id === m;
+    const own = m.side === 0 && this.M.teams[0].hand.some((c) => c.sig === m.skill), has = !stunned && m.skills.length > 1, S = { on, glows: glow > 0, stunned, ask, sees, own, has };
     r.ctx.save(); if (down && !glow) r.ctx.globalAlpha = 0.45;
-    panel(r, x, y, w, h - 1.5, { tone: glow > 0 ? UI.sun : on ? UI.lit : WHITE, edge: ask || sees ? UI.main : on ? COAL : LINE, cut: 3, shadow: on || ask ? 1.8 : 0.8, line: ask || on || sees ? 1.3 : 0.8, drop: ask ? UI.main : UI.shadow });
-    const right = m.side === 1, fx0 = right ? x + w - 21 : x + 2.5, tx = right ? x + 3.5 : x + 22.5;
-    mug(r, m, fx0, y + 2.4, 18.5, right);
-    r.text(m.short, tx, y + 3.2, { bold: true, size: 7.2, max: 35 }); if (!stunned && m.skills.length > 1) m.skills.forEach((s, i) => drawIcon(r, SKILLS[s].icon, tx + i * 11, y + 12, 9.6)); else r.text(stunned ? 'Stunned' : SKILLS[m.skill].name, tx, y + 13, { size: stunned ? 7 : 6, c: stunned ? C.text : right ? C.blue : C.red, max: 35, bold: true });
-    posTag(r, m.pos, fx0 - 1, y + 15.6, { w: 12.5, h: 6.4, size: 6 });
-    if (m.off) { r.circle(fx0 + 14, y + 6, 5.4, WHITE); drawIcon(r, 'total_eclipse', fx0 + 9.4, y + 1.4, 9.2); } // his skills (or his own one) are switched off
-    if (m.tired) drawIcon(r, 'short_breath', fx0 + 9.5, y + 1, 10); // an Exhausted waits on him
-    if (!right && this.M.teams[0].hand.some((c) => c.sig === m.skill)) { const X = x + w - 8; r.rect(X, y + 14.6, 4.6, 6.4, UI.sun); r.outline(X, y + 14.6, 4.6, 6.4, COAL, 0.7); } // his own card is in your hand
+    keep(r, `seat ${whoIs(m)} ${m.short} ${m.pos} ${m.skills} ${Object.values(S)} ${!!m.off} ${!!m.tired}`, { x, y, w, h }, 2, (q, b) => paintSeat(q, m, b, S));
     r.ctx.restore();
   },
   // all he can do, over the pitch; for the team of a boss also what the boss has for all of them
@@ -188,3 +184,16 @@ export const tableDraw = {
     r.ctx.restore();
   },
 };
+
+// His place at the side, a picture that is kept: whatever it shows stands in its key (drawSeat).
+function paintSeat(r, m, { x, y, w, h }, { on, glows, stunned, ask, sees, own, has }) {
+  const right = m.side === 1, fx0 = right ? x + w - 21 : x + 2.5, tx = right ? x + 3.5 : x + 22.5;
+  panel(r, x, y, w, h - 1.5, { tone: glows ? UI.sun : on ? UI.lit : WHITE, edge: ask || sees ? UI.main : on ? COAL : LINE, cut: 3, shadow: on || ask ? 1.8 : 0.8, line: ask || on || sees ? 1.3 : 0.8, drop: ask ? UI.main : UI.shadow });
+  mug(r, m, fx0, y + 2.4, 18.5, right);
+  r.text(m.short, tx, y + 3.2, { bold: true, size: 7.2, max: 35 });
+  if (has) m.skills.forEach((s, i) => drawIcon(r, SKILLS[s].icon, tx + i * 11, y + 12, 9.6)); else r.text(stunned ? 'Stunned' : SKILLS[m.skill].name, tx, y + 13, { size: stunned ? 7 : 6, c: stunned ? C.text : right ? C.blue : C.red, max: 35, bold: true });
+  posTag(r, m.pos, fx0 - 1, y + 15.6, { w: 12.5, h: 6.4, size: 6 });
+  if (m.off) { r.circle(fx0 + 14, y + 6, 5.4, WHITE); drawIcon(r, 'total_eclipse', fx0 + 9.4, y + 1.4, 9.2); } // his skills (or his own one) are switched off
+  if (m.tired) drawIcon(r, 'short_breath', fx0 + 9.5, y + 1, 10); // an Exhausted waits on him
+  if (own) { const X = x + w - 8; r.rect(X, y + 14.6, 4.6, 6.4, UI.sun); r.outline(X, y + 14.6, 4.6, 6.4, COAL, 0.7); } // his own card is in your hand
+}

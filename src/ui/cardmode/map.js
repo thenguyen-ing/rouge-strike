@@ -22,9 +22,11 @@ const PRIZE = { match: 'a gold card', elite: 'a gold card, a skill', boss: 'two 
 const EXIT = { x: 320, y: 5, w: 34, h: 15 }, BOSS = { x: 234, y: 17, w: 72, h: 15 };
 
 export const cardMap = Object.assign(Object.create(sheet), {
-  open(run, does) { this.run = run; this.does = does; this.bossPage = null; sheet.enter.call(this, null); },
+  open(run, does) { this.run = run; this.does = does; this.bossPage = null; this.met = new Map(); sheet.enter.call(this, null); },
   // the page about the boss of this stage: by itself when the stage begins (user's design: you know from the start what you grow for), then with the button
-  showBoss() { this.bossPage = rivalAt(this.run, this.run.map.floors.flat().find((n) => n.kind === 'boss') ?? Object.values(this.run.map.byId).find((n) => n.kind === 'boss')); this.pageAt = this.t; },
+  // who waits at a place: thrown with dice of his own, so once for a place is enough (the board asks in every frame)
+  rivalOf(n) { const key = `${this.run.stageIdx} ${n.id}`; if (!this.met.has(key)) this.met.set(key, rivalAt(this.run, n)); return this.met.get(key); },
+  showBoss() { this.bossPage = this.rivalOf(this.run.map.floors.flat().find((n) => n.kind === 'boss') ?? Object.values(this.run.map.byId).find((n) => n.kind === 'boss')); this.pageAt = this.t; },
   touch: () => [['back', 'Deck']],
   runOf() { return this.run; },
   nodes() { return R.openNodes(this.run); },
@@ -81,7 +83,7 @@ export const cardMap = Object.assign(Object.create(sheet), {
     });
   },
   drawPlace(r, n, av) {
-    const { run } = this, X = 320, x = X + 8, w = 138, can = av.includes(n), done = run.visited.includes(n.id), f = R.FIGHTS.includes(n.kind) ? rivalAt(run, n) : null, color = KIND_COLOR[n.kind], T = (s, a, b, o = {}) => r.text(s, a, b, { size: 7.8, ...o });
+    const { run } = this, X = 320, x = X + 8, w = 138, can = av.includes(n), done = run.visited.includes(n.id), f = R.FIGHTS.includes(n.kind) ? this.rivalOf(n) : null, color = KIND_COLOR[n.kind], T = (s, a, b, o = {}) => r.text(s, a, b, { size: 7.8, ...o });
     panel(r, X, 28, 154, 143, { cut: 9, shadow: 3, top: color });
     iconTile(r, `node_${n.kind}`, x, 36, 22, color, { tip: false });
     T(f ? f.name : LABEL[n.kind], x + 28, 35, { size: 12, bold: true, max: w - 28 });

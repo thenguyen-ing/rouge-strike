@@ -3,7 +3,7 @@
 // the soles stand on y 6, the hair of a normal player ends near y -12.
 import { clothes, kitId } from './parts.js';
 import { W } from './renderer.js';
-import { stamp, baseW } from './manga.js';
+import { stamp, stampIfTime, baseW } from './manga.js';
 import { CLIPS, pose as joints } from './rig.js';
 import { drawBody } from './body.js';
 
@@ -57,8 +57,9 @@ function paint(ctx, look, kit, pose, frame, px) {
 
 const SIZES = [4, 8, 16, 32, 48, 64, 96]; // pixels per sprite unit that are kept
 // Draws a player at (0, 0) of the current transform, one sprite unit = 1.
-export function figure(ctx, look, kit, pose = 'stand', n = 0, age = null) {
+// `soon`: only if there is time left for a new picture in this frame; returns false if there was none.
+export function figure(ctx, look, kit, pose = 'stand', n = 0, age = null, soon = false) {
   if (look.gloves && pose === 'stand') pose = 'ready';
   const t = ctx.getTransform(), now = Math.hypot(t.a, t.b), px = SIZES.find((v) => v >= now * 0.8) ?? SIZES.at(-1), frame = frameOf(pose, n, age);
-  stamp(ctx, `fig|${look.key}|${kitId(kit)}|${pose}|${frame}`, BOX.x, BOX.y, BOX.w, BOX.h, (px * W) / baseW(ctx), (c) => paint(c, look, kit, pose, frame, px));
+  return (soon ? stampIfTime : stamp)(ctx, `fig|${look.key}|${kitId(kit)}|${pose}|${frame}`, BOX.x, BOX.y, BOX.w, BOX.h, (px * W) / baseW(ctx), (c) => paint(c, look, kit, pose, frame, px));
 }
