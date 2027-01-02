@@ -37,37 +37,10 @@ def put(L): # layers from back to front, each with a line of ink round it
     q = np.zeros((SIZE[1], SIZE[0], 4), np.float32)
     for im, M in L: q = over(q, outline(warp(im, M, SIZE), 2))
     return q
-def caught(light): # the blocker without ball and light: another shirt, and his clean arm on both sides
-    B = dress(RAW, light, KEEPR); y = np.arange(1152)[:, None]; arm = cut(B, poly(B.shape, [(20, 380), (200, 350), (300, 300), (345, 298), (362, 300), (352, 350), (338, 410), (316, 419), (290, 440), (200, 520), (130, 620), (20, 620)])); low = cut(B, (y > 575).astype(np.float32) * np.ones(B.shape[:2], np.float32)); P = suit(light); P['slim'][..., :3] = (P['slim'][..., :3] * (1.13 if light else 1.15)).clip(0, 1); shirt = cv2.getPerspectiveTransform(np.float32([(318, 262), (553, 262), (535, 583), (325, 583)]), np.float32([(452, 402), (674, 402), (682, 712), (456, 712)]))
-    return put([(low, at(0, 0)), (P['slim'], shirt), (arm, at(0, 0)), (arm, np.array([[-1, 0, 872 + 120.], [0, 1, 104]])), (P['head'], at(20, 58))])
-def chain(c, P, size, night): # links along a line, one flat, one on its edge
-    P = np.array(P, float); d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; n = max(2, int(d[-1] / (size * 1.25)))
-    for k in (1, 0):
-        for i in range(k, n, 2):
-            t = (i + 0.5) * d[-1] / n; x, y = np.interp(t, d, P[:, 0]), np.interp(t, d, P[:, 1]); x2, y2 = np.interp(t + 2, d, P[:, 0]), np.interp(t + 2, d, P[:, 1]); x1, y1 = np.interp(t - 2, d, P[:, 0]), np.interp(t - 2, d, P[:, 1]); a = math.atan2(y2 - y1, x2 - x1)
-            c.save(); c.translate(x, y); c.rotate(a); w, h = size * 0.92, size * (0.5 if k == 0 else 0.16)
-            def ring(): c.save(); c.scale(w, h); c.arc(0, 0, 1, 0, 7); c.restore()
-            for q, col in ((size * 0.44, (0.05, 0.05, 0.09)), (size * 0.27, (0.62, 0.5, 0.2) if night else (0.5, 0.54, 0.66)), (size * 0.15, (1, 0.86, 0.45) if night else (0.8, 0.84, 0.93))): c.set_line_width(q); c.set_source_rgb(*col); ring(); c.stroke()
-            c.set_line_width(size * 0.06); c.set_source_rgba(1, 1, 1, 0.9); c.save(); c.scale(w, h); c.arc(0, 0, 1, 3.6, 5.2); c.restore(); c.stroke(); c.restore()
 def curve(a, m, b, n=40): t = np.linspace(0, 1, n)[:, None]; a, m, b = map(np.array, (a, m, b)); return (1 - t) ** 2 * a + 2 * (1 - t) * t * m + t * t * b
 def stage(light, sweeps=GOLDS, grass=None): return day(hexc('#f8e3a8'), GOLD, sweeps, 4) if light else night(GOLDN, sweeps, 4)
 def lit(im, fig, light, c=(1, 0.72, 0.2), r=14, k=0.95): return over(im if light else over(im, glow(fig, c, r, k)), fig)
 
-def restrict(light):
-    im = shadow(stage(light), 224, 470, 190, 14, 0.4); F = caught(light); k = 0.49; g = lambda x, y: ((x - 436) * k + 224, (y - 600) * k + 256); f = onto(im, F, k, 224, 256, 0, (556, 700)); im = lit(im, f, light); L, R = g(140, 490), g(733, 490); s, c = surf()
-    body, d = surf(); chain(d, curve(g(290, 420), g(400, 530), g(600, 530)), 15, not light); chain(d, curve(g(290, 545), g(470, 545), g(600, 410)), 15, not light); wrap = arr(body); m = cut(F, poly(F.shape, [(445, 400), (668, 400), (690, 740), (440, 740)])); wrap[..., 3] *= cv2.GaussianBlur(cv2.dilate(onto(im, m, k, 224, 256, 0, (556, 700))[..., 3], np.ones((7, 7))), (0, 0), 1)
-    chain(c, curve((-14, 30), (22, 120), L), 15, not light); chain(c, curve((462, 30), (426, 120), R), 15, not light)
-    for p, e in ((L, 1), (R, -1)): chain(c, [(p[0] - 8, p[1] - 13 * e), (p[0] + 8, p[1] + 13 * e)], 9, not light)
-    for x, y, X, Y in ((-14, 456, 100, 900), (462, 440, 662, 880)): chain(c, curve((x, y), (g(X, Y)[0], g(X, Y)[1] + 24), g(X + (90 if X < 400 else -30), Y)), 13, not light) # and round the shins
-    q = over(wrap, arr(s)); return over(im if light else over(im, glow(q, (1, 0.7, 0.2), 9, 0.55)), q)
-def bust(im, light, k, x, y, rot=0): P = suit(light); return onto(im, put([(cut(dress(man, light, KEEP), 1 - KEEP), at(0, 0)), (P['head'], at(0, 0))]), k, x, y, rot, (545, 290))
-def confuse():
-    im = night(PURP, [(((-20, 420), (80, 300), (60, 180), (150, 90)), 20), (((470, 440), (390, 330), (420, 200), (330, 110)), 20)], 9, False, ((0.03, 0.01, 0.06), (0.1, 0.04, 0.17))); f = bust(im, False, 1.1, 224, 300, 5); im = over(over(im, glow(f, (0.55, 0.2, 0.95), 16, 1)), f); s, c = surf()
-    for i, (rx, ry, w) in enumerate(((118, 30, 13), (84, 20, 9), (140, 38, 5))): # a ring of dizziness over his head
-        c.save(); c.translate(224, 92); c.rotate(-0.1 + i * 0.07)
-        for q, col in ((w + 5, (0.35, 0.1, 0.65, 0.8)), (w, (0.66, 0.36, 1, 0.95)), (w * 0.35, (0.95, 0.85, 1, 1))): c.save(); c.scale(rx, ry); c.arc(0, 0, 1, 0.5 + i * 0.9, 5.9 + i * 0.9); c.restore(); c.set_line_width(q); c.set_source_rgba(*col); c.stroke()
-        c.restore()
-    q = arr(s); return over(over(im, glow(q, (0.6, 0.25, 1), 10, 0.6)), q)
 def ink(rgb, c, lo, hi): # c = what the colour of the light is, as (r, g, b) weights; how much of it there is becomes brush strokes
     e = ((rgb @ np.array(c, np.float32) - lo) / (hi - lo)).clip(0, 1); return e
 def crop(d, y): return cv2.resize(d[y:y + 916], (W * S, H * S), interpolation=cv2.INTER_AREA)
@@ -82,6 +55,10 @@ def given(name, top): # the height that fits the card, from `top` down; where he
     if name.endswith('special'): d = unstar(d)
     if name.startswith('exhaust'): L, M, R = d[:, :60], d[:, 60:-60], d[:, -60:]; d = np.hstack([cv2.resize(q, (75, d.shape[0]), interpolation=cv2.INTER_CUBIC) if q is not M else q for q in (L, M, R)])
     n = round(d.shape[1] * H / W); return cv2.resize(d[top:top + n], (W * S, H * S), interpolation=cv2.INTER_CUBIC)
+def surrounded(name): d = load(f'src/{name}.webp'); n = round(d.shape[1] * H / W); return cv2.resize(d[112:112 + n], (W * S, H * S), interpolation=cv2.INTER_CUBIC) # Restrict: four men round one
+def curse(name, top, low, mid): # he is taller than the card: everything from `top` to `low` stays, the man gets `mid` times wider, and the sides, more and more towards the edge, take the rest
+    d = unstar(load(f'src/{name}.webp')); h, w = low - top, d.shape[1]; n = h * W / H; u = np.linspace(-1, 1, W * S); a = n / w / mid; x = a * u + (1 - a) * np.sign(u) * np.abs(u) ** 7
+    mx = np.tile(((x + 1) / 2 * (w - 1)).astype(np.float32), (H * S, 1)); my = np.tile(np.linspace(top, low - 1, H * S, dtype=np.float32)[:, None], (1, W * S)); return cv2.remap(d, mx, my, cv2.INTER_CUBIC)
 # ---- Dribble: the picture of the user ----
 RUNNER = [(145, 262), (150, 249), (174, 236), (230, 235), (276, 221), (312, 218), (355, 234), (408, 258), (404, 240), (412, 226), (404, 226), (430, 218), (412, 200), (452, 208), (454, 176), (482, 192), (512, 180), (536, 198), (546, 218), (556, 240), (576, 246), (560, 262), (566, 292), (548, 316), (584, 344), (606, 372), (640, 423), (636, 437), (662, 480), (657, 500), (610, 507), (565, 497), (526, 488), (513, 505), (518, 530), (517, 560), (508, 570), (511, 600), (503, 640), (496, 682), (481, 731), (460, 742), (433, 776), (422, 798), (408, 811), (400, 826), (332, 862), (334, 872), (326, 886), (357, 884), (400, 894), (430, 918), (450, 955), (452, 990), (440, 1030), (414, 1060), (380, 1074), (340, 1074), (300, 1058), (270, 1062), (222, 1069), (195, 1032), (191, 985), (196, 950), (220, 905), (242, 880), (279, 745), (314, 710), (345, 688), (320, 664), (322, 610), (316, 580), (321, 540), (331, 517), (334, 500), (364, 455), (369, 430), (374, 380), (369, 340), (349, 316), (321, 303), (316, 282), (299, 266), (250, 262), (206, 265), (167, 300), (160, 291)]
 def runner(): return trace('dribble', RUNNER, [[(536, 458), (551, 438), (569, 455)]])
@@ -95,7 +72,7 @@ def dribble(light):
     return over(shadow(im, 150, 452, 120, 12, 0.35), crop(F, 180))
 def poach(): # the picture of before without the rest of another background behind the card
     im = load('../../../../assets/cards/poach_basic.webp'); m = np.zeros(im.shape[:2], np.uint8); cv2.fillPoly(m, [np.array([(400, 216), (448, 205), (448, 326), (382, 326)])], 255); k = (m / 255.0)[..., None]; im[..., :3] = im[..., :3] * (1 - k) + np.array([0.99, 0.965, 0.9]) * k; return im
-ALL = {'poach_basic': poach, 'exhaust_basic': lambda: given('exhaust_basic', 92), 'exhaust_special': lambda: given('exhaust_special', 92), 'restrict_basic': lambda: restrict(True), 'restrict_special': lambda: restrict(False), 'foresee_basic': lambda: given('foresee_basic', 40), 'foresee_special': lambda: given('foresee_special', 40), 'confuse_basic': confuse, 'block_basic': lambda: given('block_basic', 42), 'block_special': lambda: given('block_special', 42), 'dribble_basic': lambda: dribble(True), 'dribble_special': lambda: dribble(False)}
+ALL = {'poach_basic': poach, 'exhaust_basic': lambda: given('exhaust_basic', 92), 'exhaust_special': lambda: given('exhaust_special', 92), 'restrict_basic': lambda: surrounded('restrict_basic'), 'restrict_special': lambda: surrounded('restrict_special'), 'foresee_basic': lambda: given('foresee_basic', 40), 'foresee_special': lambda: given('foresee_special', 40), 'confuse_basic': lambda: curse('confuse', 100, 1170, 1.04), 'injure_basic': lambda: curse('injure', 160, 1185, 1.04), 'block_basic': lambda: given('block_basic', 42), 'block_special': lambda: given('block_special', 42), 'dribble_basic': lambda: dribble(True), 'dribble_special': lambda: dribble(False)}
 def figure(): # the mystery player himself, with the light round him, for portraits
     im = load('src/mystery.webp'); im[985:1085, 690:800, 3] = 0; X = np.arange(864)[None]; ball = np.hypot(X - 490, np.arange(1152)[:, None] - 1039) < 64; im[ball & (X < 551), 3] = 0; im[..., 3] = np.where(im[..., 3] < 0.05, 0, im[..., 3]); warm = ((im[..., 0] - im[..., 2] - 0.05) / 0.08).clip(0, 1)[..., None]; im[..., :3] = im[..., :3] * (1 - warm) + (im[..., :3].mean(-1, keepdims=True) * np.array([0.2, 0.21, 0.32]) + 0.015) * warm; q = cv2.resize(np.dstack([im[..., :3] * im[..., 3:], im[..., 3]]), (648, 864), interpolation=cv2.INTER_AREA); q[..., :3] /= np.maximum(q[..., 3:], 1e-3); Image.fromarray((q.clip(0, 1) * 255).round().astype(np.uint8)).save('out/mystery.webp', quality=88, method=6)
 if __name__ == '__main__':
