@@ -64,7 +64,9 @@ Màu này dùng ở mọi nơi nhắc tới hành động: lá bài, icon trên 
 | Intercept | bay người, mũi giày cắt đường bóng | vệt cyan | vệt sáng cyan |
 | Coach | chỉ lên bảng chiến thuật | vệt vàng | viền vàng, đêm |
 | Fast | bứt tốc, bóng mờ phía sau | vệt ngang | vệt sáng |
-| Restrict | bị xích quấn ngang người | tia vàng nhạt | xích phát sáng |
+| Restrict | bốn người vây kín người giữ bóng (ảnh của user, 2027-01-02) | áo trắng, ban ngày | áo sẫm, điện vàng |
+| Injure (curse) | quỳ ôm gối, vết nứt đỏ (ảnh của user) | chỉ một ảnh | |
+| Confuse (curse) | bóng mờ hai bên, khí tím quanh đầu (ảnh của user) | chỉ một ảnh | |
 | Foreseer | cận mặt, một mắt sáng, lá bài mờ | nét đứt | nét sáng |
 | Exhausted | gập người, mồ hôi | nền nhạt màu | viền vàng |
 | Poach | vươn tay giật lá bài | vệt vàng | vệt sáng |
@@ -117,7 +119,7 @@ Plain dark charcoal kit, night stadium with floodlights and blurred crowd, inten
 | Intercept | cyan | `Player lunging sideways in the air with one leg fully stretched, his toe cuts the glowing straight path of a pass, the trail breaks at the contact point.` |
 | Coach | gold | `Anonymous coach seen from behind, pointing at a tactics board with arrows and circles, no letters.` |
 | Fast | gold | `Player bursting out of a sprint start, water bottle dropping behind him, speed trails.` |
-| Restrict | gold | `Player held back by glowing chains around his legs, straining forward.` |
+| Restrict | gold | `Player with the ball completely surrounded by four defenders, two of them seen from behind in the foreground.` |
 | Foreseer | gold | `Close view of a player in shadow, one faint glowing eye, ghost lines of future passes in the air.` |
 | Exhausted | gold | `Player bent over with hands on his knees, breathing hard, sweat drops, heavy air around him.` |
 | Poach | gold | `A gloved hand snatching a blank glowing card out of the dark, fingers in the foreground.` |
