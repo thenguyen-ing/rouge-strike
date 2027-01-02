@@ -3,14 +3,14 @@
 import { guards, nextMen, sureOf, fxOf, out } from '../../engine/cardmode/rules.js';
 import { SKILLS, COUNTER } from '../../data/cardmode.js';
 import { drawIcon } from '../icons.js';
-import { pointer, reduced } from '../motion.js';
+import { pointer, reduced, spring } from '../motion.js';
 import { drawCard, cardBack, turning, heart, mug, picture } from './art.js';
 import { ahead } from './kept.js';
 import { drawRules } from './help.js';
 import { PILES, pileKey, HAND_W } from './flights.js';
-import { MENU, GO_ON } from './table_input.js';
+import { MENU, GO_ON, EYE } from './table_input.js';
 import { areaX } from './stage.js';
-import { N, toneOf, clamp, lerp, ease, back, fade, mixed, txt, lines, width, plate, key, hexa, glow, round, ball, view } from './ink.js';
+import { N, toneOf, clamp, lerp, ease, back, fade, mixed, txt, lines, width, plate, key, hexa, glow, round, ball, eye, view } from './ink.js';
 
 const TEAM = [['#ff6a52', '#c4182f'], ['#5aa2ff', '#1c55c9']];
 export const tableDraw = {
@@ -30,6 +30,7 @@ export const tableDraw = {
     this.soon ??= [...M.teams.flatMap((T) => lay(T, 62)), ...lay(M.teams[0], HAND_W).reverse()];
     if (!S.jobs.length && !this.air.length && !this.show && !this.cut && this.clock - Math.max(0, ...this.born.values()) > 0.4) { ahead(r, this.soon); S.warm(r); }
     this.topBox = this.top === null ? null : this.extras()[this.top];
+    if (this.peek) { this.drawPeek(r); return; }
     const look = G?.on ? G.c : this.big(), W = look && q?.ask === 'play' ? q.uses.filter((u) => u.card === look) : [], pre = W.length ? this.preview(G?.on ? this.zoneOf(G)?.use ?? W[0] : W[0]) : null; let path = pre?.path, marks = pre?.marks;
     if (!over && M.car) for (const m of [M.car, ...guards(M), ...M.teams.flatMap((T) => T.men.filter((q) => q.skill))]) tags.set(m, true);
     const may = this.choices(); if (may) { may.forEach((m, i) => { rings.set(m, this.keyed && this.focus === i ? '#ffffff' : N.good); tags.set(m, 'good'); }); if (q.ask === 'next') marks = steals(); }
@@ -38,10 +39,25 @@ export const tableDraw = {
     if (this.show || this.popCards()) tags.clear(); // what lies over the pitch is read alone
     S.draw(r, { rings, tags, marks, path, idle: over, dark: this.show || this.popCards() || this.corners() || q?.ask === 'may' ? 0.55 : 0, flares: this.flares() });
     this.drawZones(r); this.drawTable(r); this.drawShow(r); if (q) this.drawLaid(r);
-    this.drawKick(r); this.drawHud(r, pre); this.drawTabs(r); this.drawSay(r); this.drawHand(r); this.drawKeys(r); this.drawHex(r); this.drawAir(r); this.drawHeld(r); this.drawCut(r);
+    this.drawKick(r); this.drawHud(r, pre); this.drawTabs(r); this.drawSay(r); this.drawHand(r); this.drawKeys(r); this.drawHex(r); this.drawAir(r); this.drawHeld(r); this.drawCut(r); if (!over && !this.scene) this.drawEye(r);
     if (over) this.drawOver(r);
     if (this.info) this.drawMan(r, this.info); if (this.view) this.drawView(r); if (this.menu) this.drawMenu(r);
     if (this.pop) drawRules(r, this.pop.page, this.t - this.pop.t);
+  },
+
+  // ---- a look at the pitch ----
+  // Everybody where he stands now, with his name, seen from the usual place; what was on the screen waits (peekEvent in table_input.js)
+  drawPeek(r) {
+    const { ctx } = r, S = this.stage, { cam, star, jolt } = S, tags = new Map(this.M.teams.flatMap((T) => T.men.map((m) => [m, true]))), rings = new Map(), man = this.topBox?.man; if (man) rings.set(man, '#ffffff');
+    S.cam = { x: 240, y: 130, z: 1 }; S.star = null; S.jolt = 0; S.draw(r, { rings, tags }); Object.assign(S, { cam, star, jolt });
+    this.drawHud(r, null); this.drawTabs(r); this.drawHero(r); this.drawPiles(r); this.drawEye(r);
+    if (!this.M.coach) { plate(ctx, 150, 31, 180, 17, { l: 5, r: 5, fill: [N.plate, N.navy] }); txt(ctx, 'Tap a player to read his skills', 240, 43.4, 11.5, { align: 'center', w: 500 }); }
+    key(ctx, { ...GO_ON(), label: 'Back', hot: true }, true, reduced() ? 0 : this.t); if (this.info) this.drawMan(r, this.info); if (this.view) this.drawView(r);
+  },
+  drawEye(r) {
+    const { ctx } = r, b = EYE(), x = b.x + b.w / 2 - 1, y = b.y + b.h / 2 - 1, on = this.peek, lit = on || this.topBox?.id === 'eye' || (pointer.x >= b.x && pointer.x < b.x + b.w && pointer.y >= b.y && pointer.y < b.y + b.h);
+    plate(ctx, b.x, b.y + 3, b.w - 2, b.h - 8, { l: 4, r: 4, fill: on ? ['#ffe28a', '#e39a14'] : [N.plate, N.navy], rim: lit ? '#ffffff' : null });
+    eye(ctx, x, y, on ? '#3a1d00' : '#ffffff');
   },
 
   // ---- top of the screen ----
@@ -82,7 +98,7 @@ export const tableDraw = {
   },
 
   // ---- cards ----
-  drawTable(r) { if (this.popCards()) return; this.cards.forEach((q, i) => { const b = this.flyBox(q.from, q.at, this.slot(i)), k = (this.clock - q.at) / 0.34, hit = q.dead && q.dead !== true ? clamp((this.clock - q.dead) * 5) : q.dead ? 1 : 0, face = () => drawCard(r, q.card, b, { dead: hit, as: q.as, t: this.t }), { ctx } = r, e = q.side ? 1 : -1; ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.rotate(e * 0.05 * clamp(k)); ctx.translate(-b.x - b.w / 2, -b.y - b.h / 2); if (q.side === 1 && k < 1) turning(r, k, b, () => cardBack(r, b, false), face); else face(); ctx.restore(); }); },
+  drawTable(r) { const gone = spring('table aside', this.aims() ? 1 : 0, { settle: 0.12 }); if (this.popCards() || gone > 0.97) return; this.cards.forEach((q, i) => { const b = this.flyBox(q.from, q.at, this.slot(i)), k = (this.clock - q.at) / 0.34, hit = q.dead && q.dead !== true ? clamp((this.clock - q.dead) * 5) : q.dead ? 1 : 0, face = () => drawCard(r, q.card, b, { dead: hit, as: q.as, t: this.t }), { ctx } = r, e = q.side ? 1 : -1; ctx.save(); ctx.globalAlpha *= 1 - clamp(gone); ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.rotate(e * 0.05 * clamp(k)); ctx.translate(-b.x - b.w / 2, -b.y - b.h / 2); if (q.side === 1 && k < 1) turning(r, k, b, () => cardBack(r, b, false), face); else face(); ctx.restore(); }); },
   drawHand(r) {
     const { ctx } = r, q = this.mine, L = this.hand(), B = this.boxes(L), at = this.big(), g = ctx.createLinearGradient(0, 196, 0, 270), shut = this.show && !q;
     g.addColorStop(0, fade(N.ink, 0)); g.addColorStop(0.55, fade(N.ink, 0.72)); g.addColorStop(1, fade(N.ink, 0.94)); ctx.fillStyle = g; ctx.fillRect(view.x0, 196, view.w, 74);

@@ -24,7 +24,7 @@ export { worthOf, hands, isSpecial } from './field.js';
 export function newMatch(seed, home, away) {
   const rng = makeRng(seed);
   const M = { rng, side: 0, z: 1, car: null, turn: 0, turns: N.turns, used: false, shot: false, coach: false, clear: false, done: new Set(), beaten: new Set(), dueled: new Set(), acted: new Set(), winner: null, count: 0, goals: 0,
-    ...FRESH(), auto: new Set(), once: new Set(), span: new Set(), tried: false, passer: null, worked: [null, null], level: false, judged: null, cursed: [],
+    ...FRESH(), auto: new Set(), once: new Set(), span: new Set(), tried: false, passer: null, worked: [null, null], level: false, judged: null, need: 0, cursed: [],
     teams: [home, away].map((t, side) => ({ side, name: t.name, hp: t.hp, max: t.hp, rules: t.rules ?? [], extra: t.extra ?? 0, cap: t.cap ?? 99, formation: t.formation, hand: [], open: new Set(), disc: [], bricks: 0, conceded: 0, curses: t.deck.filter(isCurse).length, last: null, draw: rng.shuffle(t.deck.map((c, i) => ({ ...c, id: `${side}${i}`, side }))), men: t.men.map((m, i) => ({ ...m, side, i, skills: [...skillsOf(m)], off: null, lent: null, copy: null, stun: 0, tired: false, at: homeOf(m.pos, side) })) })), resets: 0 };
   M.teams.forEach((T, side) => { T.foe = M.teams[1 - side]; T.captain = T.men[[home, away][side].captain ?? 0]; });
   for (const T of M.teams) for (let i = 0; i < N.start + T.extra; i++) T.hand.push(take(M, T));

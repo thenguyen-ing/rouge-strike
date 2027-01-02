@@ -15,6 +15,7 @@ const TEXT = {
     ['Everybody stays where the play has left him', 'Only who stands in the area of the ball can stop you. After a goal or a save all line up again.'],
     ['Never pass without having played a card', 'If you do nothing in your turn, an Intercept steals your pass.'],
     ['A Tackle can be a foul', 'Judgement of the man who tackled. Red: free kick, one area forward. Near goal red or yellow: penalty.'],
+    ['The keeper has the last word', 'A Shoot nobody stops: judgement. The same suit as the Shoot, and he holds it. Once for every Block that is missing.'],
     ['One hand for the whole team', 'After every turn you keep as many cards as your Ace has HP (at least 2). When they start an attack you draw 1.']],
   2: [['One Ace, four mystery players', 'Only the Ace has skills. He keeps his own and can learn three more: the lit ones can do something now.'],
     ['The card with a face', 'Anybody may play it. When the Ace plays it himself it does more: then the ring round his face is green. Three at most.'],
@@ -31,6 +32,6 @@ export function drawRules(r, pageNo, t = 9) {
     SMALL.forEach(([a, text], i) => { const x = 26 + i * 72; drawCard(r, card(a, SUIT_IDS[(3 + i) % 4], 9), { x, y: 142, w: 34, h: 48 }); lines(ctx, text, 8.8, 34).slice(0, 5).forEach((q, j) => txt(ctx, q, x + 36.5, 150 + j * 9, 8.8, { w: 500, max: 34 })); });
     SUIT_IDS.forEach((s, i) => { drawIcon(r, SUITS[s].icon, 26 + i * 84, 198, 17); txt(ctx, SUITS[s].name, 47 + i * 84, 211, 13); });
     txt(ctx, 'Judgement: the top card of a deck is turned over, its suit decides.', 26, 230, 11.5, { w: 500 }); txt(ctx, 'Duel: both teams show a card, the higher number wins.', 26, 243, 11.5, { w: 500 });
-  } else TEXT[pageNo].forEach(([a, b], i) => { const y = 42 + i * 34; plate(ctx, 24, y, 432, 31, { l: 4, r: 4, fill: [N.plate, N.navy] }); ctx.fillStyle = N.gold; ctx.fillRect(18, y + 1, 4, 29); txt(ctx, a, 36, y + 13, 13.5, { italic: 1 }); txt(ctx, b, 36, y + 25, 10.6, { w: 500, max: 410 }); });
+  } else TEXT[pageNo].forEach(([a, b], i) => { const n = TEXT[pageNo].length, step = n > 6 ? 30 : 34, h = step - (n > 6 ? 2 : 3), y = 42 + i * step; plate(ctx, 24, y, 432, h, { l: 4, r: 4, fill: [N.plate, N.navy] }); ctx.fillStyle = N.gold; ctx.fillRect(18, y + 1, 4, h - 2); txt(ctx, a, 36, y + h * 0.42, 13.5, { italic: 1 }); txt(ctx, b, 36, y + h * 0.81, 10.6, { w: 500, max: 410 }); });
   txt(ctx, `{tap}: ${pageNo > 1 ? 'close' : 'more'}   ${pageNo + 1} of 3`, 456, 262, 12, { align: 'right', c: N.gold }); ctx.restore();
 }

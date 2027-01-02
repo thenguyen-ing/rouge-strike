@@ -26,6 +26,7 @@ function at({ mine = '', theirs = '', me = {}, they = {}, rules = [], z = 3, hp 
   const [A, B] = M.teams; M.z = z; M.car.at = z; A.hp = hp[0]; B.hp = hp[1];
   for (const [T, text] of [[A, mine], [B, theirs]]) { T.hand.splice(0, 99, ...text.split(',').filter(Boolean).map((c) => card(c.trim(), T.side))); T.open.clear(); }
   for (const m of B.men.slice(1)) { m.at = m.i === 1 && way ? z : z === 3 ? 1 : 3; m.stun = 0; }
+  B.draw.push(...[1, 2, 3].map(() => ({ ...curseCard('confuse'), id: `c${Math.random()}`, side: 1 }))); // no suit: their keeper holds nothing by chance
   M.beaten.clear(); M.auto.clear(); M.span.clear(); M.types.clear(); M.played = 0;
   const o = { M, A, B, log: [], q: s.value };
   o.go = (a) => { let k = G.next(a); while (!k.done && k.value.ev) { o.log.push(k.value); k = G.next(); } o.q = k.value; return o; };
@@ -79,12 +80,27 @@ test('keepers: Not Again, Stand-off, Reads the Bounce, Punch Clear, Full House, 
   const k = (skill, more) => at({ mine: 'shoot r 5', way: false, they: { 0: [skill] }, ...more });
   for (const [suit, goes] of [['red', false], ['green', true]]) { const o = k('sameagain'); o.B.last = suit; assert.equal(scored(o.play('shoot')), goes); assert.equal(o.B.last, 'red'); }
   let o; for (const [n, goes] of [[9, false], [2, true]]) { o = k('standoff', { mine: 'shoot r,fast r 5', theirs: `fast g ${n}` }).play('shoot'); o.go(1).go(o.B.hand[0]).go(o.A.hand[0]); assert.equal(scored(o), goes); if (goes) assert.equal(cost(o), 2); }
-  for (const [n, goes] of [[9, false], [8, true]]) { o = k('bounce'); o.B.draw.push(card(`fast y ${n}`, 1)); assert.equal(scored(o.play('shoot')), goes); }
+  for (const [n, goes] of [[9, false], [8, true]]) { o = k('bounce'); o.B.draw.push(card(`fast y ${n}`, 1), card('fast y', 1)); // the keeper's own judgement comes first
+    assert.equal(scored(o.play('shoot')), goes); }
   o = k('punch', { theirs: 'fast r' }).play('shoot'); assert.equal(o.q.uses[0].as, 'block');
   assert.ok(!scored(k('fullhouse', { theirs: 'fast r,fast r' }).play('shoot'))); assert.ok(scored(k('fullhouse', { theirs: 'fast r' }).play('shoot')));
   o = k('secondlife', { hp: [4, 1] }).play('shoot'); assert.equal(o.B.hp, 1); assert.equal(o.M.winner, null); o = k('secondlife', { hp: [4, 1] }); o.M.once.add('life1'); o.play('shoot'); assert.equal(o.M.winner, 0);
   o = at({ mine: 'shoot r 7', theirs: 'block g', they: { 0: ['keepsball'] } }).play('shoot'); const c = o.log.find((e) => e.ev === 'use').use.card; o.go(o.q.uses[0]); assert.ok(o.did('grab', (e) => e.card === c && e.from === 'pile'));
   o = at({ mine: 'shoot r', theirs: 'block g', they: { 0: ['voice'] } }); o.M.beaten.add(o.B.men[1]); assert.equal(o.play('shoot').q.ask, 'answer'); o = at({ mine: 'shoot r', theirs: 'block g' }); o.M.beaten.add(o.B.men[1]); assert.ok(scored(o.play('shoot')));
+});
+
+test('every keeper, the user\'s rule: a card of the suit of the Shoot for every Block that is missing, the first wrong one is the end', () => {
+  // draws = suits his deck turns over, in order
+  const k = (draws, o = {}) => { const p = at({ mine: 'shoot r', way: false, ...o }); p.B.draw.push(...[...draws].reverse().map((s) => card(`fast ${s}`, 1))); p.seen = () => p.log.filter((e) => e.ev === 'judge' && e.reason === 'keeper'); return p; };
+  let o = k('r').play('shoot'); assert.ok(!scored(o) && o.did('lost', (e) => e.why === 'save' && e.by === o.B.men[0])); assert.equal(o.seen().length, 1);
+  o = k('gr').play('shoot'); assert.ok(scored(o)); assert.equal(o.seen().length, 1);
+  const two = { me: { 4: ['cannon'] } };
+  for (const [draws, goes, n] of [['rr', false, 2], ['rg', true, 2], ['gr', true, 1]]) { o = k(draws, two).play('shoot'); assert.equal(scored(o), goes); assert.equal(o.seen().length, n); assert.equal(o.seen()[0].need, 2); }
+  // a Block takes one judgement away, and with one that is enough he is not asked at all
+  o = k('r', { ...two, theirs: 'block g', way: true }).play('shoot'); o.go(o.q.uses[0]); assert.ok(!scored(o)); assert.equal(o.seen().length, 1);
+  o = k('g', { theirs: 'block g', way: true }).play('shoot'); o.go(o.q.uses[0]); assert.ok(!scored(o)); assert.equal(o.seen().length, 0);
+  // it is no skill: Ice Cold does not take it away
+  assert.ok(!scored(k('r', { me: { 4: ['silence'] } }).play('shoot')));
 });
 
 test('midfield: Full Palette, Showman, Physio, High Stakes', () => {
@@ -249,7 +265,7 @@ test('whole runs through the screens: the draft, the boss shown at every stage, 
     for (let i = 0; i < 400 && name !== 'cards_over'; i++) {
       cur.draw(g, g.r); cur.update(g, 0.1);
       if (name === 'cards_map') {
-        if (cur.bossPage) { met.push(cur.bossPage.id); cur.event(g, { type: 'click', x: 240, y: 130, touch: true }); assert.equal(cur.bossPage, null); cur.draw(g, g.r); cur.event(g, { type: 'click', x: 210, y: 18, touch: true }); assert.ok(cur.bossPage, 'the button brings it back'); cur.draw(g, g.r); cur.event(g, { type: 'key', action: 'ok' }); assert.equal(cur.bossPage, null); }
+        if (cur.bossPage) { met.push(cur.bossPage.id); cur.event(g, { type: 'click', x: 240, y: 130, touch: true }); assert.equal(cur.bossPage, null); if (cur.teamPage) cur.event(g, { type: 'key', action: 'ok' }); cur.draw(g, g.r); cur.event(g, { type: 'click', x: 210, y: 18, touch: true }); assert.ok(cur.bossPage, 'the button brings it back'); cur.draw(g, g.r); cur.event(g, { type: 'key', action: 'cancel' }); assert.ok(!cur.bossPage && !cur.teamPage); }
         cur.draw(g, g.r); cur.event(g, { type: 'key', action: 'ok' });
       } else if (name === 'cards_match') {
         const T = cur; T.pop = null; for (let k = 0; k < 90000 && T.win === null; k++) { T.scene = null; T.update(g, 0.2); if (T.held) T.goOn(); else if (T.mine) T.reply(decide({ ...T.M, rng: makeRng(k) }, T.mine)); }

@@ -29,7 +29,7 @@ export const drag = {
   pull(ev) {
     if (ev.type === 'down') {
       this.grab = null; this.eat = false;
-      if (!this.mine || this.pop || this.view || this.menu || this.info || this.held || this.win !== null || this.popCards() || this.corners()) return;
+      if (!this.mine || this.pop || this.view || this.menu || this.info || this.held || this.peek || this.choices() || this.win !== null || this.popCards() || this.corners()) return;
       const L = this.hand(), i = this.cardAt(ev, L);
       if (i < 0 && this.mine.ask === 'play' && this.more() && ev.y < LINE_Y && this.stage.hit(ev.x, ev.y) === this.M.car) { this.grab = { ball: true, x0: ev.x, y0: ev.y, x: ev.x, y: ev.y, on: false }; return; }
       if (i >= 0) this.grab = { c: L[i], x0: ev.x, y0: ev.y, x: ev.x, y: ev.y, on: false, touch: !!ev.touch };

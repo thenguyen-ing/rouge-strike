@@ -32,7 +32,7 @@ export const table = Object.assign({
   // match = { seed, log }: a match that goes on is played again up to your last answer
   begin(home, away, match) {
     this.M = newMatch(match.seed, home, away); this.G = play(this.M); this.stage = new Stage(); this.log = match.log;
-    Object.assign(this, { t: 0, clock: 0, ev: null, ask: null, wait: 0, et: 0, cards: [], air: [], show: null, cut: null, view: null, pop: null, phase: null, say: '', sub: '', sel: null, many: [], focus: 0, top: null, info: null, born: new Map(), boxOf: new Map(), hurt: [-9, -9], win: null, glow: new Map(), rush: false, later: null, kick: null, held: false, keyed: false, grab: null, eat: false, scene: null, sceneAt: null, hex: null, comes: new Map(), ents: new Map(), call: null, notes: [], menu: null, hover: null, wants: null });
+    Object.assign(this, { t: 0, clock: 0, ev: null, ask: null, wait: 0, et: 0, cards: [], air: [], show: null, cut: null, view: null, pop: null, phase: null, say: '', sub: '', sel: null, many: [], focus: 0, top: null, info: null, born: new Map(), boxOf: new Map(), hurt: [-9, -9], win: null, glow: new Map(), rush: false, later: null, kick: null, held: false, keyed: false, grab: null, eat: false, scene: null, sceneAt: null, hex: null, comes: new Map(), ents: new Map(), call: null, notes: [], menu: null, hover: null, wants: null, peek: false });
     const back = match.log.length > 0, step = back ? catchUp(this.M, this.G, match.log) : null;
     if (!back) { this.M.car = this.M.teams[this.M.side].men.find((m) => m.pos === 'MF') ?? this.M.teams[this.M.side].men[1]; this.M.z = 2; }
     this.hp = this.M.teams.map((T) => T.hp); this.used = this.M.teams.map((T) => T.disc.length);
@@ -70,7 +70,7 @@ export const table = Object.assign({
   finish(winner) { this.win = winner; this.t0 = this.t; audio.play(winner === 0 ? 'win' : 'lose'); audio.setMusic(winner === 0 ? 'victory' : 'defeat', { then: 'menu' }); if (winner === 0) { fx.confetti(240, 40); fx.confetti(120, 60); fx.confetti(360, 60); } },
   update(g, dt) {
     this.t += dt;
-    if (this.pop || this.view || this.menu || this.info) return;
+    if (this.pop || this.view || this.menu || this.info || this.peek) return;
     if (this.scene) { this.runScene(dt); return; }
     const d = dt * this.speed * (this.rush && !this.mine ? 5 : 1);
     this.clock += d; this.stage.update(d); this.et += d; this.fly(); this.glide(d);
@@ -113,7 +113,7 @@ export const table = Object.assign({
       });
     }
     if (e.ev === 'judge') {
-      const info = SKILLS[e.reason] ?? BOSS_SKILLS[e.reason]; this.mark(e.who, SKILLS[e.reason] ? e.reason : null, info?.icon ?? (e.reason === 'tired' ? 'short_breath' : null)); this.openJudge(e); tell(`Judgement: ${n(e.who)}`, info?.text ?? (e.reason === 'tired' ? 'He is exhausted: without yellow no cards are drawn this turn.' : null) ?? 'A Tackle can be a foul. Red: free kick. Near goal red or yellow: penalty.'); audio.play('move');
+      const info = SKILLS[e.reason] ?? BOSS_SKILLS[e.reason]; this.mark(e.who, SKILLS[e.reason] ? e.reason : null, info?.icon ?? ({ tired: 'short_breath', keeper: 'golden_gloves' }[e.reason] ?? null)); this.openJudge(e); tell(`Judgement: ${n(e.who)}`, info?.text ?? { tired: 'He is exhausted: without yellow no cards are drawn this turn.', keeper: 'Same suit as the Shoot: it counts as a Block.' }[e.reason] ?? 'A Tackle can be a foul. Red: free kick. Near goal red or yellow: penalty.'); audio.play('move');
       this.later = () => { this.show.open = this.clock; this.sub = outcome(e); audio.play(e.ok ? 'coin' : 'cancel'); if (e.reason === 'foul' && e.ok) audio.play('tweet'); };
     }
     if (e.ev === 'duel') {
@@ -125,7 +125,7 @@ export const table = Object.assign({
     if (e.ev === 'pass') { if (M.passer) S.pose(M.passer, 'kick'); S.fly(e.to, 0, 0.55, 14); audio.play('pass'); tell('Pass', n(e.to)); }
     if (e.ev === 'discard') { this.throwAway(e.side, e.cards); tell(e.why ? `${who} lose ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}` : `${who} put ${e.cards.length} down`, e.why ? e.cards.map(cardName).join(', ') : this.keeps(e.side)); audio.play('cancel'); }
     if (e.ev === 'show') { this.openReveal(e); tell(us ? `You show ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`}` : `${e.skill ? SKILLS[e.skill].name : 'Foreseer'}: ${e.cards.length === 1 ? 'a card' : `${e.cards.length} cards`} of theirs`, e.cards.map(cardTag).join(', ')); audio.play('shine'); }
-    if (e.ev === 'ready') { this.mark(e.who, e.skill); tell(...{ clear: ['No card can block the next Shoot', 'Only skills can still stop it.'], power: ['The next Shoot this turn costs 1 HP more', SKILLS[e.skill].text], coach: [`${us ? 'They have' : 'You have'} no Fist`, 'It counts as a Coach: the next Shoot costs 1 HP more.'], block: [`${us ? 'They have' : 'You have'} no other card of this suit`, 'It counts as a Block.'], wall: [`${n(e.who)} counts as a Block`, SKILLS[e.skill].text] }[e.what]); audio.play('coach'); }
+    if (e.ev === 'ready') { this.mark(e.who, e.skill); tell(...{ clear: ['No card can block the next Shoot', 'Only a skill or the keeper can still stop it.'], power: ['The next Shoot this turn costs 1 HP more', SKILLS[e.skill].text], coach: [`${us ? 'They have' : 'You have'} no Fist`, 'It counts as a Coach: the next Shoot costs 1 HP more.'], block: [`${us ? 'They have' : 'You have'} no other card of this suit`, 'It counts as a Block.'], wall: [`${n(e.who)} counts as a Block`, SKILLS[e.skill].text] }[e.what]); audio.play('coach'); }
     if (e.ev === 'tired') { this.mark(e.who, null, 'short_breath'); tell(`${n(e.who)} is exhausted`, 'When he next has the ball: judgement, and without yellow no cards are drawn.'); audio.play('cancel'); }
     if (e.ev === 'swap') { const A = us ? e.got : e.gave, B = us ? e.gave : e.got; this.send(A, PILES[1].hand, HAND, { d: 0.6 }); this.send(B, this.boxOf.get(B) ?? HAND, PILES[1].hand, { side: 1, d: 0.6, into: 'hand' }); tell(`${who} take ${cardName(e.got)}`, `${us ? 'They' : 'You'} get ${cardName(e.gave)} for it`); audio.play('pass'); }
     if (e.ev === 'stun') { for (const m of e.men) { this.mark(m, null, 'heavy_legs'); S.pose(m, 'down'); } if (!e.men.length) tell(`${e.skills.map(([m]) => n(m)).join(' and ')} stays on his feet`, SKILLS[e.skills[0][1]].text); else tell('Stunned', e.men.map(n).join(', ')); audio.play('cancel'); }

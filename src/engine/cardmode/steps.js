@@ -26,12 +26,12 @@ export function* peekAt(M, side, who, id, n, why = null) {
 export function* gain(M, m, key) { if (trait(m, key) && once(M, m, key)) { yield { ev: 'skill', who: m, skill: idOf(m, key) }; yield* draw(M, m.side, sum(m, key), 'skill'); } }
 export function* strip(M, m, key) { if (trait(m, key) && M.teams[1 - m.side].hand.length && once(M, m, key)) { yield { ev: 'skill', who: m, skill: idOf(m, key) }; yield* rob(M, 1 - m.side, sum(m, key), 'skill'); } }
 
-// Judgement: the top card of the deck of `side` is turned over. `reason` = the skill that asks for it, foul, tired, or a rule of a boss.
+// Judgement: the top card of the deck of `side` is turned over. `reason` = the skill that asks for it, foul, tired, keeper (M.need = how many he still needs, this one too), or a rule of a boss.
 // good = suits, or test = how the card is read (over = the number it takes). Both sides may put another card in its place (key retry), the one with the ball first.
 // M.judged = the card that counted in the end.
 const BAD = new Set(['foul', 'cointoss']); // here the good suits are bad for the side that is judged
 export function* judge(M, side, who, reason, good, test = (c) => good.includes(c.suit), over = null) {
-  const T = M.teams[side]; let card = take(M, T);
+  const T = M.teams[side], need = reason === 'keeper' ? M.need : 0; let card = take(M, T);
   if (!card) return false;
   (card.side === T.foe.side ? T.foe : T).disc.push(card);
   let ok = test(card), forced = false;
@@ -39,7 +39,7 @@ export function* judge(M, side, who, reason, good, test = (c) => good.includes(c
     const U = M.teams[s], m = U.men.find((q) => trait(q, 'retry') && !out(M, q)), pen = m ? null : ruleId(U, 'retry');
     if (!(m || pen) || M.auto.has(`retry${s}`) || !real(U).length) continue;
     const skill = m ? idOf(m, 'retry') : null, by = m ?? U.captain;
-    const c = yield { ask: 'give', side: s, cards: real(U), seen: [card], who: by, skill, why: 'retry', judge: { who, reason, good, over, ok }, test, likes: (s === side) !== BAD.has(reason) };
+    const c = yield { ask: 'give', side: s, cards: real(U), seen: [card], who: by, skill, why: 'retry', judge: { who, reason, good, over, ok, need }, test, likes: (s === side) !== BAD.has(reason) };
     if (!c) continue;
     M.auto.add(`retry${s}`); drop(U, c);
     yield { ev: 'retry', side: s, who: by, skill, rule: pen, was: card, card: c };
@@ -47,7 +47,7 @@ export function* judge(M, side, who, reason, good, test = (c) => good.includes(c
   }
   if (!ok && side === M.side && reason !== 'foul' && rule(T, 'surely')) { ok = true; forced = true; }
   M.judged = card;
-  yield { ev: 'judge', side, who, reason, card, ok, good, over, forced };
+  yield { ev: 'judge', side, who, reason, card, ok, good, over, forced, need };
   return ok;
 }
 

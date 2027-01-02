@@ -14,10 +14,10 @@ export const SUIT_IDS = Object.keys(SUITS);
 
 // kind: attack | defence | tactic
 export const TYPES = {
-  shoot: { name: 'Shoot', kind: 'attack', glyph: 'shoot', text: 'Near goal: they need a Block, or their goal loses 1 HP. One per turn.' },
+  shoot: { name: 'Shoot', kind: 'attack', glyph: 'shoot', text: 'Near goal: a Block or the keeper stops it, or their goal loses 1 HP. One per turn.' },
   dribble: { name: 'Dribble', kind: 'attack', glyph: 'dribble', text: 'One area forward. Near goal: one defender is beaten. Tackled, you lose the ball.' },
   onetwo: { name: '1-2', kind: 'attack', glyph: 'wall', text: 'One area forward. Near goal: one defender is beaten. Intercepted, you lose the ball.' },
-  block: { name: 'Block', kind: 'defence', glyph: 'block', text: 'Cancels a Shoot.' },
+  block: { name: 'Block', kind: 'defence', glyph: 'block', text: 'Cancels a Shoot. Only with a man in its way: the keeper alone is not enough.' },
   tackle: { name: 'Tackle', kind: 'defence', glyph: 'tackle', text: 'Cancels a Dribble and wins the ball. Judgement red, near goal also yellow: foul.' },
   intercept: { name: 'Intercept', kind: 'defence', glyph: 'intercept', text: 'Cancels a 1-2 and wins the ball. Also steals it from a man who passes without having played a card.' },
   coach: { name: 'Coach', kind: 'tactic', icon: 'coach', text: 'The next Shoot this turn costs 1 HP more. One per turn.' },
