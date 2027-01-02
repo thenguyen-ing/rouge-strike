@@ -24,7 +24,7 @@ export const EVENTS = [
     { label: 'Play until midnight', note: 'Pick 1 of 3 special cards. You begin the next match with 1 card less.', gain: 'card', next: { you: -1 } },
     { label: 'Go to bed', note: 'You begin the next match with 2 cards more.', next: { you: 2 } } ] },
   { id: 'scout', name: 'A nosy scout', text: 'He has watched your next rival for weeks and would love to talk about it.', options: [
-    { label: 'Buy his notes', note: 'Pay 3 coins. The goal of the next rival has 1 HP less.', need: { coins: 3 }, next: { hp: -1 } },
+    { label: 'Buy his notes', note: 'Pay 3 coins. The next rival has 1 HP less.', need: { coins: 3 }, next: { hp: -1 } },
     { label: 'Listen for a while', note: 'The next rival begins with 1 card less.', next: { foe: -1 } } ] },
   { id: 'cup', name: 'A dusty cup', text: 'In the cellar of the club house stands a cup nobody remembers. It rattles.', options: [
     { label: 'Turn it over', note: 'A plain card turns into a special card, by chance.', gain: 'random' },

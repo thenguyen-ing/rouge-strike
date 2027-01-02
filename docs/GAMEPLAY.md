@@ -490,13 +490,17 @@ Boards keep the 10 best results, and the last 30 days of dailies.
 
 ## Card mode
 
-A roguelike of its own on the title screen. Five players bring eight cards each: one deck of 40, one hand for the whole team. Every card is answered by a card, there are no stats.
+A roguelike of its own on the title screen. One Ace with skills, four mystery players without, a deck of 20 and one hand for the whole team. Every card is answered by a card, there are no stats.
 
-**The start.** Pick one of three formations (drawn from six: 1-2-1, 2-1-1, 1-1-2, 2-2-0, 2-0-2, 0-2-2; the last one leaves your keeper alone, so your goal has 1 HP more). Then pick your players position by position, keeper first: five are on offer each time, out of twenty for every position, each with a skill of his own. Back takes the last pick back.
+**The start.** Pick your Ace: five are on offer, out of sixty forwards, midfielders and defenders (never a keeper), each with a skill of his own. Then pick one of three formations that have a place for him (drawn from six: 1-2-1, 2-1-1, 1-1-2, 2-2-0, 2-0-2, 0-2-2). The weaker ones give him HP: 2-0-2 and 1-1-2 one more, 0-2-2 two more. Everybody else is a mystery player: dark clothes, no face, no skill.
 
-**Deck and shop.** Your 40 cards lie there as one deck, sorted by type, suit or number. Below are the counts of every suit and type; tap one to pick those cards out. The page Players shows who knows which skill and is where you sign somebody else.
+**The Ace.** His HP are your HP (3 at the start, 6 at most). He keeps the skill he comes with and can learn three more. In a match he stands at the bottom left: gold rim = he has a part in this turn, a lit skill can do something now.
 
-**A match.** Each goal has HP; at 0 the match is over. A turn: start, judgement, draw 2, play as many cards as you like (one Shoot), pass the ball on. An attack has at most three turns. Shoot is stopped by Block, Dribble by Tackle, 1-2 by Intercept; whoever stops a move has the ball. After every turn a side keeps as many cards as its goal has HP (at least 2, a rival at most 3, a boss and everybody in the last stage at most 4) and chooses what it puts down.
+**The deck.** The Ace brings eight cards, one of them named after him; every mystery player brings three plain ones. It always has 20 cards: a new one takes the place of another. At least 4 Shoots, 3 Blocks and 7 defence cards stay in it, and his own card stays too. There can be three of his own cards at most.
+
+**Deck and shop.** Three pages. **Upgrade**: your deck, sorted by type, suit or number; tap a card to see what it would become (tap the two for a large look), make it special, change its suit, or take a curse out. **Cards**: three special cards and one more card of the Ace's own. **Ace**: three skills to learn and one HP more. When he knows four skills, tap the one he forgets first.
+
+**A match.** Each side has the HP of its Ace; a goal costs 1, at 0 the match is over. A turn: start, judgement, draw 2, play as many cards as you like (one Shoot), pass the ball on. An attack has at most three turns. Shoot is stopped by Block, Dribble by Tackle, 1-2 by Intercept; whoever stops a move has the ball. After every turn a side keeps as many cards as its Ace has HP (at least 2, a rival at most 3, a boss and everybody in the last stage at most 4) and chooses what it puts down.
 
 **Judgement and duel.** Judgement: the top card of a deck is turned over and its suit decides (a Tackle can be a foul this way). Duel of numbers: both teams show a card, the higher number wins the ball, level keeps it with the man on the ball. Nobody is picked for a duel: every man on his feet, in both teams, adds what his skill is worth (Arm Wrestler, Underdog, Provocateur, Card Sharp, Cool Head, Enforcer, Stare Down). The card shows what was added or taken.
 
@@ -514,19 +518,19 @@ A roguelike of its own on the title screen. Five players bring eight cards each:
 
 **Showdown.** Once a turn, before his first card, a player with this skill may ask for a duel of numbers. Win: you choose a rival who is stunned. Lose: no cards this turn. Level: nothing happens.
 
-**Cards.** The card with a player's face does more when he plays it himself; special cards always do more. Your deck (shown shuffled) and your discards lie beside the player at the bottom left: tap one to look inside. The run is saved after every card, apart from the main run, and pays no Fame.
+**Cards.** The card with the Ace's face does more when he plays it himself; special cards always do more. Your deck (shown shuffled) and your discards lie beside the Ace at the bottom left: tap one to look inside. The run is saved after every card, apart from the main run, and pays no Fame.
 
 **Stunned.** Who loses a challenge (stopped, beaten, a lost duel) takes no part until the next turn is over: no ball, no defending, no skill. Keepers are never stunned. When both sides line up again, everybody is back.
 
 **Go on.** A judgement, a duel of numbers, a player's own card and a skill of the other side stay on the screen until you press Go on. "Stops" in the menu (top left) changes that: key, all or off.
 
-**Skills.** Everybody keeps the skill he comes with and can learn two more (a keeper only those that do not need the ball, two skills only a keeper). A team never has the same skill twice: what somebody knows is not on offer, and nobody with such a skill of his own can be signed. The same goes for rivals. A skill that works by itself does so once a turn. They work with the ball, in the way of it, or always.
+**Skills.** Only Aces have skills. Yours learns anything that is not a keeper's, never the same twice. Rivals have more than one Ace later on; the first of them knows the most, an elite may have a keeper among them. A skill that works by itself does so once a turn. They work with the ball, in the way of it, or always.
 
 **Cards that change hands.** Some skills take a card from the other side. It is played like any other; used up, it goes back to the pile of its owner.
 
-**HP back.** Physio gives your goal 1 HP back (never above the start), Second Life leaves it 1 HP when it would break. Each once a match.
+**HP back.** Physio gives your Ace 1 HP back (never above the start), Second Life (a keeper's) leaves a side 1 HP when it would be beaten. Each once a match.
 
-**Bosses.** Every stage has one of three, never the one of your last run. The map shows him from the first step on (button with his name, or B): who plays for him, and two or three things his whole team can do. Nobody can learn, copy or switch those off; the third one of a last boss only comes at 3 HP or less. Among three skills on offer there is always one that helps against him.
+**Bosses.** Every stage has one of three, never the one of your last run. The map shows him from the first step on (button with his name, or B): who his Aces are, and two or three things his whole team can do. Nobody can learn, copy or switch those off; the third one of a last boss only comes at 3 HP or less. Among three skills on offer there is always one that helps against him.
 
 | Stage | Bosses |
 |---|---|
@@ -534,18 +538,26 @@ A roguelike of its own on the title screen. Five players bring eight cards each:
 | Harbor League | The Great Wall (few cards, a wall if you do not shoot), Professor Chalk (rules out a suit every turn), The Taxman (costs you cards for holding and playing many) |
 | Crown Final | The Phantom (never stunned, copies your last skill), King Kasimir (1 HP a Shoot at most, wants tribute), The Machine (another rule for each turn of your attack) |
 
-**A run.** Three stages (Park Cup, Harbor League, Crown Final), each a map of five rounds and a boss. Goal HP is full before every match; lose one and the run is over.
+**A run.** Three stages (Park Cup, Harbor League, Crown Final), each a map of five rounds and a boss. The Ace has all his HP before every match; lose one and the run is over.
 
 | Place | What you get |
 |---|---|
 | Match | 1 of 3 special cards, 4 coins |
-| Elite | 1 of 3 special cards, 1 of 3 skills, 6 coins |
-| Boss | twice 1 of 3 special cards, 1 of 3 skills, 8 coins |
+| Elite | 1 of 3 special cards (one is the Ace's own), 1 of 3 skills, 6 coins |
+| Boss | twice 1 of 3 special cards (the first time one is the Ace's own), 1 of 3 skills, 8 coins |
 | Skill coach | 1 of 3 skills (other ones for 1 coin) |
 | Training | a plain card becomes special, or another suit for 3 cards, or 3 coins, or a curse leaves your deck |
 | Event | a choice; some of them change how the next match begins, some bring a curse |
 
-The shop is open all the time on the map: special card 2, skill 4, make a card special 3, another suit 1, sign another player 4 (three for each position, new goods bring others), one HP more for your goal 5 (once a stage, up to 6), a curse out of your deck 3, new goods 1. What you have won, bought or taught stays when a player is replaced.
+| Stage | Aces of a rival: match, elite, boss |
+|---|---|
+| Park Cup | 1, 1, 1 |
+| Harbor League | 1, 2, 2 |
+| Crown Final | 2, 2, 3 |
+
+The shop is open all the time on the map: special card 2, one more of the Ace's own cards 4, skill 4, make a card special 3, another suit 1, one HP more 5 (once a stage, up to 6), a curse out of your deck 3, new goods 1. After every win there are new goods for nothing.
+
+A run saved before the Ace came (five players with skills) cannot be continued.
 
 ## The Club
 

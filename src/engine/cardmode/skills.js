@@ -31,7 +31,7 @@ export const holder = (m, c, last = null) => traits(m, 'hold').find(([, h]) => h
 export const unstoppable = (m, c, as) => traits(m, 'sure').some(([, s]) => s.type === as && s.suits.includes(c.suit));
 
 // ---- learning ----
-export const SLOTS = 3; // the one he comes with, and two more
+export const SLOTS = 4; // the one he comes with, and three more
 // Why he cannot learn it (null = he can). `team` = what anybody in the team knows: a team never has a skill twice (user's rule, 2027-01-01). A keeper never has the ball.
 export function whyNotLearn(skill, pos, own, team = own) {
   if (own.includes(skill)) return 'He has it already';

@@ -1,44 +1,40 @@
-// Card mode: a run of three stages, a map in each like the main game's. Five players put one deck of 40 together; on the way they learn skills and
-// their cards get better. Pure, no screen. `run` is plain data but for run.rng.
+// Card mode: a run of three stages, a map in each like the main game's. One Ace with skills and HP, mystery players round him, a deck of 20; on the way he
+// learns skills and the cards get better. Pure, no screen. `run` is plain data but for run.rng.
+//   run.ace = the skill he comes with (that is who he is), run.skills = all he knows (the first is his own), run.deck = 20 cards, run.curses = what comes on top
 //   run.phase  map | match | over | won     run.todo = what waits for you before the map, the first one is on the screen:
-//   run.curses = the curses in your deck, they belong to no player.
 //   { kind: 'card', cards }  { kind: 'skill', skills, from }  { kind: 'free', gold | suit | cure: n }  { kind: 'event', id }
 import { makeRng, hashSeed } from '../../rng.js';
 import { generateStageMap } from '../map.js';
-import { GENERALS, SKILLS, SUIT_IDS, RARES, STAGES, YOU, EXTRA_HP, CURSES, MAX_CURSES, curseCard, goldOf } from '../../data/cardmode.js';
+import { SKILLS, SUIT_IDS, RARES, STAGES, YOU, EXTRA_HP, CURSES, MAX_CURSES, curseCard } from '../../data/cardmode.js';
 import { SKILL_IDS } from '../../data/cardskills.js';
 import { BOSSES } from '../../data/cardbosses.js';
 import { EVENTS, WORKSHOP } from '../../data/cardevents.js';
-import { packOf, special, isDefence, MIN_DEFENCE } from './cards.js';
+import { buildDeck, better, whyStays, MAX_COPIES } from './cards.js';
 import { SLOTS, whyNotLearn, RENAMED } from './skills.js';
-import { rivalAt, bossOf } from './rivals.js';
-export { packOf, special, MIN_DEFENCE };
+import { rivalAt, bossOf, yourSeats, aceSeat } from './rivals.js';
 
-export const COST = { suit: 1, gold: 3, rare: 2, sign: 4, hp: 5, skill: 4, stock: 1, again: 1, cure: 3 };
+export const COST = { suit: 1, gold: 3, rare: 2, sig: 4, hp: 5, skill: 4, stock: 1, again: 1, cure: 3 };
 export const PAY = { match: 4, elite: 6, boss: 8 }; // coins for a win
-export const MAX_HP = 6;
-export const OFFERED = 3; // players for each position in the shop
+export const MAX_HP = 6, BOOKS = 3; // BOOKS = skills on offer in the shop
 export const FIGHTS = ['match', 'elite', 'boss'];
 // play, grow, play, grow, get ready, boss
 const PLACES = [{ match: 0.8, elite: 0.2 }, { lab: 0.4, rest: 0.3, event: 0.3 }, { match: 0.45, elite: 0.35, event: 0.2 }, { lab: 0.35, rest: 0.35, event: 0.3 }, { rest: 0.4, lab: 0.4, event: 0.2 }];
 
 // `last` = bosses of the run before: they do not come again at once
-export function newRun(skills, formation, seed, last = []) {
-  const run = { v: 2, seed, rng: makeRng(hashSeed('cards', seed)), formation, hp: YOU.hp + (EXTRA_HP[formation] ?? 0), coins: 2, stageIdx: 0, phase: 'map', todo: [], next: null, won: 0, met: [], curses: [], seats: skills.map((skill) => ({ skill, learned: [], cards: packOf(skill) })) };
+export function newRun(ace, formation, seed, last = []) {
+  const run = { v: 3, seed, rng: makeRng(hashSeed('cards', seed)), formation, ace, skills: [ace], deck: [], hp: YOU.hp + (EXTRA_HP[formation] ?? 0), coins: 2, stageIdx: 0, phase: 'map', todo: [], next: null, won: 0, met: [], curses: [] };
+  run.deck = buildDeck(run.rng, yourSeats(run), aceSeat(run));
   run.bosses = BOSSES.map((L) => run.rng.pick(L.filter((b) => !last.includes(b.id))).id);
   startStage(run, 0);
   return run;
 }
 function startStage(run, i) {
-  run.stageIdx = i; run.cur = null; run.visited = []; run.phase = 'map'; run.grown = false; // grown = the goal has been made stronger in this stage
+  run.stageIdx = i; run.cur = null; run.visited = []; run.phase = 'map'; run.grown = false; // grown = the Ace has got an HP more in this stage
   run.map = generateStageMap(run.seed, i, { kinds: PLACES });
   restock(run);
 }
-export const deckOf = (run) => run.seats.flatMap((s) => s.cards); // what the players have brought: always 40
-export const fullDeck = (run) => [...deckOf(run), ...run.curses]; // what you play with
+export const fullDeck = (run) => [...run.deck, ...run.curses]; // what you play with
 export function addCurse(run, type = run.rng.pick(CURSES)) { if (run.curses.length >= MAX_CURSES) return null; const c = curseCard(type); run.curses.push(c); return c; }
-export const skillsAt = (run, seat) => [run.seats[seat].skill, ...run.seats[seat].learned];
-export const posAt = (run, seat) => SKILLS[run.seats[seat].skill].pos;
 
 // ---- the way ----
 export function openNodes(run) { if (run.phase !== 'map' || run.todo.length) return []; return (run.cur ? run.map.byId[run.cur].next : run.map.floors[0].map((n) => n.id)).map((id) => run.map.byId[id]); }
@@ -59,9 +55,11 @@ export function win(run, cursed = []) {
   const { kind } = run.map.byId[run.cur];
   run.won++; run.coins += PAY[kind]; run.next = null; run.phase = 'map'; run.leave = kind === 'boss' && run.stageIdx < STAGES.length - 1;
   if (kind === 'boss' && run.stageIdx === STAGES.length - 1) { run.phase = 'won'; return; }
-  run.todo.push({ kind: 'card', cards: rares(run, 3) });
-  if (kind === 'elite') run.todo.push({ kind: 'skill', skills: someSkills(run, 3), from: 'win' });
-  if (kind === 'boss') { run.todo.push({ kind: 'card', cards: rares(run, 3) }, { kind: 'skill', skills: someSkills(run, 3), from: 'win' }); }
+  const own = kind === 'match' || copies(run) >= MAX_COPIES ? [] : [ownCard(run)]; // an elite and a boss also have a card of the Ace's own kind
+  run.todo.push({ kind: 'card', cards: [...rares(run, 3 - own.length), ...own] });
+  if (kind === 'boss') run.todo.push({ kind: 'card', cards: rares(run, 3) });
+  if (kind !== 'match') run.todo.push({ kind: 'skill', skills: someSkills(run, 3), from: 'win' });
+  restock(run);
 }
 export function lost(run) { run.phase = 'over'; }
 // What was on the screen is done. After a boss the next stage begins when everything has been picked.
@@ -90,79 +88,66 @@ export function choose(run, o) {
   return out;
 }
 function luck(run) {
-  const L = run.seats.flatMap((s, a) => s.cards.map((c, b) => [a, b, c])).filter(([, , c]) => !c.rare && !c.sig);
+  const L = run.deck.map((_, i) => i).filter((i) => better(run.deck[i]));
   if (!L.length) { run.coins += 2; return null; }
-  const [a, b, c] = run.rng.pick(L), card = { ...c, rare: goldOf(c.type) };
-  run.seats[a].cards[b] = card;
-  return { card, seat: a, was: c };
+  const i = run.rng.pick(L), was = run.deck[i]; run.deck[i] = better(was);
+  return { card: run.deck[i], was };
 }
 
-// ---- skills ----
-// Skills to choose from: only such that somebody in the team can still learn.
-// Among three there is always one that helps against the boss of the stage (after a boss: of the next one).
+// ---- skills: only the Ace has any ----
+export const cannotLearn = (run, skill) => (SKILLS[skill].pos === 'GK' ? 'Only for a keeper' : SKILLS[skill].echo ? 'Nobody to learn it from' : whyNotLearn(skill, SKILLS[run.ace].pos, run.skills)); // echo = it takes the own skill of a teammate, and they have none
+// Skills to choose from. Among three there is always one that helps against the boss of the stage (after a boss: of the next one).
 export function someSkills(run, n, not = []) {
-  const all = run.rng.shuffle(SKILL_IDS.filter((s) => !not.includes(s) && teachable(run, s))), L = all.slice(0, n), { against } = bossOf(run, run.stageIdx + (run.leave ? 1 : 0));
+  const all = run.rng.shuffle(SKILL_IDS.filter((s) => !not.includes(s) && !cannotLearn(run, s))), L = all.slice(0, n), { against } = bossOf(run, run.stageIdx + (run.leave ? 1 : 0));
   if (n >= 3 && !L.some((s) => against.includes(s))) { const s = all.find((q) => against.includes(q)); if (s) L[run.rng.int(L.length)] = s; }
   return L;
 }
-export const teamSkills = (run) => run.seats.flatMap((_, i) => skillsAt(run, i));
-export const cannotLearn = (run, seat, skill) => whyNotLearn(skill, posAt(run, seat), skillsAt(run, seat), teamSkills(run));
-const teachable = (run, s) => run.seats.some((_, i) => !cannotLearn(run, i, s));
-export const full = (run, seat) => run.seats[seat].learned.length >= SLOTS - 1;
-// `forget` = place among the learnt ones when there is no room left
-export function learn(run, seat, skill, forget = null) {
-  const L = run.seats[seat].learned;
-  if (cannotLearn(run, seat, skill) || (full(run, seat) && !L[forget])) return false;
-  if (full(run, seat)) L[forget] = skill; else L.push(skill);
-  freshBook(run);
+export const full = (run) => run.skills.length >= SLOTS;
+// `forget` = place of the skill that goes when there is no room left; the first one is his own and stays
+export function learn(run, skill, forget = null) {
+  if (cannotLearn(run, skill) || (full(run) && !(forget > 0 && run.skills[forget]))) return false;
+  if (full(run)) run.skills[forget] = skill; else run.skills.push(skill);
+  run.books = run.books.filter((s) => s !== skill);
   return true;
 }
 export function otherSkills(run) { const t = run.todo[0]; if (t?.kind !== 'skill' || t.from !== 'lab' || !pay(run, 'again')) return false; t.skills = someSkills(run, 3, t.skills); return true; }
 
 // ---- the shop, open all the time ----
-const rareCard = (run, id) => ({ type: RARES[id].type, suit: run.rng.pick(SUIT_IDS), n: 1 + run.rng.int(13), rare: id });
-const rares = (run, n) => run.rng.shuffle(Object.keys(RARES)).slice(0, n).map((id) => rareCard(run, id));
-function restock(run) {
-  run.sale = rares(run, 3); run.book = someSkills(run, 1)[0] ?? null;
-  const team = teamSkills(run); run.market = Object.fromEntries(['GK', 'DF', 'MF', 'FW'].map((pos) => [pos, run.rng.shuffle(GENERALS.filter((g) => g.pos === pos && !team.includes(g.skill))).slice(0, OFFERED).map((g) => g.skill)]));
-}
-// The book in the shop is about a skill the team has got elsewhere in the meantime: another one, for nothing
-function freshBook(run) { if (run.book && !teachable(run, run.book)) run.book = someSkills(run, 1)[0] ?? null; }
+const dice = (run) => ({ suit: run.rng.pick(SUIT_IDS), n: 1 + run.rng.int(13) });
+const rares = (run, n) => run.rng.shuffle(Object.keys(RARES)).slice(0, n).map((id) => ({ type: RARES[id].type, ...dice(run), rare: id }));
+export const copies = (run) => run.deck.filter((c) => c.sig === run.ace).length;
+const ownCard = (run) => ({ type: run.deck.find((c) => c.sig === run.ace).type, ...dice(run), sig: run.ace }); // one more of the card that is named after him
+function restock(run) { run.sale = rares(run, 3); run.own = ownCard(run); run.books = someSkills(run, BOOKS); }
 export function newStock(run) { if (!pay(run, 'stock')) return false; restock(run); return true; }
 export function pay(run, what) { if (run.coins < COST[what]) return false; run.coins -= COST[what]; return true; }
-export function buyBook(run) { if (!run.book || !pay(run, 'skill')) return false; run.todo.unshift({ kind: 'skill', skills: [run.book], from: 'shop' }); run.book = null; return true; }
+export const buyBook = (run, skill, forget = null) => run.books.includes(skill) && run.coins >= COST.skill && learn(run, skill, forget) && pay(run, 'skill');
 
-// A card may go if it is nobody's own card and enough defence stays in the deck.
-export function whyNot(run, seat, i, card) {
-  if (seat < 0) return 'A curse makes no room';
-  const c = run.seats[seat].cards[i];
-  if (c.sig) return 'His own card stays with him';
-  if (isDefence(c) && !(card && isDefence(card)) && deckOf(run).filter(isDefence).length <= MIN_DEFENCE) return `Keep ${MIN_DEFENCE} defence cards`;
-  return null;
+// A new card always takes the place of another one: a deck has 20. Why not (null = it can)?
+export const noMore = (run, card) => (card.sig && copies(run) >= MAX_COPIES ? `${MAX_COPIES} at most` : null);
+export const whyNot = (run, i, card) => noMore(run, card) ?? whyStays(run.deck, i, card);
+export function swap(run, i, card) { if (whyNot(run, i, card)) return false; run.deck[i] = { ...card }; return true; }
+export const priceOf = (card) => (card.sig ? 'sig' : 'rare');
+export function buy(run, i, card) { // one of run.sale, or run.own
+  if (run.coins < COST[priceOf(card)] || !swap(run, i, card)) return false;
+  pay(run, priceOf(card)); if (card === run.own) run.own = null; else run.sale = run.sale.filter((c) => c !== card); return true;
 }
-export function swap(run, seat, i, card) { if (whyNot(run, seat, i, card)) return false; run.seats[seat].cards[i] = { ...card, own: true }; return true; }
 // Improving a card costs coins, or nothing while a training or an event has given you some for free.
-const free = (run, what) => (run.todo[0]?.kind === 'free' ? run.todo[0][what] ?? 0 : 0);
-export const freeOf = free;
-export const canImprove = (run, what) => (run.todo[0]?.kind === 'free' ? free(run, what) > 0 : run.coins >= COST[what]);
-function spend(run, what) { const t = run.todo[0]; if (t?.kind !== 'free') return pay(run, what); if (!free(run, what)) return false; t[what]--; if (!t.gold && !t.suit && !t.cure) done(run); return true; }
+export const freeOf = (run, what) => (run.todo[0]?.kind === 'free' ? run.todo[0][what] ?? 0 : 0);
+export const canImprove = (run, what) => (run.todo[0]?.kind === 'free' ? freeOf(run, what) > 0 : run.coins >= COST[what]);
+function spend(run, what) { const t = run.todo[0]; if (t?.kind !== 'free') return pay(run, what); if (!freeOf(run, what)) return false; t[what]--; if (!t.gold && !t.suit && !t.cure) done(run); return true; }
 export function cure(run, i) { if (!run.curses[i] || !spend(run, 'cure')) return false; run.curses.splice(i, 1); return true; } // a curse is taken out of the deck for good
-export function gild(run, seat, i) { const c = run.seats[seat].cards[i]; if (c.rare || c.sig || !spend(run, 'gold')) return false; run.seats[seat].cards[i] = { ...c, rare: goldOf(c.type) }; return true; }
-export function dye(run, seat, i, suit) { const c = run.seats[seat].cards[i]; if (c.suit === suit || !spend(run, 'suit')) return false; run.seats[seat].cards[i] = { ...c, suit, own: true }; return true; }
-export function thicken(run) { if (run.grown || run.hp >= MAX_HP || !pay(run, 'hp')) return false; run.grown = true; run.hp++; return true; } // one HP more for your goal, once a stage
-
-// Who could take his place: three for each position, new goods bring others. Nobody whose own skill a teammate has (his own place may know it: it is forgotten then).
-export const candidates = (run, seat) => run.market[posAt(run, seat)].filter((s) => !run.seats.some((_, i) => (i === seat ? run.seats[i].skill === s : skillsAt(run, i).includes(s))));
-// What his place would look like: what you have won, paid for or taught stays, his own cards fill the rest. (The old player takes his own card along.)
-export function seatWith(run, seat, skill) {
-  const old = run.seats[seat], kept = old.cards.filter((c) => special(c) && !c.sig), fresh = packOf(skill);
-  for (const c of kept) { let k = fresh.findLastIndex((q) => !q.sig && !q.out && q.type === c.type); if (k < 0) k = fresh.findLastIndex((q) => !q.sig && !q.out && isDefence(q) === isDefence(c)); if (k < 0) k = fresh.findLastIndex((q) => !q.sig && !q.out); fresh[k] = { out: true, c }; }
-  return { skill, learned: old.learned.filter((s) => s !== skill), cards: fresh.map((q) => (q.out ? q.c : q)) };
-}
-export function sign(run, seat, skill) { if (!candidates(run, seat).includes(skill) || !pay(run, 'sign')) return false; run.seats[seat] = seatWith(run, seat, skill); freshBook(run); return true; }
+export function gild(run, i) { const to = better(run.deck[i]); if (!to || !spend(run, 'gold')) return false; run.deck[i] = to; return true; }
+export function dye(run, i, suit) { if (run.deck[i].suit === suit || !spend(run, 'suit')) return false; run.deck[i] = { ...run.deck[i], suit }; return true; }
+export function thicken(run) { if (run.grown || run.hp >= MAX_HP || !pay(run, 'hp')) return false; run.grown = true; run.hp++; return true; } // one HP more for the Ace, once a stage
 
 // ---- on disk ----
 export function pack(run) { const { rng, ...rest } = run; return { ...rest, rs: rng.state() }; }
 // every skill id in it that has a new name
 const renamed = (d) => JSON.parse(JSON.stringify(d), (k, v) => (typeof v === 'string' && Object.hasOwn(RENAMED, v) ? RENAMED[v] : v));
-export function unpack(d) { if (d?.v !== 2) return null; const { rs, ...rest } = renamed(d), run = { ...rest, rng: makeRng(0, rs) }; run.curses ??= []; run.bosses ??= BOSSES.map((L) => L[0].id); if (!run.market) restock(run); run.map = { ...run.map, floors: run.map.floors.map((L) => L.map((n) => run.map.byId[n.id])) }; return run; } // on disk a place is written twice; here it must be one thing again, or the map does not know its own open places; // an older run has neither
+// A run with five players (v 2, before the Ace) cannot go on: null
+export function unpack(d) {
+  if (d?.v !== 3) return null;
+  const { rs, ...rest } = renamed(d), run = { ...rest, rng: makeRng(0, rs) };
+  run.map = { ...run.map, floors: run.map.floors.map((L) => L.map((n) => run.map.byId[n.id])) }; // on disk a place is written twice; here it must be one thing again, or the map does not know its own open places
+  return run;
+}

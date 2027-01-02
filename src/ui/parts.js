@@ -167,6 +167,8 @@ export const BEARDS = { // `tint`: only a shadow on the skin
 
 // ---- kits ----  pattern: null | stripes | hoops | sash, painted in `alt`
 const mix = (a, b, u) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - u) + parseInt(b.slice(i, i + 2), 16) * u).toString(16).padStart(2, '0')).join('');
+// short and ruffled, like the man on the cards of the card mode
+STYLES.messy = { ...STYLES.wild, pts: [[-32, 20], [-46, 29], [-48, 8], [-64, 10], [-56, -12], [-76, -16], [-60, -34], [-80, -52], [-54, -57], [-60, -80], [-32, -76], [-28, -97], [0, -83], [18, -99], [28, -79], [50, -82], [46, -62], [62, -46], [52, -34], [55, -8], [43, -22], [34, 2], [27, -22], [14, 4], [6, -24], [-6, 0], [-14, -24], [-20, 2], [-26, -12], [-24, 20]], bulge: [0.07, -0.05] };
 export const shadeOf = (c) => mix(c, '#24123c', 0.33);
 const worn = new Map(), kitIds = new WeakMap();
 // A kit as a string: what a stamp of somebody who wears it is called.

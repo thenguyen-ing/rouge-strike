@@ -128,12 +128,12 @@ function head(f, B, H, mood, sway) {
   const line = (c, [a, b, d, w, col]) => ink(c, a, b, d, w, col === 'shade' ? B.shade : col);
   // the fringe throws its own shadow on the face when nobody has drawn one
   const cast = S.faceShade ? [H.at(S.faceShade)] : [H.at(P(S.skull ? 'M -70,-90 L -30,-90 C -46,-52 -36,-20 -26,-2 C -20,12 -16,26 -12,36 C -4,50 0,60 12,82 L -70,90 Z' : 'M -70,-80 L -20,-80 C -14,-30 -22,6 -14,30 C -6,48 0,58 12,76 L -70,80 Z')), ...(hair && !S.skull ? [H.at(moved(hair, -3, 13))] : [])];
-  f.part([H.at(EAR), H.at(JAW[L.jaw]), ...(S.skull ? [H.at(SKULL)] : [])], B.skin, cast, B.shade);
+  f.part([H.at(EAR), H.at(JAW[L.jaw]), ...(S.skull ? [H.at(SKULL)] : [])], L.faceless ? '#0c0b16' : B.skin, cast, L.faceless ? '#05050b' : B.shade);
   if (S.shaved) H.loc((c) => { c.clip(SKULL); c.globalAlpha = S.shaveA ?? 0.42; c.fillStyle = dark; c.fill(S.shaved); });
   if (G?.tint) H.loc((c) => { c.clip(JAW[L.jaw]); c.globalAlpha = G.tint; c.fillStyle = dark; c.fill(G.shape); });
   if (L.hair === 'bald') H.loc((c) => { c.fillStyle = 'rgba(255,244,225,.55)'; c.fill(P('M -14,-62 C 2,-70 20,-64 28,-52 C 16,-58 0,-60 -14,-62 Z')); });
   if (G && !G.tint) f.part(H.at(G.shape), color, G.shade.map(H.at), dark);
-  H.loc((c) => {
+  if (!L.faceless) H.loc((c) => {
     const o = { iris: L.iris[0], irisDark: L.iris[1], h: E.h, lid: E.lid, tilt: E.tilt };
     if (mood === 'shock') { o.h = 1.12; o.r = 0.5; }
     if (mood === 'sad') { o.h = Math.min(o.h, 0.6); o.tilt = 0.1; }

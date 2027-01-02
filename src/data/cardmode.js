@@ -35,7 +35,6 @@ export const isCurse = (c) => c.suit === 'black', curseCard = (type) => ({ type,
 export const COUNTER = { shoot: 'block', dribble: 'tackle', onetwo: 'intercept' };
 
 
-// ---- decks put together by the five players (the run, run.js) ----
 // What a card can do beyond its type: need = Blocks more, sure = cannot be answered, silent = no skill helps against it, two = two areas,
 // worth = Blocks it counts for, clean = never a foul, draw, lose = cards they lose, dmg = HP more, alone = works with nobody in the way, all = every card of their hand.
 export const RARES = {
@@ -64,18 +63,18 @@ export const extra = (c, who = 'He') => [c.sig ? `${who} plays it: ${OWN[c.sig].
 export const FORMATIONS = { '1-2-1': [1, 2, 1], '2-1-1': [2, 1, 1], '1-1-2': [1, 1, 2], '2-2-0': [2, 2, 0], '2-0-2': [2, 0, 2], '0-2-2': [0, 2, 2] };
 export const SHAPES = { // what the player reads when he chooses one
   '1-2-1': ['Diamond', 'Somebody in every area. No strong side, no hole.'], '2-1-1': ['Safe at the back', 'Two men before your goal: a Shoot is easier to stop.'],
-  '1-1-2': ['Two strikers', 'If one is stunned, the other still shoots.'], '2-2-0': ['No striker', 'Hard to get through. Your midfield has to carry the ball to their goal.'],
-  '2-0-2': ['Long ball', 'Strong at both ends. Nobody in the middle to stop them or to pass to.'], '0-2-2': ['All out attack', 'Nobody before your keeper. Your goal has 1 HP more for it.'],
+  '1-1-2': ['Two strikers', 'If one is stunned, the other still shoots. Your Ace has 1 HP more.'], '2-2-0': ['No striker', 'Hard to get through. Your midfield has to carry the ball to their goal.'],
+  '2-0-2': ['Long ball', 'Strong at both ends. Nobody in the middle. Your Ace has 1 HP more.'], '0-2-2': ['All out attack', 'Nobody before your keeper. Your Ace has 2 HP more for it.'],
 };
-export const EXTRA_HP = { '0-2-2': 1 }; // a stronger goal makes up for it, on both sides
+export const EXTRA_HP = { '0-2-2': 2, '2-0-2': 1, '1-1-2': 1 }; // HP more for the Ace, on both sides: these are weaker by themselves
 export const AREA_POS = ['DF', 'MF', 'FW'];
-// The three stages of a run (engine/cardmode/rivals.js makes the teams). hp and cap (cards they keep) by kind of match, gold = gold cards in their
-// deck, taught = skills their players have learnt. Who the boss is: cardbosses.js.
+// The three stages of a run (engine/cardmode/rivals.js makes the teams). By kind of match: hp, aces = how many of them have skills, known = skills of their first
+// Ace (the others know their own), gold = special cards in their deck of 20. Who the boss is: cardbosses.js.
 export const STAGES = [
-  { name: 'Park Cup', teams: ['Park Rovers', 'Duck Pond FC', 'Old Mill Town'], hp: { match: 2, elite: 3, boss: 3 }, gold: { match: 0, elite: 2, boss: 4 }, taught: { match: 0, elite: 1, boss: 1 } },
-  { name: 'Harbor League', teams: ['Harbor United', 'Crane Street', 'Salt Lane FC'], hp: { match: 4, elite: 4, boss: 5 }, gold: { match: 7, elite: 9, boss: 9 }, taught: { match: 3, elite: 4, boss: 3 } },
-  { name: 'Crown Final', teams: ['Crown Royals', 'Velvet City', 'North Gate FC'], hp: { match: 5, elite: 6, boss: 6 }, gold: { match: 14, elite: 16, boss: 17 }, taught: { match: 6, elite: 8, boss: 6 } },
+  { name: 'Park Cup', teams: ['Park Rovers', 'Duck Pond FC', 'Old Mill Town'], hp: { match: 2, elite: 3, boss: 3 }, aces: { match: 1, elite: 1, boss: 1 }, known: { match: 1, elite: 2, boss: 2 }, gold: { match: 0, elite: 1, boss: 2 } },
+  { name: 'Harbor League', teams: ['Harbor United', 'Crane Street', 'Salt Lane FC'], hp: { match: 4, elite: 4, boss: 5 }, aces: { match: 1, elite: 2, boss: 2 }, known: { match: 2, elite: 2, boss: 2 }, gold: { match: 8, elite: 9, boss: 9 } },
+  { name: 'Crown Final', teams: ['Crown Royals', 'Velvet City', 'North Gate FC'], hp: { match: 5, elite: 6, boss: 6 }, aces: { match: 2, elite: 2, boss: 3 }, known: { match: 2, elite: 3, boss: 3 }, gold: { match: 12, elite: 12, boss: 11 } },
 ];
 export const CAP = [{ match: 3, elite: 3, boss: 4 }, { match: 3, elite: 3, boss: 4 }, { match: 4, elite: 4, boss: 4 }]; // cards a rival keeps at most
-// A goal at the start, and a team for tests and the simulation (your own one is drafted: engine/cardmode/draft.js)
-export const YOU = { hp: 3, formation: '1-2-1', skills: ['reflex', 'duel', 'engine', 'lob', 'cannon'] };
+// HP of an Ace at the start. The team is for tests and the simulation: five men with skills (the rules know no limit), and an Ace (`ace`); your own one is drafted (draft.js)
+export const YOU = { hp: 3, formation: '1-2-1', ace: 'cannon', skills: ['reflex', 'duel', 'engine', 'lob', 'cannon'] };

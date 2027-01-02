@@ -10,9 +10,11 @@ import { stamp, stampIfTime, noise } from '../manga.js';
 import { drawIcon } from '../icons.js';
 import { TYPES } from '../../data/cardmode.js';
 import { N, TONE, fade, mixed, txt, hexa, glow, ball } from './ink.js';
-import { pictured } from './pictures.js';
+import { pictured, img } from './pictures.js';
 
-export const kitOf = (m) => (m.side === 1 ? (m.pos === 'GK' ? '#9cf07a' : OPP) : m.pos === 'GK' ? keeperKit() : homeKit());
+// A mystery player wears dark clothes, only the trim is in the colour of his team
+const DARK = ['#3a2338', '#1e3156'].map((main, side) => [0, 1].map((gk) => ({ main, alt: gk ? (side ? '#9cf07a' : '#ffd24a') : side ? '#5aa2ff' : '#ff6a52', shorts: main, socks: main })));
+export const kitOf = (m) => m.p?.hidden ? DARK[m.side][m.pos === 'GK' ? 1 : 0] : (m.side === 1 ? (m.pos === 'GK' ? '#9cf07a' : OPP) : m.pos === 'GK' ? keeperKit() : homeKit());
 const ICON = { coach: 'tactician', fast: 'sports_drink', restrict: 'heavy_legs', foresee: 'glass_ball', exhaust: 'short_breath', poach: 'poach' };
 
 // clip + moment of the skeleton, how much of him is seen (`span` = units of the skeleton across the card), which joint lies at `at`, how far he is turned
@@ -51,6 +53,9 @@ function flame(ctx, x, y, s, ang) { // a tail of fire behind a ball
 export function paintScene(ctx, m, type, w, h, tone = TONE[TYPES[type]?.kind ?? 'own'], own = false) {
   const S = sceneFor(type, m), [lite, main, deep] = tone, r = { ctx }, cx = w * 0.5, cy = h * 0.42;
   const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, h * 0.75); g.addColorStop(0, mixed(main, lite, 0.55)); g.addColorStop(0.45, main); g.addColorStop(1, deep); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  // his portrait is a picture (assets/cards/mystery.webp); what he does is drawn like everybody else
+  const M = m.p?.hidden && type === 'hero' ? img('mystery') : null;
+  if (M) { ctx.fillStyle = m.side ? '#0c1838' : '#2b0e1e'; ctx.fillRect(0, 0, w, h); glow(ctx, w / 2, h * 0.36, h * 0.62, main, 0.75); glow(ctx, w / 2, h * 0.42, h * 0.4, '#8a5bff', 0.45); const k = w / 300; ctx.imageSmoothingEnabled = true; if (m.side) { ctx.translate(w, 0); ctx.scale(-1, 1); } ctx.drawImage(M, w / 2 - 322 * k, h * 0.5 - 165 * k, 648 * k, 864 * k); return; }
   const A = actor(ctx, m, S, w, h, { ghost: S.fx === 'dash' ? 2 : 0 }), toe = A.at(A.J.ball.toe), hands = A.at(A.J.ball.hands), eye = A.at(A.J.eye), b = w * 0.075;
   if (own) { ray(ctx, ...eye, 30, h, '#ffffff', 0.16, 7); glow(ctx, ...eye, h * 0.45, lite, 0.7); }
   // the floor and the lamps of a stadium, far away

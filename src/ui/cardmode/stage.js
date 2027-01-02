@@ -68,14 +68,14 @@ export class Stage {
   where() { return this.ball.by ? this.foot(this.ball.by) : this.ball; }
   // the ball to a man (he then has it) or to a point { x, d, h }
   fly(to, t0, d, high = 0, end = null) {
-    let a = null; const man = !!to.skill;
+    let a = null; const man = !!to.pos;
     this.job(t0, d, (k) => { a ??= { ...this.where() }; this.ball.by = null; const b = man ? this.foot(to) : to; Object.assign(this.ball, { x: lerp(a.x, b.x, k), d: lerp(a.d, b.d, k), h: lerp(a.h, b.h ?? 0, k) + Math.sin(Math.PI * k) * high }); }, () => { if (man) this.ball.by = to; end?.(); });
   }
   get goal() { return { x: this.dir > 0 ? 103.5 : -3.5, d: 0.44, h: 15 }; }
   // the camera comes closer to a place, and goes back to the whole pitch
   look(x, d, z) { if (reduced()) return; const p = proj(x, d); this.to = { x: clamp(p.x, 150, 330), y: clamp(p.y, 100, 150), z }; }
   rest() { this.to = { x: 240, y: 130, z: 1 }; }
-  burst(at, h, c, n = 18, v = 60) { const q = at.skill ? this.men.get(at) : at, p = proj(q.x, q.d, h); if (reduced()) return; for (let i = 0; i < n; i++) { const a = noise(i, this.t) * 6.3, s = v * (0.3 + noise(i, this.t + 1)); this.bits.push({ x: p.x, y: p.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7 - v * 0.4, c: c[i % c.length], t: 0, l: 0.4 + noise(i, 2) * 0.5, s: 0.8 + noise(i, 3) * 1.6 }); } }
+  burst(at, h, c, n = 18, v = 60) { const q = at.pos ? this.men.get(at) : at, p = proj(q.x, q.d, h); if (reduced()) return; for (let i = 0; i < n; i++) { const a = noise(i, this.t) * 6.3, s = v * (0.3 + noise(i, this.t + 1)); this.bits.push({ x: p.x, y: p.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7 - v * 0.4, c: c[i % c.length], t: 0, l: 0.4 + noise(i, 2) * 0.5, s: 0.8 + noise(i, 3) * 1.6 }); } }
   sparks(m) { this.jolt = 1; this.burst(m, 12, ['#ffffff', '#8fd8ff', N.gold], 24, 80); }
   cheer(side) { const g = this.goal; this.net[side === 0 ? 1 : 0] = 1; this.jolt = 1.6; this.burst(g, 14, side ? ['#8fbcff', '#ffffff'] : ['#ffb02e', N.you, '#ffffff'], 60, 130); for (const m of this.M.teams[side].men.slice(1)) this.pose(m, 'cheer'); const p = proj(g.x, g.d, g.h); fx.confetti(p.x, p.y); }
 

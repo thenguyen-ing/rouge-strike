@@ -12,6 +12,17 @@ export function general(skill, side) {
   if (!KNOWN.has(key)) { names ??= makeRoster(17); const g = GENERALS.find((q) => q.skill === skill), id = side ? TWINS[skill] : g.who, t = PLAYERS.find((q) => q.id === id), p = { ...t, ...names[id] }; KNOWN.set(key, { ...g, p, name: p.name, short: shortName(p), side }); }
   return KNOWN.get(key);
 }
+// The men of a side: an Ace is a player of the game, everybody else a mystery player, who is called after his place
+const PLACE = { GK: 'Keeper', DF: 'Back', MF: 'Mid', FW: 'Forward' };
+export function menOf(seats, side) {
+  const met = {}; return seats.map(({ pos, skills }) => {
+    if (skills.length) return { ...general(skills[0], side), skills };
+    const many = seats.filter((q) => !q.skills.length && q.pos === pos).length > 1, k = met[pos] = (met[pos] ?? 0) + 1, name = many ? `${PLACE[pos]} ${k}` : PLACE[pos];
+    return { pos, skill: null, skills, side, name, short: name, p: { hidden: true, pos } };
+  });
+}
+// a side of a match with faces, called after its Ace: the HP are his
+export const faced = (T, side) => { const men = menOf(T.seats, side); return { ...T, name: men[T.captain].short, men, deck: faces(T.deck, side) }; };
 // a player's own card shows his face
 export const faces = (deck, side) => deck.map((c) => (c.sig ? { ...c, man: general(c.sig, side) } : c));
 

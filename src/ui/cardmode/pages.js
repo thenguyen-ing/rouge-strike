@@ -24,9 +24,12 @@ const upper = (s) => s.replace(/^./, (q) => q.toUpperCase());
 export const pages = {
   // all he can do; for the team of a boss also what the boss has for all of them
   drawMan(r, m) {
+    if (!m.skills.length && !m.copy && !this.M.teams[m.side].rules.length) { // a mystery player
+      const { ctx } = r; shade(ctx, 0.86); framed(r, m, 'hero', 60, 24, 140, 222); txt(ctx, m.short, 222, 92, 24, { italic: 1, line: 4 }); txt(ctx, PLACE[m.pos], 222, 110, 13, { c: N.dim }); txt(ctx, 'Mystery player', 222, 138, 15, { c: N.gold, italic: 1 }); txt(ctx, 'No skill. He plays plain cards.', 222, 156, 12, { w: 500 }); cross(ctx); return;
+    }
     const { ctx } = r, T = this.M.teams[m.side], B = T.rules.map((id) => BOSS_SKILLS[id]), now = skillsOf(m), L = [...new Set([...m.skills, m.lent, m.copy])].filter(Boolean), own = OWN[m.skill]; shade(ctx, 0.86);
-    framed(r, m, POSE[m.pos], 20, 30, 128, 210); plate(ctx, 160, 28, 262, 26, { l: 8, r: 8, fill: m.side ? ['#5aa2ff', '#1c55c9'] : ['#ff6a52', '#c4182f'], brush: true }); txt(ctx, m.short, 174, 48, 21, { italic: 1, line: 4, max: 150 }); txt(ctx, PLACE[m.pos], 410, 46, 12, { align: 'right', line: 2.6 });
-    const room = B.length ? 100 : 150, step = Math.min(50, room / L.length), few = step < 44; let y = 62;
+    framed(r, m, m.skill ? POSE[m.pos] : 'hero', 20, 30, 128, 210); plate(ctx, 160, 28, 262, 26, { l: 8, r: 8, fill: m.side ? ['#5aa2ff', '#1c55c9'] : ['#ff6a52', '#c4182f'], brush: true }); txt(ctx, m.short, 174, 48, 21, { italic: 1, line: 4, max: 150 }); txt(ctx, PLACE[m.pos], 410, 46, 12, { align: 'right', line: 2.6 });
+    if (!L.length) txt(ctx, 'Mystery player: no skill of his own.', 160, 74, 12, { w: 500 }); const room = B.length ? 100 : 150, step = Math.min(50, room / L.length), few = step < 44; let y = 62;
     for (const s of L) {
       const k = SKILLS[s], off = !now.includes(s), q = this.stateOf(m, s), W = lines(ctx, k.text, 10.4, 276).slice(0, 2); ctx.save(); if (off) ctx.globalAlpha *= 0.45;
       drawIcon(r, k.icon, 160, y, few ? 20 : 28); txt(ctx, k.name, 194, y + 10, few ? 13 : 15, { c: '#e9c8ff', italic: 1, max: 130 }); txt(ctx, off ? 'Switched off' : m.skills.includes(s) ? WHEN[k.when] : 'Copied', 470, y + 10, 10, { align: 'right', c: N.dim });
@@ -60,7 +63,7 @@ export const pages = {
   },
   drawMenu(r) { const { ctx } = r; shade(ctx, 0.84); txt(ctx, 'Paused', 240, 54, 28, { align: 'center', italic: 1, line: 5 }); this.menuKeys().forEach((b, i) => key(ctx, { ...b, size: 15, hot: !i, tone: 'navy' }, over(b) || this.menu.focus === i, 0)); cross(ctx); },
   drawOver(r) {
-    const { ctx } = r, won = this.win === 0, T = this.M.teams; ctx.save(); ctx.globalAlpha = enter(this.t - this.t0, 0.4); shade(ctx, 0.86); framed(r, T[this.win].men.at(-1), 'joy', 62, 22, 150, 212, won ? GOLD : TONE.defence);
+    const { ctx } = r, won = this.win === 0, T = this.M.teams; ctx.save(); ctx.globalAlpha = enter(this.t - this.t0, 0.4); shade(ctx, 0.86); framed(r, T[this.win].captain, 'joy', 62, 22, 150, 212, won ? GOLD : TONE.defence);
     txt(ctx, won ? 'VICTORY' : 'DEFEAT', 325, 96, 52, { align: 'center', italic: 1, line: 9, c: won ? N.gold : '#a9c9ff' });
     T.forEach((t, s) => { const gap = Math.min(15, 90 / t.max); for (let i = 0; i < t.max; i++) heart(ctx, 325 + (s ? 24 : -24) + (s ? i : -i) * gap, 118, 5.8, i < t.hp ? '#ff4354' : '#2a3350', i < t.hp ? '#ffffff' : null); }); txt(ctx, '–', 325, 123, 16, { align: 'center' });
     txt(ctx, `${this.M.goals} ${this.M.goals === 1 ? 'goal' : 'goals'} in ${this.M.count} turns`, 325, 145, 13, { align: 'center' }); key(ctx, { ...DONE, label: 'Go on', hot: true }, over(DONE), reduced() ? 0 : this.t); ctx.restore();
