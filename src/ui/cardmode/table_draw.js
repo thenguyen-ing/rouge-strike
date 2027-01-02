@@ -1,6 +1,6 @@
 // Card mode: the picture of the match (docs/ART_STYLE.md): the pitch over the whole screen, cards on it, the hand, and the little that has to be known all the time.
 // Part of table.js. Pages that open over it: pages.js. What stops the match for a moment: moments.js.
-import { guards, nextMen, sureOf, fxOf } from '../../engine/cardmode/rules.js';
+import { guards, nextMen, sureOf, fxOf, out } from '../../engine/cardmode/rules.js';
 import { SKILLS, COUNTER } from '../../data/cardmode.js';
 import { drawIcon } from '../icons.js';
 import { pointer, reduced } from '../motion.js';
@@ -31,7 +31,7 @@ export const tableDraw = {
     if (!S.jobs.length && !this.air.length && !this.show && !this.cut && this.clock - Math.max(0, ...this.born.values()) > 0.4) { ahead(r, this.soon); S.warm(r); }
     this.topBox = this.top === null ? null : this.extras()[this.top];
     const look = G?.on ? G.c : this.big(), W = look && q?.ask === 'play' ? q.uses.filter((u) => u.card === look) : [], pre = W.length ? this.preview(G?.on ? this.zoneOf(G)?.use ?? W[0] : W[0]) : null; let path = pre?.path, marks = pre?.marks;
-    if (!over && M.car) for (const m of [M.car, ...guards(M)]) tags.set(m, true);
+    if (!over && M.car) for (const m of [M.car, ...guards(M), ...M.teams.flatMap((T) => T.men.filter((q) => q.skill))]) tags.set(m, true);
     const may = this.choices(); if (may) { may.forEach((m, i) => { rings.set(m, this.keyed && this.focus === i ? '#ffffff' : N.good); tags.set(m, 'good'); }); if (q.ask === 'next') marks = steals(); }
     if (G?.ball && G.on) { const L = nextMen(M), m = S.hit(G.x, G.y, L); for (const k of L) { rings.set(k, k === m ? '#ffffff' : N.good); tags.set(k, 'good'); } marks = steals(); if (m) path = { to: S.foot(m), up: 12, c: N.good }; }
     if (this.topBox?.man) { rings.set(this.topBox.man, '#ffffff'); tags.set(this.topBox.man, true); }
@@ -51,7 +51,7 @@ export const tableDraw = {
     for (const s of [0, 1]) {
       const T = M.teams[s], hit = clamp(1 - (this.t - this.hurt[s]) / 0.8), x = (s ? view.r - 138 : view.l + 4) + Math.sin(hit * 40) * 2.5 * hit, c = TEAM[s], gap = T.max > 5 ? Math.min(17, 82 / (T.max - 1)) : 17, size = T.max > 5 ? 5.6 : 6.8;
       plate(ctx, x, 5, 134, 25, { l: s ? 9 : 0, r: s ? 0 : 9, fill: { h: s ? [N.plate, c[1], c[0]] : [c[0], c[1], N.plate] }, brush: true });
-      if (s) mug(r, this.foe(), x + 110, 6.5, 21); txt(ctx, s ? T.name : 'You', s ? x + 105 : x + 7, 13.5, 9.4, { align: s ? 'right' : 'left', italic: 1, line: 2.4, max: 84 });
+      if (s) mug(r, this.foe(), x + 110, 6.5, 21); txt(ctx, T.name, s ? x + 105 : x + 7, 13.5, 9.4, { align: s ? 'right' : 'left', italic: 1, line: 2.4, max: 84 });
       for (let i = 0; i < T.max; i++) {
         const on = i < this.hp[s], stake = on && i >= this.hp[s] - risk[s], hx = s ? x + 98 - i * gap : x + 14 + i * gap, k = stake ? 1 + beat * 0.16 : hit && i >= this.hp[s] ? 1 + hit * 0.8 : 1;
         if (stake) glow(ctx, hx, 22, 15, '#ffffff', 0.5 + beat * 0.3); heart(ctx, hx, 21.5, size * k, on ? (stake ? '#ffffff' : '#ff4354') : '#2a3350', on ? '#ffffff' : null);
@@ -97,13 +97,15 @@ export const tableDraw = {
     L.forEach((c, i) => { if (c !== at) paint(c, i); }); if (at) paint(at, L.indexOf(at));
     if (this.keyed && q?.ask === 'duel' && this.top === null && B[this.focus]) { const b = B[this.focus]; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; round(ctx, b.x - 2, b.y - 2, b.w + 4, b.h + 4, 5); ctx.stroke(); }
   },
-  // whoever acts for you right now, big in the corner: face, name, skills
+  // your Ace, big in the corner: face, name, skills. Gold = he has a part in this turn; a skill that can do something now is lit
   drawHero(r) {
-    const { ctx } = r, m = this.hero(), x = view.l + 4, y = 199, w = 60, h = 67, edge = () => { ctx.beginPath(); for (const [u, v] of [[5, 0], [w, 0], [w - 5, h], [0, h]]) ctx.lineTo(x + u, y + v); ctx.closePath(); };
-    ctx.save(); edge(); ctx.fillStyle = N.ink; ctx.fill(); ctx.save(); ctx.clip(); picture(r, m, 'hero', x, y, w, h); const g = ctx.createLinearGradient(0, y + 36, 0, y + h); g.addColorStop(0, fade(N.ink, 0)); g.addColorStop(1, fade(N.ink, 0.95)); ctx.fillStyle = g; ctx.fillRect(x, y + 30, w, h); ctx.restore();
-    edge(); ctx.lineJoin = 'round'; ctx.strokeStyle = N.ink; ctx.lineWidth = 3.4; ctx.stroke(); ctx.strokeStyle = this.topBox?.id === 'hero' ? N.gold : '#ffffff'; ctx.lineWidth = 1.1; ctx.stroke(); ctx.restore();
+    const { ctx } = r, m = this.hero(), x = view.l + 4, y = 199, w = 60, h = 67, asleep = this.M.car && out(this.M, m), on = this.M.car && this.busy(m), edge = () => { ctx.beginPath(); for (const [u, v] of [[5, 0], [w, 0], [w - 5, h], [0, h]]) ctx.lineTo(x + u, y + v); ctx.closePath(); };
+    if (on) glow(ctx, x + w / 2, y + h / 2, 52, N.gold, 0.35 + (reduced() ? 0 : Math.sin(this.t * 4) * 0.12));
+    ctx.save(); edge(); ctx.fillStyle = N.ink; ctx.fill(); ctx.save(); ctx.clip(); picture(r, m, 'hero', x, y, w, h); const g = ctx.createLinearGradient(0, y + 36, 0, y + h); g.addColorStop(0, fade(N.ink, 0)); g.addColorStop(1, fade(N.ink, 0.95)); ctx.fillStyle = g; ctx.fillRect(x, y + 30, w, h); if (asleep) { ctx.fillStyle = fade(N.ink, 0.6); ctx.fillRect(x, y, w, h); } ctx.restore();
+    edge(); ctx.lineJoin = 'round'; ctx.strokeStyle = N.ink; ctx.lineWidth = 3.4; ctx.stroke(); ctx.strokeStyle = on || this.topBox?.id === 'hero' ? N.gold : '#ffffff'; ctx.lineWidth = on ? 1.8 : 1.1; ctx.stroke(); ctx.restore();
+    if (asleep) txt(ctx, 'Stunned', x + w / 2, y + 38, 13, { align: 'center', italic: 1, line: 3, c: '#a9c9ff' });
     txt(ctx, m.short, x + 6, y + h - 5, 11, { italic: 1, line: 2.4, max: w - 14 });
-    m.skills.forEach((s, i) => { const X = x + 14 + i * 19, Y = y - 1, v = this.glow.get(m), hot = v?.icon === SKILLS[s].icon && this.glowOf(m) > 0; if (hot) glow(ctx, X, Y, 20, '#d58bff', 0.9); hexa(ctx, X, Y, 9.5); ctx.fillStyle = hot ? '#9a4bea' : N.plate; ctx.fill(); ctx.strokeStyle = m.off ? '#55607e' : '#ffb9ae'; ctx.lineWidth = 1; ctx.stroke(); if (m.off) ctx.globalAlpha = 0.4; drawIcon(r, SKILLS[s].icon, X - 6.5, Y - 6.5, 13); ctx.globalAlpha = 1; });
+    const gap = m.skills.length > 3 ? 16.5 : 18; m.skills.forEach((s, i) => { const X = x + 9 + i * gap, Y = y - 3, v = this.glow.get(m), hot = v?.icon === SKILLS[s].icon && this.glowOf(m) > 0, lit = this.M.car && this.live(m, s); if (hot) glow(ctx, X, Y, 20, '#d58bff', 0.9); hexa(ctx, X, Y, 9); ctx.fillStyle = hot || lit ? '#9a4bea' : N.plate; ctx.fill(); ctx.strokeStyle = lit ? '#ffffff' : '#55607e'; ctx.lineWidth = 1; ctx.stroke(); if (!lit && !hot) ctx.globalAlpha = 0.5; drawIcon(r, SKILLS[s].icon, X - 6, Y - 6, 12); ctx.globalAlpha = 1; });
   },
   // your deck and your discards: how many, and the last card that was put down lies open. A key each: pages.js
   drawPiles(r) {

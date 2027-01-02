@@ -52,7 +52,7 @@ export const title = {
     const modes = [
       { id: 'run', name: 'Cup run', icon: 'menu_cup', tone: UI.sun, text: 'Five stages on the pitch, a boss in each',
         saved: old && `${old.daily ? 'Daily run, stage' : 'Stage'} ${old.stageIdx + 1}${m ? `, match ${m.score.home} - ${m.score.away}` : ''}` },
-      { id: 'cards', name: 'Card mode', icon: 'menu_cards', tone: UI.sky, text: 'Five players, one deck, three stages',
+      { id: 'cards', name: 'Card mode', icon: 'menu_cards', tone: UI.sky, text: 'One Ace, one deck, three stages',
         saved: cardRun && `Stage ${(cardRun.stageIdx ?? 0) + 1} of 3` },
     ].map((it, i) => ({ ...it, box: modeBox(i) }));
     const lessons = { id: 'lessons', text: 'Tutorial', icon: 'menu_tutorial', sub: fame ? `Earn ${fame} Fame` : 'Done', pays: fame > 0 };

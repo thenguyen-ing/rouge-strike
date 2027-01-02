@@ -3,7 +3,7 @@
 // judgement, duel and cut-in: moments.js, pulling a card onto the table: drag.js, who has done something and the goal: flare.js.
 import { audio } from '../../audio.js';
 import { fx } from '../fx.js';
-import { newMatch, play, guards, nextMen, limitOf, AREA } from '../../engine/cardmode/rules.js';
+import { newMatch, play, guards, nextMen, limitOf, out } from '../../engine/cardmode/rules.js';
 import { decide } from '../../engine/cardmode/ai.js';
 import { encode, catchUp } from '../../engine/cardmode/replay.js';
 import { SKILLS, SUITS, TYPES, OWN, cardName, cardTag, isCurse, extra } from '../../data/cardmode.js';
@@ -174,12 +174,15 @@ this.call = null; this.notes.push({ s: e.side, icon: as, text: `${e.who.short}: 
     if (!quiet) audio.play('move');
   },
   limit(side) { return limitOf(this.M, this.M.teams[side]); },
-  keeps(side) { return `${side ? 'They keep' : 'You keep'} ${this.limit(side)} after this turn${side ? '' : `: your goal has ${this.M.teams[0].hp} HP`}`; },
+  keeps(side) { return `${side ? 'They keep' : 'You keep'} ${this.limit(side)} after this turn${side ? '' : `: your Ace has ${this.M.teams[0].hp} HP`}`; },
   over() { return Math.max(0, this.M.teams[0].hand.length - this.limit(0)); },
   more() { return this.M.turn < this.M.turns && nextMen(this.M).length > 0; },
-  // who acts for you, and for them, right now: they stand in the corners
-  hero() { const { M } = this; return M.side === 0 ? M.car : guards(M)[0] ?? M.teams[0].men[0]; },
-  foe() { const { M } = this; return M.side === 1 ? M.car : guards(M)[0] ?? M.teams[1].captain; },
+  // The corners belong to the Aces, whoever has the ball: yours, and of theirs the one who matters now
+  hero() { return this.M.teams[0].captain; },
+  foe() { const { M } = this, L = M.side === 1 ? [M.car] : guards(M); return L.find((m) => m?.skill) ?? M.teams[1].captain; },
+  // has he a part in this turn, and can this skill of his do something right now?
+  busy(m) { const { M } = this; return !out(M, m) && (M.car === m || (M.side !== m.side && guards(M).includes(m))); },
+  live(m, id) { const k = SKILLS[id].when; return !m.off && !out(this.M, m) && (k === 'team' || (this.busy(m) && (k === 'ball') === (this.M.car === m))); },
   // would the man this card is named after play it now?
   acts(c) { if (!c.sig) return false; const { M } = this; return (M.side === 0 ? [M.car] : [...guards(M), M.teams[0].men[0]]).some((m) => m?.skill === c.sig); },
 }, flights, moments, pages, tableInput, tableDraw, drag, flare, news, trackView);

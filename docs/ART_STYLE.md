@@ -85,8 +85,9 @@ Font Barlow Condensed, chỉ 500 và 700. Vẽ bằng `txt()` / `lines()`, đơn
 Vẽ trên khung 100 × 140.
 
 - **Trái trên:** số và chất. **Trái dưới:** icon hành động, để bài chồng nhau vẫn đọc được. **Dưới:** tên; lá Special có thêm một dòng lợi thế rất ngắn (`PLUS` trong `art.js`).
-- **Basic = ban ngày:** nền sáng, áo xám nhạt, khung thép mảnh, bảng tên màu phẳng.
+- **Basic = ban ngày:** nền sáng, áo trắng, khung thép mảnh, bảng tên màu phẳng.
 - **Special = trận đêm:** nền tối, áo sẫm, năng lượng cùng màu hành động, khung kim loại góc cắt, sao ✦ ở phải trên. Gồm lá `rare` và lá có tên riêng `sig`.
+- **Người trong tranh** đủ tay chân, không bao giờ là mystery player của game.
 - **Lá có tên riêng:** avatar cầu thủ dưới ô số; viền vàng bình thường, viền lục khi chính người đó đang được đánh.
 - **Curse:** tím đen, không số, không chất.
 - Mô tả chỉ hiện khi lá được phóng to.
@@ -98,7 +99,8 @@ Vẽ trên khung 100 × 140.
 - Sân phủ nền cả màn hình. HUD chỉ có: máu hai bên, bóng và lượt ở giữa, menu, bài đối thủ.
 - Sân vẽ sẵn trong `arena.webp`, khớp đúng với phép chiếu `proj(x 0..100, d 0..1, h)` trong `stage.js`. **Đổi `proj` thì phải vẽ lại tranh sân.** Vật trên sân luôn đặt qua `proj`.
 - Mỗi người có đế màu đội. Tên chỉ hiện ở người giữ bóng và người cản được.
-- Avatar người đang giữ bóng ở trái dưới, cạnh là chồng deck và chồng discard. Deck mở ra theo thứ tự ngẫu nhiên.
+- **Ace luôn ở trái dưới**, dù ai giữ bóng; cạnh là chồng deck và chồng discard. Viền vàng = Ace đang tham gia lượt này; skill sáng = dùng được ngay. Cạnh máu đối phương là Ace của họ.
+- **Mystery player** (đồng đội không skill): dáng người, áo, tay, chân đều tối, mặt chìm trong bóng, tóc ngắn rối không nổi bật; chỉ viền áo, tất và đế mang màu đội. Chân dung: `mystery.webp`. Deck mở ra theo thứ tự ngẫu nhiên.
 - Phán xét, duel, bài lộ: sân tối đi, tên trên sân ẩn, chỉ một thứ ở giữa, chờ "Go on".
 - Nói kết quả bằng hai chữ lớn ("Stolen", "Through") và tên người. Câu dài vào "Match so far".
 

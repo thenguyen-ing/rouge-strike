@@ -124,6 +124,7 @@ const FRAMES = { GK: ['tall', 'athletic', 'broad', 'normal'], DF: ['broad', 'tal
 const cache = new Map();
 export function lookOf(p) {
   if (!p) return LOOKS.fw5;
+  if (p.hidden) return HIDDEN[p.pos === 'GK' ? 1 : 0]; // a mystery player of the card mode
   if (p.masked) return MYSTERY; // a mystery player of a boss
   if (LOOKS[p.id]) return LOOKS[p.id];
   const key = `${p.name}|${p.pos}${p.mystery ? `|${p.style}` : ''}`;
@@ -136,6 +137,8 @@ export function lookOf(p) {
 }
 
 // Somebody unknown: the outline of a player in one colour.
+// The mystery player of the card mode: a man like everybody, but dark from head to foot, and his face is lost in the shadow of his hair
+const HIDDEN = [false, true].map((gk) => { const l = man(`hidden${gk}`, { build: 'normal', gk, skin: ['#2b2a40', '#1e1d30', '#14131f'], boots: 'black', hair: ['messy', ['#262530', '#17161f', '#3b3a48']], jaw: 'lean', eyes: ['cold', '#8a6a3a', '#4a321c'], brows: 'flat', nose: 'small', mouth: 'calm' }); return { ...l, look: { ...l.look, faceless: true } }; });
 export const shadowOf = (color) => ({ ...LOOKS.mf1, key: `flat${color}`, flat: color });
 
 const MYSTERY = shadowOf('#2c2140');

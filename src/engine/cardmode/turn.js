@@ -35,7 +35,7 @@ export function* settle(M) {
   const { car } = M; if (car.off === 'all') return;
   const by = guards(M).find((m) => trait(m, 'mark')), was = car.off;
   car.off = by ? 'own' : null;
-  if (by && !was && SKILLS[car.skill].when !== 'way' && !M.auto.has('mark')) { M.auto.add('mark'); yield skillBy(by, 'mark'); }
+  if (by && !was && car.skill && SKILLS[car.skill].when !== 'way' && !M.auto.has('mark')) { M.auto.add('mark'); yield skillBy(by, 'mark'); }
 }
 
 export function* start(M) {
@@ -49,11 +49,11 @@ export function* start(M) {
   }
   yield* settle(M);
   if (trait(car, 'echo') && M.passer) {
-    const id = M.passer.skill, lent = SKILLS[id].when === 'ball' && !skillsOf(car).includes(id) ? id : null, n = sum(car, 'echo');
+    const id = M.passer.skill, lent = SKILLS[id]?.when === 'ball' && !skillsOf(car).includes(id) ? id : null, n = sum(car, 'echo');
     yield { ...skillBy(car, 'echo'), copy: lent }; car.lent = lent; yield* draw(M, side, n, 'skill');
   }
   if (trait(car, 'mute')) {
-    const id = idOf(car, 'mute'), m = yield { ask: 'target', side, men: D.men.slice(), who: car, skill: id, why: 'mute' };
+    const id = idOf(car, 'mute'), able = D.men.filter((q) => skillsOf(q).length), m = yield { ask: 'target', side, men: able.length ? able : D.men.slice(), who: car, skill: id, why: 'mute' };
     if (m) { yield skillBy(car, 'mute'); m.off = 'all'; yield { ev: 'mute', side, who: m }; yield* settle(M); }
   }
   if (trait(car, 'steal') && D.hand.length > T.hand.length) { yield skillBy(car, 'steal'); yield* grab(M, side, D.hand[M.rng.int(D.hand.length)], 'hand', { who: car }); }

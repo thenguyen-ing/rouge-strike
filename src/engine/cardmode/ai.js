@@ -86,7 +86,7 @@ function may(M, T, q) {
 }
 // whom he picks for what
 const WHOM = {
-  mute: (M, L) => guards(M).find((m) => m.skills.length > 1) ?? guards(M)[0] ?? (M.z === 3 ? L[0] : L.find((m) => zoneFor(M.side, m.at) === Math.min(3, M.z + 1) && !out(M, m)) ?? L[0]),
+  mute: (M, L) => guards(M).find((m) => m.skills.length > 1 && L.includes(m)) ?? guards(M).find((m) => L.includes(m)) ?? (M.z === 3 ? L[0] : L.find((m) => zoneFor(M.side, m.at) === Math.min(3, M.z + 1) && !out(M, m)) ?? L[0]),
   push: (M, L) => (L.some((m) => zoneFor(M.side, m.at) === 3) ? null : L.find((m) => m.pos !== 'DF') ?? null),
   marshal: (M, L) => { const mid = L.filter((m) => zoneFor(M.side, m.at) === 2); return guards(M).length ? null : mid[1] ?? null; },
   challenge: (M, L) => guards(M).find((m) => L.includes(m)) ?? L[0],

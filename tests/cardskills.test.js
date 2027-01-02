@@ -9,11 +9,11 @@ import { trackers, inVain, better } from '../src/engine/cardmode/track.js';
 import { cardsLeft } from '../src/engine/cardmode/field.js';
 import { slow } from './slow.js';
 import { makeRng } from '../src/rng.js';
-import { packOf } from '../src/engine/cardmode/cards.js';
+import { packOf, posOf } from '../src/engine/cardmode/cards.js';
 import { newMatch, play, uses, limitOf, N } from '../src/engine/cardmode/rules.js';
-import { traits, whyNotLearn, RENAMED } from '../src/engine/cardmode/skills.js';
+import { traits, whyNotLearn } from '../src/engine/cardmode/skills.js';
 import { decide } from '../src/engine/cardmode/ai.js';
-import { bossOf, rivalAt } from '../src/engine/cardmode/rivals.js';
+import { bossOf } from '../src/engine/cardmode/rivals.js';
 import * as R from '../src/engine/cardmode/run.js';
 import { hasIcon } from '../src/ui/icons.js';
 
@@ -159,26 +159,25 @@ test('bosses: what they do to your turns', () => {
 });
 
 // ---- the run ----
-test('nobody in a team knows what a teammate knows, whatever is offered, bought or signed; what a boss has is never on offer', () => {
+test('what is on offer: nothing he knows, nothing for keepers, one of three helps against the boss; what a boss has is never on offer', () => {
   for (const id of Object.keys(BOSS_SKILLS)) { assert.ok(!SKILLS[id] && !SKILL_IDS.includes(id)); assert.ok(hasIcon(BOSS_SKILLS[id].icon)); assert.ok(BOSS_SKILLS[id].text.length < 105, id); }
   assert.equal(whyNotLearn('cannon', 'MF', ['lob'], ['lob', 'cannon']), 'A teammate has it'); assert.equal(whyNotLearn('secondlife', 'DF', ['wall']), 'Only for a keeper');
   for (let s = 1; s <= 60; s++) {
-    const run = R.newRun(YOU.skills, YOU.formation, s), rng = makeRng(s);
+    const run = R.newRun(YOU.ace, YOU.formation, s), rng = makeRng(s);
     for (let i = 0; i < 25; i++) {
-      run.coins = 9; const team0 = R.teamSkills(run), L = R.someSkills(run, 3), seat = rng.int(5), want = bossOf(run).against;
-      assert.ok(L.length === 3 && L.every((k) => !team0.includes(k)) && new Set(L).size === 3); assert.ok(L.some((k) => want.includes(k)) || want.every((k) => team0.includes(k) || [0, 1, 2, 3, 4].every((q) => R.cannotLearn(run, q, k))));
-      if (rng.chance(0.6)) R.learn(run, seat, L[0], R.full(run, seat) ? rng.int(2) : null); else { const C = R.candidates(run, seat); if (C.length) R.sign(run, seat, rng.pick(C)); if (rng.chance(0.4)) R.newStock(run); }
-      const now = R.teamSkills(run); assert.equal(new Set(now).size, now.length); assert.ok(!run.book || !now.includes(run.book), 'the book is never about something the team knows'); run.seats.forEach((q, k) => assert.equal(now.includes(q.skill), true, `seat ${k} keeps his own`));
+      run.coins = 9; run.stageIdx = i % 3; const L = R.someSkills(run, 3), want = bossOf(run).against; assert.ok(L.length === 3 && new Set(L).size === 3 && L.every((k) => !R.cannotLearn(run, k))); assert.ok(L.some((k) => want.includes(k)) || want.every((k) => R.cannotLearn(run, k)));
+      if (rng.chance(0.6)) R.learn(run, L[0], R.full(run) ? 1 + rng.int(3) : null); else R.newStock(run); assert.ok(run.books.every((k) => !run.skills.includes(k)));
     }
-    for (let st = 0; st < 3; st++) for (const kind of ['match', 'elite', 'boss']) { run.stageIdx = st; const f = rivalAt(run, { id: `n${s}`, kind }), K = [...f.skills, ...f.learned.flat()]; assert.equal(new Set(K).size, K.length, `${f.name} has a skill twice`); }
   }
 });
-test('bosses: nine teams that fit their formation, one for each stage, others in the next run; an old run still opens', () => {
+test('bosses: nine teams that fit their formation, one for each stage, others in the next run', () => {
   const met = new Set();
-  for (const b of BOSSES.flat()) { assert.ok(b.rules.every((k) => BOSS_SKILLS[k])); assert.ok(b.against.every((k) => SKILLS[k])); assert.equal(b.skills.length, 5); assert.deepEqual(b.skills.map((k) => SKILLS[k].pos), ['GK', ...b.formation.split('-').flatMap((n, i) => Array(+n).fill(['DF', 'MF', 'FW'][i]))], b.id); for (const [i, L] of Object.entries(b.learned)) for (const k of L) assert.ok(!whyNotLearn(k, SKILLS[b.skills[i]].pos, [b.skills[i]]), `${b.id}: ${k}`); }
-  for (let s = 1; s <= 40; s++) { const a = R.newRun(YOU.skills, YOU.formation, s), b = R.newRun(YOU.skills, YOU.formation, s, a.bosses); a.bosses.forEach((id, i) => { met.add(id); assert.notEqual(b.bosses[i], id); }); }
+  for (const b of BOSSES.flat()) {
+    assert.ok(b.rules.every((k) => BOSS_SKILLS[k])); const run = R.newRun(YOU.ace, YOU.formation, 1); assert.ok(b.against.every((k) => SKILLS[k] && (k === YOU.ace || !R.cannotLearn(run, k))), `${b.id}: an Ace can learn all that helps`); assert.ok(b.aces[b.captain], b.id);
+    for (const [i, L] of Object.entries(b.aces)) { const pos = posOf(b.formation)[i]; assert.equal(SKILLS[L[0]].pos, pos, b.id); L.slice(1).forEach((k) => assert.ok(!whyNotLearn(k, pos, [L[0]]), `${b.id}: ${k}`)); }
+  }
+  for (let s = 1; s <= 40; s++) { const a = R.newRun(YOU.ace, YOU.formation, s), b = R.newRun(YOU.ace, YOU.formation, s, a.bosses); a.bosses.forEach((id, i) => { met.add(id); assert.notEqual(b.bosses[i], id); }); }
   assert.equal(met.size, 9);
-  const old = R.pack(R.newRun(YOU.skills, YOU.formation, 1)); delete old.bosses; delete old.market; const back = R.unpack(JSON.parse(JSON.stringify(old))); assert.ok(bossOf(back).id); assert.equal(R.candidates(back, 1).length, 3);
 });
 
 // ---- duels, Poach, curses, what has been played before (2027-01) ----
@@ -212,16 +211,12 @@ test('curses: never played, never shown in a duel, never a good judgement, but a
 test('a goal of a boss puts a curse into your deck, twice a match at most; the run keeps it until it is taken out', () => {
   let most = 0; watch({ rules: ['badblood'], hp: [5, 9], n: 20 }, (v, M) => { most = Math.max(most, M.cursed.length); if (v.ev === 'curse') { assert.equal(v.side, 0); assert.ok(M.teams[0].draw.includes(v.card)); } }); assert.equal(most, 2);
   for (const b of BOSSES.flat()) assert.ok(b.rules.includes('badblood'));
-  const run = R.newRun(YOU.skills, YOU.formation, 3); R.goTo(run, R.openNodes(run)[0].id); run.phase = 'match'; run.cur = run.map.floors[0].find((n) => R.FIGHTS.includes(n.kind)).id; R.win(run, ['injure']); run.todo = [];
-  assert.equal(R.deckOf(run).length, 40); assert.equal(R.fullDeck(run).length, 41); assert.equal(R.unpack(JSON.parse(JSON.stringify(R.pack(run)))).curses[0].type, 'injure');
+  const run = R.newRun(YOU.ace, YOU.formation, 3); R.goTo(run, R.openNodes(run)[0].id); run.phase = 'match'; run.cur = run.map.floors[0].find((n) => R.FIGHTS.includes(n.kind)).id; R.win(run, ['injure']); run.todo = [];
+  assert.equal(run.deck.length, 20); assert.equal(R.fullDeck(run).length, 21); assert.equal(R.unpack(JSON.parse(JSON.stringify(R.pack(run)))).curses[0].type, 'injure');
   run.coins = 2; assert.ok(!R.cure(run, 0)); run.coins = 3; assert.ok(R.cure(run, 0)); assert.equal(run.coins, 0); assert.equal(run.curses.length, 0);
   const cure = WORKSHOP.options.find((o) => o.cure); run.todo = [{ kind: 'event', id: WORKSHOP.id }]; assert.ok(!R.canChoose(run, cure)); R.addCurse(run, 'confuse'); assert.ok(R.canChoose(run, cure)); R.choose(run, cure); assert.equal(run.todo[0].cure, 1); assert.ok(R.cure(run, 0)); assert.equal(run.todo.length, 0);
   for (let i = 0; i < 20; i++) R.addCurse(run); assert.equal(run.curses.length, MAX_CURSES);
   for (const e of EVENTS) for (const o of e.options) if (o.curse) { run.curses = []; run.coins = 9; run.todo = [{ kind: 'event', id: e.id }]; assert.ok(R.choose(run, o).curse); assert.equal(run.curses.length, 1); }
-});
-test('a run that knows skills by their old names still opens', () => {
-  const d = R.pack(R.newRun(['staredown', 'enforcer', 'cardsharp', 'lob', 'underdog'], '1-2-1', 2)), back = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [b, a]));
-  const old = JSON.parse(JSON.stringify(d), (k, v) => back[v] ?? v); delete old.curses; assert.equal(old.seats[0].skill, 'pair'); const run = R.unpack(old); assert.deepEqual(run.seats.map((s) => s.skill), ['staredown', 'enforcer', 'cardsharp', 'lob', 'underdog']); assert.deepEqual(run.curses, []); assert.ok(run.seats[0].cards.some((c) => c.sig === 'staredown'));
 });
 test('what has been played before: the card that would be in vain is known before it is played', () => {
   let o = at({ mine: 'shoot r,shoot g,coach r', they: { 0: ['sameagain'] }, way: false }); o.B.last = 'red'; const U = (as, s) => uses(o.M).find((u) => u.as === as && u.card.suit === s);

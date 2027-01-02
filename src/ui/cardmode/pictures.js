@@ -1,7 +1,7 @@
 // Card mode: the painted pictures in assets/cards: one for each kind of card and class (`shoot_basic`, `shoot_special` ...), the stadium, the dressing room, the pitch of the map, the ball
 // and the rings under the players. Loaded when the mode is opened; until then, and where a picture is missing, everything is drawn without them.
 const TYPES = ['shoot', 'dribble', 'onetwo', 'block', 'tackle', 'intercept', 'coach', 'fast', 'restrict', 'foresee', 'exhaust', 'poach'];
-export const FILES = [...TYPES.flatMap((t) => [`${t}_basic`, `${t}_special`]), 'confuse_basic', 'injure_basic', 'arena', 'room', 'sheet', 'ui_ball', 'ui_ring0', 'ui_ring1'];
+export const FILES = [...TYPES.flatMap((t) => [`${t}_basic`, `${t}_special`]), 'confuse_basic', 'injure_basic', 'mystery', 'arena', 'room', 'sheet', 'ui_ball', 'ui_ring0', 'ui_ring1'];
 const images = {};
 let ready = 0, going = null;
 export const loadPictures = (then = () => {}) => {

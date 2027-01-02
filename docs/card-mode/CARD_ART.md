@@ -5,7 +5,7 @@
 ## 1. Hướng hình ảnh
 
 - **Lá bài thuộc về hành động, không thuộc về cầu thủ.** Người trong tranh không lộ mặt, áo trơn, không số, không logo.
-- **Basic = ban ngày:** nền sáng, áo xám nhạt, nét cọ màu. Đọc nhanh, không tranh chỗ với lá Special.
+- **Basic = ban ngày:** nền sáng, áo trắng, nét cọ màu. Đọc nhanh, không tranh chỗ với lá Special.
 - **Special = trận đêm:** sân vận động tối, áo sẫm, viền sáng và năng lượng cùng màu hành động.
 - Cùng hành động thì cùng màu, cùng dáng chính. Vì vậy Special Shoot vẫn là Shoot khi chỉ liếc qua.
 
