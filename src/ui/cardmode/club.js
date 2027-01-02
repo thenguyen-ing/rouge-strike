@@ -1,164 +1,155 @@
-// Card mode: your deck and the shop. The deck of all five lies open in order, counted below by suit and type (a tap on a count picks those cards out);
-// the players have a page of their own. The board at the right follows what is chosen: the shop, a card, a player. The same screen lets you pick a gold card (`card` waits in run.todo) and improve cards for nothing (`free`).
-import { W } from '../renderer.js';
-import { C, COAL, UI, WHITE, LINE } from '../theme.js';
-import { page, banner, button, panel, popup, tab, veil } from '../chrome.js';
-import { posTag } from '../cards.js';
-import { coin } from '../common.js';
+// Card mode: your deck and the shop, on three pages: Shop (special cards, a skill, the goal), Deck (all of it in order, improve one; a tap on a count picks those
+// cards out), Players (who they are, sign another). The same screen lets you pick a special card (`card` waits in run.todo) and improve cards for nothing (`free`).
 import { drawIcon } from '../icons.js';
-import { enter } from '../motion.js';
-import { general, tapScreen } from './people.js';
-import { drawCard, heart, mug, suitIcon } from './art.js';
-import { SORTS, sorted, tally, countSpots, drawCounts } from './deck.js';
-import { cardName, extra, goldOf, isCurse, SKILLS, SUITS, SUIT_IDS, TYPES } from '../../data/cardmode.js';
+import { reduced, stir } from '../motion.js';
 import { audio } from '../../audio.js';
+import { general, tapScreen } from './people.js';
+import { drawCard, mug, picture, typeBadge, suitIcon } from './art.js';
+import { SORTS, sorted, tally, TYPE_IDS } from './deck.js';
+import { cardName, goldOf, isCurse, SKILLS, SUITS, SUIT_IDS, TYPES, OWN, RARES } from '../../data/cardmode.js';
 import * as R from '../../engine/cardmode/run.js';
+import { room, purse, keys, board, title, over } from './frame.js';
+import { shade, cross } from './pages.js';
+import { N, toneOf, fade, txt, lines, plate, coin, hexa, glow } from './ink.js';
 
-const CARD = { w: 31, h: 41 }, PLACE = (k, n = 40) => { const cols = Math.max(10, Math.ceil(n / 4)); return { x: 8 + (k % cols) * (311.4 / (cols - 1)), y: 31 + Math.floor(k / cols) * 43, ...CARD }; }, COUNT = { x: 8, y: 205 };
-const ROW = (i) => ({ x: 8, y: 31 + i * 35, w: 343, h: 32 }), HIS = (j) => ({ x: 74 + j * 34.6, y: 217, ...CARD });
-const PAGES = [['deck', 'Deck'], ['team', 'Players']].map(([id, label], i) => ({ id, label, x: 146 + i * 60, y: 6, w: 57, h: 17 })), SORT = Object.keys(SORTS).map((by, i) => ({ by, x: 226 + i * 42.4, y: 205, w: 40, h: 13 }));
-const SIDE = { x: 358, y: 32, w: 114, h: 230 }, IN = SIDE.x + 7;
-const LAID = [0, 1, 2].map((i) => ({ x: 70 + i * 116, y: 64, w: 108, h: 136 }));
-const key = (w, y, h = 18, x = 0) => ({ x: IN + x, y, w, h });
-const GOOD = (i) => ({ x: IN + i * 34.5, y: 47, w: 31, h: 41 });
+const PAGES = [['shop', 'Shop'], ['deck', 'Deck'], ['team', 'Players']], SIDE = { x: 328, y: 47, w: 148 }, GO = { x: 350, y: 226, w: 124, h: 40 };
+// up to 48 cards, always all of them: eight in a row, ten when there are curses
+const CELL = (k, n) => { const c = n > 40 ? 10 : 8, w = 317 / c; return { x: 4 + (k % c) * w, y: 46 + Math.floor(k / c) * 44, w, h: 44 }; }, SEAT = (i) => ({ x: 6 + i * 63, y: 48, w: 60, h: 172 });
+const key = (y, h = 36, x = SIDE.x + 4, w = SIDE.w - 8) => ({ x, y, w, h }), COUNT = (i) => ({ x: SIDE.x + 3 + (i % 4) * 36, y: 50 + Math.floor(i / 4) * 32.5, w: 35, h: 32 });
 
 export const club = tapScreen({
   sort: 'type',
   // run = state of engine/cardmode/run.js, leave = back to the way, exit = to the title, save = after every change
-  open(run, { leave, exit, save }) { Object.assign(this, { run, leave, exit, save, mode: this.first(run), card: null, sel: null, seat: null, look: null, signing: false, sale: null, page: 'deck', only: null, t: 0, since: 0, focus: null }); },
+  open(run, { leave, exit, save }) { Object.assign(this, { run, leave, exit, save, mode: this.first(run), card: null, sel: null, seat: null, look: null, zoom: null, signing: false, sale: null, page: 'shop', only: null, said: null, t: 0, since: 0, focus: null }); },
   first: (run) => ({ card: 'prize', free: 'free' }[run.todo[0]?.kind] ?? 'shop'),
-  to(mode, o = {}) { Object.assign(this, { mode, sel: null, seat: null, look: null, signing: false, since: this.t, focus: null }, o); },
-  press(s) { if (s.off) { audio.play('error'); return; } audio.play(s.cost ? 'coin' : 'ok'); s.act(); if (!s.leaves) this.save(); },
+  to(mode, o = {}) { Object.assign(this, { mode, sel: null, seat: null, look: null, zoom: null, signing: false, since: this.t, focus: null }, o); },
+  press(s) { if (s.off) { audio.play('error'); this.say(s.why ?? (s.cost ? 'Not enough coins' : 'Not now')); return; } audio.play(s.cost ? 'coin' : 'ok'); s.act(); if (!s.leaves) this.save(); },
+  say(text, good = false) { this.said = { text, good, at: this.t }; },
   // the card has its place (or none)
   placed() {
-    if (this.sale) { this.run.sale = this.run.sale.filter((c) => c !== this.sale); this.sale = null; this.to('shop', { card: null }); this.save(); return; }
+    if (this.sale) { this.run.sale = this.run.sale.filter((c) => c !== this.sale); this.sale = null; this.to('shop', { card: null }); this.say('In your deck', true); this.save(); return; }
     R.done(this.run); this.after();
   },
   after() { this.save(); if (['card', 'free'].includes(this.run.todo[0]?.kind)) this.to(this.first(this.run), { card: null }); else this.leave(); },
   // the whole deck in order: { c, i: whose, j: which of his }; i = -1: a curse, which is nobody's
   cards() { return sorted([...this.run.seats.flatMap((s, i) => s.cards.map((c, j) => ({ c, i, j }))), ...this.run.curses.map((c, j) => ({ c, i: -1, j }))], this.sort, (q) => q.c); },
-  team() { return this.mode === 'shop' && this.page === 'team'; },
-  rows() { return this.run.seats.map((s, i) => (this.look && this.seat === i ? R.seatWith(this.run, i, this.look) : s)); },
+  shown() { return this.mode === 'shop' ? this.page : 'deck'; },
+  picked() { return this.sel && (this.sel[0] < 0 ? this.run.curses[this.sel[1]] : this.run.seats[this.sel[0]].cards[this.sel[1]]); },
+
   spots() {
-    const { run, mode } = this, L = [], add = (id, b, act, o = {}) => L.push({ id, ...b, act, ...o }), exit = (b, back) => add('exit', b, () => this.exit(), { label: 'Exit', back, leaves: true });
+    const { run, mode } = this, L = [], add = (id, b, act, o = {}) => L.push({ id, ...b, act, ...o }), poor = (n) => run.coins < n, cost = R.COST;
+    if (this.zoom) { // a card of the shop, large
+      add('buy', { x: 300, y: 180, w: 156, h: 42 }, () => { const c = this.zoom; this.sale = c; this.to('swap', { card: c }); }, { label: 'Buy', cost: cost.rare, off: poor(cost.rare), main: true });
+      add('back', { x: 438, y: 6, w: 38, h: 36 }, () => { this.zoom = null; }, { back: true, close: true }); return L;
+    }
     if (mode === 'prize') {
-      (run.todo[0]?.cards ?? []).forEach((c, i) => add(`p${i}`, LAID[i], () => this.to('swap', { card: c }), { main: i === 1 }));
-      add('skip', { x: 196, y: 210, w: 88, h: 18 }, () => this.placed(), { label: 'Take none', leaves: true });
-      exit({ x: 372, y: 210, w: 40, h: 18 }, true);
+      (run.todo[0]?.cards ?? []).forEach((c, i) => add(`p${i}`, { x: 30 + i * 146, y: 44, w: 128, h: 178 }, () => this.to('swap', { card: c }), { main: i === 1, prize: c }));
+      add('skip', { x: 180, y: 228, w: 120, h: 38 }, () => this.placed(), { label: 'Take none', tone: 'navy', leaves: true }); add('exit', { x: 412, y: 228, w: 62, h: 38 }, () => this.exit(), { label: 'Exit', tone: 'navy', back: true, leaves: true });
       return L;
     }
-    if (mode === 'shop') for (const b of PAGES) add(b.id, b, () => this.to('shop', { page: b.id }), { page: true });
-    if (this.team()) run.seats.forEach((s, i) => add(`s${i}`, ROW(i), () => this.to('shop', { seat: i })));
-    else {
-      this.cards().forEach(({ i, j }, k, A) => add(`c${i},${j}`, PLACE(k, A.length), () => { this.sel = [i, j]; this.seat = null; this.signing = false; }, { main: !k && mode !== 'shop' }));
-      for (const b of countSpots(COUNT.x, COUNT.y)) add(b.id, b, () => { this.only = this.only === b.only ? null : b.only; });
-      for (const b of SORT) add(`by ${b.by}`, b, () => { this.sort = b.by; });
+    if (mode === 'shop') { PAGES.forEach(([id, label], i) => add(id, { x: 6 + i * 82, y: 4, w: 78, h: 36 }, () => this.to('shop', { page: id }), { label, tone: this.page === id ? 'red' : 'navy', size: 16 })); add('exit', { x: 256, y: 4, w: 62, h: 36 }, () => this.exit(), { label: 'Exit', tone: 'navy', size: 14, leaves: true }); }
+    const page = this.shown();
+    if (page === 'shop') {
+      run.sale.forEach((c, i) => { const open = () => { this.zoom = c; }; add(`g${i}`, { x: 10 + i * 98, y: 48, w: 88, h: 124 }, open, { good: c }); add(`b${i}`, { x: 12 + i * 98, y: 177, w: 84, h: 36 }, open, { label: 'Buy', cost: cost.rare, off: poor(cost.rare) }); });
+      add('stock', { x: 10, y: 226, w: 148, h: 40 }, () => { R.newStock(run); }, { label: 'New goods', cost: cost.stock, tone: 'navy', off: poor(cost.stock) });
+      const best = run.hp >= R.MAX_HP; add('hp', { x: 164, y: 226, w: 162, h: 40 }, () => { if (R.thicken(run)) this.say('Your goal is stronger', true); }, { label: best ? 'Goal at its best' : run.grown ? 'Goal: next stage' : 'Goal +1 HP', cost: run.grown || best ? 0 : cost.hp, tone: 'navy', off: run.grown || best || poor(cost.hp), why: best ? 'At its best' : run.grown ? 'Once a stage' : null });
+      if (run.book) add('book', { x: 316, y: 175, w: 152, h: 38 }, () => { R.buyBook(run); this.save(); this.leave(); }, { label: 'Teach', book: run.book, cost: cost.skill, off: poor(cost.skill), leaves: true });
     }
-    if (mode === 'swap') {
-      const why = this.sel && R.whyNot(run, ...this.sel, this.card);
-      if (this.sel) add('swap', key(100, 218), () => { if (this.sale && !R.pay(run, 'rare')) return; R.swap(run, ...this.sel, this.card); this.placed(); }, { label: this.sale ? 'Buy and swap' : 'Swap', cost: this.sale ? R.COST.rare : 0, primary: true, off: !!why, leaves: true });
-      add('back', key(100, 239), () => { if (this.sale) { this.sale = null; this.to('shop', { card: null }); } else this.to('prize', { card: null }); }, { label: 'Back', back: true });
-    } else if (this.sel?.[0] < 0) {
-      const nothing = R.freeOf(run, 'cure') > 0; if (mode === 'shop' || nothing) add('cure', key(100, 218), () => { if (!R.cure(run, this.sel[1])) return; this.sel = null; if (nothing) this.after(); }, { label: 'Take it out', cost: nothing ? 0 : R.COST.cure, primary: true, off: !R.canImprove(run, 'cure') });
-      add('back', key(100, 239), () => { this.sel = null; }, { label: 'Back', back: true });
-    } else if (this.sel) {
-      const c = run.seats[this.sel[0]].cards[this.sel[1]], free = mode === 'free', cost = (w) => (free ? 0 : R.COST[w]), work = (f) => () => { f(); if (free && run.todo[0]?.kind !== 'free') this.after(); };
-      if (!c.sig && !c.rare && (!free || R.freeOf(run, 'gold'))) add('gold', key(100, 148), work(() => R.gild(run, ...this.sel)), { label: 'Make it gold', cost: cost('gold'), off: !R.canImprove(run, 'gold') });
-      if (!free || R.freeOf(run, 'suit')) SUIT_IDS.forEach((s, i) => add(`d${s}`, key(23, 186, 22, i * 25.6), work(() => R.dye(run, ...this.sel, s)), { suit: s, off: c.suit === s || !R.canImprove(run, 'suit') }));
-      add('back', key(100, 239), () => { this.sel = null; }, { label: 'Back', back: true });
-    } else if (this.seat !== null) {
-      if (this.look) add('sign', key(100, 218), () => { R.sign(run, this.seat, this.look); this.to('shop'); }, { label: 'Sign him', primary: true, cost: R.COST.sign, off: run.coins < R.COST.sign });
-      else if (this.signing) R.candidates(run, this.seat).forEach((s, i) => { add(`n${s}`, key(100, 104 + i * 32, 28), () => { this.look = s; }, { man: s }); });
-      else if (R.candidates(run, this.seat).length) add('other', key(100, 218), () => { this.signing = true; this.focus = null; }, { label: 'Sign another' });
-      add('back', key(100, 239), () => { if (this.look) this.look = null; else if (this.signing) this.signing = false; else this.seat = null; }, { label: 'Back', back: true });
-    } else if (mode === 'free') {
-      add('stop', key(100, 239), () => { R.done(run); this.after(); }, { label: 'That is enough', leaves: true });
-    } else {
-      run.sale.forEach((c, i) => add(`g${i}`, GOOD(i), () => { this.sale = c; this.to('swap', { card: c }); }, { off: run.coins < R.COST.rare }));
-      if (run.book) add('book', key(100, 117, 26), () => { R.buyBook(run); this.save(); this.leave(); }, { book: run.book, cost: R.COST.skill, off: run.coins < R.COST.skill, leaves: true });
-      const best = run.hp >= R.MAX_HP;
-      add('hp', key(100, 187), () => R.thicken(run), { label: best ? 'Goal: at its best' : run.grown ? 'Goal: next stage' : 'Goal +1 HP', cost: run.grown || best ? 0 : R.COST.hp, off: run.grown || best || run.coins < R.COST.hp });
-      add('stock', key(100, 208), () => R.newStock(run), { label: 'New goods', cost: R.COST.stock, off: run.coins < R.COST.stock });
-      add('go', key(100, 236, 21), () => this.leave(), { label: 'To the map', primary: true, main: true, back: true, leaves: true });
-    }
-    if (mode === 'shop' || mode === 'free') exit({ x: 316, y: 6, w: 38, h: 15 }, mode === 'free' && !this.sel);
+    if (page === 'deck') this.deckSpots(add, poor);
+    if (page === 'team') this.teamSpots(add, poor);
+    if (mode === 'shop') add('go', GO, () => this.leave(), { label: 'To the map', hot: true, main: true, back: this.sel === null && this.seat === null, leaves: true });
     return L;
   },
-  // the page of the players: who they are and what they know, below the eight cards of the one chosen
-  drawTeam(p, F) {
-    const T = (s, x, y, o = {}) => p.text(s, x, y, { size: 7.6, ...o }), L = this.rows(), who = L[this.seat];
-    L.forEach((s, i) => {
-      const m = general(s.skill, 0), b = ROW(i), on = this.seat === i, hot = on || F?.id === `s${i}`, own = [s.skill, ...s.learned];
-      panel(p, b.x, b.y, b.w, b.h, { tone: on ? UI.lit : WHITE, edge: hot ? UI.main : COAL, cut: 5, shadow: 1.6, line: hot ? 1.5 : 0.8 });
-      mug(p, m, b.x + 4, b.y + 3, 26); posTag(p, m.pos, b.x + 35, b.y + 5, { w: 17, h: 9 }); T(m.short, b.x + 35, b.y + 18, { bold: true, size: 8.4, max: 52 });
-      for (let n = 0; n < 3; n++) { const x = b.x + 92 + n * 84, k = own[n]; if (k) { drawIcon(p, SKILLS[k].icon, x, b.y + 7, 18); T(SKILLS[k].name, x + 21, b.y + 12, { bold: true, size: 7.8, c: n ? C.text : C.red, max: 60 }); } else { p.outline(x + 1, b.y + 8, 16, 16, LINE, 0.8); T('Free', x + 21, b.y + 12, { c: C.dim }); } }
-    });
-    if (!who) { T('Tap a player: his skills, his cards, and who could take his place.', 12, 222, { c: C.dim, size: 8.2, max: 336 }); return; }
-    const m = general(who.skill, 0); T('His eight', 12, 222, { bold: true, size: 8.4, max: 58 }); T('cards', 12, 233, { bold: true, size: 8.4 });
-    who.cards.forEach((c, j) => drawCard(p, c.sig ? { ...c, man: m } : c, HIS(j), {}));
-  },
-  draw(q, p) {
-    const { run, mode } = this, T = (s, x, y, o = {}) => p.text(s, x, y, { size: 7.6, ...o }), wrap = (s, n, x, y, o = {}, max = 9) => { const L = p.wrap(s, n).slice(0, max); L.forEach((t, i) => T(t, x, y + i * 8.6, { c: C.dim, max: SIDE.w - 12, ...o })); return y + L.length * 8.6; };
-    const spots = this.spots(), F = spots.find((s) => s.id === this.focus), free = mode === 'free' ? run.todo[0] : null;
-    page(p); banner(p, mode === 'shop' ? 'Deck and shop' : 'Your deck', 13, 3, 15);
-    if (mode === 'shop') for (const b of PAGES) tab(p, b, b.label, { on: this.page === b.id, focus: F?.id === b.id });
-    else T(mode === 'swap' ? 'Which card makes room for the new one?' : free?.cure ? 'Choose a curse: it leaves your deck.' : free?.gold ? 'Choose a plain card: it becomes gold.' : `Choose cards for another suit: ${free?.suit ?? 0} left.`, 112, 11, { c: free ? C.red : C.dim, bold: !!free, size: 8.2, max: 200 });
-    for (let i = 0; i < run.hp; i++) heart(p.ctx, 370 + i * 11, 14, 4.6, UI.main);
-    coin(p, 446, 14, 6); T(run.coins, W - 9, 8.4, { bold: true, size: 11, align: 'right' });
-    if (this.team()) this.drawTeam(p, F);
-    else {
-      this.cards().forEach(({ c, i, j }, k, A) => {
-        const sel = this.sel?.[0] === i && this.sel[1] === j, other = this.only && c.type !== this.only && c.suit !== this.only;
-        drawCard(p, c.sig ? { ...c, man: general(c.sig, 0) } : c, PLACE(k, A.length), { on: sel, lit: F?.id === `c${i},${j}`, off: other || (mode === 'swap' && !!R.whyNot(run, i, j, this.card)) || (!!free?.gold && !!(c.rare || c.sig || isCurse(c))) || (!!free?.suit && isCurse(c)) || (!!free?.cure && !isCurse(c)), name: `deck ${i} ${j}` });
-      });
-      drawCounts(p, R.deckOf(run), COUNT.x, COUNT.y, { only: this.only, focus: F?.id });
-      T('Sort by', 221, 207.5, { c: C.dim, align: 'right', size: 7.2 }); for (const b of SORT) tab(p, b, SORTS[b.by], { on: this.sort === b.by, focus: F?.id === `by ${b.by}`, size: 7.4 });
-    }
-    panel(p, SIDE.x, SIDE.y, SIDE.w, SIDE.h, { tone: WHITE, edge: COAL, cut: 7, shadow: 2.4 });
-    const about = (c, y, who) => { T(cardName(c), IN, y, { bold: true, size: 10, max: 100 }); const e = extra(c, who); let k = y + 14; if (e) k = wrap(e, 27, IN, k, { c: C.red }, 5) + 2; return wrap(cardName(c) === TYPES[c.type].name ? TYPES[c.type].text : `${TYPES[c.type].name}. ${TYPES[c.type].text}`, 27, IN, k, {}, 6); };
-    const price = (n, y) => { coin(p, IN + 84, y + 4.8, 4); T(n, IN + 100, y, { bold: true, align: 'right', size: 8.4 }); };
+  deckSpots(add, poor) {
+    const { run, mode } = this, cost = R.COST, c = this.picked(), none = () => { this.sel = null; }, free = mode === 'free';
+    this.cards().forEach(({ i, j }, k, A) => add(`c${i},${j}`, CELL(k, A.length), () => { this.sel = [i, j]; }, { main: !k && mode !== 'shop', cell: [i, j] }));
     if (mode === 'swap') {
-      drawCard(p, this.card, { x: IN, y: 40, w: 38, h: 50 }); T('New card', IN + 45, 44, { c: C.dim }); T(cardName(this.card), IN + 45, 54, { bold: true, size: 8.4, max: 56 }); wrap(extra(this.card) || TYPES[this.card.type].text, 15, IN + 45, 66, { max: 56 }, 5);
-      p.rect(IN, 114, 100, 0.8, LINE);
-      if (this.sel?.[0] < 0) wrap('A curse makes no room for another card.', 27, IN, 120, { c: C.red }); else if (this.sel) { const s = run.seats[this.sel[0]], c = s.cards[this.sel[1]], why = R.whyNot(run, ...this.sel, this.card); T('Goes out', IN, 119, { c: C.dim }); about(c, 129, general(s.skill, 0).short); if (why) T(why, IN, 208, { c: C.red, bold: true, max: 100 }); } else wrap('Tap a card of your deck. The deck always has 40.', 27, IN, 120);
-    } else if (this.sel?.[0] < 0) {
-      const c = run.curses[this.sel[1]]; drawCard(p, c, { x: IN + 31, y: 42, w: 38, h: 50 }); T(cardName(c), IN, 100, { bold: true, size: 10 }); const y = wrap(TYPES[c.type].text, 27, IN, 114, { c: C.red });
-      wrap('No suit and no number: a judgement with it fails. It stays until you take it out.', 27, IN, y + 4);
-    } else if (this.sel) {
-      const s = run.seats[this.sel[0]], c = s.cards[this.sel[1]]; about(c, 38, general(s.skill, 0).short);
-      if (!c.sig && !c.rare) { const k = { type: c.type, rare: goldOf(c.type) }; T(`Gold: ${cardName(k)}`, IN, 118, { bold: true, max: 100, size: 8.4 }); wrap(extra(k), 27, IN, 129, { c: C.red }, 2); }
-      if (!free || free.suit) { T('Other suit', IN, 173, { bold: true, size: 8.4 }); if (free) T(`${free.suit} left`, IN + 100, 173.6, { bold: true, align: 'right', c: C.red }); else price(R.COST.suit, 173.2); }
-    } else if (this.seat !== null) {
-      const s = this.look ? R.seatWith(run, this.seat, this.look) : run.seats[this.seat], m = general(s.skill, 0), pickNew = this.signing && !this.look;
-      mug(p, m, IN, 38, 22); T(m.short, IN + 28, 40, { bold: true, size: 9.4, max: 70 }); T(pickNew ? 'Who comes instead?' : `${s.learned.length + 1} of 3 skills`, IN + 28, 51, { c: C.dim, max: 70 });
-      if (pickNew) wrap('What you have taught, won and paid for stays. New goods bring other names.', 27, IN, 66, {}, 4);
-      else [s.skill, ...s.learned].forEach((k, i) => { const y = 66 + i * 49; drawIcon(p, SKILLS[k].icon, IN, y, 12); T(SKILLS[k].name, IN + 16, y + 1, { bold: true, size: 8.6, c: C.red, max: 84 }); wrap(SKILLS[k].text, 28, IN, y + 14, { c: C.text, size: 7.2 }, 4); });
-    } else if (free) {
-      T('For nothing', IN, 40, { bold: true, size: 10 }); wrap(free.cure ? 'One curse leaves your deck for good. Tap a black card.' : free.gold ? 'One plain card becomes a gold card. It keeps its suit and its number.' : 'The suit decides judgements, and what your skills can do with a card.', 27, IN, 55);
+      const why = this.sel && R.whyNot(run, ...this.sel, this.card);
+      if (this.sel) add('swap', key(182, 38), () => { if (this.sale && !R.pay(run, 'rare')) return; R.swap(run, ...this.sel, this.card); this.placed(); }, { label: 'Swap', cost: this.sale ? cost.rare : 0, hot: !why, off: !!why, why, leaves: true });
+      add('back', GO, () => { if (this.sale) { this.sale = null; this.to('shop', { card: null }); } else this.to('prize', { card: null }); }, { label: 'Back', tone: 'navy', back: true }); return;
+    }
+    if (this.sel?.[0] < 0) {
+      const nothing = R.freeOf(run, 'cure') > 0; if (mode === 'shop' || nothing) add('cure', key(182, 38), () => { if (!R.cure(run, this.sel[1])) return; this.sel = null; if (nothing) this.after(); else this.say('It is gone', true); }, { label: 'Take it out', cost: nothing ? 0 : cost.cure, off: !R.canImprove(run, 'cure') });
+    } else if (c) {
+      const pay = (w) => (free ? 0 : cost[w]), work = (f) => () => { f(); if (free && run.todo[0]?.kind !== 'free') this.after(); };
+      if (!free || R.freeOf(run, 'suit')) SUIT_IDS.forEach((s, n) => add(`d${s}`, { x: 404 + (n % 2) * 36, y: 64 + Math.floor(n / 2) * 37, w: 35, h: 35 }, work(() => R.dye(run, ...this.sel, s)), { suit: s, cost: pay('suit'), off: c.suit === s || !R.canImprove(run, 'suit'), why: c.suit === s ? 'It has this suit' : null }));
+      if (!c.sig && !c.rare && (!free || R.freeOf(run, 'gold'))) add('gold', key(182, 38), work(() => R.gild(run, ...this.sel)), { label: 'Make special', cost: pay('gold'), off: !R.canImprove(run, 'gold') });
     } else {
-      T('Gold cards', IN, 35.5, { bold: true, size: 8.4 }); price(R.COST.rare, 35.5);
-      if (!run.sale.length) T('Sold out', IN + 50, 62, { c: C.dim, align: 'center' });
-      run.sale.forEach((c, i) => drawCard(p, c, GOOD(i), { lit: F?.id === `g${i}`, off: run.coins < R.COST.rare, name: `good ${i}` }));
-      T('Skill to teach', IN, 104, { bold: true, size: 8.4 });
-      if (run.book) { price(R.COST.skill, 104); wrap(SKILLS[run.book].text, 29, IN, 148, { size: 7.2 }, 4); } else wrap('Sold. New goods bring another.', 27, IN, 118);
+      [...TYPE_IDS, ...SUIT_IDS].forEach((t, i) => add(`only ${t}`, COUNT(i), () => { this.only = this.only === t ? null : t; }, { count: t }));
+      Object.keys(SORTS).forEach((by, n) => add(`by ${by}`, { x: 330 + n * 49, y: 184, w: 47, h: 36 }, () => { this.sort = by; }, { label: SORTS[by], tone: this.sort === by ? 'red' : 'navy', size: 11.5 }));
     }
-    for (const s of spots) {
-      const focus = F === s;
-      if (s.suit) { panel(p, s.x, s.y, s.w, s.h, { tone: s.off ? UI.off : WHITE, edge: focus ? UI.main : COAL, cut: 4, shadow: 1.2 }); p.ctx.globalAlpha = s.off ? 0.4 : 1; suitIcon(p, s.suit, s.x + 4.5, s.y + 4, 14); p.ctx.globalAlpha = 1; } else if (s.man) {
-        const m = general(s.man, 0); panel(p, s.x, s.y, s.w, s.h, { tone: WHITE, edge: focus ? UI.main : COAL, cut: 4, shadow: 1.4 }); mug(p, m, s.x + 2.5, s.y + 1.5, s.h - 3); T(m.short, s.x + 28, s.y + s.h / 2 - 8.6, { bold: true, size: 7.8, max: 50 }); T(SKILLS[s.man].name, s.x + 28, s.y + s.h / 2 + 0.6, { size: 6.8, c: C.red, max: 50, bold: true }); coin(p, s.x + 84, s.y + s.h / 2, 3.6); T(R.COST.sign, s.x + 96, s.y + s.h / 2 - 4.4, { bold: true, align: 'right' });
-      } else if (s.book) { panel(p, s.x, s.y, s.w, s.h, { tone: s.off ? UI.off : WHITE, edge: focus ? UI.main : COAL, cut: 4, shadow: 1.6 }); drawIcon(p, SKILLS[s.book].icon, s.x + 3, s.y + 3, 20); T(SKILLS[s.book].name, s.x + 27, s.y + 8, { bold: true, size: 9, max: 68 }); } else if (s.label && !s.page && mode !== 'prize') button(p, s, s.cost ? `${s.label}: ${s.cost}` : s.label, { primary: s.primary, disabled: s.off, focus, size: 8.8, name: s.id });
+    if (this.sel) add('back', { x: 428, y: 4, w: 1, h: 1 }, none, { back: true }); // the key Back; a finger taps another card, or the same one again
+    if (free) add('stop', GO, () => { R.done(run); this.after(); }, { label: 'That is enough', tone: 'navy', leaves: true });
+  },
+  teamSpots(add, poor) {
+    const { run } = this, half = (x, w) => key(184, 36, SIDE.x + x, w);
+    run.seats.forEach((s, i) => add(`s${i}`, SEAT(i), () => { this.seat = this.seat === i ? null : i; this.signing = false; this.look = null; }, { seat: i })); if (this.seat === null) return;
+    if (this.look) add('sign', half(4, 92), () => { R.sign(run, this.seat, this.look); this.to('shop', { page: 'team' }); this.say('Signed', true); }, { label: 'Sign', cost: R.COST.sign, off: poor(R.COST.sign) });
+    else if (this.signing) R.candidates(run, this.seat).forEach((s, i) => add(`n${s}`, key(66 + i * 38, 36), () => { this.look = s; }, { man: s }));
+    else if (R.candidates(run, this.seat).length) add('other', key(184, 36), () => { this.signing = true; this.focus = null; }, { label: 'Sign another', tone: 'navy' });
+    if (this.signing) add('back', this.look ? half(100, 44) : key(184, 36), () => { if (this.look) this.look = null; else this.signing = false; }, { label: 'Back', tone: 'navy', back: true, size: this.look ? 12 : 16 });
+    else add('back', { x: 428, y: 4, w: 1, h: 1 }, () => { this.seat = null; }, { back: true });
+  },
+
+  // ---- the picture ----
+  draw(q, r) {
+    const { ctx } = r, { run, mode, t } = this, S = this.spots(), page = this.shown(), free = mode === 'free' ? run.todo[0] : null, F = S.find((s) => s.id === this.focus)?.id;
+    room(r); if (mode === 'prize') this.drawPrize(r, S, F);
+    else {
+      purse(r, run); if (mode !== 'shop') title(ctx, mode === 'swap' ? 'Which card goes out?' : free?.cure ? 'Take out a curse' : free?.gold ? 'Make a card special' : `Change the suit: ${free?.suit ?? 0} left`, 320, N.gold);
+      if (page === 'deck') this.drawDeck(r, S, F); else if (page === 'team') this.drawTeam(r, S, F); else this.drawGoods(r, S, F);
     }
-    if (mode !== 'prize' || !run.todo[0]?.cards) return;
-    veil(p, 1);
-    popup(p, 58, 30, 364, 206, enter(this.t - this.since, 0.2), () => {
-      const have = tally(R.deckOf(run)), more = run.todo.filter((k) => k.kind === 'card').length;
-      p.text('Pick a card for your deck', 240, 38, { bold: true, size: 13, align: 'center' }); if (more > 1) T(`${more} to pick`, 410, 41, { align: 'right', c: C.dim });
-      run.todo[0].cards.forEach((c, i) => {
-        const b = LAID[i], lit = this.focus === `p${i}`; panel(p, b.x, b.y, b.w, b.h, { tone: lit ? UI.lit : WHITE, edge: lit ? UI.main : COAL, cut: 6, shadow: 2, line: lit ? 1.6 : 0.8 });
-        drawCard(p, c, { x: b.x + 30, y: b.y + 7, w: 48, h: 63 }, { name: `prize ${i}` }); T(cardName(c), b.x + b.w / 2, b.y + 76, { bold: true, size: 9.6, align: 'center', max: 100 });
-        p.wrap(extra(c), 26).slice(0, 3).forEach((t, k) => T(t, b.x + b.w / 2, b.y + 90 + k * 8.6, { c: C.red, align: 'center', max: 100 })); T(`You have ${have.type[c.type]} ${TYPES[c.type].name}, ${have.suits[c.suit]} ${SUITS[c.suit].name}`, b.x + b.w / 2, b.y + 122, { c: C.dim, align: 'center', size: 7.2, max: 102 });
-      });
-      for (const s of spots) if (s.label) button(p, s, s.label, { focus: F === s, size: 8.6 });
-    });
+    if (this.zoom) this.drawZoom(r, S, F); else keys(r, S, F, 0);
+    const W = this.said; if (!W || t - W.at > 1.7) return;
+    stir(); const a = t - W.at, k = reduced() ? 1 : Math.min(1, a / 0.16); ctx.save(); ctx.globalAlpha = Math.min(1, (1.7 - a) / 0.3); ctx.translate(240 - (1 - k) * 40, 140); plate(ctx, -115, -21, 230, 42, { l: 10, r: 10, fill: W.good ? ['#35b26c', '#12663a'] : ['#ff7a5c', '#a3142a'], brush: true }); txt(ctx, W.text, 0, 7.5, 21, { align: 'center', italic: 1, line: 4, max: 206 }); ctx.restore();
+  },
+  lay(r, c, x, y, w, o = {}) { drawCard(r, c.sig ? { ...c, man: general(c.sig, 0) } : c, { x: x - w / 2, y: y - w * 0.7, w, h: w * 1.4 }, o); },
+  drawPrize(r, S, F) {
+    const { ctx } = r, have = tally(R.deckOf(this.run)), more = this.run.todo.filter((k) => k.kind === 'card').length; title(ctx, 'Pick a card for your deck', 340, N.gold); if (more > 1) txt(ctx, `${more} to pick`, 470, 30, 14, { align: 'right', line: 3 });
+    for (const b of S) if (b.prize) { const c = b.prize, on = F === b.id || over(b) || (!F && b.main), T = toneOf(c.type); glow(ctx, b.x + 64, 126, 100, T[1], on ? 0.7 : 0.35); this.lay(r, c, b.x + 64, 128 - (on ? 4 : 0), 122, { read: true, on }); txt(ctx, `You have ${have.type[c.type]} ${TYPES[c.type].name}`, b.x + 64, 224, 10.5, { align: 'center', c: N.dim, line: 2 }); }
+  },
+  drawGoods(r, S, F) {
+    const { ctx } = r, s = this.run.book; if (!this.run.sale.length) { board(ctx, 20, 84, 266, 60); txt(ctx, 'Sold out', 153, 122, 24, { align: 'center', italic: 1, line: 4 }); }
+    for (const b of S) if (b.good) { const on = over(b) || F === b.id; glow(ctx, b.x + 44, 112, 78, toneOf(b.good.type)[1], on ? 0.75 : 0.45); this.lay(r, b.good, b.x + 44, 110, 86, { name: `good ${b.id}`, lit: on }); }
+    board(ctx, 312, 48, 160, 168); if (!s) { txt(ctx, 'Sold', 392, 120, 20, { align: 'center', italic: 1, c: N.dim }); txt(ctx, 'New goods bring another', 392, 138, 11, { align: 'center', c: N.dim }); return; }
+    glow(ctx, 340, 76, 36, '#b46bff', 0.7); drawIcon(r, SKILLS[s].icon, 322, 58, 36); txt(ctx, 'Skill', 364, 69, 10, { c: '#d9b8ff' }); lines(ctx, SKILLS[s].name, 16, 100, 700).slice(0, 2).forEach((q, i) => txt(ctx, q, 364, 85 + i * 15, 16, { italic: 1, line: 3 })); lines(ctx, SKILLS[s].text, 11, 142).slice(0, 5).forEach((q, i) => txt(ctx, q, 321, 118 + i * 12, 11, { w: 500 }));
+  },
+  drawZoom(r, S, F) {
+    const { ctx } = r, c = this.zoom, T = toneOf(c.type); shade(ctx, 0.93); glow(ctx, 160, 138, 150, T[1], 0.6); this.lay(r, c, 160, 136, 156); txt(ctx, cardName(c), 270, 74, 31, { italic: 1, line: 6, max: 160 }); typeBadge(r, c.type, 282, 96, 10); txt(ctx, TYPES[c.type].name, 298, 101, 15, { c: T[0] });
+    lines(ctx, `${RARES[c.rare].text} ${TYPES[c.type].text}`, 12, 196).slice(0, 5).forEach((q, i) => txt(ctx, q, 270, 120 + i * 13, 12, { w: 500 })); keys(r, S, F); cross(ctx);
+  },
+  drawDeck(r, S, F) {
+    const { ctx } = r, { run, mode, only } = this, A = this.cards(), B = S.filter((b) => b.cell), free = mode === 'free' ? run.todo[0] : null, n = A.length, c = this.picked(), big = n > 40 ? 27 : 31;
+    board(ctx, 1, 43, 321, 223, { fill: fade(N.navy, 0.72) }); let mine = -1;
+    A.forEach(({ c: q, i, j }, k) => { const b = B[k]; if (this.sel?.[0] === i && this.sel[1] === j) { mine = k; return; } const off = (only && q.type !== only && q.suit !== only) || (mode === 'swap' && !!R.whyNot(run, i, j, this.card)) || (!!free?.gold && !!(q.rare || q.sig || isCurse(q))) || (!!free?.suit && isCurse(q)) || (!!free?.cure && !isCurse(q)); this.lay(r, q, b.x + b.w / 2, b.y + 22, big, { lit: F === b.id ? '#ffffff' : null, off }); });
+    if (mine >= 0) this.lay(r, c, B[mine].x + B[mine].w / 2, B[mine].y + 22, big + 5, { on: true }); // over its neighbours
+    if (!c && mode !== 'swap') { const N_ = tally(R.deckOf(run)); board(ctx, SIDE.x, SIDE.y, SIDE.w, 134); for (const b of S) if (b.count) { const on = only === b.count, hot = F === b.id || over(b), s = SUITS[b.count], v = s ? N_.suits[b.count] : N_.type[b.count]; if (on || hot) { ctx.fillStyle = fade(on ? N.you : '#ffffff', on ? 0.9 : 0.16); ctx.fillRect(b.x, b.y + 1, b.w - 1, b.h - 2); } ctx.globalAlpha = v ? 1 : 0.35; if (s) suitIcon(r, b.count, b.x + 3, b.y + 8, 16); else typeBadge(r, b.count, b.x + 11, b.y + 16, 8.6); txt(ctx, v, b.x + 21.5, b.y + 20.6, 12.5); ctx.globalAlpha = 1; } return; }
+    board(ctx, SIDE.x, SIDE.y, SIDE.w, 131);
+    if (mode === 'swap') {
+      this.lay(r, this.card, 438, 104, 68); if (c) this.lay(r, c, 366, 104, 68, { off: !!R.whyNot(run, ...this.sel, this.card) }); else { ctx.setLineDash([5, 4]); ctx.strokeStyle = fade('#ffffff', 0.5); ctx.lineWidth = 1.4; ctx.strokeRect(334, 57, 64, 92); ctx.setLineDash([]); txt(ctx, 'Tap a', 366, 100, 13, { align: 'center', c: N.dim }); txt(ctx, 'card', 366, 114, 13, { align: 'center', c: N.dim }); }
+      ctx.beginPath(); for (const [u, v] of [[394, 95], [408, 104], [394, 113]]) ctx.lineTo(u, v); ctx.closePath(); ctx.strokeStyle = N.ink; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = N.gold; ctx.fill(); const why = this.sel && R.whyNot(run, ...this.sel, this.card); txt(ctx, why || `${cardName(this.card)} comes in`, SIDE.x + 74, 169, 11.5, { align: 'center', c: why ? '#ff8d8f' : N.good, max: 138 }); return;
+    }
+    this.lay(r, c, 365, 103, 68);
+    if (isCurse(c)) { lines(ctx, `${cardName(c)}: a curse. A judgement with it fails.`, 11, 68).slice(0, 6).forEach((q, i) => txt(ctx, q, 404, 66 + i * 12, 11, { w: 500 })); } else if (S.some((b) => b.suit)) { txt(ctx, 'Suit', 405, 59, 11, { c: N.dim }); if (!free) { coin(ctx, 451, 55.5, 5); txt(ctx, R.COST.suit, 459, 59.5, 11, { c: N.gold }); } }
+    for (const b of S) if (b.suit) { const own = c.suit === b.suit; plate(ctx, b.x, b.y, b.w - 2, b.h - 2, { l: 3, r: 3, fill: own ? '#ffffff' : ['#33457c', '#1a2650'], rim: (over(b) || F === b.id) && !b.off ? '#ffffff' : null }); ctx.globalAlpha = b.off && !own ? 0.4 : 1; drawIcon(r, SUITS[b.suit].icon, b.x + 6, b.y + 5, 22); ctx.globalAlpha = 1; }
+    const s = isCurse(c) ? 'It stays in your deck until you take it out.' : c.sig ? `${general(c.sig, 0).short} plays it: ${OWN[c.sig].text}` : c.rare ? RARES[c.rare].text : `As special: ${RARES[goldOf(c.type)].name}. ${RARES[goldOf(c.type)].text}`; lines(ctx, s, 9.8, 138).slice(0, 2).forEach((q, i) => txt(ctx, q, 333, 162.5 + i * 10.4, 9.8, { w: 500 }));
+  },
+  drawTeam(r, S, F) {
+    const { ctx } = r, { run, seat } = this, L = run.seats.map((s, i) => (this.look && i === seat ? R.seatWith(run, i, this.look) : s));
+    L.forEach((s, i) => { const b = S.find((q) => q.seat === i); portrait(r, s, { ...b, y: b.y - (seat === i ? 4 : 0) }, { on: seat === i, lit: over(b) || F === b.id }); });
+    const pick = this.signing && !this.look; board(ctx, SIDE.x, SIDE.y, SIDE.w, pick ? 16 : 132);
+    if (pick) { txt(ctx, 'Who comes instead?', 334, 59, 11.5, { c: N.gold }); for (const b of S) if (b.man) { const m = general(b.man, 0); plate(ctx, b.x, b.y, b.w, b.h, { l: 4, r: 4, fill: [N.plate, N.navy], rim: over(b) || F === b.id ? '#ffffff' : null }); mug(r, m, b.x + 7, b.y + 3, 29); txt(ctx, m.short, b.x + 42, b.y + 15, 13, { italic: 1, max: 92 }); txt(ctx, SKILLS[b.man].name, b.x + 42, b.y + 28, 10, { c: '#e9c8ff', max: 92 }); } return; }
+    if (seat === null) { lines(ctx, 'Tap a player to see what he can do and who could take his place.', 12, 134).forEach((q, i) => txt(ctx, q, 335, 74 + i * 14, 12, { c: N.dim, w: 500 })); return; }
+    const A = [L[seat].skill, ...L[seat].learned]; let y = 51; for (const k of A) y = skillText(r, k, y, A.length > 2 ? 2 : A.length > 1 ? 3 : 6) + 2;
   },
 });
+// A player as a plate: his picture, his name and his three places for skills. Also used by the teaching (learn.js).
+export function portrait(r, s, b, { on = false, lit = false, dim = false } = {}) {
+  const { ctx } = r, m = general(s.skill, 0), y = b.y, x = b.x, pw = b.w - 8, ph = b.h - 85; ctx.save(); if (dim) ctx.globalAlpha = 0.45;
+  plate(ctx, x, y, b.w, b.h, { l: 5, r: 5, fill: on ? ['#ff7a5c', '#a3142a'] : ['#26356a', N.navy], rim: on || lit ? '#ffffff' : null }); picture(r, m, 'hero', x + 4, y + 5, pw, ph); ctx.strokeStyle = N.ink; ctx.lineWidth = 2.2; ctx.strokeRect(x + 4, y + 5, pw, ph);
+  const Y = y + ph; txt(ctx, m.short, x + b.w / 2, Y + 20, 13, { align: 'center', italic: 1, line: 3, max: b.w - 8 }); txt(ctx, { GK: 'Keeper', DF: 'Defender', MF: 'Midfield', FW: 'Forward' }[m.pos], x + b.w / 2, Y + 32, 9.6, { align: 'center', c: on ? '#ffe3a0' : N.dim });
+  const P = [[0, 48], [-13, 68], [13, 68]], own = [s.skill, ...s.learned]; P.forEach(([dx, dy], j) => { const X = x + b.w / 2 + dx, k = own[j]; hexa(ctx, X, Y + dy, k ? 11 : 10); if (k) { ctx.fillStyle = '#9a4bea'; ctx.fill(); ctx.strokeStyle = N.ink; ctx.lineWidth = 2; ctx.stroke(); drawIcon(r, SKILLS[k].icon, X - 7.5, Y + dy - 7.5, 15); } else { ctx.setLineDash([3, 2]); ctx.strokeStyle = fade('#ffffff', 0.4); ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]); } });
+  ctx.restore();
+}
+// icon, name and text of a skill on the board at the right; returns where it ends
+function skillText(r, k, y, n) { const { ctx } = r, T = lines(ctx, SKILLS[k].text, 9.8, 138).slice(0, n); drawIcon(r, SKILLS[k].icon, 333, y, 17); txt(ctx, SKILLS[k].name, 355, y + 12.5, 13, { italic: 1, line: 2, c: '#e9c8ff', max: 116 }); T.forEach((q, i) => txt(ctx, q, 333, y + 26 + i * 9.6, 9.8, { w: 500 })); return y + 20 + T.length * 9.6; }

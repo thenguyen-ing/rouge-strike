@@ -1,10 +1,6 @@
 // Card mode: its screens (the draft of your five, map, match, deck and shop, teaching, event, the end), which one is next (`route`), and the run on disk.
-import { W } from '../renderer.js';
-import { C, UI } from '../theme.js';
-import { page, button, display } from '../chrome.js';
-import { drawIcon } from '../icons.js';
 import { loadCards, writeCards } from '../../save.js';
-import { SKILLS, STAGES } from '../../data/cardmode.js';
+import { STAGES } from '../../data/cardmode.js';
 import * as R from '../../engine/cardmode/run.js';
 import { RULES } from '../../engine/cardmode/replay.js';
 import { homeSide, awaySide } from '../../engine/cardmode/rivals.js';
@@ -16,6 +12,10 @@ import { event } from './event.js';
 import { cardMap } from './map.js';
 import { draft } from './draft.js';
 import { drawCard, mug } from './art.js';
+import { loadPictures } from './pictures.js';
+import { room, keys } from './frame.js';
+import { framed, GOLD, shade } from './pages.js';
+import { N, TONE, txt } from './ink.js';
 
 // ---- the run: now = { run, match: { seed, log } | null } ----
 let now = null;
@@ -30,12 +30,15 @@ function route(g) { const { run } = now, t = run.todo[0]; save(); g.go(t ? SCREE
 const song = () => `map${now.run.stageIdx + 1}`;
 const ways = (g) => ({ leave: () => route(g), exit: () => { save(); g.go('title'); }, save });
 
+// the painted pictures come when the mode is opened; the screen is drawn again when they are there
+const pictures = (g) => loadPictures(() => { g.r.fresh = true; });
+
 // ---- the match ----
 export const cards_match = Object.assign(table, {
   song: () => now.run.map.byId[now.run.cur].kind,
   touch: () => [],
   enter(g) {
-    const { run } = now, f = R.rival(run), first = !now.match, away = awaySide(run, f);
+    pictures(g); const { run } = now, f = R.rival(run), first = !now.match, away = awaySide(run, f);
     now.match ??= { seed: seed(), log: [] };
     this.wait4 = run.wait4 ?? 'key'; this.onWait = (v) => { run.wait4 = v; save(); };
     const home = homeSide(run);
@@ -49,38 +52,37 @@ export const cards_match = Object.assign(table, {
       if (run.phase === 'map') { route(g); return; }
       writeCards({ last: run.bosses }); g.go('cards_over', { won }); // the next run meets others
     };
-    if (first && !run.told) { run.told = true; this.pop = { page: 0, t: 0 }; }
+    this.learner = first && !run.won; if (first && !run.told) { run.told = true; this.pop = { page: 0, t: 0 }; }
     save();
   },
 });
 
 // ---- on the way ----
-export const cards_map = Object.assign(cardMap, { song, enter(g) { this.open(now.run, { go: () => route(g), shop: () => g.go('cards_club'), exit: ways(g).exit }); if (now.run.shown !== now.run.stageIdx) { now.run.shown = now.run.stageIdx; this.showBoss(); save(); } } });
-export const cards_club = Object.assign(club, { touch: () => [['back', 'Back']], enter(g) { this.open(now.run, ways(g)); } });
-export const cards_learn = Object.assign(learn, { song, touch: () => [], enter(g) { this.open(now.run, now.run.todo[0]?.from === 'shop' ? { ...ways(g), leave: () => g.go('cards_club') } : ways(g)); } }); // a skill bought in the shop leads back there
-export const cards_event = Object.assign(event, { song, touch: () => [], enter(g) { this.open(now.run, ways(g)); } });
+export const cards_map = Object.assign(cardMap, { song, touch: () => [], enter(g) { pictures(g); this.open(now.run, { go: () => route(g), shop: () => g.go('cards_club'), exit: ways(g).exit }); if (now.run.shown !== now.run.stageIdx) { now.run.shown = now.run.stageIdx; this.showBoss(); save(); } } });
+export const cards_club = Object.assign(club, { touch: () => [], enter(g) { pictures(g); this.open(now.run, ways(g)); } });
+export const cards_learn = Object.assign(learn, { song, touch: () => [], enter(g) { pictures(g); this.open(now.run, now.run.todo[0]?.from === 'shop' ? { ...ways(g), leave: () => g.go('cards_club') } : ways(g)); } }); // a skill bought in the shop leads back there
+export const cards_event = Object.assign(event, { song, touch: () => [], enter(g) { pictures(g); this.open(now.run, ways(g)); } });
 
 // ---- a new run: the draft (draft.js). A run on disk is asked about first. ----
 export const cards = Object.assign(draft, {
   enter(g, data) { // `fresh`: the title screen has asked already
+    pictures(g);
     this.open({ saved: data?.fresh ? null : load(), exit: () => g.go('title'), resume: () => { now = this.saved; route(g); }, begin: (d) => { const old = loadCards(); now = { run: R.newRun(d.picks, d.formation, seed(), old?.run?.bosses ?? old?.last ?? []), match: null }; route(g); } }, seed);
   },
 });
 
 // ---- the end ----
 export const cards_over = tapScreen({
-  touch: () => [['back', 'Back']],
-  enter(g, d) { this.t = 0; this.won = d.won; this.run = now.run; this.focus = null; },
+  touch: () => [],
+  enter(g, d) { pictures(g); this.t = 0; this.won = d.won; this.run = now.run; this.focus = null; },
   spots(g) {
-    const b = (id, x, label, act, o = {}) => ({ id, x, y: 226, w: 100, h: 24, label, act, ...o });
-    return [b('new', 134, 'New run', () => g.go('cards'), { main: true }), b('exit', 246, 'To the title', () => g.go('title'), { back: true })];
+    const b = (id, y, label, act, o = {}) => ({ id, x: 14, y, w: 142, h: 38, label, act, ...o });
+    return [b('new', 186, 'New run', () => g.go('cards'), { main: true, hot: true }), b('exit', 228, 'To the title', () => g.go('title'), { back: true, tone: 'navy' })];
   },
-  draw(g, p) {
-    const col = this.won ? UI.main : '#416f9f', L = this.spots(g), F = L.find((s) => s.id === this.focus) ?? L[0];
-    page(p, col); display(p, this.won ? 'All three cups' : 'Run over', 240, 14, 32, { align: 'center', fill: col });
-    p.text(this.won ? 'The deck that did it' : `${R.rival(this.run).name} stopped you in the ${STAGES[this.run.stageIdx].name}, after ${this.run.won} wins. The deck so far:`, 240, 56, { align: 'center', c: C.dim, size: 9 });
-    this.run.seats.forEach((s, i) => { const m = general(s.skill, 0), y = 72 + i * 29; mug(p, m, 60, y, 25); [s.skill, ...s.learned].forEach((k, n) => drawIcon(p, SKILLS[k].icon, 89 + n * 13, y + 7, 12)); s.cards.forEach((c, j) => drawCard(p, c.sig ? { ...c, man: m } : c, { x: 130 + j * 32, y, w: 20, h: 26 }, {})); });
-    for (const s of L) button(p, s, s.label, { primary: s.main, focus: F === s, size: 10 });
-    p.text('Card mode', W - 12, 8, { size: 8, c: C.dim, align: 'right' });
+  draw(g, r) {
+    const { ctx } = r, { run, won } = this; room(r); shade(ctx, 0.55); framed(r, won ? general(run.seats.at(-1).skill, 0) : { ...general(R.rival(run).skills[R.rival(run).captain], 1) }, 'joy', 22, 20, 126, 156, won ? GOLD : TONE.defence);
+    txt(ctx, won ? 'ALL THREE CUPS' : 'RUN OVER', 168, 52, won ? 34 : 40, { italic: 1, line: 7, c: won ? N.gold : '#a9c9ff', max: 300 }); txt(ctx, won ? 'The deck that did it' : `${R.rival(run).name} stopped you in the ${STAGES[run.stageIdx].name}, after ${run.won} wins`, 170, 70, 13, { line: 3, max: 300 });
+    run.seats.forEach((s, i) => { const m = general(s.skill, 0), y = 78 + i * 37.5; mug(r, m, 168, y + 3, 30); s.cards.forEach((c, j) => drawCard(r, c.sig ? { ...c, man: m } : c, { x: 206 + j * 33, y, w: 25.5, h: 35.7 }, {})); });
+    keys(r, this.spots(g), this.focus, this.t);
   },
 });

@@ -65,11 +65,11 @@ export function stamp(ctx, key, x, y, w, h, zoom, draw) {
     img.width = Math.ceil(w * s);
     img.height = Math.ceil(h * s);
     img.base = baseW(ctx);
-    kept += img.width * img.height;
     const c = img.getContext('2d');
     c.scale(s, s);
     c.translate(-x, -y);
     draw(c);
+    kept += img.width * img.height; // only now: a drawing that fails is not kept
     stamps.set(id, img);
     for (const [k, old] of stamps) { // full: the longest unused go first (other kits, players, window sizes)
       if (kept <= quality().kept || old === img) break;

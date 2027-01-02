@@ -31,9 +31,11 @@ export function openShop(g, back) { audio.play('ok'); g.go('shop', { back }); }
 const FIGHTS = ['match', 'elite', 'wager', 'boss'];
 
 // ---- where things are, from the top of the sheet ----
-const VIEW = { x: 0, y: 0, w: 312, h: H }, TOP = 36; // the strip with the name of the stage lies over the first TOP units
+export const VIEW = { x: 0, y: 0, w: 312, h: H }, TOP = 36; // the strip with the name of the stage lies over the first TOP units
+export const SHEET_TOP = TOP;
 const LANE_X = [64, 156, 248], ROW = 75, BOSS_Y = 122, FIRST_Y = BOSS_Y + 94, SHEET = FIRST_Y + (FLOORS - 1) * ROW + 106;
-const RAD = 16, BOSS_RAD = 31, KICK = { x: 156, y: SHEET - 28 };
+const RAD = 16, BOSS_RAD = 31;
+export const KICK = { x: 156, y: SHEET - 28 };
 const wobble = (id, k) => { let h = k * 97; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ((h % 1000) / 1000 - 0.5) * 2; }; // -1..1, always the same for a place
 
 export function placeOf(n) {
@@ -54,6 +56,7 @@ const PLAY = { x: 326, y: 146, w: 140, h: 21 };
 const SQUAD = { x: 320, y: 243, w: 74, h: 21 }, SHOP = { x: 399, y: 243, w: 75, h: 21 };
 
 export const map = {
+  keys: { play: PLAY, squad: SQUAD, shop: SHOP }, // where its three keys lie
   touch: () => [['back', 'Squad']],
   enter(g) {
     const run = this.runOf(g), stage = `${run.seed} ${run.stageIdx}`, place = `${stage} ${run.cur}`;
@@ -95,7 +98,7 @@ export const map = {
       else if (ev.action === 'cancel') this.toSquad(g);
     } else if (ev.type === 'move' || ev.type === 'click') {
       const press = ev.type === 'click', was = this.over, looking = ev.touch && this.hover && !av.includes(this.hover);
-      this.over = inBox(ev, PLAY) ? 'play' : inBox(ev, SHOP) ? 'shop' : inBox(ev, SQUAD) ? 'squad' : null;
+      this.over = inBox(ev, this.keys.play) ? 'play' : inBox(ev, this.keys.shop) ? 'shop' : inBox(ev, this.keys.squad) ? 'squad' : null;
       if (this.over) {
         this.hover = null;
         if (this.over !== was) audio.play('move');
@@ -119,8 +122,9 @@ export const map = {
   // The main button of the board. A finger has no hover to take away, so a look at a closed place must not leave a dead button: it leads back to the open one.
   playKey(r, { can, done, fight }) {
     const back = !can && isTouch();
-    button(r, PLAY, back ? 'Back to what is open' : done ? 'Already played' : can ? (fight ? 'Play this match' : 'Go there') : 'Not reachable yet', { primary: !back, disabled: !can && !back, focus: this.over === 'play', size: 10, name: 'map play' });
+    this.paintKey(r, back ? 'Back to what is open' : done ? 'Already played' : can ? (fight ? 'Play this match' : 'Go there') : 'Not reachable yet', { primary: !back, off: !can && !back, focus: this.over === 'play' });
   },
+  paintKey(r, label, { primary, off, focus }) { button(r, this.keys.play, label, { primary, disabled: off, focus, size: 10, name: 'map play' }); },
   go(g, node) {
     audio.play('node');
     pickNode(g.run, node.id);

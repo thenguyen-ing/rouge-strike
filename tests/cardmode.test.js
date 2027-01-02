@@ -130,6 +130,7 @@ test('shop and signing leave a whole deck, and what you have won or taught stays
 // ---- the screens, played with a finger ----
 const { openMatch } = await import('./match_screen.js');
 const { table } = await import('../src/ui/cardmode/table.js');
+const { proj } = await import('../src/ui/cardmode/stage.js');
 const { cardMap } = await import('../src/ui/cardmode/map.js');
 const { map: sheet, placeOf } = await import('../src/ui/screens_map.js');
 const { general, faces } = await import('../src/ui/cardmode/people.js');
@@ -206,7 +207,7 @@ test('whole matches by hand: every question can be answered on the screen, with 
       const q = T.mine; if (!q) { stuck = 0; continue; }
       asked.add(q.ask); if (q.why) asked.add(q.why); assert.ok(stuck++ < 400, `stuck at ${q.ask}`); T.clock += 1; T.draw(g, g.r);
       if (way === 2 && q.ask !== 'discard') { T.event(g, { type: 'key', action: rnd.pick(['left', 'right', 'right', 'ok', 'ok', 'ok']) }); continue; }
-      const P = T.popCards() ?? T.corners(), K = T.buttons().filter((b) => !b.off), L = T.hand().filter((c) => T.can(c) && !T.many.includes(c)), mid = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+      const men = T.choices(), P = T.popCards() ?? T.corners() ?? men?.map((m) => { const q = T.stage.spot(m), p = proj(q.x, q.d); return { x: p.x - 1, y: p.y - 19, w: 2, h: 2 }; }), K = T.buttons().filter((b) => !b.off), L = T.hand().filter((c) => T.can(c) && !T.many.includes(c)), mid = (b) => [b.x + b.w / 2, b.y + b.h / 2];
       if (P) T.event(g, finger(...mid(rnd.pick(P)))); else if (L.length && rnd.chance(K.length ? 0.75 : 1)) { const c = rnd.pick(L); pull(c, ...mid(rnd.pick(T.drops(c))), way === 0); } else if (K.length) T.event(g, finger(...mid(rnd.pick(K).box)));
     }
     assert.notEqual(T.win, null, `match ${s} has no end`); T.draw(g, g.r);
@@ -270,6 +271,7 @@ const { sorted, tally } = await import('../src/ui/cardmode/deck.js');
 const { ACT } = await import('../src/ui/cardmode/flare.js');
 const { club } = await import('../src/ui/cardmode/club.js');
 const { draft } = await import('../src/ui/cardmode/draft.js');
+const { drawCard } = await import('../src/ui/cardmode/art.js');
 const press = (g, screen, id) => { const b = screen.spots(g).find((q) => q.id === id); assert.ok(b, `no place ${id}`); screen.event(g, finger(b.x + b.w / 2, b.y + b.h / 2)); screen.draw(g, g.r); };
 
 test('draft: three formations, then five players for each position, the keeper first; every choice makes a run that can be played', () => {
@@ -305,7 +307,7 @@ test('draft with a finger: a tap only looks, the button takes, Back gives the la
 
 test('shop: one deck in order, every card there once, the counts are right, and a tap changes the card that was tapped', () => {
   const { g } = openMatch(1), run = R.newRun(YOU.skills, YOU.formation, 4), T = Object.create(club), deck = R.deckOf(run), n = tally(deck);
-  T.open(run, { leave() {}, exit() {}, save() {} }); T.draw(g, g.r);
+  T.open(run, { leave() {}, exit() {}, save() {} }); press(g, T, 'deck');
   for (const k of REAL) assert.equal(n.type[k], deck.filter((c) => c.type === k).length);
   for (const L of [n.type, n.suits, n.kinds]) assert.equal(Object.values(L).reduce((a, b) => a + b), 40);
   for (const by of ['type', 'suit', 'number']) {
@@ -345,7 +347,7 @@ test('deck and match are cheap to draw: cards, seats and faces are painted once,
   const make = document.createElement, run = R.newRun(YOU.skills, YOU.formation, 4), shop = Object.create(club);
   shop.open(run, { leave() {}, exit() {}, save() {} });
   for (const show of [() => T.draw(g, g.r), () => shop.draw(g, g.r)]) {
-    show(); let made = 0, cuts = 0;
+    for (let i = 0; i < 20; i++) { T.update(g, 0.1); show(); } let made = 0, cuts = 0;
     document.createElement = (...a) => { made++; return make(...a); }; g.r.ctx.clip = () => { cuts++; };
     try { show(); } finally { document.createElement = make; delete g.r.ctx.clip; }
     assert.equal(made, 0, 'nothing is painted anew'); assert.ok(cuts < 12, `${cuts} clips in one picture`);
@@ -360,4 +362,14 @@ test('a run that comes back from disk still knows its open places on the map: th
   const { g } = openMatch(1), screen = Object.create(cardMap); let gone = 0; screen.open(run, { go: () => { gone++; }, shop() {}, exit() {} }); screen.scroll.at = screen.scroll.to;
   const n = R.openNodes(run).at(-1), p = placeOf(n); screen.event(g, { type: 'move', x: p.x, y: p.y - screen.scroll.at }); screen.draw(g, g.r);
   assert.equal(screen.nodes(g)[screen.sel], n); screen.event(g, { type: 'click', x: p.x, y: p.y - screen.scroll.at }); assert.equal(gone, 1); assert.equal(run.cur, n.id);
+});
+
+test('a card can be drawn as whatever a skill turns it into (a purple card as a Coach once stopped the match)', () => {
+  const { g } = openTable(), L = Object.values(SKILLS).flatMap((s) => Object.keys(s.as ?? {})); assert.ok(L.includes('coach'));
+  for (const as of new Set([...L, ...Object.keys(TYPES).filter((t) => TYPES[t].kind !== 'curse')])) for (const type of ['shoot', 'block', 'fast']) drawCard(g.r, { type, suit: 'purple', n: 7, id: `as${type}` }, { x: 0, y: 0, w: 29, h: 38 }, { as });
+});
+
+test('every question can be asked with a curse at the front of the hand (putting a card down once stopped the match)', () => {
+  const { T } = openTable(), who = T.M.teams[0].men[1], cards = [{ type: 'injure', suit: 'black', n: 0, id: 'x0' }, { type: 'shoot', suit: 'red', n: 4, id: 'x1' }];
+  for (const why of ['cycle', 'catch', 'tell', 'scout', 'bluff', 'swap']) assert.doesNotThrow(() => T.prompt({ ask: 'give', side: 0, why, who, skill: who.skills[0], cards, seen: [cards[1]] }), why);
 });

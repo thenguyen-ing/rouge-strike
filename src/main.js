@@ -186,6 +186,7 @@ function frame(now) {
     if (audio.muted) r.text(isTouch() ? 'Muted' : 'Muted ({mute})', view.r - 6, 259, { c: g.screenName === 'title' ? COAL : C.dim, align: 'right', size: 7 });
   } catch (err) {
     console.error(err);
+    r.reset();
     r.clear('#300');
     r.text('Error: ' + err.message, 10, 10, { c: '#fff' });
   }
