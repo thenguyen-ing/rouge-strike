@@ -34,10 +34,13 @@ const note = (ctx, s, y, c = N.text, n = 2) => lines(ctx, s, 11.5, 300).slice(0,
 // why there is a judgement, what the two outcomes are called, and what they mean
 const FOUL = { yes: 'Foul', no: 'Clean', ask: 'Was the Tackle of {m} a foul?' };
 const TIRED = { yes: 'Draws', no: 'No cards', ask: 'Has {m} any strength left?' };
-export const why = (e) => (SKILLS[e.reason] ?? BOSS_SKILLS[e.reason])?.judge ?? (e.reason === 'tired' ? TIRED : FOUL);
+// Any keeper against a Shoot that has beaten everybody: a card of its suit for every Block that is missing
+const KEEPER = (n) => ({ yes: n > 1 ? 'Got a hand to it' : 'Saved', no: 'Beaten', ask: n > 1 ? `{m} needs the suit of the Shoot ${n} times` : '{m} needs the suit of the Shoot' });
+export const why = (e) => e.reason === 'keeper' ? KEEPER(e.need) : (SKILLS[e.reason] ?? BOSS_SKILLS[e.reason])?.judge ?? (e.reason === 'tired' ? TIRED : FOUL);
 export function outcome(e) {
   const w = why(e), when = w.when, us = e.side === 0, it = us ? 'You' : 'They';
   if (e.reason === 'tired') return e.ok ? `${it} draw as always` : `${it} draw no cards this turn`;
+  if (e.reason === 'keeper') return !e.ok ? 'The Shoot gets past him' : e.need > 1 ? `${e.need - 1} more to hold the Shoot` : `${e.who.short} holds the Shoot`;
   if (e.reason === 'fullcourt') return e.ok ? `${e.who.short} gets to the pass` : 'The pass goes through';
   if (e.reason === 'cointoss') return e.ok ? `${it} lose a card` : 'Nothing happens';
   if (!when) return e.ok ? (e.good.length > 1 ? 'Foul near goal: penalty' : 'Foul: free kick, one area forward') : `Clean: ${e.who.short} has the ball`;
@@ -76,7 +79,7 @@ export const moments = {
   drawJudge(r, { e, at: t0, open }) {
     const { ctx } = r, { yes, no, ask } = why(e), home = e.side === 0, foul = e.reason === 'foul', fine = e.ok !== (foul || e.reason === 'cointoss'), info = SKILLS[e.reason] ?? BOSS_SKILLS[e.reason];
     const b = this.flyBox(PILES[e.side].deck, t0, JUDGED, 0.4), t = open === null ? 0 : (this.clock - open) / 0.3 + (reduced() ? 9 : 0), done = clamp(t - 1);
-    title(ctx, foul ? 'Foul?' : e.reason === 'tired' ? 'Exhausted' : info?.name ?? 'Judgement', 50, 22, foul ? N.gold : '#e9c8ff'); if (!done) note(ctx, ask.replace('{m}', e.who.short), 63, N.text, 1);
+    title(ctx, foul ? 'Foul?' : e.reason === 'tired' ? 'Exhausted' : e.reason === 'keeper' ? 'The keeper' : info?.name ?? 'Judgement', 50, 22, foul ? N.gold : '#e9c8ff'); if (!done) note(ctx, ask.replace('{m}', e.who.short), 63, N.text, 1);
     if (done) glow(ctx, 240, 112, 95, fine ? N.good : N.danger, 0.5 * done);
     if (open === null) cardBack(r, b, home); else turning(r, t, b, () => cardBack(r, b, home), () => drawCard(r, e.card, b));
     if (e.over) { const need = Math.min(13, e.over); txt(ctx, e.over > 13 ? 'No number' : need === 13 ? '13' : `${need} to 13`, 150, 116, 17, { align: 'center', line: 3, c: done && e.ok ? N.good : N.text }); txt(ctx, yes, 150, 130, 11, { align: 'center', line: 2.6 }); } else SUIT_IDS.forEach((s, i) => {

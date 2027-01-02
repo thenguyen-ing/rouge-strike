@@ -14,7 +14,7 @@ export const inside = (e, b, m = 0) => e.x >= b.x - m && e.x < b.x + b.w + m && 
 // the keys at the right, the way out at the bottom
 const BTN = (i, n) => ({ x: view.r - 74 - (i < n - 1 ? 12 : 0), y: 226 - (n - 1 - i) * 39 + (i < n - 1 ? 1 : 0), w: 70 + (i < n - 1 ? 12 : 0), h: i < n - 1 ? 36 : 38 });
 const ORDER = ['shoot', 'dribble', 'onetwo', 'coach', 'fast', 'restrict', 'poach', 'foresee', 'exhaust', 'block', 'tackle', 'intercept', 'confuse', 'injure'];
-export const MENU = () => ({ x: view.l + 4, y: 32, w: TOUCH, h: TOUCH }), HERO = () => ({ x: view.l + 4, y: 212, w: 60, h: 54 }), GO_ON = () => ({ x: view.r - 74, y: 226, w: 70, h: 38 }), DONE = { x: 262, y: 158, w: 126, h: 38 };
+export const MENU = () => ({ x: view.l + 4, y: 32, w: TOUCH, h: TOUCH }), HERO = () => ({ x: view.l + 4, y: 212, w: 60, h: 54 }), GO_ON = () => ({ x: view.r - 74, y: 226, w: 70, h: 38 }), EYE = () => ({ x: view.l + 4, y: 69, w: TOUCH, h: TOUCH }), DONE = { x: 262, y: 158, w: 126, h: 38 };
 const THEIRS = () => ({ x: view.r - 92, y: 30, w: 90, h: TOUCH });
 export const CLOSE = { x: 438, y: 6, w: 38, h: 36 }, PILE_TAB = (i) => ({ x: 8 + i * 92, y: 6, w: 88, h: 36 });
 const CORNER = (i) => ({ x: 105 + i * 92, y: 66, w: 86, h: 88 });
@@ -33,7 +33,7 @@ export const tableInput = {
       const c = Math.max(left, Math.min(right - READ_W, X[at] + HAND_W / 2 - READ_W / 2)), room = (list, a, b, dir) => { const s = Math.min(step, (b - a) / Math.max(1, list.length - 1 || 1)); list.forEach((i, k) => { X[i] = dir > 0 ? a + k * s : b - k * s; }); }, past = L.map((_, i) => i);
       room(past.slice(at + 1), Math.min(right - HAND_W, Math.max(c + READ_W + 2, X[at] + step)), right - HAND_W + 8, 1); room(past.slice(0, at).reverse(), left - 4, Math.max(left - 4, Math.min(c - HAND_W - 2, X[at] - step)), -1); X[at] = c;
     }
-    const q = this.mine; return L.map((c, i) => { if (i === at) return { x: X[i], y: 268 - READ_W * 1.4, w: READ_W, h: READ_W * 1.4, rot: 0 }; const k = i - (n - 1) / 2; return { x: X[i], y: 232 - h / 2 + k * k * 0.55 + (q && !this.can(c) ? 9 : 0) - (this.many.includes(c) ? 18 : 0), w: HAND_W, h, rot: k * 0.032 }; });
+    const q = this.mine, low = this.aims() ? 64 : 0; return L.map((c, i) => { if (i === at) return { x: X[i], y: 268 - READ_W * 1.4, w: READ_W, h: READ_W * 1.4, rot: 0 }; const k = i - (n - 1) / 2; return { x: X[i], y: 232 + low - h / 2 + k * k * 0.55 + (q && !this.can(c) ? 9 : 0) - (this.many.includes(c) ? 18 : 0), w: HAND_W, h, rot: k * 0.032 }; });
   },
   // the card that is read: chosen, or under the mouse
   big() { const H = this.M.teams[0].hand, c = this.grab?.on || this.popCards() || this.corners() ? null : this.sel ?? (this.keyed ? (this.top === null && this.mine ? this.hand()[this.focus] : null) : this.hover); return c && H.includes(c) && this.mine?.ask !== 'duel' ? c : null; },
@@ -75,12 +75,25 @@ popCards() { // cards laid out in the middle: the top three, or the backs of the
   corners() { return this.mine?.ask === 'corner' ? [0, 1, 2].map(CORNER) : null; },
   // the men on the pitch who are an answer
   choices() { const q = this.mine; return q && ['next', 'target'].includes(q.ask) ? q.men : null; },
+  // You have to find somebody on the pitch: nothing may lie over it (user's wish), so the hand goes down and the cards on the table step aside
+  aims() { return !!this.choices() || !!(this.grab?.ball && this.grab.on); },
   choose(i) { const q = this.mine; if (q.ask === 'corner') { if (i !== q.out) this.reply(i); else audio.play('error'); } else if (q.ask === 'look' && this.M.teams[1].open.has(this.M.teams[1].hand[i])) audio.play('error'); else this.reply(q.ask === 'take' ? q.cards[i] : i); },
 
   // everything that can be looked at or pressed besides the cards: up / down leads there
   extras() {
-    return [{ id: 'menu', box: MENU(), act: () => this.openMenu() }, { id: 'hero', box: HERO(), act: () => this.tapMan(this.hero()) }, { id: 'deck', box: pileKey(0), act: () => this.look('deck') }, { id: 'disc', box: pileKey(1), act: () => this.look('disc') }, { id: 'open', box: THEIRS(), act: () => this.look('open') },
+    return [...(this.peek ? [] : [{ id: 'menu', box: MENU(), act: () => this.openMenu() }]), { id: 'eye', box: EYE(), act: () => this.openPeek(!this.peek) }, { id: 'hero', box: HERO(), act: () => this.tapMan(this.hero()) }, { id: 'deck', box: pileKey(0), act: () => this.look('deck') }, { id: 'disc', box: pileKey(1), act: () => this.look('disc') }, { id: 'open', box: THEIRS(), act: () => this.look('open') },
       ...this.M.teams.flatMap((T) => T.men.map((man) => ({ id: man, man, act: () => this.tapMan(man) })))];
+  },
+  // The eye (user's wish): whatever lies over the pitch goes away and the match stands still, so that everybody can be tapped and read. Then it goes on where it was.
+  openPeek(on) { this.peek = on; this.hover = this.sel = null; this.top = null; if (on && this.keyed) this.top = this.extras().findIndex((k) => k.man === this.M.car); },
+  peekEvent(ev, key) {
+    const X = this.extras(), shut = () => { audio.play('cancel'); this.openPeek(false); };
+    if (ev.type === 'click') {
+      this.top = null; if (inside(ev, GO_ON(), 5)) { shut(); return; }
+      const b = X.find((k) => k.box && inside(ev, k.box)), m = b ? null : this.stage.hit(ev.x, ev.y); if (b) { audio.play('ok'); b.act(); } else if (m) { audio.play('ok'); this.info = m; } return;
+    }
+    const by = { left: -1, up: -1, right: 1, down: 1 }[key]; if (key === 'cancel') { shut(); return; }
+    if (by) { this.top = ((this.top ?? 0) + by + X.length) % X.length; audio.play('move'); } else if (key === 'ok' && this.top !== null) { audio.play('ok'); X[this.top].act(); }
   },
   // the page behind the key in the corner
   openMenu() { this.menu = { at: this.t, focus: 0 }; },
@@ -93,7 +106,7 @@ popCards() { // cards laid out in the middle: the top three, or the backs of the
     if (ev.type === 'click') { const k = K.find((b) => inside(ev, b)); if (k) { audio.play('ok'); k.act(); } else if (inside(ev, CLOSE, 4)) { this.menu = null; audio.play('cancel'); } return; }
     if (by) { M.focus = (M.focus + by + K.length) % K.length; audio.play('move'); } else if (ev.action === 'ok') { audio.play('ok'); K[M.focus].act(); } else if (ev.action === 'cancel') { this.menu = null; audio.play('cancel'); }
   },
-  tapMan(m) { if (['next', 'target'].includes(this.mine?.ask) && this.mine.men.includes(m)) this.reply(m); else this.info = this.info === m ? null : m; },
+  tapMan(m) { if (!this.peek && ['next', 'target'].includes(this.mine?.ask) && this.mine.men.includes(m)) this.reply(m); else this.info = this.info === m ? null : m; },
   // Your deck is shown in an order of its own, made anew each time: it never tells what comes next. The discards lie as they fell, the latest first.
   look(pile) {
     const L = pile === 'deck' ? this.M.teams[0].draw.slice() : pile === 'open' ? this.M.teams[1].hand.filter((c) => this.M.teams[1].open.has(c)) : this.discards(0).reverse();
@@ -113,7 +126,7 @@ popCards() { // cards laid out in the middle: the top three, or the backs of the
 
   cardAt(e, L) { const B = this.boxes(L), i = L.indexOf(this.big()); return i >= 0 && inside(e, B[i]) ? i : B.findLastIndex((b) => inside(e, { ...b, y: b.y - 6, h: b.h + 30 })); },
   event(g, ev) {
-    if (['down', 'move', 'drag', 'up'].includes(ev.type)) { this.pull(ev); if (ev.type === 'move' && !ev.touch && !this.grab) { const c = this.view || this.menu || this.info || this.held ? null : this.hand()[this.cardAt(ev, this.hand())] ?? null; if (c !== this.hover) { this.hover = c; if (c) { this.keyed = false; audio.play('move'); } } } if (ev.touch) this.hover = null; return; }
+    if (['down', 'move', 'drag', 'up'].includes(ev.type)) { this.pull(ev); if (ev.type === 'move' && !ev.touch && !this.grab) { const c = this.view || this.menu || this.info || this.held || this.peek || this.aims() ? null : this.hand()[this.cardAt(ev, this.hand())] ?? null; if (c !== this.hover) { this.hover = c; if (c) { this.keyed = false; audio.play('move'); } } } if (ev.touch) this.hover = null; return; }
     const tap = ev.type === 'click', key = ev.type === 'key' && !ev.repeat ? ev.action : null;
     if (!tap && !key) return;
     if (tap && this.eat) { this.eat = false; return; }
@@ -123,6 +136,7 @@ popCards() { // cards laid out in the middle: the top three, or the backs of the
     if (this.view) { this.viewEvent(ev); return; }
     if (this.info) { if (tap || ['ok', 'cancel'].includes(key)) { this.info = null; audio.play('cancel'); } return; }
     if (this.win !== null) { if (key === 'ok' || (tap && inside(ev, DONE, 6))) this.onEnd(this.win === 0); return; }
+    this.keyed = this.peek ? !!key : this.keyed; if (this.peek) { this.peekEvent(ev, key); return; }
     // `keyed`: keys or a gamepad lead, only then something is marked before you choose (focus). The first arrow or ok only shows the mark.
     const shown = this.keyed; this.keyed = !!key;
     const X = this.extras();
@@ -138,8 +152,8 @@ popCards() { // cards laid out in the middle: the top three, or the backs of the
     if (tap) {
       const k = K.find((b) => inside(ev, b.box, 1)); if (k) { k.act(); return; }
       if (P) { const i = P.findLastIndex((b) => inside(ev, b)); if (i >= 0) this.choose(i); return; }
-      const i = this.cardAt(ev, L); if (i >= 0) { this.tapCard(L[i]); return; }
-      const may = this.choices(), m = this.stage.hit(ev.x, ev.y, may ?? undefined); if (this.sel) { this.sel = null; this.prompt(this.mine, true); } else if (m && ev.y < LINE_Y) this.tapMan(m);
+      const may = this.choices(), i = may ? -1 : this.cardAt(ev, L); if (i >= 0) { this.tapCard(L[i]); return; }
+      const m = this.stage.hit(ev.x, ev.y, may ?? undefined, may ? 34 : 24); if (this.sel) { this.sel = null; this.prompt(this.mine, true); } else if (m && (may || ev.y < LINE_Y)) this.tapMan(m);
       return;
     }
     // keys: along the cards (or what is laid out), then the buttons

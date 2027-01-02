@@ -68,3 +68,5 @@ export function heart(ctx, x, y, s, fill, rim) {
   ctx.strokeStyle = fade(N.ink, 0.55); ctx.lineWidth = s * 0.09; ctx.lineCap = 'round'; for (const k of [0, 1, 2]) { ctx.beginPath(); ctx.moveTo(x + s * (0.06 + k * 0.2), y + s * (0.72 - k * 0.22)); ctx.lineTo(x + s * (0.3 + k * 0.18), y + s * (0.36 - k * 0.2)); ctx.stroke(); }
   ctx.fillStyle = rim; ctx.beginPath(); ctx.ellipse(x - s * 0.48, y - s * 0.24, s * 0.2, s * 0.13, -0.7, 0, 7); ctx.fill();
 }
+// "look at it": the pitch below everything, the team behind a place on the map
+export function eye(ctx, x, y, c = '#ffffff', k = 1) { ctx.beginPath(); ctx.moveTo(x - 10 * k, y); ctx.quadraticCurveTo(x, y - 11 * k, x + 10 * k, y); ctx.quadraticCurveTo(x, y + 11 * k, x - 10 * k, y); ctx.closePath(); ctx.strokeStyle = c; ctx.lineWidth = 2 * k; ctx.lineJoin = 'round'; ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 3.2 * k, 0, 7); ctx.fillStyle = c; ctx.fill(); }

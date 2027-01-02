@@ -18,7 +18,7 @@ export function cross(ctx, b = CLOSE) {
 }
 // a picture of a man with a frame of ink
 export function framed(r, m, type, x, y, w, h, tone) { const { ctx } = r; picture(r, m, type, x, y, w, h, tone); ctx.lineJoin = 'round'; for (const [q, c] of [[5, N.ink], [1.8, '#ffffff']]) { ctx.strokeStyle = c; ctx.lineWidth = q; ctx.strokeRect(x, y, w, h); } }
-export const POSE = { GK: 'save', DF: 'tackle', MF: 'onetwo', FW: 'shoot' }, PLACE = { GK: 'Keeper', DF: 'Defender', MF: 'Midfielder', FW: 'Forward' };
+export const POSE = { GK: 'save', DF: 'tackle', MF: 'onetwo', FW: 'shoot' }; export const PLACE = { GK: 'Keeper', DF: 'Defender', MF: 'Midfielder', FW: 'Forward' };
 const upper = (s) => s.replace(/^./, (q) => q.toUpperCase());
 
 export const pages = {

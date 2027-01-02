@@ -502,6 +502,8 @@ A roguelike of its own on the title screen. One Ace with skills, four mystery pl
 
 **A match.** Each side has the HP of its Ace; a goal costs 1, at 0 the match is over. A turn: start, judgement, draw 2, play as many cards as you like (one Shoot), pass the ball on. An attack has at most three turns. Shoot is stopped by Block, Dribble by Tackle, 1-2 by Intercept; whoever stops a move has the ball. After every turn a side keeps as many cards as its Ace has HP (at least 2, a rival at most 3, a boss and everybody in the last stage at most 4) and chooses what it puts down.
 
+**The keeper.** Block only works with one of your men in the way of the ball. A Shoot that beats everybody still has to beat the keeper: judgement from the deck of his side, and a card of the same suit as the Shoot counts as a Block. If two Blocks are missing he needs two in a row, and the first wrong card is a goal. His skill, if he has one, comes on top. A penalty has its own rules.
+
 **Judgement and duel.** Judgement: the top card of a deck is turned over and its suit decides (a Tackle can be a foul this way). Duel of numbers: both teams show a card, the higher number wins the ball, level keeps it with the man on the ball. Nobody is picked for a duel: every man on his feet, in both teams, adds what his skill is worth (Arm Wrestler, Underdog, Provocateur, Card Sharp, Cool Head, Enforcer, Stare Down). The card shows what was added or taken.
 
 **Playing a card.** Drag it out of your hand and drop it on the pitch or the table; let go over your hand and it stays. If a card can be used in two ways, each has its own half. Tapping a card only reads it. Numbers for a duel, cards you put down and cards you show work the same way. With keys or a controller: choose, then confirm.
@@ -522,6 +524,8 @@ A roguelike of its own on the title screen. One Ace with skills, four mystery pl
 
 **Stunned.** Who loses a challenge (stopped, beaten, a lost duel) takes no part until the next turn is over: no ball, no defending, no skill. Keepers are never stunned. When both sides line up again, everybody is back.
 
+**The eye.** The key with the eye (top left) clears everything off the pitch and stops the match: tap any player to read his skills, then press Back. While you choose a man on the pitch your hand goes down by itself.
+
 **Go on.** A judgement, a duel of numbers, a player's own card and a skill of the other side stay on the screen until you press Go on. "Stops" in the menu (top left) changes that: key, all or off.
 
 **Skills.** Only Aces have skills. Yours learns anything that is not a keeper's, never the same twice. Rivals have more than one Ace later on; the first of them knows the most, an elite may have a keeper among them. A skill that works by itself does so once a turn. They work with the ball, in the way of it, or always.
@@ -530,7 +534,9 @@ A roguelike of its own on the title screen. One Ace with skills, four mystery pl
 
 **HP back.** Physio gives your Ace 1 HP back (never above the start), Second Life (a keeper's) leaves a side 1 HP when it would be beaten. Each once a match.
 
-**Bosses.** Every stage has one of three, never the one of your last run. The map shows him from the first step on (button with his name, or B): who his Aces are, and two or three things his whole team can do. Nobody can learn, copy or switch those off; the third one of a last boss only comes at 3 HP or less. Among three skills on offer there is always one that helps against him.
+**Who waits there.** On the map, tap the board about a match or an elite (the eye on it, or E / R1) to read all skills of that team before you choose a path, also for places further on.
+
+**Bosses.** Every stage has one of three, never the one of your last run. The map shows him from the first step on (button with his name, or Q / L1): who his Aces are, and two or three things his whole team can do. Nobody can learn, copy or switch those off; the third one of a last boss only comes at 3 HP or less. Among three skills on offer there is always one that helps against him.
 
 | Stage | Bosses |
 |---|---|

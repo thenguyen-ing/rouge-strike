@@ -56,11 +56,12 @@ export function* shoot(M, u, F, was) {
     yield* higher(M, foes, a.card, c);
   }
   if (need <= 0) return yield* stopped(M, last, c);
-  // it beats everybody: the skills for this moment, the keeper last
-  if (!silent) for (const m of [...foes, K]) {
+  // it beats everybody: the skills for this moment, the keeper last. Every keeper can hold it, that is no skill (`keeps`)
+  if (silent) { need = yield* keeps(M, K, c, need); if (need <= 0) return yield* held(M, 'save', K, c); }
+  else for (const m of [...foes, K]) {
     const how = m === K ? 'save' : 'block', id = m === K ? holder(m, c, old) : null;
     if (id) { yield { ev: 'skill', who: m, skill: id }; return yield* held(M, 'save', m, c); }
-    if (m === K) { for (const [j, q] of judges(m, 'shot')) if (need > 0 && (yield* judge(M, 1 - side, m, j, q.good))) need--; if (need <= 0) return yield* held(M, 'save', m, c); }
+    if (m === K) { need = yield* keeps(M, K, c, need); if (need > 0) for (const [j, q] of judges(m, 'shot')) if (need > 0 && (yield* judge(M, 1 - side, m, j, q.good))) need--; if (need <= 0) return yield* held(M, 'save', m, c); }
     const gave = yield* pays(M, m, c);
     if (gave) return yield* held(M, how, m, c);
     for (const [j, q] of judges(m, 'last')) if (yield* judge(M, 1 - side, m, j, q.good ?? [], q.higher ? (k) => k.n >= c.n + q.higher : undefined, q.higher ? c.n + q.higher : null)) return yield* held(M, how, m, c);
@@ -69,6 +70,11 @@ export function* shoot(M, u, F, was) {
   }
   yield* goal(M, dmg, 'shoot');
   return { goal: true };
+}
+// The user's rule: a judgement of the keeper, and a card of the same suit as the Shoot is worth one Block. As many in a row as Blocks are missing; the first wrong one is the end.
+function* keeps(M, K, c, need) {
+  for (; need > 0; need--) { M.need = need; if (!(yield* judge(M, K.side, K, 'keeper', [c.suit]))) break; }
+  return need;
 }
 // A card he puts down to hold a Shoot that has beaten everybody: a higher one of its suit
 function* pays(M, m, c) {
