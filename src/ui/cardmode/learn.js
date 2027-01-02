@@ -1,19 +1,16 @@
 // Card mode: teaching. Above the skills to choose from, below your five; pick a skill, then the man who learns it, and what he forgets if he is full.
-import { W } from '../renderer.js';
-import { C, COAL, UI, WHITE, LINE } from '../theme.js';
-import { page, banner, button, panel } from '../chrome.js';
-import { posTag } from '../cards.js';
-import { coin } from '../common.js';
 import { drawIcon } from '../icons.js';
 import { general, tapScreen } from './people.js';
-import { mug } from './art.js';
+import { picture } from './art.js';
 import { SKILLS } from '../../data/cardmode.js';
 import { WHEN } from '../../data/cardskills.js';
 import { audio } from '../../audio.js';
 import * as R from '../../engine/cardmode/run.js';
+import { room, purse, keys, board, title, over } from './frame.js';
+import { N, fade, txt, lines, plate } from './ink.js';
 
-const BOOK = (i, n) => ({ x: 240 - (n * 154 - 6) / 2 + i * 154, y: 34, w: 148, h: 78 }), MAN = (i) => ({ x: 8 + i * 93.4, y: 130, w: 90, h: 80 });
-const SLOT = (i, k) => ({ x: MAN(i).x + 5 + k * 27.5, y: MAN(i).y + 34, w: 25, h: 25 });
+const BOOK = (i, n) => ({ x: 240 - (n * 156 - 6) / 2 + i * 156, y: 44, w: 150, h: 74 }), MAN = (i) => ({ x: 6 + i * 94, y: 123, w: 91, h: 82 });
+const SLOT = (i, k) => ({ x: MAN(i).x + 4 + k * 28, y: MAN(i).y + 44, w: 27, h: 34 });
 
 export const learn = tapScreen({
   open(run, { leave, exit, save }) { Object.assign(this, { run, leave, exit, save, pick: run.todo[0].skills.length === 1 ? 0 : null, man: null, forget: null, look: null, t: 0, focus: null }); },
@@ -30,38 +27,32 @@ export const learn = tapScreen({
       R.skillsAt(run, i).forEach((k, n) => add(`o${i},${n}`, SLOT(i, n), () => { this.look = k; take(i); if (this.man === i && n && R.full(run, i)) this.forget = n - 1; }));
     });
     const full = this.man !== null && R.full(run, this.man) && this.forget === null, ready = skill && this.man !== null && !full;
-    add('teach', { x: 326, y: 238, w: 146, h: 25 }, () => { if (R.learn(run, this.man, skill, this.forget)) this.end(); }, { label: full ? 'Tap what he forgets' : 'Teach him', primary: true, main: !!ready, off: !ready, leaves: true });
-    add('none', { x: 246, y: 241, w: 74, h: 19 }, () => this.end(), { label: 'Nobody', leaves: true });
-    if (t.from === 'lab') add('again', { x: 140, y: 241, w: 100, h: 19 }, () => { R.otherSkills(run); this.pick = null; this.man = null; this.forget = null; }, { label: `Other skills: ${R.COST.again}`, cost: 1, off: run.coins < R.COST.again });
-    add('exit', { x: 392, y: 6, w: 34, h: 15 }, () => this.exit(), { label: 'Exit', back: true, leaves: true });
+    add('teach', { x: 346, y: 228, w: 128, h: 38 }, () => { if (R.learn(run, this.man, skill, this.forget)) this.end(); }, { label: full ? 'He is full' : 'Teach him', main: !!ready, hot: !!ready, off: !ready, leaves: true });
+    add('none', { x: 262, y: 228, w: 80, h: 38 }, () => this.end(), { label: 'Nobody', tone: 'navy', leaves: true });
+    if (t.from === 'lab') add('again', { x: 126, y: 228, w: 132, h: 38 }, () => { R.otherSkills(run); this.pick = null; this.man = null; this.forget = null; }, { label: 'Other skills', tone: 'navy', cost: R.COST.again, off: run.coins < R.COST.again });
+    add('exit', { x: 6, y: 228, w: 62, h: 38 }, () => this.exit(), { label: 'Exit', tone: 'navy', back: true, leaves: true });
     return L;
   },
-  draw(q, p) {
-    const { run } = this, t = run.todo[0], T = (s, x, y, o = {}) => p.text(s, x, y, { size: 7.8, ...o }), spots = this.spots(), lit = (id) => this.focus === id, skill = this.chosen();
+  draw(q, r) {
+    const { ctx } = r, { run } = this, t = run.todo[0], S = this.spots(), lit = (id, b) => this.focus === id || (b && over(b)), skill = this.chosen();
     if (!t?.skills) return;
-    page(p); banner(p, 'Teach a skill', 13, 3, 16);
-    T(this.pick === null ? 'Choose one skill.' : this.man === null ? 'Who learns it?' : R.full(run, this.man) && this.forget === null ? 'He knows three already: tap one he forgets.' : 'Ready.', 136, 11, { c: C.dim, size: 8.6 });
-    coin(p, 444, 14, 6); T(run.coins, W - 12, 8.4, { bold: true, size: 11, align: 'right' });
+    room(r); purse(r, run); title(ctx, this.pick === null ? 'Choose a skill' : this.man === null ? 'Who learns it?' : R.full(run, this.man) && this.forget === null ? 'Tap a skill he forgets' : 'Ready', 320, N.gold);
     t.skills.forEach((s, i) => {
-      const b = BOOK(i, t.skills.length), S = SKILLS[s], on = this.pick === i, hot = on || lit(`k${i}`);
-      panel(p, b.x, b.y, b.w, b.h, { tone: on ? UI.lit : WHITE, edge: hot ? UI.main : COAL, cut: 7, shadow: 2.6, line: hot ? 1.6 : 0.9 });
-      drawIcon(p, S.icon, b.x + 7, b.y + 7, 30); T(S.name, b.x + 43, b.y + 9, { bold: true, size: 11, max: 98 }); T(WHEN[S.when], b.x + 43, b.y + 23, { c: C.red, bold: true, size: 7.6 });
-      p.wrap(S.text, 38).slice(0, 4).forEach((l, k) => T(l, b.x + 8, b.y + 42 + k * 8.8, { max: b.w - 14 }));
+      const b = BOOK(i, t.skills.length), K = SKILLS[s], on = this.pick === i;
+      plate(ctx, b.x, b.y, b.w, b.h, { l: 4, r: 4, fill: on ? ['#b46bff', '#5d1fb0'] : ['#26356a', N.navy], rim: on || lit(`k${i}`, b) ? '#ffffff' : null }); drawIcon(r, K.icon, b.x + 7, b.y + 5, 27);
+      txt(ctx, K.name, b.x + 40, b.y + 17, 14.5, { italic: 1, line: 2.8, max: 102 }); txt(ctx, WHEN[K.when], b.x + 40, b.y + 29, 10, { c: on ? '#ffe3a0' : N.dim }); lines(ctx, K.text, 10.2, b.w - 16).slice(0, 4).forEach((l, k) => txt(ctx, l, b.x + 8, b.y + 42 + k * 10, 10.2, { w: 500 }));
     });
-    p.rect(10, 122, W - 20, 0.8, LINE);
     run.seats.forEach((s, i) => {
-      const m = general(s.skill, 0), b = MAN(i), no = skill && R.cannotLearn(run, i, skill), on = this.man === i, hot = on || lit(`m${i}`), own = R.skillsAt(run, i);
-      panel(p, b.x, b.y, b.w, b.h, { tone: on ? UI.lit : no ? UI.off : WHITE, edge: hot ? UI.main : COAL, cut: 6, shadow: 2.2, line: hot ? 1.6 : 0.9 });
-      p.ctx.save(); if (no) p.ctx.globalAlpha = 0.5; mug(p, m, b.x + 5, b.y + 4, 26); posTag(p, m.pos, b.x + 36, b.y + 6, { w: 17, h: 9 }); T(m.short, b.x + 36, b.y + 18, { bold: true, size: 8.4, max: 50 }); p.ctx.restore();
+      const m = general(s.skill, 0), b = MAN(i), no = skill && R.cannotLearn(run, i, skill), on = this.man === i, own = R.skillsAt(run, i); ctx.save(); if (no) ctx.globalAlpha = 0.5;
+      plate(ctx, b.x, b.y, b.w, b.h, { l: 4, r: 4, fill: on ? ['#ff7a5c', '#a3142a'] : ['#26356a', N.navy], rim: on || lit(`m${i}`, b) ? '#ffffff' : null }); picture(r, m, 'hero', b.x + 5, b.y + 4, 36, 37); ctx.strokeStyle = N.ink; ctx.lineWidth = 2; ctx.strokeRect(b.x + 5, b.y + 4, 36, 37); txt(ctx, m.short, b.x + 45, b.y + 19, 13, { italic: 1, line: 2.6, max: 42 }); txt(ctx, m.pos, b.x + 45, b.y + 33, 11, { c: on ? '#ffe3a0' : N.dim });
       for (let k = 0; k < 3; k++) {
-        const c = SLOT(i, k), id = own[k], gone = on && k > 0 && this.forget === k - 1, next = on && !id && k === own.length, seen = id && (lit(`o${i},${k}`) || this.look === id);
-        panel(p, c.x, c.y, c.w, c.h, { tone: gone ? '#f6c9cc' : next ? UI.sun : id ? WHITE : UI.off, edge: gone || seen ? UI.main : id ? COAL : LINE, cut: 3, shadow: 0, line: 0.8 });
-        if (id ?? next) drawIcon(p, SKILLS[id ?? skill].icon, c.x + 3, c.y + 3, 19);
+        const c = SLOT(i, k), id = own[k], gone = on && k > 0 && this.forget === k - 1, next = on && !id && k === own.length, seen = id && (this.focus === `o${i},${k}` || this.look === id);
+        plate(ctx, c.x, c.y, c.w - 2, c.h - 3, { l: 0, r: 0, fill: gone ? '#ff4b55' : next ? ['#ffe28a', '#e39a14'] : id ? '#f4f7ff' : fade(N.ink, 0.45), rim: seen ? N.gold : null }); if (id ?? next) drawIcon(r, SKILLS[id ?? skill].icon, c.x + 2.5, c.y + 5, 20);
       }
-      T(no || (on ? (this.forget !== null ? `Forgets ${SKILLS[own[this.forget + 1]].name}` : R.full(run, i) ? 'Which one goes?' : 'There is room') : SKILLS[s.skill].name), b.x + 5, b.y + 65, { size: 6.8, c: on ? C.red : C.dim, bold: on, max: b.w - 9 });
+      ctx.restore();
     });
-    const over = /^o(\d),(\d)$/.exec(this.focus ?? ''), id = this.look ?? (over && R.skillsAt(run, +over[1])[+over[2]]);
-    if (id) { T(`${SKILLS[id].name}. ${WHEN[SKILLS[id].when]}`, 12, 215, { bold: true, size: 8.4 }); T(SKILLS[id].text, 12, 226, { max: 456 }); } else T('Tap an icon to read the skill. The first one is his own and stays, the other two places are yours to fill.', 12, 218, { c: C.dim, max: 456 });
-    for (const s of spots) if (s.label) button(p, s, s.label, { primary: s.primary, disabled: s.off, focus: lit(s.id), size: s.primary ? 10 : 8.4, name: s.id });
+    const at = /^o(\d),(\d)$/.exec(this.focus ?? ''), id = this.look ?? (at && R.skillsAt(run, +at[1])[+at[2]]), no = skill && this.man === null ? run.seats.map((_, i) => R.cannotLearn(run, i, skill)).filter(Boolean)[0] : null;
+    board(ctx, 6, 208, 468, 17); if (id) { txt(ctx, `${SKILLS[id].name}: ${SKILLS[id].text}`, 14, 220, 10.8, { max: 452 }); } else txt(ctx, no ? `Pale: ${no.toLowerCase()}` : 'Tap an icon to read a skill. The first one is his own and stays.', 14, 220, 10.8, { c: N.dim, max: 452 });
+    keys(r, S, this.focus);
   },
 });

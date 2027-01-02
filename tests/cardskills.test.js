@@ -238,10 +238,11 @@ const mem = {}; globalThis.localStorage ??= { getItem: (k) => mem[k] ?? null, se
 const { openMatch } = await import('./match_screen.js');
 const screens = await import('../src/ui/cardmode/screens.js');
 const { cardMap } = await import('../src/ui/cardmode/map.js');
+const { mapDraw } = await import('../src/ui/cardmode/map_draw.js');
 const { map: sheet } = await import('../src/ui/screens_map.js');
 test('the map draws with the page of the boss closed and open, and takes nothing away from the sheet it stands on', () => {
   for (const k of ['showBoss', 'drawBossPage', 'bossPage', 'pageAt']) assert.ok(!(k in sheet), `${k} is a name of the sheet`);
-  assert.equal(cardMap.drawBoss, sheet.drawBoss);
+  assert.equal(cardMap.drawBoss, mapDraw.drawBoss); for (const k of ['home', 'ahead', 'playKey']) assert.equal(cardMap[k], sheet[k]);
 });
 test('whole runs through the screens: the draft, the boss shown at every stage, matches, prizes, the end; the next run has other bosses', slow, () => {
   const { g } = openMatch(1); let cur = null, name = '', before = [];
@@ -253,7 +254,7 @@ test('whole runs through the screens: the draft, the boss shown at every stage, 
     for (let i = 0; i < 400 && name !== 'cards_over'; i++) {
       cur.draw(g, g.r); cur.update(g, 0.1);
       if (name === 'cards_map') {
-        if (cur.bossPage) { met.push(cur.bossPage.id); cur.event(g, { type: 'click', x: 240, y: 130, touch: true }); assert.equal(cur.bossPage, null); cur.draw(g, g.r); cur.event(g, { type: 'click', x: 270, y: 24, touch: true }); assert.ok(cur.bossPage, 'the button brings it back'); cur.draw(g, g.r); cur.event(g, { type: 'key', action: 'ok' }); assert.equal(cur.bossPage, null); }
+        if (cur.bossPage) { met.push(cur.bossPage.id); cur.event(g, { type: 'click', x: 240, y: 130, touch: true }); assert.equal(cur.bossPage, null); cur.draw(g, g.r); cur.event(g, { type: 'click', x: 210, y: 18, touch: true }); assert.ok(cur.bossPage, 'the button brings it back'); cur.draw(g, g.r); cur.event(g, { type: 'key', action: 'ok' }); assert.equal(cur.bossPage, null); }
         cur.draw(g, g.r); cur.event(g, { type: 'key', action: 'ok' });
       } else if (name === 'cards_match') {
         const T = cur; T.pop = null; for (let k = 0; k < 90000 && T.win === null; k++) { T.scene = null; T.update(g, 0.2); if (T.held) T.goOn(); else if (T.mine) T.reply(decide({ ...T.M, rng: makeRng(k) }, T.mine)); }

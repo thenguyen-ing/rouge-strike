@@ -508,17 +508,17 @@ A roguelike of its own on the title screen. Five players bring eight cards each:
 
 **What has been played before.** Skills that look back keep count for you. A small tab at the player shows what counts now (the suit of the last Shoot for Not Again, the suits played for Full Palette, the types for Learning). A card in your hand has a black cross when it would be in vain now, a green arrow when it is worth more; drag or tap it and it says why. Tap a player: below the skill stands how it is at the moment.
 
-**Curses.** Black cards without suit or number. Confuse does nothing, Injure lets you play at most 3 cards a turn while you hold it. They cannot be played or shown in a duel, and a judgement with one fails. When a boss scores, a curse goes into your deck (twice a match at most); some events bring one too. They stay for the run (8 at most) until Training takes one out for nothing or the shop for 3 coins. At the end of a turn, or for Poach, you can put one down like any other card.
+**Curses.** Violet cards without suit or number. Confuse does nothing, Injure lets you play at most 3 cards a turn while you hold it. They cannot be played or shown in a duel, and a judgement with one fails. When a boss scores, a curse goes into your deck (twice a match at most); some events bring one too. They stay for the run (8 at most) until Training takes one out for nothing or the shop for 3 coins. At the end of a turn, or for Poach, you can put one down like any other card.
 
 **Cards they must show.** Some skills make a side show cards (Tell, Bluff, Scout, Pickpocket, Read the Shot). Whoever shows picks the card. Poker Face draws a card each time.
 
 **Showdown.** Once a turn, before his first card, a player with this skill may ask for a duel of numbers. Win: you choose a rival who is stunned. Lose: no cards this turn. Level: nothing happens.
 
-**Cards.** The card with a player's face does more when he plays it himself; gold cards always do more. Tap your deck (shown shuffled) or your discards to look inside. The run is saved after every card, apart from the main run, and pays no Fame.
+**Cards.** The card with a player's face does more when he plays it himself; special cards always do more. Your deck (shown shuffled) and your discards lie beside the player at the bottom left: tap one to look inside. The run is saved after every card, apart from the main run, and pays no Fame.
 
 **Stunned.** Who loses a challenge (stopped, beaten, a lost duel) takes no part until the next turn is over: no ball, no defending, no skill. Keepers are never stunned. When both sides line up again, everybody is back.
 
-**Go on.** A judgement, a duel of numbers, a player's own card and a skill of the other side stay on the screen until you press Go on. "Stops" at the top changes that: key, all or off.
+**Go on.** A judgement, a duel of numbers, a player's own card and a skill of the other side stay on the screen until you press Go on. "Stops" in the menu (top left) changes that: key, all or off.
 
 **Skills.** Everybody keeps the skill he comes with and can learn two more (a keeper only those that do not need the ball, two skills only a keeper). A team never has the same skill twice: what somebody knows is not on offer, and nobody with such a skill of his own can be signed. The same goes for rivals. A skill that works by itself does so once a turn. They work with the ball, in the way of it, or always.
 
@@ -538,14 +538,14 @@ A roguelike of its own on the title screen. Five players bring eight cards each:
 
 | Place | What you get |
 |---|---|
-| Match | 1 of 3 gold cards, 4 coins |
-| Elite | 1 of 3 gold cards, 1 of 3 skills, 6 coins |
-| Boss | twice 1 of 3 gold cards, 1 of 3 skills, 8 coins |
+| Match | 1 of 3 special cards, 4 coins |
+| Elite | 1 of 3 special cards, 1 of 3 skills, 6 coins |
+| Boss | twice 1 of 3 special cards, 1 of 3 skills, 8 coins |
 | Skill coach | 1 of 3 skills (other ones for 1 coin) |
-| Training | a plain card becomes gold, or another suit for 3 cards, or 3 coins, or a curse leaves your deck |
+| Training | a plain card becomes special, or another suit for 3 cards, or 3 coins, or a curse leaves your deck |
 | Event | a choice; some of them change how the next match begins, some bring a curse |
 
-The shop is open all the time on the map: gold card 2, skill 4, make a card gold 3, another suit 1, sign another player 4 (three for each position, new goods bring others), one HP more for your goal 5 (once a stage, up to 6), a curse out of your deck 3, new goods 1. What you have won, bought or taught stays when a player is replaced.
+The shop is open all the time on the map: special card 2, skill 4, make a card special 3, another suit 1, sign another player 4 (three for each position, new goods bring others), one HP more for your goal 5 (once a stage, up to 6), a curse out of your deck 3, new goods 1. What you have won, bought or taught stays when a player is replaced.
 
 ## The Club
 

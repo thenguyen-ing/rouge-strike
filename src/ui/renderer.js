@@ -54,6 +54,9 @@ export class Renderer {
     this.ctx.imageSmoothingEnabled = false;
   }
 
+  // After an error in the middle of a picture: every save() and clip() it has left open is gone, or all later pictures would end up in that corner.
+  reset() { this.id = null; this.fit(); }
+
   // The same pen on another canvas: for pictures that are painted once and kept.
   on(ctx) { ctx.textBaseline = 'top'; return Object.assign(Object.create(this), { ctx }); }
 

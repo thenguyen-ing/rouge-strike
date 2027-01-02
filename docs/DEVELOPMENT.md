@@ -12,6 +12,7 @@
 ```
 index.html, style.css, serve.sh
 assets/fonts/            Barlow Condensed (WOFF2) and its licence
+assets/cards/            pictures of the card mode: cards, pitch, room (docs/ART_STYLE.md)
 docs/                    GAMEPLAY, CONTENT (generated), DEVELOPMENT; ai/ = details for AI assistants
 src/
   main.js                game loop, `g` object, music per screen
@@ -62,7 +63,7 @@ src/
     screens_squad.js     tactics board
     screens_extra.js     wager, black market, leaderboard
     screens_system.js    settings, pause overlay, collection
-    cardmode/            the card mode: screens and the table (docs/ai/cardmode.md)
+    cardmode/            the card mode: screens and the table (docs/ai/cardmode.md, look: docs/ART_STYLE.md)
     screens_match.js     the match: state, clock, order of drawing; menus, input, drawing in match/ (table in docs/ai/match.md)
     tutorial.js
 tests/  tools/

@@ -10,7 +10,7 @@ import { PILES } from './flights.js';
 import { why } from './moments.js';
 import { drawCard } from './art.js';
 
-const HEX = { x: 211, y: 46, w: 58, h: 76.5 }; // where a curse shows itself
+const HEX = { x: 196, y: 50, w: 88, h: 123 }; // where a curse shows itself
 const STEP = { 1: 'First turn: 1 card less to draw.', 2: 'Second turn: no special cards.', 3: 'Third turn: they have a Block ready.' };
 const AREA_OF = [['', 'your defence', 'the middle', 'their goal'], ['', 'your goal', 'the middle', 'their defence']]; // where a man of yours, of theirs stands (at 1..3)
 

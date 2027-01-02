@@ -1,46 +1,36 @@
-// Card mode: something happens on the way (data/cardevents.js): a text, two or three answers, and what chance has made of it.
-import { W } from '../renderer.js';
-import { C, COAL, UI, WHITE } from '../theme.js';
-import { page, banner, button, panel } from '../chrome.js';
-import { coin } from '../common.js';
+// Card mode: something happens on the way (data/cardevents.js): a text, two to four answers, and what chance has made of it.
 import { drawIcon } from '../icons.js';
 import { general, tapScreen } from './people.js';
 import { drawCard, mug } from './art.js';
 import { TYPES, cardName, extra } from '../../data/cardmode.js';
 import { audio } from '../../audio.js';
 import * as R from '../../engine/cardmode/run.js';
+import { room, purse, keys, board, title, over } from './frame.js';
+import { N, txt, lines, plate, glow } from './ink.js';
 
-const OPT = (i, n) => (n > 3 ? { x: 176, y: 88 + i * 41, w: 290, h: 36 } : { x: 176, y: 92 + i * 47, w: 290, h: 41 });
+const OPT = (i, n) => ({ x: 174, y: (n > 3 ? 84 : 92) + i * (n > 3 ? 42 : 48), w: 298, h: n > 3 ? 39 : 43 });
 export const event = tapScreen({
   open(run, { leave, exit, save }) { Object.assign(this, { run, leave, exit, save, e: R.eventOf(run.todo[0]), out: null, t: 0, focus: null }); },
   spots() {
-    if (this.out) return [{ id: 'on', x: 260, y: 214, w: 120, h: 26, label: 'Go on', main: true, act: () => this.leave() }];
+    if (this.out) return [{ id: 'on', x: 350, y: 226, w: 124, h: 40, label: 'Go on', main: true, hot: true, act: () => this.leave() }];
     return [
       ...this.e.options.map((o, i) => ({ id: `o${i}`, ...OPT(i, this.e.options.length), o, main: !i, off: !R.canChoose(this.run, o), act: () => { this.out = R.choose(this.run, o); this.save(); if (this.out) audio.play(this.out.curse ? 'concede' : 'shine'); else this.leave(); } })),
-      { id: 'exit', x: 392, y: 6, w: 34, h: 15, label: 'Exit', back: true, act: () => this.exit() },
+      { id: 'exit', x: 270, y: 4, w: 62, h: 36, label: 'Exit', tone: 'navy', back: true, act: () => this.exit() },
     ];
   },
-  draw(q, p) {
-    const { run, e } = this, T = (s, x, y, o = {}) => p.text(s, x, y, { size: 8.4, ...o }), L = this.spots(), work = e.id === 'workshop';
-    page(p); banner(p, e.name, 13, 3, 17); coin(p, 444, 14, 6); T(run.coins, W - 12, 8.4, { bold: true, size: 11, align: 'right' });
-    panel(p, 14, 44, 148, 206, { tone: work ? '#e4f0e2' : '#efe6f8', edge: COAL, cut: 9, shadow: 3 });
-    drawIcon(p, work ? 'node_rest' : 'node_event', 36, 62, 104);
-    run.seats.forEach((s, i) => mug(p, general(s.skill, 0), 22 + i * 26.5, 214, 24));
-    p.wrap(e.text, 62).slice(0, 3).forEach((l, i) => T(l, 178, 48 + i * 12, { size: 10, max: 286 }));
-    if (this.out?.curse) {
-      const c = this.out.curse; T('A curse goes into your deck', 320, 92, { bold: true, size: 11, align: 'center' }); drawCard(p, c, { x: 293, y: 110, w: 54, h: 71 });
-      T(`${cardName(c)}: ${TYPES[c.type].text}`, 320, 188, { align: 'center', max: 290 }); T('It stays for the run. Training and the shop can take it out.', 320, 199, { align: 'center', max: 290, c: C.dim });
-    } else if (this.out) {
-      const { card, was, seat } = this.out, who = general(run.seats[seat].skill, 0);
-      T(`One of the cards of ${who.short} is gold now`, 320, 98, { bold: true, size: 11, align: 'center' });
-      drawCard(p, was, { x: 226, y: 118, w: 50, h: 66 }); T('>', 300, 138, { bold: true, size: 20, align: 'center', c: C.red }); drawCard(p, card, { x: 324, y: 116, w: 54, h: 71 });
-      T(`${cardName(card)}: ${extra(card)}`, 320, 194, { align: 'center', max: 290 });
+  draw(q, r) {
+    const { ctx } = r, { run, e } = this, L = this.spots(), work = e.id === 'workshop'; room(r, 0.25); purse(r, run); title(ctx, e.name, 250, N.gold);
+    board(ctx, 8, 46, 156, 216, { fill: work ? ['#2f8a5c', '#0c3a2a'] : ['#6a3aa8', '#1d0f3a'] }); glow(ctx, 86, 124, 86, work ? '#8dffb4' : '#c58bff', 0.6); drawIcon(r, work ? 'node_rest' : 'node_event', 30, 66, 112);
+    run.seats.forEach((s, i) => mug(r, general(s.skill, 0), 14 + i * 29, 226, 27));
+    lines(ctx, e.text, 12.5, 292).slice(0, 3).forEach((l, i) => txt(ctx, l, 176, 58 + i * 13.5, 12.5, { w: 500, line: 2.6 }));
+    const say = (a, b, y) => { txt(ctx, a, 320, 104, 18, { align: 'center', italic: 1, line: 4, max: 290 }); lines(ctx, b, 12, 280).slice(0, 3).forEach((s, i) => txt(ctx, s, 320, y + i * 13, 12, { align: 'center', line: 2.8 })); };
+    if (this.out?.curse) { const c = this.out.curse; say('A curse goes into your deck', `${cardName(c)}: ${TYPES[c.type].text} Training and the shop can take it out.`, 212); drawCard(r, c, { x: 288, y: 110, w: 64, h: 90 }); } else if (this.out) {
+      const { card, was, seat } = this.out; say(`A card of ${general(run.seats[seat].skill, 0).short} is special now`, `${cardName(card)}: ${extra(card)}`, 212); drawCard(r, was, { x: 232, y: 112, w: 60, h: 84 }); drawCard(r, card, { x: 342, y: 110, w: 64, h: 90 }, { lit: N.gold }); ctx.beginPath(); for (const [u, v] of [[306, 142], [326, 154], [306, 166]]) ctx.lineTo(u, v); ctx.closePath(); ctx.strokeStyle = N.ink; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = N.gold; ctx.fill();
     }
-    for (const s of L) {
-      const f = this.focus === s.id;
-      if (!s.o) { button(p, s, s.label, { focus: f || s.id === 'on', primary: s.id === 'on', size: s.id === 'on' ? 10 : 7.8, name: s.id }); continue; }
-      panel(p, s.x, s.y, s.w, s.h, { tone: s.off ? UI.off : f ? UI.lit : WHITE, edge: f ? UI.main : COAL, cut: 7, shadow: 2.2, line: f ? 1.6 : 0.9 });
-      const Y = s.y + (s.h < 40 ? 5 : 7); T(s.o.label, s.x + 12, Y, { bold: true, size: 11, c: s.off ? C.dim : C.text }); T(s.o.cure && !run.curses.length ? 'You have no curse in your deck.' : s.o.note, s.x + 12, Y + (s.h < 40 ? 15 : 16), { c: s.off ? C.dim : C.red, size: 8.6, max: s.w - 20 });
+    for (const s of L) if (s.o) {
+      const on = (this.focus === s.id || over(s)) && !s.off; ctx.save(); if (s.off) ctx.globalAlpha = 0.5; plate(ctx, s.x, s.y, s.w, s.h, { l: 6, r: 6, fill: on ? ['#ff7a5c', '#a3142a'] : ['#2c3c70', '#141f42'], rim: on ? '#ffffff' : null, brush: on });
+      txt(ctx, s.o.label, s.x + 16, s.y + 17, 15.5, { italic: 1, line: 3, max: 268 }); txt(ctx, s.o.cure && !run.curses.length ? 'You have no curse in your deck.' : s.o.note, s.x + 15, s.y + s.h - 8.5, 11.5, { c: on ? '#ffe3a0' : N.gold, max: 272 }); ctx.restore();
     }
+    keys(r, L, this.focus);
   },
 });

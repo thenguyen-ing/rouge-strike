@@ -12,7 +12,8 @@ This file is loaded in every session: **keep it short** (under about 12,000 char
 | the match: `src/engine/match/`, `src/ui/match/`, `field.js`, `auto.js`, `preview.js`, set pieces, fouls, tactics | the tables at the top of `docs/ai/match.md` (which file, which tests), then grep it for the topic |
 | run, map, shop, packs, players, skills, relics, `src/data` | `docs/ai/run.md` |
 | the card mode: `src/data/card*.js`, `cardmode/` | `docs/ai/cardmode.md` |
-| anything in `src/ui` | `docs/ai/ui.md` |
+| how the card mode looks: a screen, key, card or picture of it | `docs/ART_STYLE.md` (ink and brush, not the look of `ui.md`) |
+| anything else in `src/ui` | `docs/ai/ui.md` |
 | new content, balance numbers, saves, performance | that section of `docs/DEVELOPMENT.md` (grep `^##` first) |
 
 **Never read or search** `docs/concept/` (old demos, pages over 1 MB) and `music_demo/` (mp3 files, listening pages) unless the task is about them. `.ignore` keeps them out of ripgrep; exclude them yourself from `grep -r` and `find`. `docs/CONTENT.md` is generated and long: grep it, or look in `src/data`.
@@ -67,7 +68,7 @@ node tools/gen_content_doc.js   # rewrite docs/CONTENT.md after changing src/dat
 
 **UI**
 - Everything is drawn in 480×270 units; the canvas has the real screen pixels. Long phones see more at both sides: backgrounds and bands go from `view.x0` to `view.x1`, never 0 to 480 (`docs/ai/ui.md`).
-- Look "Match cover" (light): colours, sizes and durations are tokens in `theme.js`, shapes come from `chrome.js`. Red fill = chosen or main action, red letters = bad, green = good, yellow = coins and rewards, kit colour = you, blue = them. Letters: `C` on light, `D` on charcoal or colour.
+- Card mode has a look of its own (`ink.js`, `docs/ART_STYLE.md`); never mix the two. The rest, look "Match cover" (light): colours, sizes and durations are tokens in `theme.js`, shapes come from `chrome.js`. Red fill = chosen or main action, red letters = bad, green = good, yellow = coins and rewards, kit colour = you, blue = them. Letters: `C` on light, `D` on charcoal or colour.
 - Nothing before `an.reveal` may tell how an exchange ends (score, log, music, fans).
 - No text on the pitch, and nothing of the scene over or on the players.
 - Closing down is hidden: never show the reach or the clock of a defender.

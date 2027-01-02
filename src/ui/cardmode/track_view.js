@@ -1,14 +1,13 @@
-// Card mode: what has been played before and still counts, where you need it (user's wish, 2027-01: nobody should have to remember it). A small tab at the place of
-// the player whose skill looks back (drawTabs), a sign on every card in your hand that would be in vain or is worth more now (signOf), and the same in words
+// Card mode: what has been played before and still counts, where you need it (user's wish, 2027-01: nobody should have to remember it). A small tab at the edge of his side
+// for a skill that looks back (drawTabs), a sign on every card in your hand that would be in vain or is worth more now (signOf), and the same in words
 // when you touch the card or tap the player (whySign, stateOf). What counts: engine/cardmode/track.js. Part of the table (table.js).
-import { C, COAL, WHITE, UI } from '../theme.js';
-import { panel } from '../chrome.js';
 import { drawIcon } from '../icons.js';
 import { SKILLS, SUITS, TYPES } from '../../data/cardmode.js';
 import { BOSS_SKILLS } from '../../data/cardbosses.js';
 import { trackers, inVain, better } from '../../engine/cardmode/track.js';
 import { cardsLeft } from '../../engine/cardmode/field.js';
 import { suitIcon, badge } from './art.js';
+import { txt, width, plate, view } from './ink.js';
 
 const names = (L) => L.map((s) => SUITS[s].name).join(', ');
 // in words: what it stands at now
@@ -39,24 +38,17 @@ export const trackView = {
     const S = SKILLS[w.id] ?? BOSS_SKILLS[w.rule], now = this.stateOf(w.m, w.id ?? w.rule);
     return { bad: !!no, short: no ? (w.id ? `${w.m.short} stops it` : 'Does nothing') : S.name, text: no ? (w.id ? `${w.m.short} would stop it (${S.name}). ${now || S.text}` : `It would do nothing (${S.name}). ${now}`) : `${S.name}: ${S.text}` };
   },
-  drawTabs(r, seats) {
+drawTabs(r) {
     if (this.win !== null || !this.M.car) return;
-    const used = new Map();
+    const rows = [0, 0], { ctx } = r;
     for (const t of trackers(this.M)) {
       if (!TAB[t.what] || t.done || !(t.suits?.length || t.types?.length || t.n)) continue;
-      const s = seats.find((q) => q.man === t.m), right = t.m.side === 1, row = used.get(t.m) ?? 0; used.set(t.m, row + 1);
-      const L = t.suits ?? [], word = t.what === 'fee' ? `${t.n} of ${t.of}` : t.types ? t.types.map((k) => TYPES[k].name).join(', ') : t.of ? `${t.n}/${t.of}` : '';
-      const w = 14 + L.length * 10 + (word ? r.text(word, -999, 0, { size: 6.8, bold: true, measure: true }) + 3 : 0), h = 12, x = right ? s.x - w + 1 : s.x + s.w - 1, y = s.y + 1 + row * 12.4;
-      panel(r, x, y, w, h, { tone: UI.sun, edge: COAL, cut: 2.5, shadow: 1, line: 0.8 }); drawIcon(r, (SKILLS[t.id] ?? BOSS_SKILLS[t.rule]).icon, x + 2, y + 1.6, 9);
-      L.forEach((k, i) => suitIcon(r, k, x + 12.4 + i * 10, y + 1.3, 9.4)); if (t.what === 'repeat') badge(r, x + 22.5, y + 9.4, 3, 'bad');
-      if (word) r.text(word, x + 12.6 + L.length * 10, y + 2.2, { size: 6.8, bold: true });
+      const s = t.m.side, L = t.suits ?? [], word = t.what === 'fee' ? `${t.n} of ${t.of}` : t.types ? t.types.map((k) => TYPES[k].name).join(', ') : t.of ? `${t.n}/${t.of}` : '', w = Math.round(28 + L.length * 15 + (word ? width(ctx, word, 11) + 6 : 0)), x = s ? view.r - w - 4 : view.l + 42, y = (s ? 68 : 34) + rows[s]++ * 20;
+      plate(ctx, x, y, w, 18, { l: 3, r: 3, fill: ['#ffe28a', '#e39a14'] }); drawIcon(r, (SKILLS[t.id] ?? BOSS_SKILLS[t.rule]).icon, x + 5, y + 2, 14);
+      L.forEach((k, i) => suitIcon(r, k, x + 23 + i * 15, y + 2.5, 13)); if (t.what === 'repeat') badge(r, x + 37, y + 14, 4, 'bad');
+      if (word) txt(ctx, word, x + 23 + L.length * 15, y + 13, 11, { c: '#3a1d00' });
     }
   },
   // an Injure in your hand: how many cards are left
   limitNote() { const n = this.M.side === 0 ? cardsLeft(this.M) : Infinity; return n === Infinity ? null : n ? `Injure: ${n} more ${n === 1 ? 'card' : 'cards'} this turn` : 'Injure: no more cards this turn'; },
-  dropNote(r, z) {
-    if (!z.sign) return; const w = Math.min(z.w - 12, 24 + r.text(z.sign.short, -999, 0, { size: 9, bold: true, measure: true })), x = z.x + (z.w - w) / 2;
-    panel(r, x, 142, w, 16, { tone: WHITE, edge: COAL, cut: 4, shadow: 1.4 }); badge(r, x + 9.5, 150, 5, z.sign.bad ? 'bad' : 'good'); r.text(z.sign.short, x + 17, 145.4, { bold: true, size: 9, max: w - 22 });
-  },
-  stateLine(r, m, id, x, y, max) { const s = this.stateOf(m, id); if (s) r.text(`Now: ${s}`, x, y, { size: 7, bold: true, c: C.green, max }); },
 };
